@@ -79,6 +79,12 @@ test('AI 수정 요청 대기열 A안(계획→승인→실행) 및 자동배포
     await store.cancelPlan(req2.job.id);
     const st=await store.getState();
     assert.ok(st.messages.some(m=>m.kind==='system'&&m.text.includes('취소')));
+
+    const bg=await store.enqueueBackgroundJob({jobId:'abcdef123456',style:'375912',key:'main',sourcePath:'C:\\temp\\main.jpg',prompt:'test'});
+    assert.equal(bg.job.type,'background-composite');
+    assert.equal(bg.job.status,'pending');
+    const cancelled=await store.cancelBackgroundJob('abcdef123456');
+    assert.equal(cancelled.cancelled,true);
   }finally{
     await rm(root,{recursive:true,force:true});
   }

@@ -120,7 +120,7 @@ const state={busy:false,phase:'idle',logs:[],product:null,folder:null,error:null
 let backgroundMutations=0;
 let backgroundRunner,backgroundPendingApply;
 const backgroundRunnerSettings=await readFile(path.join(dataRoot,'background-runner-settings.json'),'utf8').then(JSON.parse).catch(error=>{if(error.code==='ENOENT')return {};throw error;});
-const backgroundWorkflow=createBackgroundWorkflow({getState:()=>({...state,busy:state.busy||backgroundMutations>0}),cacheRoot:path.join(dataRoot,'background-cache'),onInvalidate:()=>{backgroundPendingApply?.cancel();void backgroundRunner?.cancel().catch(()=>{});}});
+const backgroundWorkflow=createBackgroundWorkflow({getState:()=>({...state,busy:state.busy||backgroundMutations>0}),cacheRoot:path.join(dataRoot,'background-cache'),onInvalidate:({jobId}={})=>{backgroundPendingApply?.cancel();void backgroundRunner?.cancel().catch(()=>{});if(jobId)void assistantQueue.cancelBackgroundJob(jobId).catch(()=>{});}});
 backgroundPendingApply=createPendingBackgroundApply({workflow:backgroundWorkflow,onComplete:result=>log(result.message),onFailure:failure=>log(failure.message)});
 backgroundRunner=createBackgroundRunner({root,nodePath:process.execPath,sandboxMode:backgroundRunnerSettings.sandboxMode||'workspace-write',onFailure:failure=>{if(!backgroundPendingApply.has(failure.jobId))backgroundWorkflow.fail(failure);},onExit:({jobId,phase})=>{if(phase==='exited'&&!backgroundPendingApply.has(jobId))backgroundWorkflow.fail({jobId,message:'합성 작업 연결이 완료 전에 종료되었습니다. 현재 대표이미지는 유지했습니다. 다시 시도해 주세요.'});}});
 const newProductResearch=startNewProductResearch(root,{isBusy:()=>state.busy||state.photoPreparation?.status==='preparing'});
@@ -479,7 +479,10 @@ const server=http.createServer(async(req,res)=>{
       const b=await body(req);
       if(url.pathname==='/api/background-cancel'){
         const result=backgroundWorkflow.cancel(b);
-        if(result.cancelled)await backgroundRunner.cancel();
+        if(result.cancelled){
+          await backgroundRunner.cancel();
+          await assistantQueue.cancelBackgroundJob(b.jobId).catch(()=>{});
+        }
         return json(res,200,result);
       }
       if(url.pathname==='/api/background-inspect')return json(res,200,backgroundWorkflow.inspect(b));
@@ -501,11 +504,34 @@ const server=http.createServer(async(req,res)=>{
       if(url.pathname==='/api/background-result')return json(res,200,await backgroundWorkflow.stage(b));
       if(url.pathname==='/api/background-dispatch'){
         const current=backgroundWorkflow.dispatch(b);
+        const prompt=backgroundPrompt(current,{root,nodePath:process.execPath});
+        const listener=await assistantQueue.getListenerStatus();
+        if(listener.connected){
+          try{
+            await assistantQueue.enqueueBackgroundJob({
+              jobId:b.jobId,
+              style:current.style,
+              key:current.key,
+              sourcePath:current.sourcePath,
+              prompt,
+            });
+            backgroundWorkflow.inspect(b);
+            log(`Antigravity 배경 늘리기·합성 시작 · 품번 ${current.style} (${current.key})`);
+            return json(res,200,{ok:true,started:true,engine:'antigravity',message:'Antigravity가 대표이미지 배경 늘리기·원본 보존 합성·검수를 진행합니다. 완료되면 대표이미지에 자동 적용합니다.'});
+          }catch(error){
+            backgroundWorkflow.fail({jobId:b.jobId,message:error.message});
+            throw error;
+          }
+        }
         try{
-          await backgroundRunner.start({jobId:b.jobId,prompt:backgroundPrompt(current,{root,nodePath:process.execPath})});
+          await backgroundRunner.start({jobId:b.jobId,prompt});
           backgroundWorkflow.inspect(b);
-          return json(res,200,{ok:true,started:true,message:'Codex가 배경 생성·원본 보존 합성·검수를 진행합니다. 완료되면 대표이미지에 자동 적용합니다.'});
-        }catch(error){backgroundWorkflow.fail({jobId:b.jobId,message:error.message});throw error;}
+          return json(res,200,{ok:true,started:true,engine:'codex',message:'배경 생성·원본 보존 합성·검수를 진행합니다. 완료되면 대표이미지에 자동 적용합니다.'});
+        }catch(error){
+          const msg='Antigravity 리스너가 연결되어 있지 않습니다. Antigravity에서 상품등록기 리스너를 켠 뒤 다시 시도해 주세요.';
+          backgroundWorkflow.fail({jobId:b.jobId,message:msg});
+          throw Error(msg);
+        }
       }
       if(url.pathname==='/api/background-complete'){
         const result=backgroundWorkflow.complete(b);if(result.waiting)backgroundPendingApply.schedule(b);log(result.message);return json(res,200,result);

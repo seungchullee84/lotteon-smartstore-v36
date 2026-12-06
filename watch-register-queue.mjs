@@ -51,9 +51,11 @@ function popNextPendingJob(){
     job.status='running';
     job.startedAt=new Date().toISOString();
     job.updatedAt=job.startedAt;
-    const receivedLog=job.phase==='execute'
-      ?'🤖 Antigravity가 승인을 확인하고 코드 수정·검증을 시작합니다!'
-      :'🤖 Antigravity가 요청을 확인하고 수정 계획을 작성 중입니다...';
+    const receivedLog=job.type==='background-composite'
+      ?'🎨 Antigravity가 원본을 확인하고 1500×1500 배경 늘리기·합성을 시작합니다!'
+      :job.phase==='execute'
+        ?'🤖 Antigravity가 승인을 확인하고 코드 수정·검증을 시작합니다!'
+        :'🤖 Antigravity가 요청을 확인하고 수정 계획을 작성 중입니다...';
     job.logs=[...(job.logs||[]),receivedLog].slice(-10);
     fs.writeFileSync(QUEUE_FILE,JSON.stringify({jobs:jobs.slice(-40)},null,2),'utf8');
     return job;

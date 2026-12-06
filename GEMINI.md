@@ -23,6 +23,7 @@
   - 상품등록기 우측 하단 **🤖 AI 수정 요청** 채팅창에서 PC/모바일 어디서든 수정 요청 전송 (현재 채널·품번·최근 오류 자동 첨부).
   - Antigravity 전용 리스너 방에서 `node watch-register-queue.mjs` 실행 시 `data/register-assistant-queue.json` 변경을 0.04초 만에 감지.
   - **A안 2단계 승인 규칙**: `phase === 'plan'` 요청은 먼저 수정 계획을 `node reply-register-chat.mjs --job <id> --kind plan --text "..."`로 보내고, 사용자가 채팅창의 **[✅ 이 계획대로 수정 진행]**을 눌러 `phase === 'execute'`가 들어온 뒤에만 `node update-register-job.mjs --id <id> --pause-sync --log "..."`로 자동배포를 잠시 멈추고 코드 수정·테스트 통과 후 `--resume-sync`로 해제 및 완료 보고한다.
+  - **배경 늘리기·합성 리스너 직결 (`type === 'background-composite'`)**: 상품등록기의 `🖼 배경 늘리기·합성 → 합성 진행` 클릭 시 Codex 대신 Antigravity 리스너로 자동 전달된다. 수신 시 즉시 ① `node background-finish.mjs inspect --job <jobId>` → ② `read_file(sourcePath)`로 원본 확인 → ③ 내장 `image-generator`로 원본 비율·인물·의상을 보존한 1:1 배경 확장 생성 → ④ `node background-finish.mjs stage --job <jobId> --image "<생성경로>"` → ⑤ `read_file(previewPath)`로 경계·원본 육안 검수(필요 시 1회 보정) → ⑥ `node background-finish.mjs apply --job <jobId> --reviewed --attempt <회차>`로 대표이미지 자동 적용 후 리스너를 즉시 재연결한다.
 - **25분 신상품 자동 감시 (`homepage-new-list.mjs`, `new-product-research.mjs`)**: 등록기 실행 중 25분 간격으로 공식몰 신상품 목록을 확인하고, 신규 상품 발견 시 백그라운드로 소구점 조사를 진행한다.
 
 ## 4. 다른 PC에서 이어서 작업하는 방법 (자동 GitHub 최신화 규칙)

@@ -171,6 +171,45 @@ export function createAssistantQueueStore(dataRoot){
     return {ok:true};
   }
 
+  async function enqueueBackgroundJob({jobId,style,key,sourcePath,prompt}){
+    if(!jobId||!sourcePath)throw Error('배경 합성 요청 정보가 부족합니다.');
+    const now=new Date().toISOString();
+    const jobs=await loadQueue();
+    const job={
+      id:`bg-${jobId}`,
+      type:'background-composite',
+      phase:'execute',
+      jobId,
+      style:style||null,
+      key:key||'main',
+      sourcePath,
+      prompt:prompt||'',
+      status:'pending',
+      text:`품번 ${style||''} (${key||'main'}) 대표이미지 배경 늘리기·합성 요청`,
+      logs:['🎨 배경 늘리기·합성 요청 접수 · Antigravity가 대표이미지를 확인하는 중...'],
+      createdAt:now,
+      updatedAt:now,
+    };
+    jobs.push(job);
+    await saveQueue(jobs);
+    return {job};
+  }
+
+  async function cancelBackgroundJob(jobId){
+    if(!jobId)return {ok:true};
+    const jobs=await loadQueue();
+    let changed=false;
+    for(const j of jobs){
+      if(j.type==='background-composite'&&(j.jobId===jobId||j.id===`bg-${jobId}`)&&['pending','running'].includes(j.status)){
+        j.status='cancelled';
+        j.updatedAt=new Date().toISOString();
+        changed=true;
+      }
+    }
+    if(changed)await saveQueue(jobs);
+    return {ok:true,cancelled:changed};
+  }
+
   async function clearChat(){
     await saveChat([]);
     return {ok:true};
@@ -191,6 +230,8 @@ export function createAssistantQueueStore(dataRoot){
     getListenerStatus,
     getState,
     enqueueRequest,
+    enqueueBackgroundJob,
+    cancelBackgroundJob,
     approvePlan,
     cancelPlan,
     clearChat,
