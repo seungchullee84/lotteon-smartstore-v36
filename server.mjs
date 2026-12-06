@@ -592,9 +592,17 @@ const server=http.createServer(async(req,res)=>{
       if(url.pathname==='/api/naver-keywords'){
         if(state.busy||!state.product||b.style!==state.product.style)throw Error('수집 완료 후 현재 상품으로 다시 조회해 주세요.');
         const current=state.product;
-        const result=await optimizeKeywords(current,naverCredentials);
+        const seo=await optimizeLotteSeo(current,{currentTitle:current.name,naverCredentials});
         if(state.busy||state.product!==current)throw Error('상품이 변경되어 키워드를 적용하지 않았습니다.');
-        return json(res,200,result);
+        const period={startDate:new Date(Date.now()-28*86400000).toISOString().slice(0,10),endDate:new Date().toISOString().slice(0,10)};
+        return json(res,200,{
+          keywords:seo.keywords,
+          length:seo.keywords.length,
+          period,
+          source:seo.usedNaverApi?'롯데ON SEO · 네이버 데이터랩 검색 상대지수':'롯데ON SEO · 비중복 확장 규칙',
+          needsMoreKeywords:seo.keywords.length<35,
+          audit:seo.audit,
+        });
       }
       if(url.pathname==='/api/naver-settings'){
         if(state.busy)throw Error('진행 중인 작업이 끝난 뒤 연결해 주세요.');
@@ -980,7 +988,15 @@ const server=http.createServer(async(req,res)=>{
           const folder=path.join(dataRoot,style+'-'+new Date().toISOString().replace(/[:.]/g,'-'));
           const options=b.channel==='smartstore'?smartstoreCollectionOptions:{};
           let product=await collect(b.style,folder,log,()=>bot.stopped,activeAbort.signal,{...options,allowMissingDetail:b.allowMissingDetail===true});
-          product.keywords=buildKeywords(product);product=await productEdits.apply(product);
+          if(b.channel!=='smartstore'){
+            const seo=await optimizeLotteSeo(product,{currentTitle:product.name,naverCredentials});
+            product.name=seo.title;
+            product.keywords=seo.keywords;
+            log(`롯데ON SEO 자동 적용 · 상품명 ${seo.title.length}자 · 키워드 ${seo.keywords.length}/40자 (${seo.audit.score}점)`);
+          }else{
+            product.keywords=buildKeywords(product);
+          }
+          product=await productEdits.apply(product);
           state.product=product;state.folder=folder;state.photoPreparation=null;state.revision++;
           startNoticeMaterialReview(product,folder);
           if(b.channel==='smartstore'){
