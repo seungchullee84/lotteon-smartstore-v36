@@ -322,14 +322,45 @@ export class LotteAutomation extends BrowserAutomation {
   }
   async run(p,folder,finalize){
     validateStyle(p.style);this.stopped=false;
+    if(this.page&&!this.page.isClosed()&&await lotteSessionExpired(this.page))throw Error(LOTTE_SESSION_EXPIRED);
     p={...p,category:requireLotteCategoryBridge(p)};
     this.log('1차 기준 2차 분류 연결: '+p.category.commonSmall+' / '+p.category.channelMiddle+' > '+p.category.channelSmall+' · 세부 분류 수정 가능');
-    const login=!this.page||this.page.isClosed()||this.browser&&!this.browser.isConnected()?await this.open():await this.ensureLogin();
+    const login=!this.page||this.page.isClosed()||this.browser&&!this.browser.isConnected()?await this.open():await this.ensureLogin(true);
     if(login.status==='expired')throw Error(LOTTE_SESSION_EXPIRED);
     p={...p,material:requireMaterialInput(p.material)};
     const start=Date.now();
     this.log('자동입력 시작');
     try{
+      const alreadyOnRegistration=async()=>{
+        const hasChannel=await this.locator('cbo_preSet_comboedit_input').count()>0;
+        const hasTab=await this.page.locator('[id*="TabFrame_form_tab_Menu_OCPIPMPiMPrdcInfoRgstM_"]').count()>0;
+        const hasForm=await this.locator('cbo_PrdcClCd_comboedit_input').count()>0;
+        return hasChannel||(hasTab&&hasForm);
+      };
+      const ensureRegistrationReady=async()=>{
+        if(await lotteSessionExpired(this.page))throw Error(LOTTE_SESSION_EXPIRED);
+        if(await alreadyOnRegistration())return;
+        try{
+          await openLotteRegistration(this.page,{check:()=>this.check()});
+          this.log('원스톱: 온라인 상품등록 화면 및 매장 품번(241142) 자동 준비 완료');
+        }catch(err){
+          if(this.stopped)throw err;
+          if(err.message===LOTTE_SESSION_EXPIRED||await lotteSessionExpired(this.page))throw Error(LOTTE_SESSION_EXPIRED);
+          this.log('자동 이동 확인 필요: '+err.message);
+        }
+      };
+
+      // 1) 이미 상품등록/채널 화면이 열려 있지 않을 때만 원스톱 이동 또는 로그인 대기
+      if(!await alreadyOnRegistration()){
+        if(login.status==='authenticated'||login.status==='session'){
+          await ensureRegistrationReady();
+        }else{
+          await this.wait('전용 크롬(또는 PC화면·로그인)에서 로그인·추가 인증을 완료한 뒤 계속을 눌러 주세요.');
+          if(await lotteSessionExpired(this.page))throw Error(LOTTE_SESSION_EXPIRED);
+          await ensureRegistrationReady();
+        }
+      }
+
       if(!await this.page.locator('[id*="TabFrame_form_tab_Menu_OCPIPMPiMPrdcInfoRgstM_"]').count())await this.wait('전용 크롬에서 로그인·추가 인증을 완료하고 온라인 상품등록 화면을 연 뒤 매장 품번 241142를 선택하고 계속을 눌러 주세요.');
       if(await lotteSessionExpired(this.page))throw Error(LOTTE_SESSION_EXPIRED);
       await this.activateRegistration();
@@ -339,7 +370,7 @@ export class LotteAutomation extends BrowserAutomation {
         if(style.replace(/\s/g,'')!==p.style+'(DT)')throw Error('다른 상품의 채널 창이 열려 있습니다. 현재 창 품번: '+style);
         this.log('같은 품번의 채널 창 확인 — 신규 생성 없이 채널 설정부터 이어갑니다.');
       }else{
-      // The user opens 상품등록 and resolves the initial store/product-code popup.
+      if(!await this.locator('cbo_PrdcClCd_comboedit_input').count())await ensureRegistrationReady();
       if(!await this.locator('cbo_PrdcClCd_comboedit_input').count())await this.wait('브라우저에서 로그인 → 온라인 채널연계 → 상품관리 → 상품등록을 열고 매장 품번 241142를 선택한 후 계속을 눌러 주세요.');
       await this.combo('cbo_PrdcClCd','온라인 전용');
       await this.combo('cbo_StatsCd','온라인 상품 등록');
