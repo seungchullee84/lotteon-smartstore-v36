@@ -288,13 +288,21 @@ export function packDistinctKeywords(ranked,max=SEARCH_KEYWORDS_MAX_LENGTH){
   const picked=[brand];
   let len=brand.length;
 
+  const stripSex=s=>s.replace(/^(?:남성|여성|남자|여자)/,'');
+  const sexOf=s=>(s.match(/^(남성|여성|남자|여자)/)?.[1]||'');
+
   const overlapsPicked=cand=>{
     const c=normalizeToken(cand);
+    const cSex=sexOf(c);
+    const cBody=stripSex(c);
     for(let i=1;i<picked.length;i++){
       const p=normalizeToken(picked[i]);
-      // 완전 일치 또는 한쪽이 다른 쪽을 그대로 포함하는 부분문자열 중복 차단
-      // (예: '여자경량조끼' 선택 후 '경량조끼'·'조끼' 차단, '남자패딩점퍼' 후 '패딩점퍼' 차단)
+      const pSex=sexOf(p);
+      const pBody=stripSex(p);
+      // 1) 완전 일치 또는 한쪽이 다른 쪽을 그대로 포함하는 부분문자열 중복 차단
       if(p===c||p.includes(c)||c.includes(p))return true;
+      // 2) 같은 성별 접두어 + 핵심 품목어가 서로 포함될 때 중복 차단 (예: '여자경량패딩' <-> '여자패딩')
+      if(cSex&&cSex===pSex&&cBody.length>=2&&pBody.length>=2&&(pBody.includes(cBody)||cBody.includes(pBody)))return true;
     }
     return false;
   };
@@ -439,11 +447,29 @@ function buildLotteExpansionCandidates(product,finalTitle,kind){
   }
 
   // 상품명에 없는 비중복 확장어 + ItemScout verified 우선 정렬
+  // (상품명 토큰 조합만으로 이미 다 커버되는 조합 예: '여성패딩 경량...' vs '여성경량패딩'은 overlapping으로 분류!)
+  const titlePieces=finalTitle.split(/\s+/).map(normalizeToken).filter(Boolean);
+  const titleCharTokens=new Set(titlePieces);
+  for(const piece of titlePieces){
+    const m=piece.match(/^(남성|여성|남자|여자)(.+)$/);
+    if(m){titleCharTokens.add(m[1]);titleCharTokens.add(m[2]);}
+  }
+  const coveredByTitleTokens=norm=>{
+    if(titleNoSpace.includes(norm))return true;
+    // 상품명에 있는 조각들만으로 정확히 이어 붙여 만들 수 있으면 상품명과 의미 중복
+    let rem=norm;
+    const sorted=[...titleCharTokens].filter(t=>t.length>=2).sort((a,b)=>b.length-a.length);
+    for(const t of sorted){
+      if(rem.includes(t))rem=rem.replaceAll(t,'');
+    }
+    return rem.length===0;
+  };
+
   const nonOverlapping=[];
   const overlapping=[];
   for(const term of eligible){
     const norm=normalizeToken(term);
-    if(!titleNoSpace.includes(norm))nonOverlapping.push(term);
+    if(!coveredByTitleTokens(norm))nonOverlapping.push(term);
     else overlapping.push(term);
   }
   nonOverlapping.sort((a,b)=>(verifiedSet.has(b)?1:0)-(verifiedSet.has(a)?1:0));
