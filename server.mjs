@@ -4,6 +4,7 @@ import {registerCookieName,validRegisterCookie} from './register-session.mjs';
 import {isAllowedRequestHost,isAllowedPostOrigin,detectNetworkEndpoints} from './network-access.mjs';
 import {createRemoteBrowserController} from './remote-browser.mjs';
 import {createAssistantQueueStore} from './assistant-queue.mjs';
+import {auditLotteSeo,optimizeLotteSeo} from './lotte-seo.mjs';
 import {createPriceChangerLauncher} from './price-changer-launcher.mjs';
 import {startNewProductResearch} from './new-product-research.mjs';
 import {reusableSmartstoreCollection} from './smartstore-resume-collection.mjs';
@@ -336,6 +337,17 @@ const server=http.createServer(async(req,res)=>{
     }
     if(req.method==='POST'&&url.pathname==='/api/assistant/clear'){
       return json(res,200,await assistantQueue.clearChat());
+    }
+    if(req.method==='POST'&&url.pathname==='/api/lotte-seo-audit'){
+      const b=await body(req);
+      return json(res,200,auditLotteSeo({name:b.name,keywords:b.keywords,product:state.product}));
+    }
+    if(req.method==='POST'&&url.pathname==='/api/lotte-seo-optimize'){
+      if(!state.product)return json(res,400,{error:'먼저 상품을 수집해 주세요.'});
+      const b=await body(req);
+      if(b.style&&b.style!==state.product.style)return json(res,409,{error:'현재 수집한 상품의 품번을 확인해 주세요.'});
+      const result=await optimizeLotteSeo(state.product,{currentTitle:b.name,naverCredentials});
+      return json(res,200,result);
     }
     if(req.method==='POST'&&url.pathname==='/api/server-restart'){
       if(state.busy)return json(res,409,{error:'작업 중에는 재시작할 수 없습니다. 작업 완료 후 눌러 주세요.'});
@@ -1030,9 +1042,9 @@ const server=http.createServer(async(req,res)=>{
       res.writeHead(200,{'Content-Type':'font/woff2','Cache-Control':'public, max-age=86400'});
       return res.end(font);
     }
-    if(req.method==='GET'&&['/','/app.js','/mybox-deploy.js','/remote-browser.js','/assistant-chat.js','/smartstore-progress.js','/smartstore-template-headline.js','/website-daily.js','/detail-preview.js','/two-choice.js','/smartstore-photo-review.js','/smartstore-photo-review.css','/lotte-category-picker.js','/style.css','/mobile-remote.css'].includes(url.pathname)){
+    if(req.method==='GET'&&['/','/app.js','/mybox-deploy.js','/remote-browser.js','/assistant-chat.js','/lotte-seo.js','/smartstore-progress.js','/smartstore-template-headline.js','/website-daily.js','/detail-preview.js','/two-choice.js','/smartstore-photo-review.js','/smartstore-photo-review.css','/lotte-category-picker.js','/style.css','/mobile-remote.css'].includes(url.pathname)){
       const name=url.pathname==='/'?'index.html':url.pathname.slice(1);
-      const types={'index.html':'text/html','app.js':'text/javascript','mybox-deploy.js':'text/javascript','remote-browser.js':'text/javascript','assistant-chat.js':'text/javascript','smartstore-progress.js':'text/javascript','smartstore-template-headline.js':'text/javascript','website-daily.js':'text/javascript','detail-preview.js':'text/javascript','two-choice.js':'text/javascript','smartstore-photo-review.js':'text/javascript','smartstore-photo-review.css':'text/css','lotte-category-picker.js':'text/javascript','style.css':'text/css','mobile-remote.css':'text/css'};
+      const types={'index.html':'text/html','app.js':'text/javascript','mybox-deploy.js':'text/javascript','remote-browser.js':'text/javascript','assistant-chat.js':'text/javascript','lotte-seo.js':'text/javascript','smartstore-progress.js':'text/javascript','smartstore-template-headline.js':'text/javascript','website-daily.js':'text/javascript','detail-preview.js':'text/javascript','two-choice.js':'text/javascript','smartstore-photo-review.js':'text/javascript','smartstore-photo-review.css':'text/css','lotte-category-picker.js':'text/javascript','style.css':'text/css','mobile-remote.css':'text/css'};
       res.writeHead(200,{'Content-Type':types[name]+'; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'"});return res.end(await readFile(path.join(root,'public',name)));
     }
     json(res,404,{error:'없는 경로'});

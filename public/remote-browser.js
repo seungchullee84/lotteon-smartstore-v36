@@ -16,6 +16,56 @@
     };
   }
 
+  // 1-B) 모바일 전용 초간결 신상품 알림 바 (신상품 입고 시에만 강하게 눈에 띄게)
+  const updatesBox=document.getElementById('websiteUpdates');
+  const summaryEl=document.getElementById('websiteUpdateSummary');
+  if(updatesBox&&summaryEl&&!document.getElementById('mobileNewAlertBar')){
+    const bar=document.createElement('button');
+    bar.type='button';
+    bar.id='mobileNewAlertBar';
+    bar.className='mobile-new-alert-bar';
+    bar.innerHTML='<span class="mna-badge">🔔 신상 감시</span><span class="mna-text">확인 중…</span><span class="mna-arrow">▾</span>';
+    updatesBox.prepend(bar);
+
+    const syncMobileAlert=()=>{
+      const newBtn=document.getElementById('websiteNewToggle');
+      const rawText=summaryEl.textContent||'';
+      const newMatch=(newBtn?.textContent||rawText).match(/신상품\s*(\d+)\s*건/);
+      const count=newMatch?Number(newMatch[1]):0;
+      const timeMatch=rawText.match(/마지막\s*확인\s*([0-9.\s:]+)/);
+      const checkedTime=timeMatch?timeMatch[1].trim().split(/\s+/).at(-1):'';
+      const listEl=document.getElementById('websiteUpdateList');
+      const expanded=!!(listEl&&!listEl.hidden);
+
+      bar.classList.toggle('has-new',count>0);
+      updatesBox.classList.toggle('mobile-has-new',count>0);
+      const badge=bar.querySelector('.mna-badge');
+      const text=bar.querySelector('.mna-text');
+      const arrow=bar.querySelector('.mna-arrow');
+
+      if(count>0){
+        badge.textContent=`🆕 신상품 ${count}건`;
+        text.textContent=expanded?'목록 접기':`오늘 신규 입고 확인${checkedTime?' · '+checkedTime:''}`;
+      }else{
+        badge.textContent='🔔 신상 0건';
+        text.textContent=`25분 자동 감시 중${checkedTime?' · '+checkedTime:''}`;
+      }
+      arrow.textContent=expanded?'▴':'▾';
+    };
+
+    bar.onclick=()=>{
+      const newBtn=document.getElementById('websiteNewToggle');
+      if(newBtn)newBtn.click();
+      setTimeout(syncMobileAlert,40);
+    };
+
+    const obs=new MutationObserver(syncMobileAlert);
+    obs.observe(summaryEl,{childList:true,characterData:true,subtree:true});
+    const listEl=document.getElementById('websiteUpdateList');
+    if(listEl)obs.observe(listEl,{attributes:true,attributeFilter:['hidden'],childList:true});
+    syncMobileAlert();
+  }
+
   // 2) 공통 하단 도구 모음 (PC: 우측 하단 플로팅 / 모바일: 하단 고정 3칸 앱 탭바)
   let dock=document.getElementById('remoteDock');
   if(!dock){
