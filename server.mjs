@@ -118,6 +118,8 @@ const token=desktopSession?.token||randomBytes(24).toString('hex');
 let backgroundApiKey=await loadSmartstoreAIKey(dataRoot);
 const protectedBranding=brandingLock(dataRoot);
 const state={busy:false,phase:'idle',logs:[],product:null,folder:null,error:null,paused:null,revision:Date.now(),collectionInput:null,detailFallbackRequest:null,photoPreparation:null};
+const bgRequestOwners=new Map();
+const bgClientSig=req=>`${String(req.headers.host||'').toLowerCase()}|${String(req.headers['user-agent']||'')}`;
 let backgroundMutations=0;
 let backgroundRunner,backgroundPendingApply;
 const backgroundRunnerSettings=await readFile(path.join(dataRoot,'background-runner-settings.json'),'utf8').then(JSON.parse).catch(error=>{if(error.code==='ENOENT')return {};throw error;});
@@ -479,6 +481,10 @@ const server=http.createServer(async(req,res)=>{
       if(backgroundAction!=='workflow'){backgroundMutation=true;backgroundMutations++;backgroundSourceChange=backgroundAction==='source-change';if(backgroundSourceChange)backgroundWorkflow.invalidate('품번 또는 사진을 변경하는 작업이 시작되어 이전 합성을 취소했습니다.');}
       const b=await body(req);
       if(url.pathname==='/api/background-cancel'){
+        const owner=bgRequestOwners.get(b.requestId);
+        if(owner&&owner!==bgClientSig(req)){
+          return json(res,200,{ok:true,cancelled:false,ignored:'other-device'});
+        }
         const result=backgroundWorkflow.cancel(b);
         if(result.cancelled){
           await backgroundRunner.cancel();
@@ -499,6 +505,10 @@ const server=http.createServer(async(req,res)=>{
         backgroundWorkflow.fail({jobId:b.jobId,message});log(message);return json(res,200,{ok:true,message});
       }
       if(url.pathname==='/api/background-prepare'){
+        if(b.requestId){
+          if(bgRequestOwners.size>100)bgRequestOwners.delete(bgRequestOwners.keys().next().value);
+          bgRequestOwners.set(b.requestId,bgClientSig(req));
+        }
         const result=await backgroundWorkflow.prepare(b);
         return json(res,200,result.cached?result:{...result,prompt:backgroundPrompt(result,{root,nodePath:process.execPath})});
       }
