@@ -887,9 +887,12 @@ function syncBackgroundWork(s){
  }
  if(!backgroundRequest&&!backgroundSelectionPending&&work?.jobId&&work.requestId&&!cancelledBackgroundRequests.has(work.requestId)&&
   backgroundActiveStatuses.includes(work.status)){
-  backgroundRequest={requestId:work.requestId,jobId:work.jobId,epoch:backgroundEpoch,style:work.style,key:work.key,sourceUrl:work.sourceUrl,startedAt:work.startedAt,input:$('style').value};
-  backgroundStyleInput=backgroundRequest.input;
-  if(work.style!==s.product?.style||work.sourceUrl!==s.product?.sourceUrl||work.key!==selectedBackgroundImage||!backgroundInputMatchesProduct(s.product))void cancelBackgroundRequest();
+  // 다른 기기(모바일/PC)에서 시작한 진행 중 작업은 이 탭의 오래된 품번 입력칸 때문에 강제 취소하지 않음
+  const matchesServer=work.style===s.product?.style&&work.sourceUrl===s.product?.sourceUrl&&work.key===selectedBackgroundImage;
+  if(matchesServer){
+   backgroundRequest={requestId:work.requestId,jobId:work.jobId,epoch:backgroundEpoch,style:work.style,key:work.key,sourceUrl:work.sourceUrl,startedAt:work.startedAt,input:$('style').value};
+   backgroundStyleInput=backgroundRequest.input;
+  }
  }
  if(backgroundRequest&&!backgroundPreparing&&work?.jobId===backgroundRequest.jobId&&work.requestId===backgroundRequest.requestId&&
   work.style===backgroundRequest.style&&work.sourceUrl===backgroundRequest.sourceUrl&&work.key===backgroundRequest.key&&[...backgroundActiveStatuses,'complete','error','cancelled'].includes(work.status)){
