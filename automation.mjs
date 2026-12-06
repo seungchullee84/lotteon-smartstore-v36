@@ -1047,7 +1047,7 @@ export class LotteAutomation extends BrowserAutomation {
     await this.matchLotteOptions(p);
     this.log('롯데ON 옵션 전체 검증 · '+((performance.now()-optionsStarted)/1000).toFixed(1)+'초');
     await this.textClick('롯데ON옵션적용',optionBlock);await this.modalConfirm('저장하시겠습니까');
-    await this.set('mae_OnlnStkQtyAllApply_input','10');await this.textClick('온라인재고일괄등록',optionBlock);await this.modalConfirm('일괄 적용');
+    await this.set('mae_OnlnStkQtyAllApply_input','999');await this.textClick('온라인재고일괄등록',optionBlock);await this.modalConfirm('일괄 적용');
     const limit=this.page.locator('[id$="div_ComnPrdcSleRstYn"]').filter({visible:true}).last();await this.textClick('제한',limit);
     await this.snapshot(folder,'ready');
   }
