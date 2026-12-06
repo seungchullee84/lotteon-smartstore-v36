@@ -166,6 +166,31 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
     }
   }
 
+  async function raiseWindow(page){
+    try{
+      const cdp=await page.context().newCDPSession(page);
+      try{
+        const {windowId}=await cdp.send('Browser.getWindowForTarget');
+        await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'minimized'}}).catch(()=>{});
+        await new Promise(r=>setTimeout(r,80));
+        await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'normal'}}).catch(()=>{});
+        await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'maximized'}}).catch(()=>{});
+      }finally{
+        await cdp.detach().catch(()=>{});
+      }
+    }catch{}
+    await page.bringToFront().catch(()=>{});
+  }
+
+  async function focusWindow({preferredChannel}={}){
+    const {connected,pages}=await getPages();
+    if(!connected||!pages.length)return false;
+    const {page}=pickPage(pages,null,preferredChannel);
+    if(!page)return false;
+    await raiseWindow(page);
+    return true;
+  }
+
   async function capture({tabIndex,preferredChannel,quality=78}={}){
     const {connected,pages}=await getPages();
     if(!connected)throw Error('전용 크롬이 열려 있지 않습니다.');
@@ -341,5 +366,5 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
     }
   }
 
-  return {getStatus,capture,performAction,autoLogin,close};
+  return {getStatus,capture,performAction,autoLogin,focusWindow,close};
 }

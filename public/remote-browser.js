@@ -692,11 +692,13 @@
         });
         const data=await res.json().catch(()=>({}));
         if(!res.ok)throw Error(data.error||'전용 크롬을 열지 못했습니다.');
+        if(labelEl)labelEl.textContent='✓ 전용 크롬 열림';
+        setTimeout(()=>{syncOpenBtnLabel();},1200);
       }catch(err){
         alert(err.message||'전용 크롬을 열지 못했습니다.');
+        syncOpenBtnLabel();
       }finally{
         openBtn.disabled=false;
-        syncOpenBtnLabel();
       }
       return;
     }

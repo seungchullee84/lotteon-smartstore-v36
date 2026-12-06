@@ -308,10 +308,9 @@ const server=http.createServer(async(req,res)=>{
       const b=await body(req);
       const ch=b.channel==='smartstore'?'smartstore':'lotte';
       if(state.busy){
-        const st=await remoteBrowser.getStatus({preferredChannel:ch}).catch(()=>({connected:false,tabs:[]}));
-        if(st.connected&&st.tabs?.length){
-          await remoteBrowser.performAction({action:'selectTab',preferredChannel:ch}).catch(()=>{});
-          return json(res,200,{ok:true,channel:ch,focused:true,status:st});
+        const focused=await remoteBrowser.focusWindow({preferredChannel:ch}).catch(()=>false);
+        if(focused){
+          return json(res,200,{ok:true,channel:ch,focused:true,status:await remoteBrowser.getStatus({preferredChannel:ch})});
         }
         return json(res,409,{error:'현재 다른 작업이 진행 중입니다.'});
       }
@@ -320,7 +319,8 @@ const server=http.createServer(async(req,res)=>{
       }else{
         await bot.open();
       }
-      return json(res,200,{ok:true,channel:ch,status:await remoteBrowser.getStatus({preferredChannel:ch})});
+      if(b.bringToFront)await remoteBrowser.focusWindow({preferredChannel:ch}).catch(()=>{});
+      return json(res,200,{ok:true,channel:ch,focused:!!b.bringToFront,status:await remoteBrowser.getStatus({preferredChannel:ch})});
     }
     if(req.method==='POST'&&url.pathname==='/api/remote-browser/action'){
       const b=await body(req);
