@@ -50,6 +50,9 @@ test('부분문자열 중복 제거 팩커: 여자경량조끼 선택 시 경량
       assert.equal(items[i].includes(items[j])||items[j].includes(items[i]),false,`${items[i]} <-> ${items[j]}`);
     }
   }
+  const packed2=packDistinctKeywords(['여자경량패딩','여자패딩','패딩점퍼','겨울점퍼','아우터'],40);
+  assert.ok(packed2.includes('여자경량패딩'),packed2);
+  assert.ok(!packed2.split(',').includes('여자패딩'),packed2);
 });
 
 test('롯데ON SEO 최적화: 상품명 앞 [성별+품목] 조합 키워드 · 1-B(지오다노 유지) · 2-B(영문 시즌 제외)',async()=>{
