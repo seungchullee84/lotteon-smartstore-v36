@@ -80,6 +80,7 @@ test('076910 회귀: 영문-하이픈(G-MOTION) 제거 시 하이픈(-)이 상�
   const result=await optimizeLotteSeo(product);
   assert.ok(!/[-–—]/.test(result.title),result.title);
   assert.equal(result.title,'남성 목넥 심리스 경량 패딩 076910');
+  assert.ok(!result.keywords.includes('다운점퍼'),result.keywords);
   assert.equal(result.audit.ok,true);
 
   const hyphenAudit=auditLotteSeo({name:'남성 - 목넥 경량 패딩 076910',keywords:result.keywords,product});
