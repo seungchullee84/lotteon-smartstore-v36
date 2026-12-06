@@ -122,7 +122,46 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
     };
   }
 
-  async function capture({tabIndex,preferredChannel,quality=68}={}){
+  async function inspectFocusedInput(page){
+    try{
+      return await page.evaluate(()=>{
+        let doc=document;
+        let el=doc.activeElement;
+        while(el&&el.tagName==='IFRAME'){
+          try{
+            const nextDoc=el.contentDocument;
+            if(!nextDoc||!nextDoc.activeElement)break;
+            doc=nextDoc;
+            el=nextDoc.activeElement;
+          }catch{
+            break;
+          }
+        }
+        if(!el)return {isInput:false};
+        const tag=String(el.tagName||'').toUpperCase();
+        const type=String(el.getAttribute?.('type')||'text').toLowerCase();
+        const isEditable=!!el.isContentEditable;
+        const nonTextTypes=new Set(['button','submit','reset','checkbox','radio','file','image','hidden','range','color']);
+        const isTextField=(tag==='INPUT'&&!nonTextTypes.has(type))||tag==='TEXTAREA'||isEditable;
+        if(!isTextField)return {isInput:false};
+        const isPassword=tag==='INPUT'&&type==='password';
+        const rawValue=isPassword?'':(isEditable?String(el.innerText||''):String(el.value||''));
+        const placeholder=String(el.getAttribute?.('placeholder')||el.getAttribute?.('aria-label')||'').trim().slice(0,40);
+        return {
+          isInput:true,
+          isPassword,
+          tag:tag.toLowerCase(),
+          type,
+          value:rawValue.slice(0,300),
+          placeholder,
+        };
+      });
+    }catch{
+      return {isInput:false};
+    }
+  }
+
+  async function capture({tabIndex,preferredChannel,quality=78}={}){
     const {connected,pages}=await getPages();
     if(!connected)throw Error('전용 크롬이 열려 있지 않습니다.');
     const idx=Number.isInteger(tabIndex)?tabIndex:null;
@@ -132,7 +171,7 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
       width:window.innerWidth||document.documentElement.clientWidth||1280,
       height:window.innerHeight||document.documentElement.clientHeight||800,
     })).catch(()=>({width:1280,height:800}));
-    const clampedQuality=Math.max(30,Math.min(90,Number(quality)||68));
+    const clampedQuality=Math.max(30,Math.min(92,Number(quality)||78));
     const buffer=await page.screenshot({type:'jpeg',quality:clampedQuality,timeout:6000});
     return {
       buffer,
@@ -173,7 +212,8 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
       const y=Math.max(1,Math.min(viewport.height-1,Math.round(yRatio*viewport.height)));
       if(action==='dblclick')await page.mouse.dblclick(x,y);
       else await page.mouse.click(x,y);
-      return {ok:true,tabIndex:index,x,y};
+      const focusedInput=await inspectFocusedInput(page);
+      return {ok:true,tabIndex:index,x,y,focusedInput};
     }
 
     if(action==='type'){
@@ -185,7 +225,7 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
       }
       if(text)await page.keyboard.insertText(text);
       if(payload.enter)await page.keyboard.press('Enter');
-      return {ok:true,tabIndex:index,typedLength:text.length};
+      return {ok:true,tabIndex:index,typedLength:text.length,cleared:!!payload.clearFirst};
     }
 
     if(action==='key'){
