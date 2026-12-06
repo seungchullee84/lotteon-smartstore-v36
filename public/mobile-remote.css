@@ -776,20 +776,31 @@
     font-size: 14px !important;
     border-radius: 10px !important;
   }
-  .collection-search-field label {
+  #collectionCard .collection-search-field label,
+  body[data-channel="lotte"] #collectionCard .collection-search-field label,
+  body[data-channel="smartstore"] #collectionCard .collection-search-field label {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
     font-size: 12px !important;
-    margin-bottom: 4px !important;
+    font-weight: 700 !important;
+    margin: 0 0 6px 2px !important;
+    pointer-events: auto !important;
   }
   input, select, textarea {
     font-size: 16px !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
   }
-  .collection-tools input#style {
+  #collectionCard .collection-search-field #style,
+  body[data-channel="lotte"] #collectionCard .collection-search-field #style,
+  body[data-channel="smartstore"] #collectionCard .collection-search-field #style {
     min-height: 48px !important;
-    font-size: 17px !important;
+    height: auto !important;
+    padding: 10px 14px !important;
+    font-size: 18px !important;
     font-weight: 700 !important;
-    padding: 10px 12px !important;
+    color: #1d4ed8 !important;
   }
 
   /* 02 수집 정보 검토 · 폼 · 이미지 미리보기 */
