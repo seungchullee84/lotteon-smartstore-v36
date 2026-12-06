@@ -151,6 +151,10 @@ test('네이버 검색광고 API 연동: 실제 월간 검색량 우선 정렬 �
   const mockSearchAdClient={
     queryRelated:async()=>[
       {keyword:'유니클로조끼',pc:5000,mobile:20000,total:25000,compIdx:'높음'}, // 타 브랜드 차단
+      {keyword:'헨리코튼',pc:10000,mobile:50000,total:60000,compIdx:'높음'}, // 미등록 타 브랜드 차단
+      {keyword:'롱패딩',pc:20000,mobile:100000,total:120000,compIdx:'높음'}, // 품목·기장 충돌 차단
+      {keyword:'목도리',pc:15000,mobile:60000,total:75000,compIdx:'높음'}, // 비품목 차단
+      {keyword:'아기조끼',pc:5000,mobile:20000,total:25000,compIdx:'높음'}, // 유아동 차단
       {keyword:'남자경량조끼',pc:3000,mobile:12000,total:15000,compIdx:'높음'}, // 성별 충돌 차단
       {keyword:'구스다운조끼',pc:2000,mobile:10000,total:12000,compIdx:'높음'}, // 허위 소재 차단
       {keyword:'여성자켓',pc:2000,mobile:9000,total:11000,compIdx:'높음'}, // 품목 충돌 차단

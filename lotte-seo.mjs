@@ -363,6 +363,7 @@ function isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown){
   if(!/플리스|후리스|fleece/i.test(matText)&&/플리스|후리스|뽀글이/.test(k))return false;
   if(!/롱/.test(matText)&&/롱/.test(k))return false;
   if(!/숏|크롭/.test(matText)&&/숏|크롭/.test(k))return false;
+  if(!/하프/.test(matText)&&/하프/.test(k))return false;
   if(kind!=='후드티'&&!/후드/.test(matText)&&/후드/.test(k))return false;
   if(kind==='베스트'&&!isKnitSource&&/니트|스웨터|모직|양모|(?<![가-힣])울/.test(k))return false;
 
