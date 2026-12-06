@@ -11,7 +11,7 @@
   chatBtn.type='button';
   chatBtn.id='openAssistantChatBtn';
   chatBtn.className='remote-dock-btn ai-btn';
-  chatBtn.innerHTML='<span class="remote-status-dot" id="acDockDot"></span><span>🤖 AI 수정 요청</span>';
+  chatBtn.innerHTML='<span class="remote-status-dot" id="acDockDot"></span><span class="dock-ico">🤖</span><span class="dock-txt">AI 수정요청</span>';
   dock.appendChild(chatBtn);
 
   const overlay=document.createElement('div');

@@ -1,38 +1,22 @@
 (() => {
-  // 1) 상단 헤더에 모바일 접속 주소 표시 + 원클릭 복사
-  const headerBar=document.querySelector('header .bar');
-  if(headerBar){
-    const chip=document.createElement('button');
-    chip.type='button';
-    chip.id='mobileUrlChip';
-    chip.className='mobile-url-chip';
-    chip.textContent='📱 모바일 주소 확인 중…';
-    headerBar.insertBefore(chip,headerBar.children[1]||null);
-
-    let mobileUrl='';
-    fetch('/api/network-info').then(r=>r.ok?r.json():null).then(info=>{
-      if(!info)return;
-      mobileUrl=info.primaryMobileUrl||info.localUrl;
-      const tailscale=info.endpoints?.find(e=>e.type==='tailscale');
-      const label=tailscale?`📱 모바일: ${tailscale.url}`:`📱 내부망: ${mobileUrl}`;
-      chip.textContent=label;
-      chip.title='클릭하면 모바일 접속 주소를 복사합니다. 휴대폰에서 ON Studio처럼 바로 열어 즐겨찾기해 두세요.';
-    }).catch(()=>{chip.hidden=true;});
-
-    chip.onclick=async()=>{
-      if(!mobileUrl)return;
-      try{
-        await navigator.clipboard.writeText(mobileUrl);
-        const prev=chip.textContent;
-        chip.textContent='✅ 모바일 주소 복사됨!';
-        setTimeout(()=>{chip.textContent=prev;},1600);
-      }catch{
-        window.prompt('모바일 접속 주소를 복사해 주세요:',mobileUrl);
-      }
+  // 1) 모바일 전용 상단 「⚙️ 배포·연결 상태」 접기/펼치기 토글 (PC에서는 표시 안 함)
+  const header=document.querySelector('header');
+  if(header&&!document.getElementById('mobileMetaToggle')){
+    const toggle=document.createElement('button');
+    toggle.type='button';
+    toggle.id='mobileMetaToggle';
+    toggle.className='mobile-meta-toggle secondary';
+    toggle.setAttribute('aria-expanded','false');
+    toggle.textContent='⚙️ 배포·연결 상태 펼치기';
+    header.appendChild(toggle);
+    toggle.onclick=()=>{
+      const open=document.body.classList.toggle('mobile-meta-open');
+      toggle.setAttribute('aria-expanded',String(open));
+      toggle.textContent=open?'⚙️ 배포·연결 상태 접기':'⚙️ 배포·연결 상태 펼치기';
     };
   }
 
-  // 2) 공통 우측 하단 플로팅 도구 모음 생성
+  // 2) 공통 하단 도구 모음 (PC: 우측 하단 플로팅 / 모바일: 하단 고정 3칸 앱 탭바)
   let dock=document.getElementById('remoteDock');
   if(!dock){
     dock=document.createElement('div');
@@ -41,11 +25,25 @@
     document.body.appendChild(dock);
   }
 
+  const homeBtn=document.createElement('button');
+  homeBtn.type='button';
+  homeBtn.id='mobileTabRegisterBtn';
+  homeBtn.className='remote-dock-btn mobile-only-tab active';
+  homeBtn.innerHTML='<span class="dock-ico">📦</span><span class="dock-txt">상품등록</span>';
+  homeBtn.onclick=()=>{
+    const rb=document.getElementById('remoteBrowserOverlay');
+    const ac=document.getElementById('assistantChatOverlay');
+    if(rb)rb.hidden=true;
+    if(ac)ac.hidden=true;
+    window.scrollTo({top:0,behavior:'smooth'});
+  };
+  dock.appendChild(homeBtn);
+
   const openBtn=document.createElement('button');
   openBtn.type='button';
   openBtn.id='openRemoteBrowserBtn';
   openBtn.className='remote-dock-btn';
-  openBtn.innerHTML='<span>🖥️ PC 브라우저 화면·로그인</span>';
+  openBtn.innerHTML='<span class="dock-ico">🖥️</span><span class="dock-txt">PC화면·로그인</span>';
   dock.appendChild(openBtn);
 
   // 3) PC 브라우저 원격 조작 모달 생성
