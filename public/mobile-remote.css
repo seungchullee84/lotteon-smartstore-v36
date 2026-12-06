@@ -54,6 +54,140 @@
 }
 .lotte-seo-item.error { color: #b91c1c; font-weight: 700; }
 .lotte-seo-item.warn { color: #92400e; }
+.lotte-seo-searchad-btn {
+  margin-left: auto;
+  padding: 2px 9px;
+  min-height: 24px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.lotte-seo-searchad-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+.lotte-seo-searchad-btn[data-connected="1"] {
+  background: #ecfdf5;
+  border-color: #86efac;
+  color: #166534;
+}
+.remote-sheet.searchad-sheet {
+  width: min(500px, 100%);
+}
+.searchad-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+}
+.searchad-guide {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #334155;
+}
+.searchad-guide-sub {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #475569;
+}
+.searchad-guide a {
+  color: #1d4ed8;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.searchad-status-box {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  font-size: 12.5px;
+  color: #334155;
+  line-height: 1.45;
+}
+.searchad-status-box[data-connected="1"] {
+  background: #ecfdf5;
+  border-color: #bbf7d0;
+  color: #166534;
+  font-weight: 600;
+}
+.searchad-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #1e293b;
+}
+.searchad-field input {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  font-size: 14px;
+  box-sizing: border-box;
+}
+.searchad-message {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  background: #eff6ff;
+  color: #1e3a8a;
+}
+.searchad-message[data-type="good"] {
+  background: #dcfce7;
+  color: #166534;
+  font-weight: 600;
+}
+.searchad-message[data-type="error"] {
+  background: #fee2e2;
+  color: #991b1b;
+  font-weight: 600;
+}
+.searchad-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  padding-top: 4px;
+}
+.searchad-primary-btn {
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: none;
+  background: #1d4ed8;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.searchad-primary-btn:hover {
+  background: #1e40af;
+}
+.searchad-secondary-btn {
+  min-height: 38px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.searchad-secondary-btn:hover {
+  background: #f1f5f9;
+}
 
 .mobile-meta-toggle,
 .mobile-only-tab,

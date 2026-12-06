@@ -5,6 +5,7 @@ import {isAllowedRequestHost,isAllowedPostOrigin,detectNetworkEndpoints} from '.
 import {createRemoteBrowserController} from './remote-browser.mjs';
 import {createAssistantQueueStore} from './assistant-queue.mjs';
 import {auditLotteSeo,optimizeLotteSeo} from './lotte-seo.mjs';
+import {createSearchAdClient,hasSearchAdCredentials,loadSearchAdCredentials,saveSearchAdCredentials,maskCustomerId} from './naver-searchad.mjs';
 import {generateLocalStudioBackground,isStudioBackgroundSource} from './background-local-extend.mjs';
 import {createPriceChangerLauncher} from './price-changer-launcher.mjs';
 import {startNewProductResearch} from './new-product-research.mjs';
@@ -113,6 +114,8 @@ function ensureNaverConnection(){
 void ensureNaverConnection().catch(()=>{});
 const naverConnectionRetry=setInterval(()=>{if(!naverVerification.verified)void ensureNaverConnection().catch(()=>{});},15000);naverConnectionRetry.unref();
 let naverLastAttempt=null;
+let searchAdCredentials=await loadSearchAdCredentials(dataRoot);
+const searchAdClient=createSearchAdClient();
 const desktopSession=process.env.REGISTER_DESKTOP==='1'?JSON.parse(await readFile(path.join(dataRoot,'desktop-session.json'),'utf8')):null;
 const token=desktopSession?.token||randomBytes(24).toString('hex');
 let backgroundApiKey=await loadSmartstoreAIKey(dataRoot);
@@ -341,6 +344,37 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==='POST'&&url.pathname==='/api/assistant/clear'){
       return json(res,200,await assistantQueue.clearChat());
     }
+    if(req.method==='GET'&&url.pathname==='/api/naver-searchad-status'){
+      return json(res,200,{
+        configured:hasSearchAdCredentials(searchAdCredentials),
+        customerIdMasked:maskCustomerId(searchAdCredentials.customerId),
+      });
+    }
+    if(req.method==='POST'&&url.pathname==='/api/naver-searchad-settings'){
+      if(state.busy)return json(res,409,{error:'진행 중인 작업이 끝난 뒤 설정을 변경해 주세요.'});
+      const b=await body(req);
+      if(b.clear){
+        searchAdCredentials=await saveSearchAdCredentials(dataRoot,{clear:true});
+        return json(res,200,{configured:false,customerIdMasked:'',message:'네이버 검색광고 API 저장 정보를 삭제했습니다.'});
+      }
+      const candidate={
+        customerId:String(b.customerId||'').trim(),
+        apiLicense:String(b.apiLicense||'').trim(),
+        secretKey:String(b.secretKey||'').trim(),
+      };
+      if(!/^\d{3,20}$/.test(candidate.customerId))return json(res,400,{error:'Customer ID는 숫자로 입력해 주세요.'});
+      if(!/^\S{10,200}$/.test(candidate.apiLicense)||!/^\S{10,200}$/.test(candidate.secretKey)){
+        return json(res,400,{error:'액세스 라이선스(API Key)와 비밀키(Secret Key)를 확인해 주세요.'});
+      }
+      const verified=await searchAdClient.verify(candidate);
+      searchAdCredentials=await saveSearchAdCredentials(dataRoot,candidate);
+      return json(res,200,{
+        configured:true,
+        customerIdMasked:maskCustomerId(searchAdCredentials.customerId),
+        ...verified,
+        message:'네이버 검색광고 공식 API 연결을 확인하고 저장했습니다.',
+      });
+    }
     if(req.method==='POST'&&url.pathname==='/api/lotte-seo-audit'){
       const b=await body(req);
       return json(res,200,auditLotteSeo({name:b.name,keywords:b.keywords,product:state.product}));
@@ -349,7 +383,7 @@ const server=http.createServer(async(req,res)=>{
       if(!state.product)return json(res,400,{error:'먼저 상품을 수집해 주세요.'});
       const b=await body(req);
       if(b.style&&b.style!==state.product.style)return json(res,409,{error:'현재 수집한 상품의 품번을 확인해 주세요.'});
-      const result=await optimizeLotteSeo(state.product,{currentTitle:b.name,naverCredentials});
+      const result=await optimizeLotteSeo(state.product,{currentTitle:b.name,naverCredentials,searchAdCredentials,searchAdClient});
       return json(res,200,result);
     }
     if(req.method==='POST'&&url.pathname==='/api/server-restart'){
@@ -647,14 +681,16 @@ const server=http.createServer(async(req,res)=>{
       if(url.pathname==='/api/naver-keywords'){
         if(state.busy||!state.product||b.style!==state.product.style)throw Error('수집 완료 후 현재 상품으로 다시 조회해 주세요.');
         const current=state.product;
-        const seo=await optimizeLotteSeo(current,{currentTitle:current.name,naverCredentials});
+        const seo=await optimizeLotteSeo(current,{currentTitle:current.name,naverCredentials,searchAdCredentials,searchAdClient});
         if(state.busy||state.product!==current)throw Error('상품이 변경되어 키워드를 적용하지 않았습니다.');
         const period={startDate:new Date(Date.now()-28*86400000).toISOString().slice(0,10),endDate:new Date().toISOString().slice(0,10)};
         return json(res,200,{
           keywords:seo.keywords,
           length:seo.keywords.length,
           period,
-          source:seo.usedNaverApi?'롯데ON SEO · 네이버 데이터랩 검색 상대지수':'롯데ON SEO · 비중복 확장 규칙',
+          source:seo.usedSearchAdApi
+            ?'롯데ON SEO · 네이버 검색광고 월간검색량'
+            :(seo.usedNaverApi?'롯데ON SEO · 네이버 데이터랩 검색 상대지수':'롯데ON SEO · 팩트+ItemScout 조합 규칙'),
           needsMoreKeywords:seo.keywords.length<35,
           audit:seo.audit,
         });
@@ -1044,10 +1080,11 @@ const server=http.createServer(async(req,res)=>{
           const options=b.channel==='smartstore'?smartstoreCollectionOptions:{};
           let product=await collect(b.style,folder,log,()=>bot.stopped,activeAbort.signal,{...options,allowMissingDetail:b.allowMissingDetail===true});
           if(b.channel!=='smartstore'){
-            const seo=await optimizeLotteSeo(product,{currentTitle:product.name,naverCredentials});
+            const seo=await optimizeLotteSeo(product,{currentTitle:product.name,naverCredentials,searchAdCredentials,searchAdClient});
             product.name=seo.title;
             product.keywords=seo.keywords;
-            log(`롯데ON SEO 자동 적용 · 상품명 ${seo.title.length}자 · 키워드 ${seo.keywords.length}/40자 (${seo.audit.score}점)`);
+            const adTag=seo.usedSearchAdApi?' · 검색광고 월간검색량 연동':'';
+            log(`롯데ON SEO 자동 적용 · 상품명 ${seo.title.length}자 · 키워드 ${seo.keywords.length}/40자 (${seo.audit.score}점${adTag})`);
           }else{
             product.keywords=buildKeywords(product);
           }

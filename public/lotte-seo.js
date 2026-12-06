@@ -5,7 +5,7 @@
   const kwInput=form.querySelector('textarea[name="keywords"]');
   if(!nameInput||!kwInput)return;
 
-  // 거대한 박스 없이 상품명 아래 초슬림 1줄 SEO 배지 + 문제 있을 때만 경고 표시
+  // 거대한 박스 없이 상품명 아래 초슬림 1줄 SEO 배지 + 검색광고 API 설정 버튼 + 문제 있을 때만 경고 표시
   const bar=document.createElement('div');
   bar.id='lotteSeoInline';
   bar.className='lotte-seo-inline';
@@ -14,6 +14,7 @@
     <div class="lotte-seo-inline-row">
       <span id="lotteSeoBadge" class="lotte-seo-badge">SEO 자동 적용</span>
       <span id="lotteSeoSummary" class="lotte-seo-inline-meta">품번 수집 시 롯데ON SEO 기준 자동 적용</span>
+      <button type="button" id="openSearchAdModal" class="lotte-seo-searchad-btn">검색광고 API 설정</button>
     </div>
     <ul id="lotteSeoList" class="lotte-seo-list" hidden></ul>
   `;
@@ -24,6 +25,161 @@
   const badge=bar.querySelector('#lotteSeoBadge');
   const summary=bar.querySelector('#lotteSeoSummary');
   const list=bar.querySelector('#lotteSeoList');
+  const searchAdBtn=bar.querySelector('#openSearchAdModal');
+
+  // 네이버 검색광고 공식 API 설정 모달 (광고비 0원 · 블랙키위 원천 월간 검색량 연동)
+  const overlay=document.createElement('div');
+  overlay.id='searchAdModalOverlay';
+  overlay.className='remote-overlay';
+  overlay.hidden=true;
+  overlay.innerHTML=`
+    <div class="remote-sheet searchad-sheet" role="dialog" aria-modal="true" aria-labelledby="searchAdModalTitle">
+      <div class="remote-sheet-header">
+        <h3 id="searchAdModalTitle">네이버 검색광고 API 설정 (월간 검색량 연동)</h3>
+        <div class="remote-sheet-actions">
+          <button type="button" id="closeSearchAdModal" class="remote-mini-btn">닫기</button>
+        </div>
+      </div>
+      <div class="searchad-body">
+        <p class="searchad-guide">
+          블랙키위·아이템스카우트가 쓰는 <strong>네이버 검색광고 공식 API</strong>를 연결하면 실제 월간 검색량과 연관 조합 키워드로 40자 검색키워드를 자동 선별합니다.<br>
+          <span class="searchad-guide-sub">무료 발급 경로(광고비 0원): <a href="https://searchad.naver.com" target="_blank" rel="noopener noreferrer">searchad.naver.com</a> 로그인 → 상단 <strong>도구</strong> → <strong>API 사용 관리</strong></span>
+        </p>
+        <div id="searchAdStatusBox" class="searchad-status-box">연결 상태 확인 중...</div>
+        <label class="searchad-field">
+          <span>Customer ID (숫자)</span>
+          <input type="text" id="searchAdCustomerId" autocomplete="off" inputmode="numeric" placeholder="예: 1234567">
+        </label>
+        <label class="searchad-field">
+          <span>액세스 라이선스 (API Key)</span>
+          <input type="text" id="searchAdApiLicense" autocomplete="off" placeholder="0100000000...">
+        </label>
+        <label class="searchad-field">
+          <span>비밀키 (Secret Key)</span>
+          <input type="password" id="searchAdSecretKey" autocomplete="off" placeholder="AQAAAA...">
+        </label>
+        <p id="searchAdMessage" class="searchad-message" hidden></p>
+        <div class="searchad-actions">
+          <button type="button" id="saveSearchAdBtn" class="searchad-primary-btn">연결 확인 및 저장</button>
+          <button type="button" id="clearSearchAdBtn" class="searchad-secondary-btn">저장 정보 삭제</button>
+          <button type="button" id="cancelSearchAdBtn" class="searchad-secondary-btn">닫기</button>
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  const statusBox=overlay.querySelector('#searchAdStatusBox');
+  const customerIdInput=overlay.querySelector('#searchAdCustomerId');
+  const apiLicenseInput=overlay.querySelector('#searchAdApiLicense');
+  const secretKeyInput=overlay.querySelector('#searchAdSecretKey');
+  const messageEl=overlay.querySelector('#searchAdMessage');
+  const saveBtn=overlay.querySelector('#saveSearchAdBtn');
+  const clearBtn=overlay.querySelector('#clearSearchAdBtn');
+  const closeBtn=overlay.querySelector('#closeSearchAdModal');
+  const cancelBtn=overlay.querySelector('#cancelSearchAdBtn');
+
+  function showModalMessage(text,type='info'){
+    messageEl.textContent=text||'';
+    messageEl.dataset.type=type;
+    messageEl.hidden=!text;
+  }
+
+  async function refreshSearchAdStatus(){
+    try{
+      const res=await fetch('/api/naver-searchad-status');
+      if(!res.ok)return;
+      const data=await res.json();
+      if(data.configured){
+        searchAdBtn.textContent='검색광고 API 연결됨 ✓';
+        searchAdBtn.dataset.connected='1';
+        statusBox.textContent=`현재 상태: 연결됨 (Customer ID: ${data.customerIdMasked||'설정됨'}) · 품번 수집 시 월간 검색량 자동 반영`;
+        statusBox.dataset.connected='1';
+        clearBtn.hidden=false;
+      }else{
+        searchAdBtn.textContent='검색광고 API 설정';
+        searchAdBtn.dataset.connected='0';
+        statusBox.textContent='현재 상태: 미연결 · 미연결 시에도 PC 로컬 팩트 + ItemScout 검증 DB로 자동 동작합니다.';
+        statusBox.dataset.connected='0';
+        clearBtn.hidden=true;
+      }
+    }catch{}
+  }
+
+  function openModal(){
+    showModalMessage('');
+    overlay.hidden=false;
+    void refreshSearchAdStatus();
+  }
+  function closeModal(){
+    overlay.hidden=true;
+    apiLicenseInput.value='';
+    secretKeyInput.value='';
+  }
+
+  searchAdBtn.addEventListener('click',openModal);
+  closeBtn.addEventListener('click',closeModal);
+  cancelBtn.addEventListener('click',closeModal);
+  overlay.addEventListener('click',e=>{
+    if(e.target===overlay)closeModal();
+  });
+
+  saveBtn.addEventListener('click',async()=>{
+    const customerId=customerIdInput.value.trim();
+    const apiLicense=apiLicenseInput.value.trim();
+    const secretKey=secretKeyInput.value.trim();
+    if(!customerId||!apiLicense||!secretKey){
+      showModalMessage('Customer ID, 액세스 라이선스, 비밀키 3가지를 모두 입력해 주세요.','error');
+      return;
+    }
+    saveBtn.disabled=true;
+    showModalMessage('네이버 검색광고 API 연결을 확인하고 있습니다...','info');
+    try{
+      const res=await fetch('/api/naver-searchad-settings',{
+        method:'POST',
+        headers:{'content-type':'application/json'},
+        body:JSON.stringify({customerId,apiLicense,secretKey}),
+      });
+      const data=await res.json().catch(()=>({}));
+      if(!res.ok){
+        showModalMessage(data.error||'연결 확인에 실패했습니다.','error');
+        return;
+      }
+      apiLicenseInput.value='';
+      secretKeyInput.value='';
+      await refreshSearchAdStatus();
+      showModalMessage(data.message||'연결을 확인하고 저장했습니다. 다음 품번 수집부터 월간 검색량이 자동 반영됩니다.','good');
+    }catch{
+      showModalMessage('서버 통신에 실패했습니다. 잠시 후 다시 시도해 주세요.','error');
+    }finally{
+      saveBtn.disabled=false;
+    }
+  });
+
+  clearBtn.addEventListener('click',async()=>{
+    clearBtn.disabled=true;
+    try{
+      const res=await fetch('/api/naver-searchad-settings',{
+        method:'POST',
+        headers:{'content-type':'application/json'},
+        body:JSON.stringify({clear:true}),
+      });
+      const data=await res.json().catch(()=>({}));
+      if(!res.ok){
+        showModalMessage(data.error||'삭제하지 못했습니다.','error');
+        return;
+      }
+      customerIdInput.value='';
+      apiLicenseInput.value='';
+      secretKeyInput.value='';
+      await refreshSearchAdStatus();
+      showModalMessage(data.message||'저장 정보를 삭제했습니다.','info');
+    }catch{
+      showModalMessage('삭제 요청 중 오류가 발생했습니다.','error');
+    }finally{
+      clearBtn.disabled=false;
+    }
+  });
 
   let auditTimer=null;
 
@@ -77,6 +233,7 @@
 
   nameInput.addEventListener('input',scheduleAudit);
   kwInput.addEventListener('input',scheduleAudit);
+  void refreshSearchAdStatus();
 
   let lastSeen='';
   setInterval(()=>{

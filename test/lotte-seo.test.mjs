@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
-import {auditLotteSeo,optimizeLotteSeo} from '../lotte-seo.mjs';
+import {auditLotteSeo,optimizeLotteSeo,packDistinctKeywords} from '../lotte-seo.mjs';
 
 test('롯데ON SEO 심사기: 금칙어·브랜드 중복·동의어 중복·40자 초과 정확히 감지',()=>{
   const bad=auditLotteSeo({
@@ -19,8 +19,8 @@ test('롯데ON SEO 심사기: 금칙어·브랜드 중복·동의어 중복·40�
   assert.ok(bad.warnings.some(m=>m.includes('영문 시즌')));
 
   const good=auditLotteSeo({
-    name:'남성 코듀로이 기모 와이드 바지 416966',
-    keywords:'지오다노,남자팬츠,골덴바지,통바지,겨울바지,데일리룩',
+    name:'남성바지 코듀로이 기모 와이드 겨울 416966',
+    keywords:'지오다노,남자바지,골덴바지,통바지,데일리팬츠',
     product:{style:'416966'},
   });
   assert.equal(good.ok,true);
@@ -28,7 +28,31 @@ test('롯데ON SEO 심사기: 금칙어·브랜드 중복·동의어 중복·40�
   assert.ok(good.expandedKeywordCount>=4);
 });
 
-test('롯데ON SEO 최적화: 1-B(지오다노 유지)·2-B(영문 시즌 제외)·비중복 40자 확장',async()=>{
+test('부분문자열 중복 제거 팩커: 여자경량조끼 선택 시 경량조끼·조끼 중복 원천 차단',()=>{
+  const packed=packDistinctKeywords([
+    '여자경량조끼',
+    '경량조끼',
+    '조끼',
+    '패딩조끼',
+    '이너조끼',
+    '간절기조끼',
+    '데일리룩',
+  ],40);
+  assert.ok(packed.startsWith('지오다노,'),packed);
+  assert.ok(packed.length<=40,packed);
+  const items=packed.split(',').slice(1);
+  assert.ok(items.includes('여자경량조끼'),packed);
+  assert.ok(!items.includes('경량조끼'),packed);
+  assert.ok(!items.includes('조끼'),packed);
+  // 모든 선택된 키워드 쌍 사이에 부분문자열 중복 0개
+  for(let i=0;i<items.length;i++){
+    for(let j=i+1;j<items.length;j++){
+      assert.equal(items[i].includes(items[j])||items[j].includes(items[i]),false,`${items[i]} <-> ${items[j]}`);
+    }
+  }
+});
+
+test('롯데ON SEO 최적화: 상품명 앞 [성별+품목] 조합 키워드 · 1-B(지오다노 유지) · 2-B(영문 시즌 제외)',async()=>{
   const product={
     style:'416966',
     gender:'남성',
@@ -40,6 +64,8 @@ test('롯데ON SEO 최적화: 1-B(지오다노 유지)·2-B(영문 시즌 제외
   const result=await optimizeLotteSeo(product);
   assert.equal(result.policy.keepBrandKeyword,true);
   assert.equal(result.policy.includeSeasonInTitle,false);
+  assert.equal(result.policy.comboTitleHead,true);
+  assert.ok(result.title.startsWith('남성바지 '),result.title);
   assert.ok(!/26FW|NEW|지오다노/i.test(result.title),result.title);
   assert.ok(result.title.includes('416966'),result.title);
   assert.ok(result.title.length<=40,result.title);
@@ -61,6 +87,7 @@ test('롯데ON SEO 최적화: 검증된 면 100% 고시 근거 자동 보강 및
     sourceCategory:['MEN','TOP','맨투맨/후드'],
   };
   const result=await optimizeLotteSeo(product);
+  assert.ok(result.title.startsWith('남성후드티 '),result.title);
   assert.ok(!/특가|변우석/.test(result.title),result.title);
   assert.ok(result.title.includes('면100%'),result.title);
   assert.ok(result.keywords.startsWith('지오다노,'),result.keywords);
@@ -68,7 +95,7 @@ test('롯데ON SEO 최적화: 검증된 면 100% 고시 근거 자동 보강 및
   assert.equal(result.audit.ok,true);
 });
 
-test('076910 회귀: 영문-하이픈(G-MOTION) 제거 시 하이픈(-)이 상품명에 절대 남지 않음',async()=>{
+test('076910 회귀: 남성패딩 조합 키워드 · 하이픈(-) 0개 · 폴리에스터에 다운점퍼 절대 미혼입',async()=>{
   const product={
     style:'076910',
     gender:'남성',
@@ -78,9 +105,10 @@ test('076910 회귀: 영문-하이픈(G-MOTION) 제거 시 하이픈(-)이 상�
     sourceCategory:['MEN','OUTER'],
   };
   const result=await optimizeLotteSeo(product);
+  assert.ok(result.title.startsWith('남성패딩 '),result.title);
   assert.ok(!/[-–—]/.test(result.title),result.title);
-  assert.equal(result.title,'남성 목넥 심리스 경량 패딩 076910');
-  assert.ok(!result.keywords.includes('다운점퍼'),result.keywords);
+  assert.ok(!/다운|오리털|거위털/.test(result.title),result.title);
+  assert.ok(!/다운|오리털|거위털/.test(result.keywords),result.keywords);
   assert.equal(result.audit.ok,true);
 
   const hyphenAudit=auditLotteSeo({name:'남성 - 목넥 경량 패딩 076910',keywords:result.keywords,product});
@@ -88,19 +116,55 @@ test('076910 회귀: 영문-하이픈(G-MOTION) 제거 시 하이픈(-)이 상�
   assert.ok(hyphenAudit.issues.some(m=>m.includes('하이픈')));
 });
 
-test('375912 회귀: 경량 베스트(조끼)에 자켓·재킷 키워드가 절대 섞이지 않음',async()=>{
+test('375912 회귀: 공식몰 메뉴 경량자켓·코디/부정 문구(코트/다운백 없는) 배제 · 여성베스트 조합 완성',async()=>{
   const product={
     style:'375912',
     gender:'여성',
     rawName:'CLOUD LIGHT 경량 베스트',
     name:'여성 경량 베스트 375912',
     material:'겉감: 나일론 100% / 안감: 나일론 100% / 충전재: 폴리에스터 100%',
-    sourceCategory:['WOMEN','OUTER','캐주얼자켓'],
+    officialDescription:'부드러운 퀼팅 라운드 넥 디자인으로 겨울 코트나 점퍼 안에 이너로 활용하기 좋으며, 다운백이 없는 가벼운 착용감',
+    sourceCategory:['WOMEN','OUTER','경량자켓'],
+    category:{commonSmall:'조끼/베스트',channelSmall:'조끼/베스트'},
   };
   const result=await optimizeLotteSeo(product);
-  assert.equal(result.title,'여성 경량 베스트 375912');
-  assert.ok(!/자켓|재킷|점퍼|다운/.test(result.keywords),result.keywords);
+  assert.ok(result.title.startsWith('여성베스트 '),result.title);
+  assert.ok(result.title.includes('경량')&&result.title.includes('퀼팅')&&result.title.includes('375912'),result.title);
+  assert.ok(!/자켓|재킷|점퍼|코트|다운/.test(result.title),result.title);
+  assert.ok(!/자켓|재킷|점퍼|코트|다운|니트|스웨터/.test(result.keywords),result.keywords);
   assert.ok(/조끼|베스트/.test(result.keywords),result.keywords);
+  assert.equal(result.audit.ok,true);
+});
+
+test('네이버 검색광고 API 연동: 실제 월간 검색량 우선 정렬 및 타 브랜드·타 품목 자동 차단',async()=>{
+  const product={
+    style:'375912',
+    gender:'여성',
+    rawName:'CLOUD LIGHT 경량 베스트',
+    name:'여성 경량 베스트 375912',
+    material:'겉감: 나일론 100% / 충전재: 폴리에스터 100%',
+    category:{commonSmall:'조끼/베스트',channelSmall:'조끼/베스트'},
+  };
+  const mockSearchAdClient={
+    queryRelated:async()=>[
+      {keyword:'유니클로조끼',pc:5000,mobile:20000,total:25000,compIdx:'높음'}, // 타 브랜드 차단
+      {keyword:'남자경량조끼',pc:3000,mobile:12000,total:15000,compIdx:'높음'}, // 성별 충돌 차단
+      {keyword:'구스다운조끼',pc:2000,mobile:10000,total:12000,compIdx:'높음'}, // 허위 소재 차단
+      {keyword:'여성자켓',pc:2000,mobile:9000,total:11000,compIdx:'높음'}, // 품목 충돌 차단
+      {keyword:'여자패딩조끼',pc:2100,mobile:14500,total:16600,compIdx:'높음'}, // 통과 1순위
+      {keyword:'경량패딩조끼',pc:1800,mobile:9200,total:11000,compIdx:'높음'}, // 통과 (부분중복 여부에 따라 배치)
+      {keyword:'간절기조끼',pc:900,mobile:6100,total:7000,compIdx:'중간'}, // 통과
+      {keyword:'이너조끼',pc:700,mobile:4800,total:5500,compIdx:'중간'}, // 통과
+    ],
+  };
+  const result=await optimizeLotteSeo(product,{
+    searchAdCredentials:{customerId:'1234567',apiLicense:'0100000000abcdef1234',secretKey:'AQAAAA1234567890secret'},
+    searchAdClient:mockSearchAdClient,
+  });
+  assert.equal(result.usedSearchAdApi,true);
+  assert.ok(result.keywords.startsWith('지오다노,여자패딩조끼,'),result.keywords);
+  assert.ok(!/유니클로|남자|구스다운|자켓/.test(result.keywords),result.keywords);
+  assert.ok(result.keywords.length<=40,result.keywords);
   assert.equal(result.audit.ok,true);
 });
 

@@ -59,3 +59,7 @@
   - **모바일 고정 포트(`58080`) 원격 접속 + 반응형 UI**: 로컬·Wi-Fi·Tailscale 대역 허용, 복잡한 키·QR 없이 바로 접속, 헤더 모바일 주소 원클릭 복사칩 추가.
   - **PC 전용 크롬 원격 화면 보기 & 직접 조작 (`remote-browser.mjs`, `public/remote-browser.js`)**: 모바일에서 PC 전용 크롬 탭 전환·실시간 화면 확인·터치 클릭·텍스트/비밀번호 입력·롯데ON/스마트스토어 열기 지원.
   - **ON Studio식 0.04초 리스너 연동 (`watch-register-queue.mjs`, `assistant-queue.mjs`, `public/assistant-chat.js`)**: A안(수정 계획 먼저 안내 → [승인] 버튼 클릭 시 수정) + 수정 중 자동동기화/배포 일시정지 락(`data/sync-pause.lock`) + 원클릭 서버 재시작(`POST /api/server-restart`) 구현.
+- **2026-12-07 (배경 늘리기 로컬+AI 하이브리드 해결 · 조합 키워드 SEO · ItemScout 411건 DB 검문 · 네이버 검색광고 공식 API 연동 완료)**:
+  - **배경 늘리기·합성 완전 해결 (`background-local-extend.mjs`, `server.mjs`, `public/app.js`)**: 고장난 외부 CLI 의존 제거, 스튜디오 배경/PC 단독 실행 시 0.3초 로컬 자동 1500×1500 합성 + 복잡한 야외/실내 배경(리스너 연결 시)은 Antigravity AI 아웃페인팅 분기, 다중 기기 열림 시 타기기 `background-cancel` 서버 차단(`bgRequestOwners` + `sessionStorage`), 화면 `Codex` 표기 전면 제거.
+  - **롯데ON 조합 키워드 상품명 & 팩트+ItemScout SEO 엔진 (`lotte-seo.mjs`)**: 상품명 맨 앞 `[성별+품목]` 조합 키워드 배치(예: `여성베스트`, `남성패딩`, `남성바지`), 품목 판정은 `상품명 + 롯데ON 확정 분류`만(공식몰 메뉴 `경량자켓`·상세설명 코디/부정 문구 원천 차단), 소재는 `고시 소재 + 상품명`만 사용, 하이픈(`-`)·허위 다운·동의어 중복 0개, 40자 검색키워드에 ItemScout 411건 검증 DB(`auditItemscoutKeywords`) 교차 검문 및 부분문자열 중복 제거(`packDistinctKeywords`) 적용.
+  - **네이버 검색광고 공식 API 연동 (`naver-searchad.mjs`, `server.mjs`, `public/lotte-seo.js`)**: 블랙키위 원천 데이터인 `api.searchad.naver.com/keywordstool` 월간 절대 검색량·연관 조합 키워드 연동 및 롯데ON SEO 1줄 배지 옆 `검색광고 API 설정` 모달 추가(미연결 시에도 PC 단독 1차 엔진 0.01초 정상 동작, 키는 로컬 `data/naver-searchad-settings.json`에만 저장해 GitHub 자동 제외).
