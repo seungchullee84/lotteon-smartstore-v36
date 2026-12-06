@@ -37,6 +37,8 @@ function isLoginLikeUrl(url){
 export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={}){
   let attachedBrowser=null;
   let activeTabIndex=null;
+  let compactActive=false;
+  let savedWindowBounds=null;
 
   async function resolveContext(){
     for(const bot of getAutomations()){
@@ -212,7 +214,7 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
     return true;
   }
 
-  async function capture({tabIndex,preferredChannel,quality=78}={}){
+  async function capture({tabIndex,preferredChannel,quality=85}={}){
     const {connected,pages}=await getPages();
     if(!connected)throw Error('전용 크롬이 열려 있지 않습니다.');
     const idx=Number.isInteger(tabIndex)?tabIndex:null;
@@ -222,7 +224,7 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
       width:window.innerWidth||document.documentElement.clientWidth||1280,
       height:window.innerHeight||document.documentElement.clientHeight||800,
     })).catch(()=>({width:1280,height:800}));
-    const clampedQuality=Math.max(30,Math.min(92,Number(quality)||78));
+    const clampedQuality=Math.max(30,Math.min(95,Number(quality)||85));
     const buffer=await page.screenshot({type:'jpeg',quality:clampedQuality,timeout:6000});
     return {
       buffer,
@@ -382,6 +384,49 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
     return {ok:false,channel,tabIndex:index,status:res.status,message:'스마트스토어 로그인 화면에서 다시 눌러 주세요.'};
   }
 
+  async function setViewportPreset({mode='compact',tabIndex,preferredChannel}={}){
+    const {connected,pages}=await getPages();
+    if(!connected||!pages.length){
+      compactActive=false;
+      return {ok:false,compact:false,message:'전용 크롬이 열려 있지 않습니다.'};
+    }
+    const requestedIndex=Number.isInteger(tabIndex)?tabIndex:null;
+    const {page}=pickPage(pages,requestedIndex,preferredChannel);
+    if(!page)return {ok:false,compact:false,message:'조작할 브라우저 탭이 없습니다.'};
+
+    const cdp=await page.context().newCDPSession(page);
+    try{
+      const {windowId,bounds}=await cdp.send('Browser.getWindowForTarget');
+      if(mode==='compact'){
+        if(!compactActive&&bounds){
+          savedWindowBounds={...bounds};
+        }
+        await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'normal'}});
+        await new Promise(r=>setTimeout(r,60));
+        await cdp.send('Browser.setWindowBounds',{windowId,bounds:{left:40,top:40,width:1280,height:860,windowState:'normal'}});
+        compactActive=true;
+        return {ok:true,compact:true,width:1280,height:860,message:'1280 고가독성 모드로 전환했습니다.'};
+      }
+      const restoreState=savedWindowBounds?.windowState==='normal'?'normal':'maximized';
+      if(restoreState==='normal'&&savedWindowBounds?.width&&savedWindowBounds?.height){
+        await cdp.send('Browser.setWindowBounds',{windowId,bounds:{
+          left:savedWindowBounds.left??0,
+          top:savedWindowBounds.top??0,
+          width:savedWindowBounds.width,
+          height:savedWindowBounds.height,
+          windowState:'normal',
+        }});
+      }else{
+        await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'maximized'}});
+      }
+      compactActive=false;
+      savedWindowBounds=null;
+      return {ok:true,compact:false,message:'PC 최대화 화면으로 복구했습니다.'};
+    }finally{
+      await cdp.detach().catch(()=>{});
+    }
+  }
+
   async function close(){
     if(attachedBrowser){
       await attachedBrowser.close().catch(()=>{});
@@ -389,5 +434,5 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
     }
   }
 
-  return {getStatus,capture,performAction,autoLogin,focusWindow,close};
+  return {getStatus,capture,performAction,autoLogin,focusWindow,setViewportPreset,close};
 }

@@ -120,6 +120,7 @@
         <button type="button" class="rb-top-btn" id="rbOpenLotteBtn">롯데</button>
         <button type="button" class="rb-top-btn" id="rbOpenSmartBtn">스스</button>
         <button type="button" class="rb-top-btn" id="rbAutoLoginBtn" title="저장된 비밀번호로 자동 로그인">🔑</button>
+        <button type="button" class="rb-top-btn" id="rbCompactBtn" title="1280 고가독성 보기 (닫으면 자동 최대화 복구)">📐</button>
         <button type="button" class="rb-top-btn" id="rbRefreshBtn" title="화면 갱신">↻</button>
         <button type="button" class="rb-top-btn" id="rbZoomBtn" title="화면 확대">맞춤</button>
         <button type="button" class="rb-top-btn" id="rbToolsToggle" title="키보드·특수키">⌨️</button>
@@ -203,6 +204,8 @@
   const zoomBtn=overlay.querySelector('#rbZoomBtn');
   const toolsToggle=overlay.querySelector('#rbToolsToggle');
   const autoLoginBtn=overlay.querySelector('#rbAutoLoginBtn');
+  const compactBtn=overlay.querySelector('#rbCompactBtn');
+  let compactMode=false;
   const credPop=overlay.querySelector('#rbCredPop');
   const credForm=overlay.querySelector('#rbCredForm');
   const credChLotte=overlay.querySelector('#rbCredChLotte');
@@ -339,7 +342,7 @@
         const ok=await refreshStatus();
         if(!ok)return;
       }
-      const query=new URLSearchParams({channel:activeChannel(),q:'78',t:String(Date.now())});
+      const query=new URLSearchParams({channel:activeChannel(),q:'86',t:String(Date.now())});
       if(selectedTab!==null)query.set('tab',String(selectedTab));
       const res=await fetch('/api/remote-browser/screenshot?'+query.toString());
       if(!res.ok){
@@ -672,10 +675,47 @@
     if(autoRefresh)startLoop();else stopLoop();
   };
 
+  async function setCompactMode(enable,{silent=false}={}){
+    compactBtn.disabled=true;
+    try{
+      const res=await fetch('/api/remote-browser/viewport',{
+        method:'POST',
+        headers:{'content-type':'application/json'},
+        body:JSON.stringify({
+          mode:enable?'compact':'restore',
+          tabIndex:selectedTab,
+          preferredChannel:activeChannel(),
+        }),
+      });
+      const data=await res.json().catch(()=>({}));
+      if(!res.ok)throw Error(data.error||'화면 크기 변경 실패');
+      compactMode=!!data.compact;
+      compactBtn.classList.toggle('active',compactMode);
+      if(!silent&&data.message)showToast(data.message);
+      if(data.ok&&!overlay.hidden){
+        setTimeout(()=>{void refreshFrame(false);},280);
+      }
+    }catch(err){
+      if(!silent)showToast(err.message||'화면 크기 변경 실패');
+    }finally{
+      compactBtn.disabled=false;
+    }
+  }
+
+  compactBtn.onclick=()=>{void setCompactMode(!compactMode);};
+
   function closeModal(){
     overlay.hidden=true;
     stopLoop();
+    if(compactMode){
+      void setCompactMode(false,{silent:true});
+    }
   }
+  window.addEventListener('pagehide',()=>{
+    if(compactMode){
+      navigator.sendBeacon?.('/api/remote-browser/viewport',new Blob([JSON.stringify({mode:'restore'})],{type:'application/json'}));
+    }
+  });
   overlay.querySelector('#rbCloseBtn').onclick=closeModal;
   overlay.addEventListener('click',e=>{if(e.target===overlay)closeModal();});
 

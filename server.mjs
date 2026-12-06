@@ -334,6 +334,17 @@ const server=http.createServer(async(req,res)=>{
         stores:browserLogins,
       }));
     }
+    if(req.method==='POST'&&url.pathname==='/api/remote-browser/viewport'){
+      const b=await body(req);
+      if(state.busy&&b.mode==='compact'){
+        return json(res,200,{ok:false,busy:true,compact:false,message:'자동입력 진행 중에는 PC 창 크기를 변경하지 않습니다.'});
+      }
+      return json(res,200,await remoteBrowser.setViewportPreset({
+        mode:b.mode==='restore'?'restore':'compact',
+        tabIndex:Number.isInteger(b.tabIndex)?b.tabIndex:null,
+        preferredChannel:b.preferredChannel||undefined,
+      }));
+    }
     if(req.method==='GET'&&url.pathname==='/api/assistant/state'){
       return json(res,200,await assistantQueue.getState());
     }
