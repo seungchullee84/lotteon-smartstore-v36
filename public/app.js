@@ -887,9 +887,11 @@ function syncBackgroundWork(s){
  }
  if(!backgroundRequest&&!backgroundSelectionPending&&work?.jobId&&work.requestId&&!cancelledBackgroundRequests.has(work.requestId)&&
   backgroundActiveStatuses.includes(work.status)){
+  const ownedByThisTab=(()=>{try{const v=sessionStorage.getItem('registrar-bg-owner-req');return !v||v===work.requestId;}catch{return true;}})();
+  const isInitialLoad=lastRevision<0;
   backgroundRequest={requestId:work.requestId,jobId:work.jobId,epoch:backgroundEpoch,style:work.style,key:work.key,sourceUrl:work.sourceUrl,startedAt:work.startedAt,input:$('style').value};
   backgroundStyleInput=backgroundRequest.input;
-  if(work.style!==s.product?.style||work.sourceUrl!==s.product?.sourceUrl||work.key!==selectedBackgroundImage||!backgroundInputMatchesProduct(s.product))void cancelBackgroundRequest();
+  if(work.style!==s.product?.style||work.sourceUrl!==s.product?.sourceUrl||work.key!==selectedBackgroundImage||(!backgroundInputMatchesProduct(s.product)&&(isInitialLoad||ownedByThisTab)))void cancelBackgroundRequest();
  }
  if(backgroundRequest&&!backgroundPreparing&&work?.jobId===backgroundRequest.jobId&&work.requestId===backgroundRequest.requestId&&
   work.style===backgroundRequest.style&&work.sourceUrl===backgroundRequest.sourceUrl&&work.key===backgroundRequest.key&&[...backgroundActiveStatuses,'complete','error','cancelled'].includes(work.status)){
@@ -995,6 +997,7 @@ $('openBackgroundRequest').onclick=async()=>{
  const cancellation=cancelBackgroundRequest();
  const request={requestId:globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),epoch:backgroundEpoch,
   style:product.style,key:selectedBackgroundImage,sourceUrl:product.sourceUrl,revision:lastRevision>=0?lastRevision:undefined,input:$('style').value,createdAt:Date.now()};
+ try{sessionStorage.setItem('registrar-bg-owner-req',request.requestId);}catch{}
  backgroundStyleInput=request.input;backgroundRequest=request;backgroundPreparing=true;syncBackgroundControls();
  $('backgroundStatus').textContent='선택한 원본과 이전 합성 결과를 확인하고 있습니다…';
  showBackgroundProgress({status:'preparing',style:request.style,message:$('backgroundStatus').textContent});

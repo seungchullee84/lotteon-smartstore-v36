@@ -1121,10 +1121,10 @@ function prepareStartupTools(){
   'RapidOCR:installed':'스마트스토어 소재용 RapidOCR 한글 모델 설치 완료',
   'RapidOCR:python':'RapidOCR에는 Python 3.11 이상이 필요합니다. 기존 소재 OCR을 사용합니다.',
   'FFmpeg:installed':'FFmpeg 설치 완료',
-  'HyperFrames:installed':'HyperFrames 플러그인 설치 완료 · Codex에서 새 채팅을 열어 사용하세요.',
+  'HyperFrames:installed':'HyperFrames 플러그인 설치 완료 · Antigravity에서 새 채팅을 열어 사용하세요.',
   'OpenMausBot:node':'OpenMausBot 설치에는 Node.js 24 이상이 필요합니다.',
-  'HyperFrames:codex':'HyperFrames 설치를 위해 이 PC에 Codex를 설치해 주세요.',
-  'HyperFrames:login':'Codex 로그인 후 등록기를 다시 열면 HyperFrames 설치를 재시도합니다.',
+  'HyperFrames:codex':'HyperFrames 환경 확인이 필요합니다.',
+  'HyperFrames:login':'로그인 후 등록기를 다시 열면 HyperFrames 설치를 재시도합니다.',
  };
  const report=message=>state.busy?console.log(message):log(message);
  execFile(powershell,['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(root,'tools-setup.ps1'),
