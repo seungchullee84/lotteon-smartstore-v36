@@ -89,11 +89,23 @@
   };
   dock.appendChild(homeBtn);
 
+  function isLocalPcClient(){
+    const host=String(window.location?.hostname||'').toLowerCase();
+    const isLoopback=host==='127.0.0.1'||host==='localhost'||host==='::1';
+    return isLoopback&&window.innerWidth>768;
+  }
+
   const openBtn=document.createElement('button');
   openBtn.type='button';
   openBtn.id='openRemoteBrowserBtn';
   openBtn.className='remote-dock-btn';
-  openBtn.innerHTML='<span class="dock-ico">🖥️</span><span class="dock-txt">PC화면·로그인</span>';
+  const syncOpenBtnLabel=()=>{
+    const txt=isLocalPcClient()?'전용 크롬 열기':'PC화면·로그인';
+    openBtn.innerHTML='<span class="dock-ico">🖥️</span><span class="dock-txt">'+txt+'</span>';
+    openBtn.title=isLocalPcClient()?'PC의 진짜 전용 크롬 창을 바로 엽니다 (Shift+클릭: 원격 화면 보기)':'PC 전용 크롬 원격 화면 열기';
+  };
+  syncOpenBtnLabel();
+  window.addEventListener('resize',syncOpenBtnLabel);
   dock.appendChild(openBtn);
 
   // 3) 초슬림·최대화 PC 브라우저 원격 조작 풀스크린 모달
@@ -667,7 +679,27 @@
   overlay.querySelector('#rbCloseBtn').onclick=closeModal;
   overlay.addEventListener('click',e=>{if(e.target===overlay)closeModal();});
 
-  openBtn.onclick=async()=>{
+  openBtn.onclick=async e=>{
+    if(isLocalPcClient()&&!e.shiftKey){
+      const labelEl=openBtn.querySelector('.dock-txt');
+      openBtn.disabled=true;
+      if(labelEl)labelEl.textContent='크롬 여는 중…';
+      try{
+        const res=await fetch('/api/remote-browser/open',{
+          method:'POST',
+          headers:{'content-type':'application/json'},
+          body:JSON.stringify({channel:activeChannel(),bringToFront:true}),
+        });
+        const data=await res.json().catch(()=>({}));
+        if(!res.ok)throw Error(data.error||'전용 크롬을 열지 못했습니다.');
+      }catch(err){
+        alert(err.message||'전용 크롬을 열지 못했습니다.');
+      }finally{
+        openBtn.disabled=false;
+        syncOpenBtnLabel();
+      }
+      return;
+    }
     overlay.hidden=false;
     applyZoom();
     await refreshFrame(true);

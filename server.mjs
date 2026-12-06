@@ -307,7 +307,14 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==='POST'&&url.pathname==='/api/remote-browser/open'){
       const b=await body(req);
       const ch=b.channel==='smartstore'?'smartstore':'lotte';
-      if(state.busy)return json(res,409,{error:'현재 다른 작업이 진행 중입니다.'});
+      if(state.busy){
+        const st=await remoteBrowser.getStatus({preferredChannel:ch}).catch(()=>({connected:false,tabs:[]}));
+        if(st.connected&&st.tabs?.length){
+          await remoteBrowser.performAction({action:'selectTab',preferredChannel:ch}).catch(()=>{});
+          return json(res,200,{ok:true,channel:ch,focused:true,status:st});
+        }
+        return json(res,409,{error:'현재 다른 작업이 진행 중입니다.'});
+      }
       if(ch==='smartstore'){
         await smartBot.open();
       }else{
