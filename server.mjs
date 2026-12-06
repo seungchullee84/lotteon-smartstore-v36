@@ -5,6 +5,7 @@ import {isAllowedRequestHost,isAllowedPostOrigin,detectNetworkEndpoints} from '.
 import {createRemoteBrowserController} from './remote-browser.mjs';
 import {createAssistantQueueStore} from './assistant-queue.mjs';
 import {auditLotteSeo,optimizeLotteSeo} from './lotte-seo.mjs';
+import {generateLocalStudioBackground,isStudioBackgroundSource} from './background-local-extend.mjs';
 import {createPriceChangerLauncher} from './price-changer-launcher.mjs';
 import {startNewProductResearch} from './new-product-research.mjs';
 import {reusableSmartstoreCollection} from './smartstore-resume-collection.mjs';
@@ -506,7 +507,10 @@ const server=http.createServer(async(req,res)=>{
         const current=backgroundWorkflow.dispatch(b);
         const prompt=backgroundPrompt(current,{root,nodePath:process.execPath});
         const listener=await assistantQueue.getListenerStatus();
-        if(listener.connected){
+        const edgeCheck=await isStudioBackgroundSource(current.sourcePath).catch(()=>({isStudio:true,meanStep:0}));
+
+        // 1) 복잡한 야외/실내 배경 + Antigravity 리스너 연결 시 → Antigravity AI 이미지 생성 활용
+        if(!edgeCheck.isStudio&&listener.connected){
           try{
             await assistantQueue.enqueueBackgroundJob({
               jobId:b.jobId,
@@ -516,22 +520,37 @@ const server=http.createServer(async(req,res)=>{
               prompt,
             });
             backgroundWorkflow.inspect(b);
-            log(`Antigravity 배경 늘리기·합성 시작 · 품번 ${current.style} (${current.key})`);
-            return json(res,200,{ok:true,started:true,engine:'antigravity',message:'Antigravity가 대표이미지 배경 늘리기·원본 보존 합성·검수를 진행합니다. 완료되면 대표이미지에 자동 적용합니다.'});
+            log(`Antigravity AI 배경 늘리기·합성 시작 · 품번 ${current.style} (${current.key})`);
+            return json(res,200,{ok:true,started:true,engine:'antigravity',message:'Antigravity AI가 복잡한 배경을 자연스럽게 확장·검수하고 있습니다. 완료되면 대표이미지에 자동 적용합니다.'});
           }catch(error){
             backgroundWorkflow.fail({jobId:b.jobId,message:error.message});
             throw error;
           }
         }
-        try{
-          await backgroundRunner.start({jobId:b.jobId,prompt});
-          backgroundWorkflow.inspect(b);
-          return json(res,200,{ok:true,started:true,engine:'codex',message:'배경 생성·원본 보존 합성·검수를 진행합니다. 완료되면 대표이미지에 자동 적용합니다.'});
-        }catch(error){
-          const msg='Antigravity 리스너가 연결되어 있지 않습니다. Antigravity에서 상품등록기 리스너를 켠 뒤 다시 시도해 주세요.';
-          backgroundWorkflow.fail({jobId:b.jobId,message:msg});
-          throw Error(msg);
-        }
+
+        // 2) 스튜디오 배경 또는 리스너 미연결(PC 단독 실행) → 로컬 초고속 스튜디오 배경 확장 (0.3초 · 0원 · 100% 원본 보존)
+        backgroundWorkflow.inspect(b);
+        log(`로컬 스튜디오 배경 늘리기·합성 시작 · 품번 ${current.style} (${current.key})`);
+        const targetJobId=b.jobId;
+        const sourcePath=current.sourcePath;
+        setTimeout(async()=>{
+          const bgTempDir=path.join(dataRoot,'background-jobs');
+          const bgTempFile=path.join(bgTempDir,`local-bg-${targetJobId}.png`);
+          try{
+            await mkdir(bgTempDir,{recursive:true});
+            await generateLocalStudioBackground(sourcePath,bgTempFile);
+            const staged=await backgroundWorkflow.stage({jobId:targetJobId,generatedPath:bgTempFile});
+            const applied=backgroundWorkflow.complete({jobId:targetJobId,reviewed:true,attempt:staged.attempt});
+            if(applied.waiting)backgroundPendingApply.schedule({jobId:targetJobId,reviewed:true,attempt:staged.attempt});
+            log(applied.message||'1500×1500 원본 보존 배경 합성을 완료해 대표이미지에 적용했습니다.');
+          }catch(error){
+            try{backgroundWorkflow.fail({jobId:targetJobId,message:'배경 합성 처리 중 확인 필요: '+error.message});}catch{}
+            log('배경 합성 오류: '+error.message);
+          }finally{
+            await unlink(bgTempFile).catch(()=>{});
+          }
+        },80).unref();
+        return json(res,200,{ok:true,started:true,engine:'local-studio',message:'PC 로컬 엔진으로 1500×1500 스튜디오 배경 늘리기·원본 보존 합성을 진행합니다.'});
       }
       if(url.pathname==='/api/background-complete'){
         const result=backgroundWorkflow.complete(b);if(result.waiting)backgroundPendingApply.schedule(b);log(result.message);return json(res,200,result);

@@ -31,6 +31,40 @@ function smoothProfile(profile,length,radius=48){
   return out;
 }
 
+export async function isStudioBackgroundSource(sourcePath){
+  const {data,info}=await sharp(sourcePath,DECODE)
+    .rotate()
+    .resize(300,300,{fit:'inside'})
+    .flatten({background:'#ffffff'})
+    .removeAlpha()
+    .toColourspace('srgb')
+    .raw()
+    .toBuffer({resolveWithObject:true});
+  const {width,height}=info;
+  const portrait=height>=width;
+  const diffs=[];
+  if(portrait){
+    for(let y=1;y<height;y++){
+      for(const x of [0,1,2,width-3,width-2,width-1]){
+        if(x<0||x>=width)continue;
+        const a=(y*width+x)*3,b=((y-1)*width+x)*3;
+        diffs.push(Math.abs(data[a]-data[b])+Math.abs(data[a+1]-data[b+1])+Math.abs(data[a+2]-data[b+2]));
+      }
+    }
+  }else{
+    for(let x=1;x<width;x++){
+      for(const y of [0,1,2,height-3,height-2,height-1]){
+        if(y<0||y>=height)continue;
+        const a=(y*width+x)*3,b=(y*width+(x-1))*3;
+        diffs.push(Math.abs(data[a]-data[b])+Math.abs(data[a+1]-data[b+1])+Math.abs(data[a+2]-data[b+2]));
+      }
+    }
+  }
+  const meanStep=diffs.length?diffs.reduce((s,v)=>s+v,0)/diffs.length:0;
+  // 스튜디오/단색/그라데이션 배경은 인접 픽셀 변화량이 매우 낮음 (일반적으로 < 10)
+  return {isStudio:meanStep<14,meanStep:Number(meanStep.toFixed(2))};
+}
+
 /**
  * 스튜디오/단색/부드러운 그라데이션 배경의 공식몰 의류 사진을
  * 리스너·외부 유료 API·Codex 없이 PC 단독으로 1500x1500 정사각형 배경으로 자연스럽게 확장합니다.
