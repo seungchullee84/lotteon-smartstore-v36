@@ -35,8 +35,18 @@ export class BrowserAutomation {
         const args=['--user-data-dir='+profile,'--remote-debugging-port=0','--remote-debugging-address=127.0.0.1','--no-first-run','--no-default-browser-check'];
         if(restoreLastSession)args.push('--restore-last-session');
         args.push(initialURL);
-        const child=spawn(exe,args,{detached:true,stdio:'ignore'});
-        let launchError;child.on('error',e=>{launchError=e;});child.unref();
+        let launchError;
+        if(process.platform==='win32'){
+          // 백그라운드/숨김 콘솔에서 spawn 시 SW_HIDE가 상속돼 창이 안 보이는 현상을 막기 위해 Start-Process로 가시 창 생성
+          const psQuote=v=>`'${String(v).replace(/'/g,"''")}'`;
+          const psArgs=args.map(psQuote).join(',');
+          const psCmd=`Start-Process -FilePath ${psQuote(exe)} -ArgumentList @(${psArgs}) -WindowStyle Maximized`;
+          const child=spawn('powershell.exe',['-NoProfile','-NonInteractive','-Command',psCmd],{detached:true,stdio:'ignore',windowsHide:true});
+          child.on('error',e=>{launchError=e;});child.unref();
+        }else{
+          const child=spawn(exe,args,{detached:true,stdio:'ignore'});
+          child.on('error',e=>{launchError=e;});child.unref();
+        }
         let connected=false;
         for(let n=0;n<30;n++){if(launchError)throw Error('크롬을 실행하지 못했습니다: '+launchError.message);try{await connect();connected=true;break;}catch{await new Promise(r=>setTimeout(r,400));}}
         if(!connected)throw Error('전용 크롬 연결에 실패했습니다. 크롬 설치와 창 실행 상태를 확인해 주세요.');

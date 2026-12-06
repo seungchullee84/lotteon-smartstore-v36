@@ -1,5 +1,6 @@
 import {chromium} from 'playwright';
 import {readFile} from 'node:fs/promises';
+import {execFile} from 'node:child_process';
 import path from 'node:path';
 import {tryLotteLogin,isLottePortalPage} from './browser-login.mjs';
 import {trySmartstoreLogin} from './smartstore-login.mjs';
@@ -166,13 +167,31 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
     }
   }
 
+  function focusWindowsChromeForeground(){
+    if(process.platform!=='win32')return Promise.resolve();
+    const psScript=[
+      "$ErrorActionPreference='SilentlyContinue'",
+      "$main = Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" | Where-Object { $_.CommandLine -like '*browser-profile-chrome-v2*' -and $_.CommandLine -notlike '*--type=*' } | Select-Object -First 1",
+      "if (-not $main) { exit 0 }",
+      "$gp = Get-Process -Id $main.ProcessId",
+      "if (-not $gp -or $gp.MainWindowHandle -eq 0) { exit 0 }",
+      "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class AgyWinTop { [DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport(\"user32.dll\")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport(\"user32.dll\")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f); }'",
+      "$h = [IntPtr]$gp.MainWindowHandle",
+      "[AgyWinTop]::ShowWindow($h, 9) | Out-Null",
+      "[AgyWinTop]::SetWindowPos($h, [IntPtr](-1), 0, 0, 0, 0, 0x0001 -bor 0x0002 -bor 0x0040) | Out-Null",
+      "[AgyWinTop]::SetWindowPos($h, [IntPtr](-2), 0, 0, 0, 0, 0x0001 -bor 0x0002 -bor 0x0040) | Out-Null",
+      "[AgyWinTop]::SetForegroundWindow($h) | Out-Null",
+    ].join('; ');
+    return new Promise(resolve=>{
+      execFile('powershell.exe',['-NoProfile','-NonInteractive','-Command',psScript],{windowsHide:true,timeout:4000},()=>resolve());
+    });
+  }
+
   async function raiseWindow(page){
     try{
       const cdp=await page.context().newCDPSession(page);
       try{
         const {windowId}=await cdp.send('Browser.getWindowForTarget');
-        await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'minimized'}}).catch(()=>{});
-        await new Promise(r=>setTimeout(r,80));
         await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'normal'}}).catch(()=>{});
         await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'maximized'}}).catch(()=>{});
       }finally{
@@ -180,6 +199,7 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
       }
     }catch{}
     await page.bringToFront().catch(()=>{});
+    await focusWindowsChromeForeground();
   }
 
   async function focusWindow({preferredChannel}={}){
