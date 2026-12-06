@@ -887,7 +887,7 @@ function syncBackgroundWork(s){
  }
  if(!backgroundRequest&&!backgroundSelectionPending&&work?.jobId&&work.requestId&&!cancelledBackgroundRequests.has(work.requestId)&&
   backgroundActiveStatuses.includes(work.status)){
-  const ownedByThisTab=(()=>{try{const v=sessionStorage.getItem('registrar-bg-owner-req');return !v||v===work.requestId;}catch{return true;}})();
+  const ownedByThisTab=(()=>{try{return sessionStorage.getItem('registrar-bg-owner-req')===work.requestId;}catch{return false;}})();
   const isInitialLoad=lastRevision<0;
   backgroundRequest={requestId:work.requestId,jobId:work.jobId,epoch:backgroundEpoch,style:work.style,key:work.key,sourceUrl:work.sourceUrl,startedAt:work.startedAt,input:$('style').value};
   backgroundStyleInput=backgroundRequest.input;
