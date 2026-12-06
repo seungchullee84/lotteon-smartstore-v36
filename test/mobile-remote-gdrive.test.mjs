@@ -21,10 +21,12 @@ test('모바일 원격 호스트 검사: 로컬·Wi-Fi·Tailscale만 허용하�
   assert.equal(isAllowedHostName('evil.example.com'),false);
 
   assert.equal(isAllowedRequestHost('100.101.202.5:58080',58080),true);
+  assert.equal(isAllowedRequestHost('desktop-6ccrn4d.tailbd087c.ts.net:8444',58080),true);
   assert.equal(isAllowedRequestHost('100.101.202.5:9999',58080),false);
   assert.equal(isAllowedRequestHost('8.8.8.8:58080',58080),false);
 
   assert.equal(isAllowedPostOrigin('http://100.101.202.5:58080','100.101.202.5:58080'),true);
+  assert.equal(isAllowedPostOrigin('https://desktop-6ccrn4d.tailbd087c.ts.net:8444','127.0.0.1:58080'),true);
   assert.equal(isAllowedPostOrigin('http://evil.example.com','100.101.202.5:58080'),false);
 });
 

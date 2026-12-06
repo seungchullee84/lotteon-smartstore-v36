@@ -29,6 +29,8 @@ export function parseHostHeader(hostHeader){
 export function isAllowedRequestHost(hostHeader,expectedPort){
   const parsed=parseHostHeader(hostHeader);
   if(!parsed)return false;
+  // Tailscale Serve(HTTPS 리버스 프록시)로 들어오는 *.ts.net 호스트는 외부 프록시 포트(443/8444 등)가 다를 수 있음
+  if(parsed.hostname.endsWith('.ts.net'))return true;
   if(Number(expectedPort)&&parsed.port!==Number(expectedPort))return false;
   return isAllowedHostName(parsed.hostname);
 }
@@ -38,7 +40,11 @@ export function isAllowedPostOrigin(originHeader,hostHeader){
   try{
     const origin=new URL(originHeader);
     if(!['http:','https:'].includes(origin.protocol))return false;
-    return origin.host.toLowerCase()===String(hostHeader||'').trim().toLowerCase();
+    const reqHost=String(hostHeader||'').trim().toLowerCase();
+    if(origin.host.toLowerCase()===reqHost)return true;
+    // Tailscale Serve가 Host를 127.0.0.1로 전달하고 Origin이 *.ts.net인 경우 허용
+    if(origin.hostname.toLowerCase().endsWith('.ts.net')&&isAllowedHostName(parseHostHeader(reqHost)?.hostname))return true;
+    return false;
   }catch{
     return false;
   }
