@@ -40,6 +40,8 @@ export function cleanLotteForbidden(text){
     out=out.replace(new RegExp(pattern.source,'gi'),' ');
   }
   out=out.replace(SEASON_ENGLISH_RE,' ');
+  // 하이픈(-, –, —) 및 영문 결합 잔여 기호는 상품명에 남기지 않고 공백으로 제거
+  out=out.replace(/[-–—_\/]+/g,' ');
   out=out.replace(DISALLOWED_SYMBOL_RE,' ');
   return out.replace(/\s+/g,' ').trim();
 }
@@ -122,6 +124,9 @@ export function auditLotteSeo({name='',keywords='',product=null}={}){
     }
     if(DISALLOWED_SYMBOL_RE.test(title)){
       issues.push('롯데ON 불허 특수기호/이모지가 포함되어 있습니다.');
+    }
+    if(/[-–—]/.test(title)){
+      issues.push('상품명에 하이픈(-)은 사용할 수 없습니다.');
     }
     if(SEASON_ENGLISH_RE.test(title)){
       warnings.push('영문 시즌/홍보 표기(26FW 등)가 포함되어 있습니다. (2-B 정책: 한글+품번 유지)');
@@ -435,12 +440,16 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,fe
   if(verifiedMaterial)insertBeforeKind(verifiedMaterial);
   for(const fit of fits)insertBeforeKind(fit);
 
-  // 중복 단어 및 금칙어 최종 정화 + 동의어 중복 제거
+  // 중복 단어 및 금칙어·하이픈 최종 정화 + 동의어 중복 제거
   const deduped=[];
-  for(const tok of coreTokens){
+  for(const rawTok of coreTokens){
+    const tok=String(rawTok||'').replace(/[-–—]+/g,' ').trim();
     if(!tok||tok===style||/지오다노/i.test(tok))continue;
-    if(deduped.some(prev=>normalizeToken(prev)===normalizeToken(tok)))continue;
-    deduped.push(tok);
+    for(const part of tok.split(/\s+/)){
+      if(!part||part===style||/지오다노/i.test(part))continue;
+      if(deduped.some(prev=>normalizeToken(prev)===normalizeToken(part)))continue;
+      deduped.push(part);
+    }
   }
   let optimizedTitle=[...deduped,...(style?[style]:[])].join(' ').trim();
   // 40자 초과 시 뒤쪽 보조 토큰부터 단어 단위로 정리 (성별·품목·품번 보존)

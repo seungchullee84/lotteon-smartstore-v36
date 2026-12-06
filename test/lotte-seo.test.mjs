@@ -68,6 +68,25 @@ test('롯데ON SEO 최적화: 검증된 면 100% 고시 근거 자동 보강 및
   assert.equal(result.audit.ok,true);
 });
 
+test('076910 회귀: 영문-하이픈(G-MOTION) 제거 시 하이픈(-)이 상품명에 절대 남지 않음',async()=>{
+  const product={
+    style:'076910',
+    gender:'남성',
+    rawName:'CLOUD LIGHT G-MOTION 목넥 심리스 경량 패딩',
+    name:'남성 목넥 심리스 경량 패딩 076910',
+    material:'겉감표면: 폴리에스터 100% / 겉감이면: 폴리에스터 100% / 충전재: 폴리에스터 100%',
+    sourceCategory:['MEN','OUTER'],
+  };
+  const result=await optimizeLotteSeo(product);
+  assert.ok(!/[-–—]/.test(result.title),result.title);
+  assert.equal(result.title,'남성 목넥 심리스 경량 패딩 076910');
+  assert.equal(result.audit.ok,true);
+
+  const hyphenAudit=auditLotteSeo({name:'남성 - 목넥 경량 패딩 076910',keywords:result.keywords,product});
+  assert.equal(hyphenAudit.ok,false);
+  assert.ok(hyphenAudit.issues.some(m=>m.includes('하이픈')));
+});
+
 test('lotte-seo.js 프론트엔드 스크립트 구문 오류 없음',async()=>{
   const js=await readFile(new URL('../public/lotte-seo.js',import.meta.url),'utf8');
   assert.doesNotThrow(()=>new vm.Script(js));
