@@ -319,6 +319,14 @@ const server=http.createServer(async(req,res)=>{
       const b=await body(req);
       return json(res,200,await remoteBrowser.performAction(b));
     }
+    if(req.method==='POST'&&url.pathname==='/api/remote-browser/auto-login'){
+      const b=await body(req);
+      return json(res,200,await remoteBrowser.autoLogin({
+        tabIndex:Number.isInteger(b.tabIndex)?b.tabIndex:null,
+        preferredChannel:b.preferredChannel||undefined,
+        stores:browserLogins,
+      }));
+    }
     if(req.method==='GET'&&url.pathname==='/api/assistant/state'){
       return json(res,200,await assistantQueue.getState());
     }

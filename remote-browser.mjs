@@ -1,6 +1,8 @@
 import {chromium} from 'playwright';
 import {readFile} from 'node:fs/promises';
 import path from 'node:path';
+import {tryLotteLogin,isLottePortalPage} from './browser-login.mjs';
+import {trySmartstoreLogin} from './smartstore-login.mjs';
 
 const ALLOWED_KEYS=new Set([
   'Enter','Backspace','Delete','Tab','Escape',
@@ -145,11 +147,14 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
         const isTextField=(tag==='INPUT'&&!nonTextTypes.has(type))||tag==='TEXTAREA'||isEditable;
         if(!isTextField)return {isInput:false};
         const isPassword=tag==='INPUT'&&type==='password';
+        const nameHint=String(el.getAttribute?.('name')||el.getAttribute?.('id')||'').toLowerCase();
         const rawValue=isPassword?'':(isEditable?String(el.innerText||''):String(el.value||''));
         const placeholder=String(el.getAttribute?.('placeholder')||el.getAttribute?.('aria-label')||'').trim().slice(0,40);
+        const isUsername=!isPassword&&(type==='email'||/id|user|login|email|account/.test(nameHint)||/아이디|이메일|계정/.test(placeholder));
         return {
           isInput:true,
           isPassword,
+          isUsername,
           tag:tag.toLowerCase(),
           type,
           value:rawValue.slice(0,300),
@@ -261,6 +266,74 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
     throw Error('알 수 없는 원격 브라우저 명령입니다.');
   }
 
+  async function autoLogin({tabIndex,preferredChannel,stores={}}={}){
+    const {connected,pages}=await getPages();
+    if(!connected)throw Error('전용 크롬이 열려 있지 않습니다. 먼저 롯데 또는 스스 버튼을 눌러 주세요.');
+    const requestedIndex=Number.isInteger(tabIndex)?tabIndex:null;
+    const {page,index}=pickPage(pages,requestedIndex,preferredChannel);
+    if(!page)throw Error('로그인할 브라우저 탭이 없습니다.');
+    await page.bringToFront().catch(()=>{});
+
+    const detected=classifyTab(page.url());
+    const channel=['lotte','smartstore'].includes(detected)?detected:(preferredChannel==='smartstore'?'smartstore':'lotte');
+    const store=stores[channel];
+    if(!store)throw Error('자동 로그인 저장소를 찾을 수 없습니다.');
+
+    const st=await store.status();
+    if(!st.configured||!st.enabled){
+      return {
+        ok:false,
+        needsConfig:true,
+        channel,
+        tabIndex:index,
+        message:(channel==='smartstore'?'스마트스토어':'롯데ON')+' 저장된 비밀번호가 없습니다. 지금 암호화 저장해 주세요.',
+      };
+    }
+
+    if(channel==='lotte'){
+      if(!isLottePortalPage(page)){
+        return {ok:false,channel,tabIndex:index,status:'unrelated',message:'현재 탭이 롯데ON 로그인 화면이 아닙니다.'};
+      }
+      const res=await tryLotteLogin(page,{store,waitForForm:true});
+      if(res.status==='authenticated'||res.status==='session'){
+        return {ok:true,channel,tabIndex:index,status:res.status,message:'롯데ON 자동 로그인 완료'};
+      }
+      if(res.status==='manual'){
+        // 사용자가 원격 화면에서 직접 재시도를 눌렀을 때, CAPTCHA가 없고 로그인 폼이 그대로면 1회 안전 입력 지원
+        const idLoc=page.locator('[id$="div_Login_edt_LoginId_input"]');
+        const pwLoc=page.locator('[id$="div_Login_edt_LoginPassword_input"]');
+        const btnLoc=page.locator('[id$="div_Login_btn_Login"]');
+        const captcha=page.locator('iframe[src*="captcha"], input[id*="captcha" i], input[name*="captcha" i]');
+        let hasCaptcha=false;
+        for(let i=0;i<await captcha.count();i++){if(await captcha.nth(i).isVisible().catch(()=>false))hasCaptcha=true;}
+        if(!hasCaptcha&&await idLoc.isVisible().catch(()=>false)&&await pwLoc.isVisible().catch(()=>false)&&await btnLoc.isVisible().catch(()=>false)){
+          const creds=await store.load();
+          if(creds){
+            await idLoc.fill(creds.username,{timeout:3000});
+            await pwLoc.fill(creds.password,{timeout:3000});
+            await btnLoc.click({timeout:5000,noWaitAfter:true});
+            await page.waitForTimeout(900);
+            return {ok:true,channel,tabIndex:index,status:'submitted',message:'저장된 계정으로 롯데ON 로그인을 요청했습니다.'};
+          }
+        }
+        return {ok:false,channel,tabIndex:index,status:'manual',message:'보안문자·추가 인증 또는 알림창을 화면에서 직접 확인해 주세요.'};
+      }
+      if(res.status==='expired'){
+        return {ok:false,channel,tabIndex:index,status:'expired',message:'세션 만료 안내창을 화면에서 먼저 닫아 주세요.'};
+      }
+      return {ok:false,channel,tabIndex:index,status:res.status,message:'로그인 입력칸을 찾지 못했습니다. 로그인 화면에서 눌러 주세요.'};
+    }
+
+    const res=await trySmartstoreLogin(page,{context:page.context(),store});
+    if(res.status==='authenticated'||res.status==='session'){
+      return {ok:true,channel,tabIndex:index,status:res.status,message:'스마트스토어 자동 로그인 완료'};
+    }
+    if(res.status==='manual'){
+      return {ok:false,channel,tabIndex:index,status:'manual',message:'보안문자·2차 인증을 화면에서 직접 완료해 주세요.'};
+    }
+    return {ok:false,channel,tabIndex:index,status:res.status,message:'스마트스토어 로그인 화면에서 다시 눌러 주세요.'};
+  }
+
   async function close(){
     if(attachedBrowser){
       await attachedBrowser.close().catch(()=>{});
@@ -268,5 +341,5 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
     }
   }
 
-  return {getStatus,capture,performAction,close};
+  return {getStatus,capture,performAction,autoLogin,close};
 }

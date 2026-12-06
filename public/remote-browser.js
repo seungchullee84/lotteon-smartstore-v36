@@ -107,8 +107,9 @@
         <select id="rbTabSelect" aria-label="탭"></select>
         <button type="button" class="rb-top-btn" id="rbOpenLotteBtn">롯데</button>
         <button type="button" class="rb-top-btn" id="rbOpenSmartBtn">스스</button>
+        <button type="button" class="rb-top-btn" id="rbAutoLoginBtn" title="저장된 비밀번호로 자동 로그인">🔑</button>
         <button type="button" class="rb-top-btn" id="rbRefreshBtn" title="화면 갱신">↻</button>
-        <button type="button" class="rb-top-btn" id="rbZoomBtn" title="화면 확대">1x</button>
+        <button type="button" class="rb-top-btn" id="rbZoomBtn" title="화면 확대">맞춤</button>
         <button type="button" class="rb-top-btn" id="rbToolsToggle" title="키보드·특수키">⌨️</button>
         <button type="button" class="rb-top-btn rb-close-btn" id="rbCloseBtn" title="닫기">✕</button>
       </div>
@@ -123,16 +124,40 @@
         <div class="rb-screen-wrap" id="rbScreenWrap" hidden>
           <img id="rbScreenImg" alt="PC 화면" draggable="false">
         </div>
+        <div class="rb-cred-pop" id="rbCredPop" hidden>
+          <form id="rbCredForm" class="rb-cred-card" autocomplete="on">
+            <div class="rb-cred-head">
+              <strong id="rbCredTitle">자동 로그인 비밀번호 저장</strong>
+              <button type="button" id="rbCredCloseBtn">✕</button>
+            </div>
+            <div class="rb-cred-tabs">
+              <button type="button" id="rbCredChLotte" class="active">롯데ON</button>
+              <button type="button" id="rbCredChSmart">스마트스토어</button>
+            </div>
+            <p class="rb-cred-hint" id="rbCredHint">Windows 암호화 저장 (이 PC 전용 · GitHub 제외)</p>
+            <select id="rbCredLoginType" hidden>
+              <option value="naver">네이버 아이디</option>
+              <option value="seller">이메일·판매자 아이디</option>
+            </select>
+            <input id="rbCredUser" name="username" type="text" autocomplete="username" placeholder="아이디">
+            <input id="rbCredPass" name="password" type="password" autocomplete="current-password" placeholder="비밀번호">
+            <p class="rb-cred-msg" id="rbCredMsg" hidden></p>
+            <div class="rb-cred-actions">
+              <button type="submit" id="rbCredSaveBtn" class="rb-primary-act">암호화 저장·로그인</button>
+              <button type="button" id="rbCredDeleteBtn" class="rb-mini-act">삭제</button>
+            </div>
+          </form>
+        </div>
         <div class="rb-toast" id="rbToast" hidden></div>
       </div>
       <div class="rb-editbar" id="rbEditBar" hidden>
-        <div class="rb-input-row">
-          <input id="rbTextInput" type="text" placeholder="입력…" autocomplete="off">
+        <form id="rbEditForm" class="rb-input-row" autocomplete="on">
+          <input id="rbTextInput" name="text" type="text" placeholder="입력…" autocomplete="off">
           <button type="button" class="rb-mini-act" id="rbMaskToggle" title="비밀번호 가리기">👁️</button>
           <button type="button" class="rb-primary-act" id="rbSendTextBtn">적용</button>
-          <button type="button" class="rb-mini-act" id="rbSendEnterBtn">↵</button>
+          <button type="submit" class="rb-mini-act" id="rbSendEnterBtn">↵</button>
           <button type="button" class="rb-mini-act" id="rbHideEditBtn" title="입력창 닫기">✕</button>
-        </div>
+        </form>
         <div class="rb-keys-row" id="rbKeysRow" hidden>
           <button type="button" id="rbBackBtn">←</button>
           <button type="button" id="rbReloadPageBtn">새로고침</button>
@@ -143,6 +168,7 @@
           <button type="button" id="rbScrollUpBtn">▲</button>
           <button type="button" id="rbScrollDownBtn">▼</button>
           <button type="button" id="rbAutoToggle">자동ON</button>
+          <button type="button" id="rbCredManageBtn">🔑 계정</button>
         </div>
       </div>
     </div>
@@ -157,12 +183,25 @@
   const emptyMsg=overlay.querySelector('#rbEmptyMsg');
   const toastEl=overlay.querySelector('#rbToast');
   const editBar=overlay.querySelector('#rbEditBar');
+  const editForm=overlay.querySelector('#rbEditForm');
   const keysRow=overlay.querySelector('#rbKeysRow');
   const textInput=overlay.querySelector('#rbTextInput');
   const maskToggle=overlay.querySelector('#rbMaskToggle');
   const autoToggle=overlay.querySelector('#rbAutoToggle');
   const zoomBtn=overlay.querySelector('#rbZoomBtn');
   const toolsToggle=overlay.querySelector('#rbToolsToggle');
+  const autoLoginBtn=overlay.querySelector('#rbAutoLoginBtn');
+  const credPop=overlay.querySelector('#rbCredPop');
+  const credForm=overlay.querySelector('#rbCredForm');
+  const credChLotte=overlay.querySelector('#rbCredChLotte');
+  const credChSmart=overlay.querySelector('#rbCredChSmart');
+  const credHint=overlay.querySelector('#rbCredHint');
+  const credLoginType=overlay.querySelector('#rbCredLoginType');
+  const credUser=overlay.querySelector('#rbCredUser');
+  const credPass=overlay.querySelector('#rbCredPass');
+  const credMsg=overlay.querySelector('#rbCredMsg');
+  const credDeleteBtn=overlay.querySelector('#rbCredDeleteBtn');
+  let credChannel='lotte';
 
   let selectedTab=null;
   let autoRefresh=true;
@@ -225,14 +264,16 @@
   screenImg.addEventListener('load',applyZoom);
   window.addEventListener('resize',()=>{if(!overlay.hidden)applyZoom();});
 
-  function openEditBar({focus=true,isPassword=false,value='',placeholder='',replace=false,showKeys=false}={}){
+  function openEditBar({focus=true,isPassword=false,isUsername=false,value='',placeholder='',replace=false,showKeys=false}={}){
     editBar.hidden=false;
     keysRow.hidden=!(showKeys||toolsPinned);
     toolsToggle.classList.toggle('active',!keysRow.hidden);
     replaceMode=!!replace;
     textInput.type=isPassword?'password':'text';
+    textInput.name=isPassword?'password':(isUsername?'username':'text');
+    textInput.autocomplete=isPassword?'current-password':(isUsername?'username':'off');
     maskToggle.textContent=isPassword?'🔒':'👁️';
-    textInput.placeholder=placeholder||(isPassword?'비밀번호 입력':(replace?'내용 수정…':'입력…'));
+    textInput.placeholder=placeholder||(isPassword?'비밀번호 입력 (자동완성 지원)':(isUsername?'아이디 입력':(replace?'내용 수정…':'입력…')));
     if(value!==undefined&&value!==null){
       textInput.value=value;
     }
@@ -376,6 +417,7 @@
       openEditBar({
         focus:true,
         isPassword:!!fi.isPassword,
+        isUsername:!!fi.isUsername,
         value:fi.isPassword?'':(fi.value||''),
         placeholder:fi.placeholder||'',
         replace:!fi.isPassword,
@@ -404,6 +446,10 @@
   // PC에서 모달이 열려 있을 때 바로 키보드 타이핑·Enter·Backspace·ESC 지원
   document.addEventListener('keydown',e=>{
     if(overlay.hidden)return;
+    if(!credPop.hidden){
+      if(e.key==='Escape'){e.preventDefault();credPop.hidden=true;}
+      return;
+    }
     if(document.activeElement===textInput)return;
     if(e.key==='Escape'){
       e.preventDefault();
@@ -483,11 +529,123 @@
       if(!toolsPinned)editBar.hidden=true;
     }
   }
+  // 저장된 Windows 암호화 계정으로 원클릭 자동 로그인 + 계정 저장 팝업
+  async function loadCredStatus(ch){
+    credChannel=ch==='smartstore'?'smartstore':'lotte';
+    credChLotte.classList.toggle('active',credChannel==='lotte');
+    credChSmart.classList.toggle('active',credChannel==='smartstore');
+    credLoginType.hidden=credChannel!=='smartstore';
+    credMsg.hidden=true;
+    credUser.value='';
+    credPass.value='';
+    try{
+      const res=await fetch('/api/browser-login-status?channel='+encodeURIComponent(credChannel));
+      const st=await res.json();
+      credDeleteBtn.hidden=!st.configured;
+      if(st.loginType)credLoginType.value=st.loginType;
+      credHint.textContent=st.configured
+        ?`저장됨 (${st.accountHint||'계정'}) · Windows 암호화 보관 중 (변경 시 아래 재입력)`
+        :'미저장 · Windows 암호화 저장 (이 PC 전용 · 휴대폰 자동완성 지원)';
+    }catch{
+      credHint.textContent='Windows 암호화 저장 (이 PC 전용 · GitHub 제외)';
+    }
+  }
+
+  function openCredPop(ch){
+    credPop.hidden=false;
+    void loadCredStatus(ch||activeChannel());
+  }
+
+  async function runAutoLogin(){
+    autoLoginBtn.disabled=true;
+    showToast('자동 로그인 확인 중…');
+    try{
+      const res=await fetch('/api/remote-browser/auto-login',{
+        method:'POST',
+        headers:{'content-type':'application/json'},
+        body:JSON.stringify({tabIndex:selectedTab,preferredChannel:activeChannel()}),
+      });
+      const data=await res.json();
+      if(!res.ok)throw Error(data.error||'자동 로그인 실패');
+      if(data.needsConfig){
+        showToast(data.message);
+        openCredPop(data.channel||activeChannel());
+        return;
+      }
+      showToast(data.message||'자동 로그인 요청 완료');
+      setTimeout(()=>{void refreshFrame(true);},700);
+    }catch(e){
+      showToast(e.message||'자동 로그인 오류');
+    }finally{
+      autoLoginBtn.disabled=false;
+    }
+  }
+
+  autoLoginBtn.onclick=()=>{void runAutoLogin();};
+  overlay.querySelector('#rbCredManageBtn').onclick=()=>openCredPop(activeChannel());
+  overlay.querySelector('#rbCredCloseBtn').onclick=()=>{credPop.hidden=true;};
+  credChLotte.onclick=()=>{void loadCredStatus('lotte');};
+  credChSmart.onclick=()=>{void loadCredStatus('smartstore');};
+
+  credForm.addEventListener('submit',async e=>{
+    e.preventDefault();
+    const username=credUser.value.trim();
+    const password=credPass.value;
+    if(!username||!password){
+      credMsg.textContent='아이디와 비밀번호를 모두 입력해 주세요.';
+      credMsg.hidden=false;
+      return;
+    }
+    credMsg.hidden=true;
+    try{
+      const payload={
+        channel:credChannel,
+        action:'save',
+        enabled:true,
+        username,
+        password,
+        ...(credChannel==='smartstore'?{loginType:credLoginType.value}:{}),
+      };
+      const res=await fetch('/api/browser-login-settings',{
+        method:'POST',
+        headers:{'content-type':'application/json'},
+        body:JSON.stringify(payload),
+      });
+      const data=await res.json();
+      if(!res.ok)throw Error(data.error||'저장 실패');
+      credPass.value='';
+      credPop.hidden=true;
+      showToast('암호화 저장 완료 · 자동 로그인 시도 중…');
+      await runAutoLogin();
+    }catch(err){
+      credMsg.textContent=err.message||'저장하지 못했습니다.';
+      credMsg.hidden=false;
+    }
+  });
+
+  credDeleteBtn.onclick=async()=>{
+    try{
+      const res=await fetch('/api/browser-login-settings',{
+        method:'POST',
+        headers:{'content-type':'application/json'},
+        body:JSON.stringify({channel:credChannel,action:'delete'}),
+      });
+      if(!res.ok)throw Error('삭제 실패');
+      showToast('저장된 비밀번호를 삭제했습니다.');
+      await loadCredStatus(credChannel);
+    }catch(err){
+      credMsg.textContent=err.message||'삭제 실패';
+      credMsg.hidden=false;
+    }
+  };
+
   overlay.querySelector('#rbSendTextBtn').onclick=()=>{void submitText(false);};
-  overlay.querySelector('#rbSendEnterBtn').onclick=()=>{void submitText(true);};
+  editForm.addEventListener('submit',e=>{
+    e.preventDefault();
+    void submitText(true);
+  });
   textInput.addEventListener('keydown',e=>{
-    if(e.key==='Enter'){e.preventDefault();void submitText(true);}
-    else if(e.key==='Escape'){e.preventDefault();closeEditBar();}
+    if(e.key==='Escape'){closeEditBar();}
   });
 
   overlay.querySelectorAll('[data-rb-key]').forEach(btn=>{
