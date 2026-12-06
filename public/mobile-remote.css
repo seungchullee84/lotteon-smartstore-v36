@@ -480,7 +480,6 @@
     border-radius: 9px !important;
   }
   body:not(.mobile-meta-open) header .header-details,
-  body:not(.mobile-meta-open) .website-updates,
   body:not(.mobile-meta-open) .naver-connection {
     display: none !important;
   }
@@ -507,10 +506,21 @@
     margin: 0 !important;
   }
   .website-updates {
+    display: block !important;
     margin: 8px 12px 0 !important;
     padding: 10px 12px !important;
-    font-size: 12px !important;
-    border-radius: 10px !important;
+    font-size: 13px !important;
+    line-height: 1.55 !important;
+    border-radius: 11px !important;
+    border: 1.5px solid #d5c3a8 !important;
+  }
+  #websiteUpdateSummary {
+    line-height: 1.5 !important;
+    word-break: keep-all;
+  }
+  .website-current-groups {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
   }
 
   /* 3) 채널 전환 탭바 (컴팩트 2분할 세그먼트) */
