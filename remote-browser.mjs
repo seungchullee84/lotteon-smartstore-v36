@@ -1,0 +1,232 @@
+import {chromium} from 'playwright';
+import {readFile} from 'node:fs/promises';
+import path from 'node:path';
+
+const ALLOWED_KEYS=new Set([
+  'Enter','Backspace','Delete','Tab','Escape',
+  'ArrowUp','ArrowDown','ArrowLeft','ArrowRight',
+  'Home','End','PageUp','PageDown','Space',' ',
+]);
+
+const ALLOWED_GOTO_ORIGINS=new Set([
+  'https://together.lotteshopping.com',
+  'https://sell.smartstore.naver.com',
+  'https://accounts.commerce.naver.com',
+  'https://nid.naver.com',
+  'https://www.giordano.co.kr',
+]);
+
+function classifyTab(url){
+  try{
+    const parsed=new URL(url);
+    if(parsed.origin==='https://together.lotteshopping.com')return 'lotte';
+    if(parsed.origin==='https://sell.smartstore.naver.com'||parsed.origin==='https://accounts.commerce.naver.com'||parsed.origin==='https://nid.naver.com')return 'smartstore';
+    if(parsed.origin==='https://www.giordano.co.kr')return 'giordano';
+  }catch{}
+  return 'other';
+}
+
+function isLoginLikeUrl(url){
+  return /nidlogin|accounts\.commerce\.naver\.com\/login|together\.lotteshopping\.com\/EMDV3/i.test(String(url||''));
+}
+
+export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={}){
+  let attachedBrowser=null;
+  let activeTabIndex=null;
+
+  async function resolveContext(){
+    for(const bot of getAutomations()){
+      if(bot?.browser?.isConnected?.()&&bot?.context){
+        return bot.context;
+      }
+    }
+    if(attachedBrowser?.isConnected?.()){
+      const ctx=attachedBrowser.contexts()[0];
+      if(ctx)return ctx;
+    }
+    const profile=path.join(dataRoot,'browser-profile-chrome-v2');
+    let portText;
+    try{
+      portText=await readFile(path.join(profile,'DevToolsActivePort'),'utf8');
+    }catch{
+      return null;
+    }
+    const port=Number(portText.split(/\r?\n/)[0]);
+    if(!Number.isInteger(port)||port<1024||port>65535)return null;
+    try{
+      attachedBrowser=await chromium.connectOverCDP('http://127.0.0.1:'+port,{timeout:2000});
+      return attachedBrowser.contexts()[0]||null;
+    }catch{
+      attachedBrowser=null;
+      return null;
+    }
+  }
+
+  async function getPages(){
+    const context=await resolveContext();
+    if(!context)return {connected:false,pages:[]};
+    const pages=context.pages().filter(p=>!p.isClosed());
+    return {connected:true,pages};
+  }
+
+  function pickPage(pages,requestedIndex,preferredChannel){
+    if(!pages.length)return {page:null,index:-1};
+    if(Number.isInteger(requestedIndex)&&requestedIndex>=0&&requestedIndex<pages.length){
+      activeTabIndex=requestedIndex;
+      return {page:pages[requestedIndex],index:requestedIndex};
+    }
+    if(Number.isInteger(activeTabIndex)&&activeTabIndex>=0&&activeTabIndex<pages.length){
+      return {page:pages[activeTabIndex],index:activeTabIndex};
+    }
+    if(preferredChannel){
+      for(let i=pages.length-1;i>=0;i--){
+        if(classifyTab(pages[i].url())===preferredChannel){
+          activeTabIndex=i;
+          return {page:pages[i],index:i};
+        }
+      }
+    }
+    activeTabIndex=pages.length-1;
+    return {page:pages[activeTabIndex],index:activeTabIndex};
+  }
+
+  async function getStatus({preferredChannel}={}){
+    const {connected,pages}=await getPages();
+    if(!connected){
+      return {
+        connected:false,
+        activeIndex:-1,
+        tabs:[],
+        message:'전용 크롬이 아직 열려 있지 않습니다. 아래 버튼으로 롯데ON 또는 스마트스토어 창을 열어 주세요.',
+      };
+    }
+    const tabs=[];
+    for(let i=0;i<pages.length;i++){
+      const p=pages[i];
+      const url=p.url();
+      const title=await p.title().catch(()=>'');
+      tabs.push({
+        index:i,
+        title:title||url||'새 탭',
+        url,
+        channel:classifyTab(url),
+        loginLike:isLoginLikeUrl(url),
+      });
+    }
+    const picked=pickPage(pages,null,preferredChannel);
+    return {
+      connected:true,
+      activeIndex:picked.index,
+      tabs,
+      message:tabs.length?`전용 크롬 연결됨 · 탭 ${tabs.length}개`:'열린 탭이 없습니다.',
+    };
+  }
+
+  async function capture({tabIndex,preferredChannel,quality=68}={}){
+    const {connected,pages}=await getPages();
+    if(!connected)throw Error('전용 크롬이 열려 있지 않습니다.');
+    const idx=Number.isInteger(tabIndex)?tabIndex:null;
+    const {page,index}=pickPage(pages,idx,preferredChannel);
+    if(!page)throw Error('표시할 브라우저 탭이 없습니다.');
+    const viewport=await page.evaluate(()=>({
+      width:window.innerWidth||document.documentElement.clientWidth||1280,
+      height:window.innerHeight||document.documentElement.clientHeight||800,
+    })).catch(()=>({width:1280,height:800}));
+    const clampedQuality=Math.max(30,Math.min(90,Number(quality)||68));
+    const buffer=await page.screenshot({type:'jpeg',quality:clampedQuality,timeout:6000});
+    return {
+      buffer,
+      width:viewport.width,
+      height:viewport.height,
+      tabIndex:index,
+      url:page.url(),
+      title:await page.title().catch(()=>''),
+    };
+  }
+
+  async function performAction(payload={}){
+    const {connected,pages}=await getPages();
+    if(!connected)throw Error('전용 크롬이 열려 있지 않습니다. 먼저 로그인 창을 열어 주세요.');
+    const requestedIndex=Number.isInteger(payload.tabIndex)?payload.tabIndex:null;
+    const {page,index}=pickPage(pages,requestedIndex,payload.preferredChannel);
+    if(!page)throw Error('조작할 브라우저 탭이 없습니다.');
+
+    const action=String(payload.action||'');
+    if(action==='selectTab'){
+      await page.bringToFront().catch(()=>{});
+      return {ok:true,tabIndex:index,url:page.url()};
+    }
+
+    await page.bringToFront().catch(()=>{});
+    const viewport=await page.evaluate(()=>({
+      width:window.innerWidth||document.documentElement.clientWidth||1280,
+      height:window.innerHeight||document.documentElement.clientHeight||800,
+    })).catch(()=>({width:1280,height:800}));
+
+    if(action==='click'||action==='dblclick'){
+      const xRatio=Number(payload.xRatio);
+      const yRatio=Number(payload.yRatio);
+      if(!Number.isFinite(xRatio)||!Number.isFinite(yRatio)||xRatio<0||xRatio>1||yRatio<0||yRatio>1){
+        throw Error('클릭 좌표가 올바르지 않습니다.');
+      }
+      const x=Math.max(1,Math.min(viewport.width-1,Math.round(xRatio*viewport.width)));
+      const y=Math.max(1,Math.min(viewport.height-1,Math.round(yRatio*viewport.height)));
+      if(action==='dblclick')await page.mouse.dblclick(x,y);
+      else await page.mouse.click(x,y);
+      return {ok:true,tabIndex:index,x,y};
+    }
+
+    if(action==='type'){
+      const text=String(payload.text??'');
+      if(text.length>500)throw Error('한 번에 입력할 수 있는 글자 수를 초과했습니다.');
+      if(payload.clearFirst){
+        await page.keyboard.press('Control+A').catch(()=>{});
+        await page.keyboard.press('Backspace').catch(()=>{});
+      }
+      if(text)await page.keyboard.insertText(text);
+      if(payload.enter)await page.keyboard.press('Enter');
+      return {ok:true,tabIndex:index,typedLength:text.length};
+    }
+
+    if(action==='key'){
+      const key=String(payload.key||'');
+      if(!ALLOWED_KEYS.has(key))throw Error('지원하지 않는 키 입력입니다.');
+      await page.keyboard.press(key);
+      return {ok:true,tabIndex:index,key};
+    }
+
+    if(action==='scroll'){
+      const deltaY=Math.max(-2000,Math.min(2000,Number(payload.deltaY)||320));
+      await page.mouse.wheel(0,deltaY);
+      return {ok:true,tabIndex:index,deltaY};
+    }
+
+    if(action==='reload'){
+      await page.reload({waitUntil:'domcontentloaded',timeout:12000}).catch(()=>{});
+      return {ok:true,tabIndex:index,url:page.url()};
+    }
+
+    if(action==='back'){
+      await page.goBack({waitUntil:'domcontentloaded',timeout:8000}).catch(()=>{});
+      return {ok:true,tabIndex:index,url:page.url()};
+    }
+
+    if(action==='goto'){
+      const target=new URL(String(payload.url||''));
+      if(!ALLOWED_GOTO_ORIGINS.has(target.origin))throw Error('허용된 판매처/공식몰 주소로만 이동할 수 있습니다.');
+      await page.goto(target.href,{waitUntil:'domcontentloaded',timeout:15000});
+      return {ok:true,tabIndex:index,url:page.url()};
+    }
+
+    throw Error('알 수 없는 원격 브라우저 명령입니다.');
+  }
+
+  async function close(){
+    if(attachedBrowser){
+      await attachedBrowser.close().catch(()=>{});
+      attachedBrowser=null;
+    }
+  }
+
+  return {getStatus,capture,performAction,close};
+}

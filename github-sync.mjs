@@ -1,10 +1,13 @@
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import {readFile} from 'node:fs/promises';
+import {access,readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 const exec=promisify(execFile);
 const remote='https://github.com/seungchullee84/lotteon-smartstore-v36.git';
+export async function isSyncPaused(root){
+ try{await access(path.join(root,'data','sync-pause.lock'));return true;}catch{return false;}
+}
 export function publishable(file){
  if(/^research\/apparel-tags\/(?:source|index)\.json$/.test(file))return true;
  if(/^research\/official-benefits\/(?:manifest|shard-[0-9a-f])\.json$/.test(file))return true;
@@ -64,6 +67,7 @@ export function startGithubSync(root,{beforeSync=async()=>{},onSynced=()=>{},int
  async function tick(){
   if(busy||stopped)return;busy=true;
   try{
+   if(await isSyncPaused(root)){state.status='paused';state.message='AI 수정 작업 중 · 완료 후 GitHub에 자동 반영합니다.';return;}
    await beforeSync();
    const files=await changed(root);const hash=createHash('sha256');
    for(const file of files){hash.update(file);try{hash.update(await readFile(path.join(root,file)));}catch(e){if(e.code!=='ENOENT')throw e;hash.update('deleted');}}

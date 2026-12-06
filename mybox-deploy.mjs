@@ -1,10 +1,9 @@
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import {readFile,writeFile,mkdir,mkdtemp,copyFile,readdir} from 'node:fs/promises';
-import {createHash,randomUUID} from 'node:crypto';
-import {pathToFileURL} from 'node:url';
+import {access,readFile,writeFile,mkdir,mkdtemp,copyFile,readdir,rename,unlink} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import path from 'node:path';
-import {publishable} from './github-sync.mjs';
+import {publishable,isSyncPaused} from './github-sync.mjs';
 import {writeUpdateZip} from './mybox-zip.mjs';
 
 const exec=promisify(execFile);
@@ -12,11 +11,65 @@ const exec=promisify(execFile);
 // after that bundle even if they have not changed in the latest release.
 export const MYBOX_BASE='e9afe1b6cb345f4d22227af705fa51f6fddbe641';
 const filename='최신업데이트.zip';
+const versionInfoFilename='최신버전_안내.json';
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 const git=(root,args)=>exec('git',args,{cwd:root,windowsHide:true,timeout:45000,maxBuffer:32000000,encoding:'buffer'}).then(r=>r.stdout);
+
+async function pathExists(target){
+  try{await access(target);return true;}catch{return false;}
+}
+
+export async function resolveGdriveDeployDir(settings={}){
+  const explicit=String(settings?.driveDir||process.env.GDRIVE_DEPLOY_DIR||'').trim();
+  if(explicit)return explicit;
+  const candidates=[
+    'G:\\내 드라이브\\지오다노_상품등록기',
+    'G:\\My Drive\\지오다노_상품등록기',
+  ];
+  for(const dir of candidates){
+    if(await pathExists(dir))return dir;
+  }
+  const driveRoots=['G:\\내 드라이브','G:\\My Drive'];
+  for(const driveRoot of driveRoots){
+    if(await pathExists(driveRoot))return path.join(driveRoot,'지오다노_상품등록기');
+  }
+  return candidates[0];
+}
+
+export async function publishToGoogleDrive(request){
+  const targetDir=await resolveGdriveDeployDir({driveDir:request.driveDir});
+  const driveRoot=path.dirname(targetDir);
+  if(!(await pathExists(targetDir))&&!(await pathExists(driveRoot))){
+    throw Error('Google Drive 폴더를 찾지 못했습니다: '+targetDir+' (Google Drive 데스크톱 앱 연결을 확인해 주세요.)');
+  }
+  await mkdir(targetDir,{recursive:true});
+  const destZip=path.join(targetDir,request.filename||filename);
+  const tempZip=path.join(targetDir,`.${request.filename||filename}.${Date.now()}.tmp`);
+  await copyFile(request.zipPath,tempZip);
+  try{
+    await rename(tempZip,destZip);
+  }catch{
+    await copyFile(tempZip,destZip);
+    await unlink(tempZip).catch(()=>{});
+  }
+  const info={
+    project:'giordano-lotte-register',
+    channel:'google-drive',
+    version:request.version||null,
+    sourceCommit:request.sourceCommit,
+    filename:request.filename||filename,
+    driveDir:targetDir,
+    deployedAt:new Date().toISOString(),
+    fileCount:request.fileCount??null,
+  };
+  await writeFile(path.join(targetDir,versionInfoFilename),JSON.stringify(info,null,2),'utf8');
+  return info;
+}
+
 export function updateFileAllowed(file){
   return publishable(file)&&!file.startsWith('test/')&&!/\.(?:md|cmd)$/.test(file)&&!['.gitignore','.gitattributes','mybox-apply-update.mjs'].includes(file);
 }
+
 export async function buildMyboxUpdate(root,sha,{base=MYBOX_BASE,outputRoot=path.join(root,'data','mybox-deploy')}={}){
   if(!/^[a-f0-9]{40}$/.test(sha)||!/^[a-f0-9]{40}$/.test(base))throw Error('배포 커밋을 확인해 주세요.');
   await git(root,['merge-base','--is-ancestor',base,sha]);
@@ -54,7 +107,7 @@ pause
 exit /b %UPDATE_EXIT%
 `;
   await writeFile(path.join(stage,'업데이트 적용.cmd'),launcher.replace(/\r?\n/g,'\r\n'));
-  await writeFile(path.join(stage,'복사경로.txt'),'등록기 종료 → 압축 풀기 → 업데이트 적용.cmd 실행 → 기존 상품등록기.exe 선택 → 완료 버전 확인 → 같은 상품등록기.exe 실행\r\n\r\n직접 복사할 때에는 압축의 app 안 파일을 기존 상품등록기.exe 옆 app 안에 덮어쓰세요.\r\n적용 대상: '+oldPackage.version+' 이후의 호환 Windows 통합 실행판\r\n업데이트 버전: '+newPackage.version+' / '+sha.slice(0,8)+'\r\n','utf8');
+  await writeFile(path.join(stage,'복사경로.txt'),'등록기 종료 → 압축 풀기 → 업데이트 적용.cmd 실행 → 기존 상품등록기.exe 선택 → 완료 버전 확인 → 같은 상품등록기.exe 실행\r\n\r\n직접 복사할 때에는 압축의 app 안 파일을 기존 상품등록기.exe 옆 app 안에 덮어쓰세요.\r\n배포 경로: Google Drive (지오다노_상품등록기)\r\n적용 대상: '+oldPackage.version+' 이후의 호환 Windows 통합 실행판\r\n업데이트 버전: '+newPackage.version+' / '+sha.slice(0,8)+'\r\n','utf8');
   const temporary=path.join(outputRoot,sha+'.zip');
   const entries=[];
   async function walk(directory){for(const entry of await readdir(directory,{withFileTypes:true})){const file=path.join(directory,entry.name);if(entry.isDirectory())await walk(file);else entries.push({name:path.relative(stage,file).replaceAll('\\','/'),bytes:await readFile(file)});}}
@@ -62,61 +115,89 @@ exit /b %UPDATE_EXIT%
   return {manifest,stage,zipPath:temporary};
 }
 
-export async function createMyboxDeployment(root,{publish,build=buildMyboxUpdate,check,isBusy=()=>false,delayMs=60000,base=MYBOX_BASE}={}){
+export async function createGdriveDeployment(root,{publish,build=buildMyboxUpdate,check,isBusy=()=>false,delayMs=15000,base=MYBOX_BASE}={}){
   const home=path.join(root,'data','mybox-deploy');await mkdir(home,{recursive:true});
   const settingsFile=path.join(home,'settings.json'),statusFile=path.join(home,'status.json');
   const load=async file=>{try{return JSON.parse(await readFile(file,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;return {};}};
   let settings=await load(settingsFile),saved=await load(statusFile),pending=null,running=false,timer,stopped=false,attemptedSha=null,activeSha=null;
-  const state={enabled:!!settings.enabled,status:'idle',message:settings.enabled?'GitHub 반영 후 MYBOX 자동배포 대기':'MYBOX 자동배포 꺼짐',lastSuccess:saved.lastSuccess||null};
+  const resolvedDir=await resolveGdriveDeployDir(settings);
+  // Google Drive 폴더가 이미 존재하고 settings.json이 아직 없으면 기본 ON으로 자동 활성화 (테스트 환경 등 폴더가 없으면 기본 OFF)
+  const defaultEnabled=typeof settings.enabled==='boolean'?settings.enabled:(await pathExists(resolvedDir));
+  const state={
+    enabled:defaultEnabled,
+    provider:'google-drive',
+    driveDir:resolvedDir,
+    status:'idle',
+    message:defaultEnabled?'GitHub 반영 후 Google Drive 자동배포 대기':'Google Drive 자동배포 꺼짐',
+    lastSuccess:saved.lastSuccess||null,
+  };
   const persist=()=>writeFile(statusFile,JSON.stringify({lastSuccess:state.lastSuccess},null,2));
   async function validate(sha){
+    if(await isSyncPaused(root))throw Error('AI 수정 작업 중이어서 배포를 잠시 대기합니다.');
     if((await git(root,['rev-parse','HEAD'])).toString().trim()!==sha)throw Error('새 수정이 있어 다음 GitHub 반영을 기다립니다.');
     if((await git(root,['status','--porcelain','--untracked-files=no'])).length)throw Error('수정 중인 파일이 있어 배포를 보류합니다.');
   }
   const runChecks=check||(()=>exec(process.execPath,['--test','test/product.test.mjs','test/color-options.test.mjs','test/mybox-deploy.test.mjs'],{cwd:root,windowsHide:true,timeout:180000,maxBuffer:4000000}));
-  const upload=publish||(async request=>{
-    request.attemptId=randomUUID();
-    const requestFile=path.join(home,'upload-request.json');await writeFile(requestFile,JSON.stringify(request,null,2));
-    const entry=pathToFileURL(path.join(root,'mybox-browser-upload.mjs')).href;
-    await exec('ego-browser',['nodejs','-e',`await import(${JSON.stringify(entry)})`],{windowsHide:true,timeout:240000,maxBuffer:2000000}).catch(()=>{});
-    const receipt=await load(path.join(home,'upload-receipt.json'));
-    if(receipt.attemptId!==request.attemptId||receipt.sha!==request.sourceCommit)throw Error('MYBOX 업로드 완료를 확인하지 못했습니다. 브라우저 연결과 로그인을 확인해 주세요.');
-  });
+  const upload=publish||publishToGoogleDrive;
   async function drain(){
     if(running||stopped||!state.enabled||!pending)return;
-    if(isBusy()){
-      state.status='pending';state.message='상품 작업이 끝나면 MYBOX에 배포합니다.';
+    if(isBusy()||await isSyncPaused(root)){
+      state.status='pending';state.message=await isSyncPaused(root)?'AI 수정 작업 완료 후 Google Drive에 배포합니다.':'상품 작업이 끝나면 Google Drive에 배포합니다.';
       clearTimeout(timer);timer=setTimeout(drain,delayMs);timer.unref();return;
     }
     running=true;const sha=pending;pending=null;activeSha=sha;attemptedSha=sha;
     try{
-      state.status='testing';state.message='MYBOX 배포 전 테스트 중';
+      state.status='testing';state.message='Google Drive 배포 전 테스트 중';
       await validate(sha);await runChecks();await validate(sha);
       if(pending&&pending!==sha)return;
-      if(isBusy()){pending||=sha;state.status='pending';state.message='상품 작업이 끝나면 MYBOX에 배포합니다.';return;}
+      if(isBusy()){pending||=sha;state.status='pending';state.message='상품 작업이 끝나면 Google Drive에 배포합니다.';return;}
       state.status='packing';state.message='누적 업데이트 파일 생성 중';
       const built=await build(root,sha,{base,outputRoot:home});
       await validate(sha);if(pending&&pending!==sha)return;
       if(stopped||!state.enabled)return;
       const fixed=path.join(home,filename);await copyFile(built.zipPath,fixed);
-      state.status='uploading';state.message='MYBOX 최신 업데이트 교체 중';
+      state.status='uploading';state.message='Google Drive 최신 업데이트 반영 중';
       const latestSettings=await load(settingsFile);
-      await upload({zipPath:fixed,sourceCommit:sha,filename,folderUrl:latestSettings.folderUrl});
-      state.lastSuccess={sha,version:built.manifest.version,at:new Date().toISOString(),filename};
-      await persist();state.status='synced';state.message='MYBOX 최신 업데이트 반영 완료';
-    }catch(error){state.status='error';state.message=error.message.startsWith('Command failed:')?'자동배포 실패 · 테스트 또는 MYBOX 연결을 확인해 주세요.':error.message;}
+      const driveDir=await resolveGdriveDeployDir(latestSettings);
+      state.driveDir=driveDir;
+      await upload({
+        zipPath:fixed,
+        sourceCommit:sha,
+        filename,
+        driveDir,
+        version:built.manifest.version,
+        fileCount:built.manifest.files?.length??null,
+      });
+      state.lastSuccess={sha,version:built.manifest.version,at:new Date().toISOString(),filename,driveDir};
+      await persist();state.status='synced';state.message='Google Drive 최신 업데이트 반영 완료';
+    }catch(error){state.status='error';state.message=error.message.startsWith('Command failed:')?'Google Drive 자동배포 실패 · 테스트 또는 드라이브 연결을 확인해 주세요.':error.message;}
     finally{running=false;activeSha=null;if(pending&&!stopped&&state.enabled){clearTimeout(timer);timer=setTimeout(drain,delayMs);timer.unref();}}
   }
   function schedule(sha,{force=false}={}){
     if(!state.enabled||stopped||!sha||!force&&(sha===state.lastSuccess?.sha||sha===pending||sha===activeSha||sha===attemptedSha))return;
     pending=sha;clearTimeout(timer);timer=setTimeout(drain,delayMs);timer.unref();
-    if(!running){state.status='pending';state.message='수정이 안정되면 MYBOX에 자동배포합니다.';}
+    if(!running){state.status='pending';state.message='수정이 안정되면 Google Drive에 자동배포합니다.';}
   }
-  return {state,schedule,async runNow(sha){if(running)throw Error('MYBOX 배포가 진행 중입니다.');pending=sha;clearTimeout(timer);await drain();return {...state};},async configure(enabled){
-    if(typeof enabled!=='boolean')throw Error('자동배포 설정을 확인해 주세요.');
-    settings={...settings,enabled};await writeFile(settingsFile,JSON.stringify(settings));state.enabled=enabled;
-    if(!enabled){pending=null;clearTimeout(timer);state.message=running?'현재 배포가 끝나면 자동배포를 중지합니다.':'MYBOX 자동배포 꺼짐';}
-    else{state.message='GitHub 반영 후 MYBOX 자동배포 대기';}
-    return {...state};
-  },stop(){stopped=true;pending=null;clearTimeout(timer);}};
+  return {
+    state,
+    schedule,
+    async runNow(sha){
+      if(running)throw Error('Google Drive 배포가 진행 중입니다.');
+      const targetSha=sha||(await git(root,['rev-parse','HEAD'])).toString().trim();
+      pending=targetSha;clearTimeout(timer);await drain();return {...state};
+    },
+    async configure(enabled,driveDir){
+      if(typeof enabled!=='boolean')throw Error('자동배포 설정을 확인해 주세요.');
+      settings={...settings,enabled,...(driveDir?{driveDir:String(driveDir).trim()}:{})};
+      await writeFile(settingsFile,JSON.stringify(settings,null,2));
+      state.enabled=enabled;
+      state.driveDir=await resolveGdriveDeployDir(settings);
+      if(!enabled){pending=null;clearTimeout(timer);state.message=running?'현재 배포가 끝나면 자동배포를 중지합니다.':'Google Drive 자동배포 꺼짐';}
+      else{state.message='GitHub 반영 후 Google Drive 자동배포 대기';}
+      return {...state};
+    },
+    stop(){stopped=true;clearTimeout(timer);},
+  };
 }
+
+export const createMyboxDeployment=createGdriveDeployment;

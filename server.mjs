@@ -1,6 +1,9 @@
 import {startNewListingMonitor} from './homepage-new-list.mjs';
-import {createMyboxDeployment} from './mybox-deploy.mjs';
+import {createGdriveDeployment} from './mybox-deploy.mjs';
 import {registerCookieName,validRegisterCookie} from './register-session.mjs';
+import {isAllowedRequestHost,isAllowedPostOrigin,detectNetworkEndpoints} from './network-access.mjs';
+import {createRemoteBrowserController} from './remote-browser.mjs';
+import {createAssistantQueueStore} from './assistant-queue.mjs';
 import {createPriceChangerLauncher} from './price-changer-launcher.mjs';
 import {startNewProductResearch} from './new-product-research.mjs';
 import {reusableSmartstoreCollection} from './smartstore-resume-collection.mjs';
@@ -76,9 +79,10 @@ import sharp from 'sharp';
 import {saveIconMeaning,iconWashingResult} from './washing-icons.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url));
 const releases=createReleaseTracker(root,{portable:process.env.REGISTER_PORTABLE==='1'});await releases.get();
-const myboxDeploy=await createMyboxDeployment(root,{isBusy:()=>state.busy});
+const myboxDeploy=await createGdriveDeployment(root,{isBusy:()=>state.busy});
 const githubSync=process.env.REGISTER_PORTABLE==='1'?{state:{status:'portable',message:'배포 실행판'},stop(){}}:startGithubSync(root,{beforeSync:()=>releases.get(),onSynced:sha=>myboxDeploy.schedule(sha)});
 const dataRoot=path.join(root,'data');await mkdir(dataRoot,{recursive:true});
+const assistantQueue=createAssistantQueueStore(dataRoot);
 const smartstoreCollectionOptions={
  saveSmartstoreSource:true,noticeCacheRoot:path.join(dataRoot,'smartstore-notice-cache'),
  recognizeMaterial:readRapidOcrMaterial,prepareMain:false,
@@ -139,6 +143,7 @@ let extraImageEdits=Promise.resolve();
 function log(message){if(state.phase==='smartstore-auto'&&state.autoProgress?.status==='running')state.autoProgress.message=message;state.logs.push({time:new Date().toLocaleTimeString('ko-KR'),message});state.logs=state.logs.slice(-300);console.log(message);}
 const bot=new LotteAutomation(dataRoot,log);bot.onPause=message=>{state.paused=message;};
 const smartBot=new SmartstoreAutomation(dataRoot,log);
+const remoteBrowser=createRemoteBrowserController({dataRoot,getAutomations:()=>[bot,smartBot]});
 let pendingSmartstoreRun=null;
 function releaseSmartstoreRun(run){
  run?.formBinding?.dispose();run?.editor?.binding?.dispose();
@@ -247,20 +252,112 @@ const server=http.createServer(async(req,res)=>{
   let backgroundMutation=false,backgroundSourceChange=false;
   try{
     const url=new URL(req.url,'http://localhost');
-    if(req.headers.host!==`127.0.0.1:${server.address().port}`){res.writeHead(403);return res.end();}
     const port=server.address().port;
-    if(req.method==='POST'&&req.headers.origin!==`http://127.0.0.1:${port}`)return json(res,403,{error:'잘못된 요청 출처'});
-    const cookie=validRegisterCookie(req.headers.cookie,token,port);
-    if(url.pathname==='/'&&url.searchParams.get('key')===token){res.writeHead(302,{'Set-Cookie':`${registerCookieName(port)}=${token}; HttpOnly; SameSite=Strict; Path=/`,'Location':'/'});return res.end();}
-    if(!cookie)return json(res,403,{error:'시작 화면의 전용 링크로 접속해 주세요.'});
+    if(!isAllowedRequestHost(req.headers.host,port)){res.writeHead(403);return res.end();}
+    if(req.method==='POST'&&!isAllowedPostOrigin(req.headers.origin,req.headers.host))return json(res,403,{error:'잘못된 요청 출처'});
+    if(url.pathname==='/'&&url.searchParams.has('key')){
+      const headers={Location:'/'};
+      if(url.searchParams.get('key')===token)headers['Set-Cookie']=`${registerCookieName(port)}=${token}; HttpOnly; SameSite=Strict; Path=/`;
+      res.writeHead(302,headers);return res.end();
+    }
+    if(desktopSession&&!validRegisterCookie(req.headers.cookie,token,port))return json(res,403,{error:'시작 화면의 전용 링크로 접속해 주세요.'});
     if(['GET','HEAD'].includes(req.method)&&url.pathname==='/smartstore-brand-video.mp4')return await serveBrandVideo(req,res,dataRoot,url.searchParams.get('variant')==='women'?{filename:'women.mp4',expectedHash:WOMEN_VIDEO_HASH}:undefined);
     if(req.method==='GET'&&url.pathname==='/api/branding')return json(res,200,await protectedBranding.get());
-    if(req.method==='GET'&&url.pathname==='/api/mybox-deploy')return json(res,200,{...myboxDeploy.state,portable:process.env.REGISTER_PORTABLE==='1'});
-    if(req.method==='POST'&&url.pathname==='/api/mybox-deploy'){
+    if(req.method==='GET'&&url.pathname==='/api/network-info')return json(res,200,detectNetworkEndpoints(port));
+    if(req.method==='GET'&&(url.pathname==='/api/gdrive-deploy'||url.pathname==='/api/mybox-deploy'))return json(res,200,{...myboxDeploy.state,portable:process.env.REGISTER_PORTABLE==='1'});
+    if(req.method==='POST'&&(url.pathname==='/api/gdrive-deploy'||url.pathname==='/api/mybox-deploy')){
       if(process.env.REGISTER_PORTABLE==='1')throw Error('자동배포 설정은 코드 수정 PC에서 변경해 주세요.');
-      const b=await body(req);await myboxDeploy.configure(b.enabled);
+      const b=await body(req);
+      if(b.action==='runNow'){
+        const wasEnabled=myboxDeploy.state.enabled;
+        if(!wasEnabled)await myboxDeploy.configure(true,b.driveDir);
+        const result=await myboxDeploy.runNow(b.sha);
+        if(!wasEnabled)await myboxDeploy.configure(false);
+        return json(res,200,result);
+      }
+      await myboxDeploy.configure(b.enabled,b.driveDir);
       if(b.enabled)myboxDeploy.schedule(githubSync.state?.sha,{force:true});
       return json(res,200,myboxDeploy.state);
+    }
+    if(req.method==='GET'&&url.pathname==='/api/remote-browser/status'){
+      return json(res,200,await remoteBrowser.getStatus({preferredChannel:url.searchParams.get('channel')||undefined}));
+    }
+    if(req.method==='GET'&&url.pathname==='/api/remote-browser/screenshot'){
+      const tabParam=url.searchParams.get('tab');
+      const tabIndex=tabParam!==null&&tabParam!==''?Number(tabParam):undefined;
+      const quality=Number(url.searchParams.get('q')||68);
+      const shot=await remoteBrowser.capture({tabIndex:Number.isInteger(tabIndex)?tabIndex:undefined,preferredChannel:url.searchParams.get('channel')||undefined,quality});
+      res.writeHead(200,{
+        'Content-Type':'image/jpeg',
+        'Cache-Control':'no-store',
+        'X-Viewport-Width':String(shot.width),
+        'X-Viewport-Height':String(shot.height),
+        'X-Tab-Index':String(shot.tabIndex),
+        'X-Tab-Url':encodeURIComponent(shot.url||''),
+      });
+      return res.end(shot.buffer);
+    }
+    if(req.method==='POST'&&url.pathname==='/api/remote-browser/open'){
+      const b=await body(req);
+      const ch=b.channel==='smartstore'?'smartstore':'lotte';
+      if(state.busy)return json(res,409,{error:'현재 다른 작업이 진행 중입니다.'});
+      if(ch==='smartstore'){
+        await smartBot.open();
+      }else{
+        await bot.open();
+      }
+      return json(res,200,{ok:true,channel:ch,status:await remoteBrowser.getStatus({preferredChannel:ch})});
+    }
+    if(req.method==='POST'&&url.pathname==='/api/remote-browser/action'){
+      const b=await body(req);
+      return json(res,200,await remoteBrowser.performAction(b));
+    }
+    if(req.method==='GET'&&url.pathname==='/api/assistant/state'){
+      return json(res,200,await assistantQueue.getState());
+    }
+    if(req.method==='POST'&&url.pathname==='/api/assistant/request'){
+      const b=await body(req);
+      const ctx={
+        channel:b.context?.channel||null,
+        style:b.context?.style||state.product?.style||null,
+        phase:state.phase,
+        error:state.error||null,
+        recentLogs:state.logs.slice(-10),
+      };
+      return json(res,201,await assistantQueue.enqueueRequest({text:b.text,context:ctx,phase:'plan'}));
+    }
+    if(req.method==='POST'&&url.pathname==='/api/assistant/approve'){
+      const b=await body(req);
+      return json(res,201,await assistantQueue.approvePlan(b.planJobId,b.note||''));
+    }
+    if(req.method==='POST'&&url.pathname==='/api/assistant/cancel'){
+      const b=await body(req);
+      return json(res,200,await assistantQueue.cancelPlan(b.planJobId));
+    }
+    if(req.method==='POST'&&url.pathname==='/api/assistant/clear'){
+      return json(res,200,await assistantQueue.clearChat());
+    }
+    if(req.method==='POST'&&url.pathname==='/api/server-restart'){
+      if(state.busy)return json(res,409,{error:'작업 중에는 재시작할 수 없습니다. 작업 완료 후 눌러 주세요.'});
+      myboxDeploy.stop();
+      githubSync.stop?.();
+      uploadWarmup?.controller.abort();colorDraftAbort?.abort();noticeReviewAbort?.abort();stopOpenMausReview();newProductResearch.stop();benefitResearch.stop();
+      void remoteBrowser.close().catch(()=>{});
+      res.once('finish',()=>{
+        const launchNext=()=>{
+          const child=spawn(process.execPath,[path.join(root,'server.mjs')],{
+            cwd:root,
+            detached:true,
+            stdio:'ignore',
+            env:{...process.env,NO_AUTO_OPEN:'1',REGISTER_PORT:String(port)},
+          });
+          child.unref();
+          process.exit(0);
+        };
+        server.close(launchNext);
+        setTimeout(launchNext,1200).unref();
+      });
+      return json(res,200,{ok:true,restarting:true,port});
     }
     if(req.method==='GET'&&url.pathname==='/api/lotte-category-choices')return json(res,200,lotteCategoryChoices());
     if(req.method==='GET'&&url.pathname==='/api/background-preview'){
@@ -933,10 +1030,10 @@ const server=http.createServer(async(req,res)=>{
       res.writeHead(200,{'Content-Type':'font/woff2','Cache-Control':'public, max-age=86400'});
       return res.end(font);
     }
-    if(req.method==='GET'&&['/','/app.js','/mybox-deploy.js','/smartstore-progress.js','/smartstore-template-headline.js','/website-daily.js','/detail-preview.js','/two-choice.js','/smartstore-photo-review.js','/smartstore-photo-review.css','/lotte-category-picker.js','/style.css'].includes(url.pathname)){
+    if(req.method==='GET'&&['/','/app.js','/mybox-deploy.js','/remote-browser.js','/assistant-chat.js','/smartstore-progress.js','/smartstore-template-headline.js','/website-daily.js','/detail-preview.js','/two-choice.js','/smartstore-photo-review.js','/smartstore-photo-review.css','/lotte-category-picker.js','/style.css','/mobile-remote.css'].includes(url.pathname)){
       const name=url.pathname==='/'?'index.html':url.pathname.slice(1);
-      const types={'index.html':'text/html','app.js':'text/javascript','mybox-deploy.js':'text/javascript','smartstore-progress.js':'text/javascript','smartstore-template-headline.js':'text/javascript','website-daily.js':'text/javascript','detail-preview.js':'text/javascript','two-choice.js':'text/javascript','smartstore-photo-review.js':'text/javascript','smartstore-photo-review.css':'text/css','lotte-category-picker.js':'text/javascript','style.css':'text/css'};
-      res.writeHead(200,{'Content-Type':types[name]+'; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'"});return res.end(await readFile(path.join(root,'public',name)));
+      const types={'index.html':'text/html','app.js':'text/javascript','mybox-deploy.js':'text/javascript','remote-browser.js':'text/javascript','assistant-chat.js':'text/javascript','smartstore-progress.js':'text/javascript','smartstore-template-headline.js':'text/javascript','website-daily.js':'text/javascript','detail-preview.js':'text/javascript','two-choice.js':'text/javascript','smartstore-photo-review.js':'text/javascript','smartstore-photo-review.css':'text/css','lotte-category-picker.js':'text/javascript','style.css':'text/css','mobile-remote.css':'text/css'};
+      res.writeHead(200,{'Content-Type':types[name]+'; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'"});return res.end(await readFile(path.join(root,'public',name)));
     }
     json(res,404,{error:'없는 경로'});
   }catch(e){if(res.headersSent){res.destroy();return;}json(res,400,{error:e.message});}
@@ -975,11 +1072,25 @@ function prepareStartupTools(){
   if(error)report('도구 설치 확인을 마치지 못했습니다. 다음 실행 때 다시 확인합니다.');
  });
 }
-server.listen(desktopSession?.port||0,'127.0.0.1',async()=>{
+const listenPort=desktopSession?.port??Number(process.env.REGISTER_PORT||58080);
+const listenHost=desktopSession?'127.0.0.1':(process.env.REGISTER_HOST||'0.0.0.0');
+server.on('error',err=>{
+  if(err.code==='EADDRINUSE'&&!desktopSession&&listenPort!==0){
+    console.warn(`포트 ${listenPort}가 이미 사용 중입니다. 임시 포트로 다시 시도합니다...`);
+    server.listen(0,listenHost);
+    return;
+  }
+  console.error('서버 시작 실패:',err);
+  process.exit(1);
+});
+server.listen(listenPort,listenHost,async()=>{
   if(state.product?.photoSelectionPending&&state.folder)startPhotoColorDraft(state.product,state.folder);
-  const url=`http://127.0.0.1:${server.address().port}/?key=${token}`;
-  await writeFile(path.join(dataRoot,'active-register-session.json'),JSON.stringify({port:server.address().port,token,pid:process.pid,startedAt:new Date().toISOString()})).catch(()=>{});
-  console.log('\n지오다노 등록 도우미: '+url+'\n이 창을 닫으면 프로그램이 종료됩니다.');
+  const actualPort=server.address().port;
+  const netInfo=detectNetworkEndpoints(actualPort);
+  const url=desktopSession?`http://127.0.0.1:${actualPort}/?key=${token}`:`http://127.0.0.1:${actualPort}/`;
+  await writeFile(path.join(dataRoot,'active-register-session.json'),JSON.stringify({port:actualPort,token,pid:process.pid,mobileUrl:netInfo.primaryMobileUrl,endpoints:netInfo.endpoints,startedAt:new Date().toISOString()})).catch(()=>{});
+  const mobileLines=netInfo.endpoints.map(ep=>`  - ${ep.label}: ${ep.url}`).join('\n');
+  console.log('\n지오다노 등록 도우미 (PC): '+url+(mobileLines?'\n모바일 접속 주소:\n'+mobileLines:'')+'\n이 창을 닫으면 프로그램이 종료됩니다.');
   if(!desktopSession&&!process.env.NO_AUTO_OPEN){const child=spawn('cmd.exe',['/c','start','',url],{windowsHide:true,stdio:'ignore'});child.on('error',()=>{});}
   prepareStartupTools();
 });

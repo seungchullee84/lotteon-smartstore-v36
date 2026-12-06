@@ -1,0 +1,306 @@
+(() => {
+  // 1) 상단 헤더에 모바일 접속 주소 표시 + 원클릭 복사
+  const headerBar=document.querySelector('header .bar');
+  if(headerBar){
+    const chip=document.createElement('button');
+    chip.type='button';
+    chip.id='mobileUrlChip';
+    chip.className='mobile-url-chip';
+    chip.textContent='📱 모바일 주소 확인 중…';
+    headerBar.insertBefore(chip,headerBar.children[1]||null);
+
+    let mobileUrl='';
+    fetch('/api/network-info').then(r=>r.ok?r.json():null).then(info=>{
+      if(!info)return;
+      mobileUrl=info.primaryMobileUrl||info.localUrl;
+      const tailscale=info.endpoints?.find(e=>e.type==='tailscale');
+      const label=tailscale?`📱 모바일: ${tailscale.url}`:`📱 내부망: ${mobileUrl}`;
+      chip.textContent=label;
+      chip.title='클릭하면 모바일 접속 주소를 복사합니다. 휴대폰에서 ON Studio처럼 바로 열어 즐겨찾기해 두세요.';
+    }).catch(()=>{chip.hidden=true;});
+
+    chip.onclick=async()=>{
+      if(!mobileUrl)return;
+      try{
+        await navigator.clipboard.writeText(mobileUrl);
+        const prev=chip.textContent;
+        chip.textContent='✅ 모바일 주소 복사됨!';
+        setTimeout(()=>{chip.textContent=prev;},1600);
+      }catch{
+        window.prompt('모바일 접속 주소를 복사해 주세요:',mobileUrl);
+      }
+    };
+  }
+
+  // 2) 공통 우측 하단 플로팅 도구 모음 생성
+  let dock=document.getElementById('remoteDock');
+  if(!dock){
+    dock=document.createElement('div');
+    dock.id='remoteDock';
+    dock.className='remote-dock';
+    document.body.appendChild(dock);
+  }
+
+  const openBtn=document.createElement('button');
+  openBtn.type='button';
+  openBtn.id='openRemoteBrowserBtn';
+  openBtn.className='remote-dock-btn';
+  openBtn.innerHTML='<span>🖥️ PC 브라우저 화면·로그인</span>';
+  dock.appendChild(openBtn);
+
+  // 3) PC 브라우저 원격 조작 모달 생성
+  const overlay=document.createElement('div');
+  overlay.id='remoteBrowserOverlay';
+  overlay.className='remote-overlay';
+  overlay.hidden=true;
+  overlay.innerHTML=`
+    <div class="remote-sheet" role="dialog" aria-label="PC 전용 크롬 원격 화면 및 조작">
+      <div class="remote-sheet-header">
+        <h3>🖥️ PC 전용 크롬 원격 화면 (터치 클릭·로그인)</h3>
+        <div class="remote-sheet-actions">
+          <button type="button" class="remote-mini-btn" id="rbAutoToggle">자동갱신: 켜짐</button>
+          <button type="button" class="remote-mini-btn" id="rbCloseBtn">닫기 ✕</button>
+        </div>
+      </div>
+      <div class="rb-toolbar">
+        <select id="rbTabSelect" aria-label="열린 브라우저 탭 선택"></select>
+        <button type="button" class="secondary" id="rbRefreshBtn">↻ 화면 갱신</button>
+        <button type="button" class="secondary" id="rbBackBtn">← 뒤로</button>
+        <button type="button" class="secondary" id="rbReloadPageBtn">페이지 새로고침</button>
+        <button type="button" class="secondary" id="rbOpenLotteBtn">롯데ON 열기</button>
+        <button type="button" class="secondary" id="rbOpenSmartBtn">스마트스토어 열기</button>
+      </div>
+      <div class="rb-stage" id="rbStage">
+        <div class="rb-empty" id="rbEmpty">전용 크롬 연결 상태를 확인하는 중입니다…</div>
+        <div class="rb-screen-wrap" id="rbScreenWrap" hidden>
+          <img id="rbScreenImg" alt="PC 전용 크롬 실시간 화면" draggable="false">
+        </div>
+      </div>
+      <div class="rb-controls">
+        <div class="rb-input-row">
+          <input id="rbTextInput" type="text" placeholder="PC 화면의 입력칸을 먼저 터치한 뒤 여기에 입력해 전송하세요" autocomplete="off">
+          <button type="button" class="secondary" id="rbMaskToggle" title="비밀번호 입력 시 화면에서 가리기">👁️ 표시</button>
+          <button type="button" id="rbSendTextBtn">입력 전송</button>
+          <button type="button" class="secondary" id="rbSendEnterBtn">전송+Enter</button>
+        </div>
+        <div class="rb-keys-row">
+          <button type="button" class="secondary" data-rb-key="Enter">Enter</button>
+          <button type="button" class="secondary" data-rb-key="Backspace">⌫ 지우기</button>
+          <button type="button" class="secondary" data-rb-key="Tab">Tab</button>
+          <button type="button" class="secondary" data-rb-key="Escape">ESC</button>
+          <button type="button" class="secondary" id="rbScrollUpBtn">▲ 위로 스크롤</button>
+          <button type="button" class="secondary" id="rbScrollDownBtn">▼ 아래로 스크롤</button>
+          <button type="button" class="secondary" id="rbDblClickToggle">클릭 모드: 단일</button>
+        </div>
+        <p class="rb-status-line" id="rbStatusLine">화면의 버튼·입력칸을 직접 터치하면 PC 전용 크롬에 그대로 클릭됩니다.</p>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  const tabSelect=overlay.querySelector('#rbTabSelect');
+  const screenWrap=overlay.querySelector('#rbScreenWrap');
+  const screenImg=overlay.querySelector('#rbScreenImg');
+  const emptyBox=overlay.querySelector('#rbEmpty');
+  const statusLine=overlay.querySelector('#rbStatusLine');
+  const textInput=overlay.querySelector('#rbTextInput');
+  const maskToggle=overlay.querySelector('#rbMaskToggle');
+  const autoToggle=overlay.querySelector('#rbAutoToggle');
+  const dblToggle=overlay.querySelector('#rbDblClickToggle');
+
+  let selectedTab=null;
+  let autoRefresh=true;
+  let dblMode=false;
+  let timer=null;
+  let inFlight=false;
+  let currentObjectUrl=null;
+
+  function activeChannel(){
+    return document.body?.dataset?.channel==='smartstore'?'smartstore':'lotte';
+  }
+
+  function setStatus(msg){
+    statusLine.textContent=msg;
+  }
+
+  async function refreshStatus(){
+    const res=await fetch('/api/remote-browser/status?channel='+encodeURIComponent(activeChannel()));
+    if(!res.ok)throw Error('원격 브라우저 상태를 불러오지 못했습니다.');
+    const data=await res.json();
+    tabSelect.innerHTML='';
+    if(!data.connected||!data.tabs.length){
+      screenWrap.hidden=true;
+      emptyBox.hidden=false;
+      emptyBox.textContent=data.message||'전용 크롬이 아직 열려 있지 않습니다. 위의 "롯데ON 열기" 또는 "스마트스토어 열기"를 눌러 주세요.';
+      setStatus(data.message||'전용 크롬 미연결');
+      return false;
+    }
+    if(selectedTab===null||selectedTab>=data.tabs.length){
+      selectedTab=data.activeIndex>=0?data.activeIndex:0;
+    }
+    for(const tab of data.tabs){
+      const opt=document.createElement('option');
+      opt.value=String(tab.index);
+      const badge=tab.channel==='lotte'?'[롯데] ':tab.channel==='smartstore'?'[스마트] ':'';
+      opt.textContent=`${badge}${tab.title.slice(0,55)}`;
+      if(tab.index===selectedTab)opt.selected=true;
+      tabSelect.appendChild(opt);
+    }
+    return true;
+  }
+
+  async function refreshFrame(alsoStatus=false){
+    if(overlay.hidden||inFlight)return;
+    inFlight=true;
+    try{
+      if(alsoStatus){
+        const ok=await refreshStatus();
+        if(!ok)return;
+      }
+      const query=new URLSearchParams({channel:activeChannel(),q:'68',t:String(Date.now())});
+      if(selectedTab!==null)query.set('tab',String(selectedTab));
+      const res=await fetch('/api/remote-browser/screenshot?'+query.toString());
+      if(!res.ok){
+        const err=await res.json().catch(()=>({error:'화면을 불러오지 못했습니다.'}));
+        screenWrap.hidden=true;
+        emptyBox.hidden=false;
+        emptyBox.textContent=err.error||'전용 크롬이 열려 있지 않습니다. 위 버튼으로 열어 주세요.';
+        return;
+      }
+      const blob=await res.blob();
+      const nextUrl=URL.createObjectURL(blob);
+      screenImg.src=nextUrl;
+      if(currentObjectUrl)URL.revokeObjectURL(currentObjectUrl);
+      currentObjectUrl=nextUrl;
+      emptyBox.hidden=true;
+      screenWrap.hidden=false;
+      const tabUrl=decodeURIComponent(res.headers.get('X-Tab-Url')||'');
+      if(tabUrl)setStatus('연결됨 · '+tabUrl.slice(0,90));
+    }catch(e){
+      setStatus('화면 갱신 대기: '+e.message);
+    }finally{
+      inFlight=false;
+    }
+  }
+
+  function startLoop(){
+    stopLoop();
+    if(!autoRefresh||overlay.hidden)return;
+    timer=setInterval(()=>{void refreshFrame(false);},1300);
+  }
+  function stopLoop(){
+    if(timer){clearInterval(timer);timer=null;}
+  }
+
+  async function sendAction(payload){
+    try{
+      const res=await fetch('/api/remote-browser/action',{
+        method:'POST',
+        headers:{'content-type':'application/json'},
+        body:JSON.stringify({tabIndex:selectedTab,preferredChannel:activeChannel(),...payload}),
+      });
+      const data=await res.json();
+      if(!res.ok)throw Error(data.error||'조작에 실패했습니다.');
+      setTimeout(()=>{void refreshFrame(payload.action==='selectTab');},250);
+    }catch(e){
+      setStatus('오류: '+e.message);
+    }
+  }
+
+  function showTapRipple(clientX,clientY){
+    const rect=screenWrap.getBoundingClientRect();
+    const dot=document.createElement('span');
+    dot.className='rb-tap-dot';
+    dot.style.left=(clientX-rect.left)+'px';
+    dot.style.top=(clientY-rect.top)+'px';
+    screenWrap.appendChild(dot);
+    setTimeout(()=>dot.remove(),600);
+  }
+
+  screenImg.onclick=e=>{
+    const rect=screenImg.getBoundingClientRect();
+    if(!rect.width||!rect.height)return;
+    const xRatio=Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width));
+    const yRatio=Math.max(0,Math.min(1,(e.clientY-rect.top)/rect.height));
+    showTapRipple(e.clientX,e.clientY);
+    setStatus(dblMode?'더블클릭 전송 중…':'클릭 전송 중…');
+    void sendAction({action:dblMode?'dblclick':'click',xRatio,yRatio});
+  };
+
+  tabSelect.onchange=()=>{
+    selectedTab=Number(tabSelect.value);
+    void sendAction({action:'selectTab',tabIndex:selectedTab});
+  };
+
+  overlay.querySelector('#rbRefreshBtn').onclick=()=>{void refreshFrame(true);};
+  overlay.querySelector('#rbBackBtn').onclick=()=>{void sendAction({action:'back'});};
+  overlay.querySelector('#rbReloadPageBtn').onclick=()=>{void sendAction({action:'reload'});};
+
+  async function openRemoteChannel(channel){
+    setStatus((channel==='smartstore'?'스마트스토어':'롯데ON')+' 전용 크롬을 여는 중…');
+    try{
+      const res=await fetch('/api/remote-browser/open',{
+        method:'POST',
+        headers:{'content-type':'application/json'},
+        body:JSON.stringify({channel}),
+      });
+      const data=await res.json();
+      if(!res.ok)throw Error(data.error||'전용 크롬 열기에 실패했습니다.');
+      selectedTab=data.status?.activeIndex??0;
+      await refreshFrame(true);
+    }catch(e){
+      setStatus('열기 오류: '+e.message);
+    }
+  }
+  overlay.querySelector('#rbOpenLotteBtn').onclick=()=>{void openRemoteChannel('lotte');};
+  overlay.querySelector('#rbOpenSmartBtn').onclick=()=>{void openRemoteChannel('smartstore');};
+
+  maskToggle.onclick=()=>{
+    const isPw=textInput.type==='password';
+    textInput.type=isPw?'text':'password';
+    maskToggle.textContent=isPw?'👁️ 표시':'🔒 숨김';
+  };
+
+  function submitText(enter){
+    const val=textInput.value;
+    if(!val&&!enter)return;
+    textInput.value='';
+    setStatus('PC 브라우저에 텍스트 입력 중…');
+    void sendAction({action:'type',text:val,enter});
+  }
+  overlay.querySelector('#rbSendTextBtn').onclick=()=>submitText(false);
+  overlay.querySelector('#rbSendEnterBtn').onclick=()=>submitText(true);
+  textInput.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){e.preventDefault();submitText(true);}
+  });
+
+  overlay.querySelectorAll('[data-rb-key]').forEach(btn=>{
+    btn.onclick=()=>{void sendAction({action:'key',key:btn.dataset.rbKey});};
+  });
+  overlay.querySelector('#rbScrollUpBtn').onclick=()=>{void sendAction({action:'scroll',deltaY:-420});};
+  overlay.querySelector('#rbScrollDownBtn').onclick=()=>{void sendAction({action:'scroll',deltaY:420});};
+
+  dblToggle.onclick=()=>{
+    dblMode=!dblMode;
+    dblToggle.textContent=dblMode?'클릭 모드: 더블클릭':'클릭 모드: 단일';
+  };
+
+  autoToggle.onclick=()=>{
+    autoRefresh=!autoRefresh;
+    autoToggle.textContent=autoRefresh?'자동갱신: 켜짐':'자동갱신: 꺼짐';
+    if(autoRefresh)startLoop();else stopLoop();
+  };
+
+  function closeModal(){
+    overlay.hidden=true;
+    stopLoop();
+  }
+  overlay.querySelector('#rbCloseBtn').onclick=closeModal;
+  overlay.addEventListener('click',e=>{if(e.target===overlay)closeModal();});
+
+  openBtn.onclick=async()=>{
+    overlay.hidden=false;
+    await refreshFrame(true);
+    startLoop();
+  };
+})();

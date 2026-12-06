@@ -16,10 +16,13 @@
   - `SMARTSTORE-DETAIL.md`: 스마트스토어 상세페이지(860px PNG) 제작 규칙
 
 ## 3. 자동화 연동 구조 (다른 PC에서도 동일하게 유지)
-- **GitHub 자동 반영 (`github-sync.mjs`)**: 등록기 실행 중 소스(`*.mjs`, `public/*`, `*.md` 등)를 수정하면 2~4초 후 `main` 브랜치에 자동 커밋·푸시된다. `data/`의 API 키·로그인 세션·프로필은 자동 제외된다.
-- **MYBOX 자동배포 (`mybox-deploy.mjs`, `mybox-browser-upload.mjs`)**: GitHub 반영 후 60초 뒤 테스트 → `최신업데이트.zip` 생성 → `ego-browser`를 통해 네이버 MYBOX `내 파일`(`https://mybox.naver.com/main/web/my`)에 자동 덮어쓰기 업로드한다.
-  - `data/mybox-deploy/settings.json`에 `{"enabled": true, "folderUrl": "https://mybox.naver.com/main/web/my"}` 필요 (로컬 파일, GitHub 미업로드).
-  - 신규 클론 PC에서는 `git fetch --unshallow`로 기준 커밋(`e9afe1b6...`) 포함 전체 이력이 있어야 패키징 가능하다.
+- **GitHub 자동 반영 (`github-sync.mjs`)**: 등록기 실행 중 소스(`*.mjs`, `public/*`, `*.md` 등)를 수정하면 2~4초 후 `main` 브랜치에 자동 커밋·푸시된다. `data/`의 API 키·로그인 세션·프로필·리스너 대기열은 자동 제외된다. 리스너 수정 작업 중 `data/sync-pause.lock`이 존재하면 자동 반영이 안전하게 일시정지된다.
+- **Google Drive 단일 자동배포 (`mybox-deploy.mjs`)**: 기존 네이버 MYBOX 브라우저 매크로를 제거하고 **Google Drive 로컬 동기화 폴더(`G:\내 드라이브\지오다노_상품등록기`)**로 일원화했다. GitHub 반영 후 테스트 통과 → `최신업데이트.zip`(포터블 호환) + `최신버전_안내.json`을 원자적 교체 저장하면 Google Drive 앱이 자동 클라우드 동기화한다. (헤더의 **지금 배포** 버튼으로 수동 즉시 배포 가능)
+- **모바일 원격 접속 & PC 브라우저 원격 조작 (`network-access.mjs`, `remote-browser.mjs`)**: 고정 포트 **`58080`** + `0.0.0.0` 바인딩으로 로컬·Wi-Fi·Tailscale(`100.x.y.z`)에서 ON Studio처럼 비밀번호 키 없이 바로 접속 가능. 모바일 화면에서 **🖥️ PC 브라우저 화면·로그인**을 열어 PC 전용 크롬의 롯데ON/스마트스토어 화면을 실시간 확인하고 터치 클릭·텍스트 입력·로그인까지 직접 처리할 수 있다.
+- **ON Studio식 0.04초 AI 수정 리스너 (`watch-register-queue.mjs`, `assistant-queue.mjs`, A안 계획 확인 후 수정)**:
+  - 상품등록기 우측 하단 **🤖 AI 수정 요청** 채팅창에서 PC/모바일 어디서든 수정 요청 전송 (현재 채널·품번·최근 오류 자동 첨부).
+  - Antigravity 전용 리스너 방에서 `node watch-register-queue.mjs` 실행 시 `data/register-assistant-queue.json` 변경을 0.04초 만에 감지.
+  - **A안 2단계 승인 규칙**: `phase === 'plan'` 요청은 먼저 수정 계획을 `node reply-register-chat.mjs --job <id> --kind plan --text "..."`로 보내고, 사용자가 채팅창의 **[✅ 이 계획대로 수정 진행]**을 눌러 `phase === 'execute'`가 들어온 뒤에만 `node update-register-job.mjs --id <id> --pause-sync --log "..."`로 자동배포를 잠시 멈추고 코드 수정·테스트 통과 후 `--resume-sync`로 해제 및 완료 보고한다.
 - **25분 신상품 자동 감시 (`homepage-new-list.mjs`, `new-product-research.mjs`)**: 등록기 실행 중 25분 간격으로 공식몰 신상품 목록을 확인하고, 신규 상품 발견 시 백그라운드로 소구점 조사를 진행한다.
 
 ## 4. 다른 PC에서 이어서 작업하는 방법 (자동 GitHub 최신화 규칙)
@@ -50,3 +53,8 @@
   - **다른 PC에서 "깃허브 파일 열어줘" 요청 시 실행 지침**:
     1. `lotteon-smartstore-v36` (상품등록기 · 포트 `58080`)과 `giordano-shorts-studio` (숏츠등록기 · 포트 `4180`) 두 저장소를 최신 `git pull`하고 바로 실행 가능하도록 준비한다.
     2. 두 프로젝트의 `GEMINI.md`를 함께 읽어 오늘 대화 맥락과 규칙(100% 한국어, 실행 전 계획 확인 후 승인 시 구현, 원본 무손상, 거짓 정보 0%)을 그대로 이어간다.
+- **2026-12-07 (모바일 원격 접속·PC 브라우저 원격 로그인·AI 리스너 A안·Google Drive 단일 배포 전환 완료)**:
+  - **MYBOX 제거 → Google Drive 단일 배포(`G:\내 드라이브\지오다노_상품등록기`)**: 브라우저 매크로 제거, 테스트 통과 후 `최신업데이트.zip` + `최신버전_안내.json` 원자적 교체 + 헤더 `지금 배포` 버튼 추가.
+  - **모바일 고정 포트(`58080`) 원격 접속 + 반응형 UI**: 로컬·Wi-Fi·Tailscale 대역 허용, 복잡한 키·QR 없이 바로 접속, 헤더 모바일 주소 원클릭 복사칩 추가.
+  - **PC 전용 크롬 원격 화면 보기 & 직접 조작 (`remote-browser.mjs`, `public/remote-browser.js`)**: 모바일에서 PC 전용 크롬 탭 전환·실시간 화면 확인·터치 클릭·텍스트/비밀번호 입력·롯데ON/스마트스토어 열기 지원.
+  - **ON Studio식 0.04초 리스너 연동 (`watch-register-queue.mjs`, `assistant-queue.mjs`, `public/assistant-chat.js`)**: A안(수정 계획 먼저 안내 → [승인] 버튼 클릭 시 수정) + 수정 중 자동동기화/배포 일시정지 락(`data/sync-pause.lock`) + 원클릭 서버 재시작(`POST /api/server-restart`) 구현.
