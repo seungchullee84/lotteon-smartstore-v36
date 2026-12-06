@@ -510,11 +510,6 @@
     border-radius: 8px !important;
     margin: 0 !important;
   }
-  #backgroundProgress {
-    position: static !important;
-    margin: 8px 12px 0 !important;
-    padding: 10px 12px !important;
-  }
   header > .bar #shutdownApp svg,
   header > .bar #openPriceChanger svg {
     width: 15px !important;
