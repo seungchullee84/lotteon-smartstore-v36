@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {execFile} from 'node:child_process';
 import path from 'node:path';
 import {tryLotteLogin,isLottePortalPage} from './browser-login.mjs';
+import {closeLoginNotices} from './lotte-registration.mjs';
 import {trySmartstoreLogin} from './smartstore-login.mjs';
 
 const ALLOWED_KEYS=new Set([
@@ -341,6 +342,7 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
       }
       const res=await tryLotteLogin(page,{store,waitForForm:true});
       if(res.status==='authenticated'||res.status==='session'){
+        await closeLoginNotices(page,()=>{},{waitInitialMs:res.status==='authenticated'?2500:350}).catch(()=>{});
         return {ok:true,channel,tabIndex:index,status:res.status,message:'롯데ON 자동 로그인 완료'};
       }
       if(res.status==='manual'){
@@ -358,6 +360,7 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
             await pwLoc.fill(creds.password,{timeout:3000});
             await btnLoc.click({timeout:5000,noWaitAfter:true});
             await page.waitForTimeout(900);
+            await closeLoginNotices(page,()=>{},{waitInitialMs:2500}).catch(()=>{});
             return {ok:true,channel,tabIndex:index,status:'submitted',message:'저장된 계정으로 롯데ON 로그인을 요청했습니다.'};
           }
         }

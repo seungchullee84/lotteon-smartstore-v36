@@ -2,10 +2,9 @@
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 
-# 이미 58080 포트에서 실행 중이면 중복 실행 대신 바로 브라우저만 열기
+# 이미 58080 포트에서 실행 중이면 중복 실행 대신 바로 브라우저만 열고 도스창 자동 종료
 $existing = Get-NetTCPConnection -LocalPort 58080 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($existing) {
-  Write-Host '지오다노 상품등록기가 이미 실행 중입니다. 브라우저를 엽니다...' -ForegroundColor Green
   Start-Process 'http://127.0.0.1:58080/'
   exit 0
 }
@@ -32,4 +31,12 @@ if (-not $hasChrome) {
   if ($LASTEXITCODE -ne 0) { throw '전용 브라우저 설치에 실패했습니다.' }
 }
 
-& $runtimeNode server.mjs
+# 도스창이 남아 있지 않도록 서버를 백그라운드로 실행하고 포트 준비 확인 후 창 자동 닫힘
+Start-Process -FilePath $runtimeNode -ArgumentList 'server.mjs' -WorkingDirectory $PSScriptRoot -WindowStyle Hidden
+for ($i = 0; $i -lt 30; $i++) {
+  Start-Sleep -Milliseconds 200
+  if (Get-NetTCPConnection -LocalPort 58080 -State Listen -ErrorAction SilentlyContinue) {
+    exit 0
+  }
+}
+exit 0

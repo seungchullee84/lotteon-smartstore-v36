@@ -5,7 +5,7 @@ import {categoryKey,saveCategoryMatch} from './category-cache.mjs';
 import {BrowserAutomation} from './browser-connection.mjs';
 import {createBrowserLoginStore} from './browser-login-store.mjs';
 import {tryLotteLogin,selectLottePage,lotteSessionExpired,LOTTE_SESSION_EXPIRED} from './browser-login.mjs';
-import {openLotteRegistration} from './lotte-registration.mjs';
+import {openLotteRegistration,closeLoginNotices} from './lotte-registration.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {OptionCoverage,optionKey} from './option-coverage.mjs';
@@ -37,6 +37,10 @@ export class LotteAutomation extends BrowserAutomation {
     this.check();
     await this.page.bringToFront();
     const login=await this.ensureLogin(true);
+    if(login.status==='authenticated'||login.status==='session'){
+      const closed=await closeLoginNotices(this.page,()=>this.check(),{waitInitialMs:login.status==='authenticated'?2500:350}).catch(()=>0);
+      if(closed>0)this.log(`롯데 로그인 공지 팝업 ${closed}개를 자동으로 닫았습니다.`);
+    }
     this.log(login.status==='expired'?LOTTE_SESSION_EXPIRED:'롯데 전용 크롬에 연결했습니다.');
     return login;
   }

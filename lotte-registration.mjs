@@ -5,11 +5,23 @@ const tab='[id*="TabFrame_form_tab_Menu_OCPIPMPiMPrdcInfoRgstM_"][id$="_tabbutto
 const itemCode='241142',itemName='지오다노';
 const noticeSelector='[id*="_loginOpenPopup_"][id$="_titlebar_closebutton"]';
 
-async function closeLoginNotices(page,check){
+export async function closeLoginNotices(page,check=()=>{},{waitInitialMs=0}={}){
  const notices=page.locator(noticeSelector).filter({visible:true});
+ if(waitInitialMs>0&&!await notices.count()){
+  await notices.first().waitFor({state:'visible',timeout:waitInitialMs}).catch(()=>{});
+ }
  const deadline=Date.now()+30000;
  let blockedUntil=Date.now()+6000;
- while(await notices.count()){
+ let closedCount=0;
+ while(true){
+  if(!await notices.count()){
+   if(closedCount>0){
+    // 공지 팝업이 연달아 0.3초 뒤에 하나 더 뜨는 경우까지 정리
+    await notices.first().waitFor({state:'visible',timeout:450}).catch(()=>{});
+    if(await notices.count())continue;
+   }
+   break;
+  }
   await check();
   if(Date.now()>=Math.min(deadline,blockedUntil))throw Error('전용 크롬에서 롯데 포털 공지 창을 확인해 주세요.');
   const id=await notices.evaluateAll(buttons=>buttons.find(button=>{
@@ -20,9 +32,11 @@ async function closeLoginNotices(page,check){
    const button=page.locator('[id='+JSON.stringify(id)+']');
    await button.click({timeout:1200});
    await button.waitFor({state:'hidden',timeout:2500});
+   closedCount++;
    blockedUntil=Date.now()+6000;
   }else await page.waitForTimeout(100);
  }
+ return closedCount;
 }
 
 export async function openLotteRegistration(page,{check=()=>{}}={}){
