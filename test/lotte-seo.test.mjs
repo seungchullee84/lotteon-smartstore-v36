@@ -88,6 +88,22 @@ test('076910 회귀: 영문-하이픈(G-MOTION) 제거 시 하이픈(-)이 상�
   assert.ok(hyphenAudit.issues.some(m=>m.includes('하이픈')));
 });
 
+test('375912 회귀: 경량 베스트(조끼)에 자켓·재킷 키워드가 절대 섞이지 않음',async()=>{
+  const product={
+    style:'375912',
+    gender:'여성',
+    rawName:'CLOUD LIGHT 경량 베스트',
+    name:'여성 경량 베스트 375912',
+    material:'겉감: 나일론 100% / 안감: 나일론 100% / 충전재: 폴리에스터 100%',
+    sourceCategory:['WOMEN','OUTER','캐주얼자켓'],
+  };
+  const result=await optimizeLotteSeo(product);
+  assert.equal(result.title,'여성 경량 베스트 375912');
+  assert.ok(!/자켓|재킷|점퍼|다운/.test(result.keywords),result.keywords);
+  assert.ok(/조끼|베스트/.test(result.keywords),result.keywords);
+  assert.equal(result.audit.ok,true);
+});
+
 test('lotte-seo.js 프론트엔드 스크립트 구문 오류 없음',async()=>{
   const js=await readFile(new URL('../public/lotte-seo.js',import.meta.url),'utf8');
   assert.doesNotThrow(()=>new vm.Script(js));

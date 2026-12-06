@@ -47,39 +47,45 @@ export function cleanLotteForbidden(text){
 }
 
 function detectKind(product,source){
-  const text=String(source||'').replace(/버튼\s*다운/g,'');
-  const checks=[
-    [/벨트/,'벨트'],
-    [/머플러|목도리/,'머플러'],
-    [/슬랙스/,'슬랙스'],
-    [/청바지|데님\s*(?:팬츠|바지)/,'청바지'],
-    [/반바지|쇼츠|쇼트\s*팬츠/,'반바지'],
-    [/레깅스/,'레깅스'],
-    [/바지|팬츠|트라우저/,'바지'],
-    [/(?<!트리)코트/,'코트'],
-    [/패딩|푸퍼|다운/,'패딩'],
-    [/바람막이|윈드브레이커/,'바람막이'],
-    [/자켓|재킷/,'자켓'],
-    [/점퍼/,'점퍼'],
-    [/가디건|카디건/,'가디건'],
-    [/조끼|베스트/,'조끼'],
-    [/니트|스웨터|풀오버/,'니트'],
-    [/후드|후디/,'후드티'],
-    [/맨투맨|스웨트셔츠|스웻셔츠/,'맨투맨'],
-    [/블라우스/,'블라우스'],
-    [/셔츠|남방/,'셔츠'],
-    [/원피스|드레스/,'원피스'],
-    [/스커트|치마/,'스커트'],
-    [/티셔츠|긴팔\s*티|반팔\s*티/,'티셔츠'],
-  ];
-  for(const [re,kind] of checks){
-    if(re.test(text))return kind;
-  }
-  const cat=String(product?.category?.channelSmall||product?.category?.commonSmall||'');
-  for(const [re,kind] of checks){
-    if(re.test(cat))return kind;
-  }
-  return '';
+  const matchIn=text=>{
+    const clean=String(text||'').replace(/버튼\s*다운/g,'');
+    const checks=[
+      [/벨트/,'벨트'],
+      [/머플러|목도리/,'머플러'],
+      // 베스트/조끼는 '패딩 베스트', '니트 베스트', '아우터 > 자켓 > 베스트'보다 최우선 판정!
+      [/조끼|베스트/,'조끼'],
+      [/슬랙스/,'슬랙스'],
+      [/청바지|데님\s*(?:팬츠|바지)/,'청바지'],
+      [/반바지|쇼츠|쇼트\s*팬츠/,'반바지'],
+      [/레깅스/,'레깅스'],
+      [/바지|팬츠|트라우저/,'바지'],
+      [/(?<!트리)코트/,'코트'],
+      [/패딩|푸퍼|다운/,'패딩'],
+      [/바람막이|윈드브레이커/,'바람막이'],
+      [/자켓|재킷/,'자켓'],
+      [/점퍼/,'점퍼'],
+      [/가디건|카디건/,'가디건'],
+      [/니트|스웨터|풀오버/,'니트'],
+      [/후드|후디/,'후드티'],
+      [/맨투맨|스웨트셔츠|스웻셔츠/,'맨투맨'],
+      [/블라우스/,'블라우스'],
+      [/셔츠|남방/,'셔츠'],
+      [/원피스|드레스/,'원피스'],
+      [/스커트|치마/,'스커트'],
+      [/티셔츠|긴팔\s*티|반팔\s*티/,'티셔츠'],
+    ];
+    for(const [re,kind] of checks){
+      if(re.test(clean))return kind;
+    }
+    return '';
+  };
+  // 1순위: 실제 상품명(rawName/name)에서 먼저 판정 (상위 카테고리 '자켓/코트' 오분류 방지)
+  const fromTitle=matchIn([product?.rawName,product?.name].filter(Boolean).join(' '));
+  if(fromTitle)return fromTitle;
+  // 2순위: 전체 소스 및 카테고리
+  const fromSource=matchIn(source);
+  if(fromSource)return fromSource;
+  return matchIn([product?.category?.channelSmall,product?.category?.commonSmall].filter(Boolean).join(' '));
 }
 
 function findDuplicateSynonymPairs(title){
@@ -297,7 +303,9 @@ function buildLotteExpansionCandidates(product,finalTitle){
     자켓:['재킷','자켓','캐주얼자켓','아우터'],
     점퍼:['점퍼','아우터','블루종'],
     바람막이:['윈드브레이커','바람막이','바람막이점퍼'],
-    조끼:['베스트','조끼','패딩조끼'],
+    조끼:/니트|스웨터|울|캐시미어/.test(rawSource)
+      ?['니트조끼','조끼','니트베스트','베스트','스웨터조끼']
+      :['경량조끼','패딩조끼','조끼','경량베스트','베스트','패딩베스트'],
     벨트:['벨트','정장벨트','가죽벨트'],
     머플러:['목도리','머플러','겨울목도리'],
   };
@@ -321,7 +329,7 @@ function buildLotteExpansionCandidates(product,finalTitle){
     [/터틀|폴라|목폴라/,['목폴라','폴라티','터틀넥']],
     [/브이넥|v\s*넥/i,['브이넥','V넥니트']],
     [/라운드|크루\s*넥/,['크루넥','라운드넥']],
-    [/경량/,['경량패딩','경량점퍼','가벼운패딩']],
+    [/경량/,kind==='조끼'?['경량조끼','경량패딩조끼','가벼운조끼','이너조끼']:['경량패딩','경량점퍼','가벼운패딩']],
     [/덕\s*다운|오리털/,['오리털패딩','덕다운','다운점퍼']],
     [/구스\s*다운|거위털/,['거위털패딩','구스다운','다운점퍼']],
     [/지워머|발열|히트/,['발열내의','히트텍','보온내의','겨울내복']],
@@ -355,8 +363,12 @@ function buildLotteExpansionCandidates(product,finalTitle){
   if(['슬랙스','셔츠','블라우스','코트','가디건','니트'].includes(kind))push('오피스룩');
   if(['바지','청바지','맨투맨','후드티','티셔츠','니트','가디건','자켓','점퍼','패딩'].includes(kind))push('데일리룩');
 
-  // 4) 기존 keywordCandidates(로컬 조사자료 포함) 병합
-  for(const k of keywordCandidates(product))push(k);
+  // 4) 기존 keywordCandidates(로컬 조사자료 포함) 병합 (조끼/베스트에는 자켓/재킷/점퍼 혼입 차단!)
+  for(const k of keywordCandidates(product)){
+    if(kind==='조끼'&&/자켓|재킷|점퍼|코트|바지|팬츠/.test(k))continue;
+    if(kind==='패딩'&&!/덕\s*다운|오리털|구스\s*다운|거위털/.test(rawSource)&&/다운|오리털|거위털/.test(k))continue;
+    push(k);
+  }
 
   // 상품명에 이미 들어간 단어는 후순위, 상품명에 없는 비중복 확장어를 최우선으로 분리!
   const nonOverlapping=[];
