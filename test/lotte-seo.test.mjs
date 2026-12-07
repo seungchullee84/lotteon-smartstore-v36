@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
-import {auditLotteSeo,optimizeLotteSeo,packDistinctKeywords} from '../lotte-seo.mjs';
+import {auditLotteSeo,optimizeLotteSeo,packDistinctKeywords,buildKeywordPortfolio} from '../lotte-seo.mjs';
 
 test('롯데ON SEO 심사기: 금칙어·브랜드 중복·동의어 중복·40자 초과 정확히 감지',()=>{
   const bad=auditLotteSeo({
@@ -223,6 +223,36 @@ test('검색광고 + 쇼핑 인사이트 결합: 월간검색량 높아도 쇼�
   assert.ok(!result.keywords.includes('방한조끼'),result.keywords);
   assert.ok(result.keywords.startsWith('지오다노,여자패딩조끼,'),result.keywords);
   assert.equal(result.audit.ok,true);
+});
+
+test('3단 균형 포트폴리오: 메인 검증 + 최근 2주 상승(뜨는) + 저경쟁 선점 롱테일을 균형 배치',()=>{
+  const candidates=['여자패딩조끼','여성경량조끼','여자겨울조끼','여자퀼팅조끼','간절기조끼','등산조끼'];
+  const searchAdMap=new Map([
+    ['여자패딩조끼',{keyword:'여자패딩조끼',total:30000,compIdx:'높음'}],
+    ['여성경량조끼',{keyword:'여성경량조끼',total:24000,compIdx:'높음'}],
+    ['여자겨울조끼',{keyword:'여자겨울조끼',total:15000,compIdx:'높음'}],
+    ['여자퀼팅조끼',{keyword:'여자퀼팅조끼',total:3200,compIdx:'중간'}], // 최근 급상승 + 중소형
+    ['간절기조끼',{keyword:'간절기조끼',total:1400,compIdx:'낮음'}], // 저경쟁 선점 알짜
+    ['등산조끼',{keyword:'등산조끼',total:18000,compIdx:'높음'}], // excluded
+  ]);
+  const shopAuditMap=new Map([
+    ['여자패딩조끼',{status:'verified',clickSum:350,relativeScore:1.0,momentum:1.02,isRising:false}],
+    ['여성경량조끼',{status:'verified',clickSum:290,relativeScore:0.83,momentum:0.95,isRising:false}],
+    ['여자겨울조끼',{status:'verified',clickSum:220,relativeScore:0.63,momentum:1.05,isRising:false}],
+    ['여자퀼팅조끼',{status:'verified',clickSum:140,relativeScore:0.40,momentum:1.65,isRising:true}],
+    ['간절기조끼',{status:'verified',clickSum:95,relativeScore:0.27,momentum:1.08,isRising:false}],
+    ['등산조끼',{status:'excluded',clickSum:0.1,relativeScore:0.0003,momentum:1.0,isRising:false}],
+  ]);
+
+  const p=buildKeywordPortfolio({candidates,searchAdMap,shopAuditMap});
+  assert.ok(!p.ordered.includes('등산조끼'));
+  // 1위: 메인 검증, 2위: 뜨는 상승, 3위: 저경쟁 선점
+  assert.equal(p.ordered[0],'여자패딩조끼');
+  assert.equal(p.ordered[1],'여자퀼팅조끼');
+  assert.equal(p.ordered[2],'간절기조끼');
+  assert.equal(p.roleByKeyword.get('여자패딩조끼'),'main');
+  assert.equal(p.roleByKeyword.get('여자퀼팅조끼'),'rising');
+  assert.equal(p.roleByKeyword.get('간절기조끼'),'niche');
 });
 
 test('lotte-seo.js 프론트엔드 스크립트 구문 오류 없음',async()=>{
