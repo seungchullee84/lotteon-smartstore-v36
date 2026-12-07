@@ -175,7 +175,7 @@ test('네이버 검색광고 API 연동: 실제 월간 검색량 우선 정렬 �
   assert.equal(result.audit.ok,true);
 });
 
-test('검색광고 + 쇼핑 검색 API 결합: 월간검색량 높아도 타 카테고리 키워드는 자동 탈락 · 검증 키워드 우선 배치',async()=>{
+test('검색광고 + 쇼핑 인사이트 결합: 월간검색량 높아도 쇼핑 클릭 0인 키워드는 자동 탈락 · 검증 키워드 우선 배치',async()=>{
   const product={
     style:'375912',
     gender:'여성',
@@ -186,20 +186,22 @@ test('검색광고 + 쇼핑 검색 API 결합: 월간검색량 높아도 타 카
   };
   const mockSearchAdClient={
     queryRelated:async()=>[
-      {keyword:'방한조끼',pc:5000,mobile:35000,total:40000,compIdx:'높음'}, // 검색량 1위지만 쇼핑 카테고리가 등산/작업용(excluded)
-      {keyword:'여자패딩조끼',pc:2100,mobile:14500,total:16600,compIdx:'높음'}, // 여성 베스트 95%(verified)
-      {keyword:'간절기조끼',pc:900,mobile:6100,total:7000,compIdx:'중간'}, // 여성 베스트 80%(verified)
-      {keyword:'이너조끼',pc:700,mobile:4800,total:5500,compIdx:'중간'}, // 혼재(mixed)
+      {keyword:'방한조끼',pc:5000,mobile:35000,total:40000,compIdx:'높음'}, // 검색량 1위지만 여성의류 쇼핑 클릭 거의 없음(excluded)
+      {keyword:'여자패딩조끼',pc:2100,mobile:14500,total:16600,compIdx:'높음'}, // 여성의류 쇼핑 클릭 높음(verified)
+      {keyword:'간절기조끼',pc:900,mobile:6100,total:7000,compIdx:'중간'}, // 여성의류 쇼핑 클릭 양호(verified)
+      {keyword:'이너조끼',pc:700,mobile:4800,total:5500,compIdx:'중간'}, // 소량(mixed)
     ],
   };
   const mockShoppingClient={
     auditKeywords:async()=>({
       map:new Map([
-        ['방한조끼',{status:'excluded',matchPercent:10,totalProducts:45000,topCategory:'스포츠/레저 > 등산 > 등산의류'}],
-        ['여자패딩조끼',{status:'verified',matchPercent:95,totalProducts:18000,topCategory:'패션의류 > 여성의류 > 베스트'}],
-        ['간절기조끼',{status:'verified',matchPercent:80,totalProducts:9200,topCategory:'패션의류 > 여성의류 > 베스트'}],
-        ['이너조끼',{status:'mixed',matchPercent:50,totalProducts:12000,topCategory:'패션의류 > 여성의류 > 베스트'}],
+        ['방한조끼',{status:'excluded',clickSum:0.1,relativeScore:0.001,category:'50000167',categoryLabel:'여성의류'}],
+        ['여자패딩조끼',{status:'verified',clickSum:373.3,relativeScore:1.0,category:'50000167',categoryLabel:'여성의류'}],
+        ['간절기조끼',{status:'verified',clickSum:190.2,relativeScore:0.51,category:'50000167',categoryLabel:'여성의류'}],
+        ['이너조끼',{status:'mixed',clickSum:32.0,relativeScore:0.086,category:'50000167',categoryLabel:'여성의류'}],
       ]),
+      categoryCode:'50000167',
+      categoryLabel:'여성의류',
       usedLiveApi:true,
       usedCacheCount:0,
       verifiedCount:2,
@@ -208,9 +210,9 @@ test('검색광고 + 쇼핑 검색 API 결합: 월간검색량 높아도 타 카
     }),
   };
   const result=await optimizeLotteSeo(product,{
+    naverCredentials:{clientId:'ncp-id',clientSecret:'ncp-secret'},
     searchAdCredentials:{customerId:'1234567',apiLicense:'0100000000abcdef1234',secretKey:'AQAAAA1234567890secret'},
     searchAdClient:mockSearchAdClient,
-    shoppingCredentials:{clientId:'ClientId12345',clientSecret:'ClientSecret12345'},
     shoppingClient:mockShoppingClient,
   });
   assert.equal(result.usedSearchAdApi,true);
