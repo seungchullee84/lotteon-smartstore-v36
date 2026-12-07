@@ -4,10 +4,11 @@
  const anchor=document.getElementById('photoPreparationStatus');if(!anchor)return;anchor.after(button);
  const dialog=document.createElement('dialog');dialog.id='manualPhotoReviewDialog';dialog.setAttribute('aria-labelledby','manualPhotoReviewTitle');
  dialog.innerHTML=`<div class="photo-selection-toolbar">
-  <div class="photo-review-heading"><h2 id="manualPhotoReviewTitle">사진 색상·구도 확인</h2><span id="manualPhotoReviewSummary"></span></div>
+  <div class="photo-review-heading"><h2 id="manualPhotoReviewTitle">사진 색상·구도 확인</h2><span id="manualPhotoReviewSummary"></span><div id="manualPhotoMainBar" class="photo-main-bar" role="status"></div></div>
   <div class="photo-review-actions"><button type="button" id="manualPhotoReviewApply">사진 반영</button><button type="button" class="secondary" id="manualPhotoReviewClose">닫기</button></div>
   <p id="manualPhotoSelectionStatus" role="status"></p>
-  <div class="photo-bulk-tools"><strong id="manualPhotoSelectedCount">일괄 색상 · 0장</strong><span>사진을 체크한 뒤 아래 색상을 누르세요.</span><button type="button" class="secondary" id="manualPhotoSelectionClear">체크 해제</button></div>
+  <div class="photo-brush-bar" id="manualPhotoBrushBar" aria-label="빠른 색상 붓 연속 찍기"></div>
+  <div class="photo-bulk-tools"><strong id="manualPhotoSelectedCount">일괄 색상 · 0장</strong><span>사진을 체크한 뒤 아래 색상을 누르거나, 위 색상 붓(숫자키 1~9)으로 사진을 바로 클릭하세요.</span><button type="button" class="secondary" id="manualPhotoSelectionClear">체크 해제</button></div>
   <div id="manualPhotoReviewLegend" aria-label="선택한 사진에 적용할 상품 색상"></div>
  </div><div class="photo-review-body">
   <section id="photoPointPicker" aria-labelledby="photoPointHeading" hidden>
@@ -20,8 +21,8 @@
   </div>
   <div id="manualPhotoReviewGrid"></div>
   <p id="manualPhotoReviewMessage" role="status"></p>
- </div>`;
- document.body.append(dialog);let current=null,loading=false,stale=false,openSequence=0,selectionAnchor=null,manualLayout=false,observedStyle=null;const grid=dialog.querySelector('#manualPhotoReviewGrid'),message=dialog.querySelector('#manualPhotoReviewMessage'),apply=dialog.querySelector('#manualPhotoReviewApply');
+ </div><div id="manualPhotoQuickPopover" class="photo-quick-popover" hidden></div>`;
+ document.body.append(dialog);let current=null,loading=false,stale=false,openSequence=0,selectionAnchor=null,manualLayout=false,observedStyle=null,activeBrush=null;const grid=dialog.querySelector('#manualPhotoReviewGrid'),message=dialog.querySelector('#manualPhotoReviewMessage'),apply=dialog.querySelector('#manualPhotoReviewApply'),brushBar=dialog.querySelector('#manualPhotoBrushBar'),mainBar=dialog.querySelector('#manualPhotoMainBar'),quickPopover=dialog.querySelector('#manualPhotoQuickPopover');
  const sortButton=dialog.querySelector('#manualPhotoReviewSort'),pointPanel=dialog.querySelector('#photoPointPicker');
  let draftTimer=null,draftQueue=Promise.resolve(),pendingDraft=null,draftVersion=0;
  let photoDrag=null;
@@ -29,7 +30,107 @@
  function assignOrderedRoles(){const counts=new Map();for(const card of grid.querySelectorAll(':scope > [data-photo-id]')){const color=dragGroup(card);if(!color)continue;const index=counts.get(color)||0;counts.set(color,index+1);if(card.dataset.roleMode==='manual')continue;const role=card.querySelector('[data-field=role]'),value=index===0?'front':index===1?'side':'detail';if(role.value!==value){role.value=value;card.refreshPhotoView?.();}}}
  const photoCards=()=>[...grid.querySelectorAll(':scope > [data-photo-id]')];
  const checkedCards=()=>photoCards().filter(card=>card.querySelector('[data-select-photo]')?.checked);
- function updateBulkSelection(){const cards=photoCards(),selected=checkedCards();for(const card of cards)card.dataset.selected=String(selected.includes(card));dialog.querySelector('#manualPhotoSelectedCount').textContent='일괄 색상 · '+selected.length+'장';dialog.querySelector('#manualPhotoSelectionClear').disabled=loading||stale||!selected.length;for(const badge of dialog.querySelectorAll('#manualPhotoReviewLegend button'))badge.disabled=loading||stale||!!photoDrag||!selected.length;sortButton.disabled=loading||stale||!!photoDrag;}
+ function updateMainBar(){
+  if(!mainBar)return;
+  if(!current){mainBar.replaceChildren();mainBar.dataset.state='empty';return;}
+  const mainCard=current.mainId?grid.querySelector('[data-photo-id="'+current.mainId+'"]'):null;
+  if(!mainCard){
+   mainBar.dataset.state='missing';
+   mainBar.innerHTML='<span class="photo-main-bar-badge">★ 대표사진 미지정</span><span class="photo-main-bar-text">카드에서 대표 지정 버튼을 눌러주세요</span>';
+   mainBar.onclick=()=>{const first=photoCards().find(c=>!['care-label','excluded'].includes(c.querySelector('[data-field=role]').value));first?.scrollIntoView({behavior:'smooth',block:'center'});};
+   return;
+  }
+  mainBar.dataset.state='selected';
+  const imgSrc=mainCard.querySelector(':scope > img')?.src||'';
+  const colorVal=mainCard.querySelector('[data-field=color]')?.value||'색상 미지정';
+  const fileName=mainCard.querySelector('.photo-file-name')?.textContent||'';
+  mainBar.replaceChildren();
+  if(imgSrc){const thumb=document.createElement('img');thumb.className='photo-main-bar-thumb';thumb.src=imgSrc;thumb.alt='현재 대표사진';mainBar.append(thumb);}
+  const info=document.createElement('span');info.className='photo-main-bar-info';
+  const b=document.createElement('strong');b.textContent='★ 대표사진 확정';
+  const s=document.createElement('small');s.textContent=colorVal+(fileName?' · '+fileName:'');
+  info.append(b,s);mainBar.append(info);
+  mainBar.onclick=()=>mainCard.scrollIntoView({behavior:'smooth',block:'center'});
+ }
+ function setActiveBrush(mode){
+  activeBrush=activeBrush===mode?null:mode;
+  dialog.dataset.brushActive=String(!!activeBrush);
+  for(const b of brushBar.querySelectorAll('button[data-brush]'))b.setAttribute('aria-pressed',String(b.dataset.brush===(activeBrush??'')));
+  const offBtn=brushBar.querySelector('button[data-brush=""]');
+  if(offBtn)offBtn.setAttribute('aria-pressed',String(!activeBrush));
+  if(activeBrush){
+   hideQuickPopover();
+   const label=activeBrush==='care-label'?'케어라벨':activeBrush==='excluded'?'사용 안 함':activeBrush;
+   message.textContent='🖌️ 색상 붓 ['+label+'] 켜짐 · 사진을 바로 클릭하면 위치 고정 상태로 즉시 지정됩니다. (ESC로 해제)';
+  }else if(current){
+   message.textContent='붓 모드 해제 · 사진 드래그 정렬과 구간 선택을 사용할 수 있습니다.';
+  }
+ }
+ function renderBrushBar(){
+  brushBar.replaceChildren();
+  if(!current?.colors?.length)return;
+  const tag=document.createElement('span');tag.className='photo-brush-label';tag.textContent='🖌️ 빠른 색상 붓';brushBar.append(tag);
+  for(const [idx,c] of current.colors.entries()){
+   const b=document.createElement('button');b.type='button';b.className='photo-brush-btn';b.dataset.brush=c;b.setAttribute('aria-pressed',String(activeBrush===c));
+   const kbd=document.createElement('kbd');kbd.textContent=idx<9?String(idx+1):'·';
+   const chip=current.colorChips?.[c];
+   b.append(kbd);
+   if(chip?.image&&/^data:image\/jpeg;base64,/.test(chip.image)){const im=document.createElement('img');im.className='photo-official-chip';im.src=chip.image;im.alt='';b.append(im);}
+   b.append(document.createTextNode(c));
+   b.onclick=()=>{if(!loading&&!stale)setActiveBrush(c);};
+   brushBar.append(b);
+  }
+  for(const [val,key,txt] of [['care-label','L','케어라벨'],['excluded','0','사용 안 함'],['','ESC','붓 끄기']]){
+   const b=document.createElement('button');b.type='button';b.className='photo-brush-btn photo-brush-special';b.dataset.brush=val;b.setAttribute('aria-pressed',String(val?activeBrush===val:!activeBrush));
+   const kbd=document.createElement('kbd');kbd.textContent=key;b.append(kbd,document.createTextNode(txt));
+   b.onclick=()=>{if(!loading&&!stale){if(!val){if(activeBrush)setActiveBrush(activeBrush);}else setActiveBrush(val);}};
+   brushBar.append(b);
+  }
+ }
+ function hideQuickPopover(){quickPopover.hidden=true;quickPopover.replaceChildren();}
+ function showQuickPopover(anchorCard){
+  const selected=checkedCards();
+  if(!selected.length||loading||stale||!current?.colors?.length||activeBrush){hideQuickPopover();return;}
+  quickPopover.replaceChildren();
+  const head=document.createElement('div');head.className='photo-popover-head';
+  const title=document.createElement('strong');title.textContent='선택한 '+selected.length+'장 즉시 지정 (자동 체크 해제)';
+  const close=document.createElement('button');close.type='button';close.className='photo-popover-close';close.textContent='✕';close.onclick=hideQuickPopover;
+  head.append(title,close);quickPopover.append(head);
+  const list=document.createElement('div');list.className='photo-popover-grid';
+  for(const c of current.colors){
+   const b=document.createElement('button');b.type='button';b.className='photo-popover-btn';
+   const chip=current.colorChips?.[c];
+   if(chip?.image&&/^data:image\/jpeg;base64,/.test(chip.image)){const im=document.createElement('img');im.className='photo-official-chip';im.src=chip.image;im.alt='';b.append(im);}
+   b.append(document.createTextNode(c));
+   b.onclick=()=>{setSelectedColor(c,{clearAfter:true});hideQuickPopover();};
+   list.append(b);
+  }
+  for(const [roleVal,label] of [['care-label','케어라벨'],['excluded','사용 안 함']]){
+   const b=document.createElement('button');b.type='button';b.className='photo-popover-btn photo-popover-special';b.textContent=label;
+   b.onclick=()=>{
+    const cards=checkedCards();
+    for(const card of cards){
+     card.querySelector('[data-field=role]').value=roleVal;
+     card.querySelector('[data-field=color]').value='';
+     card.dataset.roleMode='manual';card.dataset.roleOverride='true';card.dataset.colorOverride='true';
+     card.querySelector('[data-select-photo]').checked=false;
+     card.refreshPhotoView?.();
+    }
+    selectionAnchor=null;hideQuickPopover();groupAfterColorChange(cards);
+    message.textContent=cards.length+'장을 '+label+'(으)로 지정하고 체크를 해제했어요.';
+   };
+   list.append(b);
+  }
+  quickPopover.append(list);
+  quickPopover.hidden=false;
+  if(anchorCard){
+   const rect=anchorCard.getBoundingClientRect(),popRect=quickPopover.getBoundingClientRect();
+   const left=Math.min(window.innerWidth-popRect.width-16,Math.max(16,rect.right+10));
+   const top=Math.min(window.innerHeight-popRect.height-16,Math.max(80,rect.top));
+   quickPopover.style.left=left+'px';quickPopover.style.top=top+'px';
+  }
+ }
+ function updateBulkSelection(){const cards=photoCards(),selected=checkedCards();for(const card of cards)card.dataset.selected=String(selected.includes(card));dialog.querySelector('#manualPhotoSelectedCount').textContent='일괄 색상 · '+selected.length+'장';dialog.querySelector('#manualPhotoSelectionClear').disabled=loading||stale||!selected.length;for(const badge of dialog.querySelectorAll('#manualPhotoReviewLegend button'))badge.disabled=loading||stale||!!photoDrag||!selected.length;sortButton.disabled=loading||stale||!!photoDrag;if(!selected.length)hideQuickPopover();}
  function markUnsorted(){manualLayout=true;for(const heading of grid.querySelectorAll('.photo-group-heading')){heading.replaceChildren(document.createTextNode('색상 정리 전 · 각 사진의 색상 확인'));heading.classList.add('photo-group-pending');}}
  function groupAfterColorChange(movedCards){
   const top=dialog.scrollTop,focused=document.activeElement;
@@ -39,7 +140,7 @@
   dialog.scrollTop=top;
   rememberSelection();
  }
- function setSelectedColor(color){
+ function setSelectedColor(color,{clearAfter=false}={}){
   if(loading||stale||photoDrag||!current?.colors.includes(color))return;
   const usable=checkedCards().filter(card=>!['care-label','excluded'].includes(card.querySelector('[data-field=role]').value));
   if(!usable.length){message.textContent='케어라벨·사용 안 함 사진은 색상을 지정하지 않습니다.';return;}
@@ -47,12 +148,31 @@
   for(const card of usable){
    card.querySelector('[data-field=color]').value=color;
    card.dataset.colorOverride='true';
+   if(clearAfter)card.querySelector('[data-select-photo]').checked=false;
    card.refreshPhotoView?.();
   }
+  if(clearAfter)selectionAnchor=null;
   groupAfterColorChange(moved);
-  message.textContent=usable.length+'장을 '+color+' 묶음에 배치했어요.';
+  message.textContent=usable.length+'장을 '+color+' 묶음에 배치했어요.'+(clearAfter?' (체크 자동 해제)':'');
  }
- dialog.querySelector('#manualPhotoSelectionClear').onclick=()=>{if(loading||stale)return;for(const card of photoCards())card.querySelector('[data-select-photo]').checked=false;selectionAnchor=null;updateBulkSelection();};
+ function applyBrushToCard(card){
+  if(!activeBrush||loading||stale||!card)return;
+  const role=card.querySelector('[data-field=role]'),color=card.querySelector('[data-field=color]');
+  manualLayout=true;
+  if(activeBrush==='care-label'||activeBrush==='excluded'){
+   role.value=activeBrush;color.value='';
+   card.dataset.roleMode='manual';card.dataset.roleOverride='true';card.dataset.colorOverride='true';
+  }else{
+   if(['care-label','excluded'].includes(role.value)){role.value='detail';card.dataset.roleMode='order';card.dataset.roleOverride='false';}
+   color.value=activeBrush;card.dataset.colorOverride='true';
+  }
+  card.refreshPhotoView?.();
+  updatePhotoSummary();
+  updateMainBar();
+  rememberSelection();
+  message.textContent='✓ '+(card.querySelector('.photo-file-name')?.textContent||'사진')+' → '+(activeBrush==='care-label'?'케어라벨':activeBrush==='excluded'?'사용 안 함':activeBrush)+' (위치 고정 · 정렬 버튼으로 묶기)';
+ }
+ dialog.querySelector('#manualPhotoSelectionClear').onclick=()=>{if(loading||stale)return;for(const card of photoCards())card.querySelector('[data-select-photo]').checked=false;selectionAnchor=null;hideQuickPopover();updateBulkSelection();};
  function photoDropAt(x,y,drag){
   const hit=document.elementFromPoint(x,y);
   if(!grid.contains(hit))return null;
@@ -102,7 +222,7 @@
   updateBulkSelection();
  }
  grid.addEventListener('pointerdown',event=>{
-  if(photoDrag||loading||stale||event.button!==0||event.pointerType==='touch'||event.target.closest('label,input,select,button'))return;
+  if(activeBrush||photoDrag||loading||stale||event.button!==0||event.pointerType==='touch'||event.target.closest('label,input,select,button'))return;
   const card=event.target.closest('[data-photo-id]');
   const color=dragGroup(card);
   if(!color||card.querySelector('[data-field=role]').disabled)return;
@@ -157,7 +277,21 @@
  for(const type of ['pointercancel','lostpointercapture'])grid.addEventListener(type,event=>{
   if(photoDrag?.pointerId===event.pointerId)clearPhotoDrag();
  });
- dialog.addEventListener('close',()=>{clearPhotoDrag();openSequence++;selectionAnchor=null;if(!current){loading=false;button.disabled=false;}});
+ dialog.addEventListener('close',()=>{clearPhotoDrag();activeBrush=null;dialog.dataset.brushActive='false';hideQuickPopover();openSequence++;selectionAnchor=null;if(!current){loading=false;button.disabled=false;}});
+ dialog.addEventListener('keydown',event=>{
+  if(!dialog.open||loading||stale||!current||event.ctrlKey||event.metaKey||event.altKey)return;
+  if(['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))return;
+  if(/^[1-9]$/.test(event.key)){
+   const targetColor=current.colors[Number(event.key)-1];
+   if(targetColor){event.preventDefault();setActiveBrush(targetColor);}
+  }else if(event.key==='0'||event.key.toLowerCase()==='x'){
+   event.preventDefault();setActiveBrush('excluded');
+  }else if(event.key.toLowerCase()==='l'){
+   event.preventDefault();setActiveBrush('care-label');
+  }else if(event.key==='Escape'&&activeBrush){
+   event.preventDefault();setActiveBrush(activeBrush);
+  }
+ });
 
  const selectionStatus=dialog.querySelector('#manualPhotoSelectionStatus');
  function selectionSnapshot(){return {style:current.style,sourceUrl:current.sourceUrl,revision:current.revision,mainSelectionVersion:2,roleSelectionVersion:2,mainId:current.mainId,channel:'smartstore',items:photoCards().map(c=>({id:c.dataset.photoId,color:c.querySelector('[data-field=color]').value,role:c.querySelector('[data-field=role]').value,roleMode:c.dataset.roleMode==='manual'?'manual':'order',colorOverride:c.dataset.colorOverride==='true',roleOverride:c.dataset.roleOverride==='true'}))};}
@@ -207,10 +341,36 @@
    heading.className='photo-group-heading';
    heading.textContent=sectionNames[index];
    decorateColor(heading,index);
-   fragment.append(heading,...cards);
+   if(index<=unassigned&&current.colors.length>1){
+    heading.classList.add('has-group-reassign');
+    const reassign=document.createElement('select');
+    reassign.className='photo-group-reassign';
+    reassign.setAttribute('aria-label',sectionNames[index]+' 묶음 색상 일괄 변경');
+    reassign.add(new Option('이 묶음 통째로 변경 ▾',''));
+    for(const targetColor of current.colors){
+     if(targetColor===sectionNames[index])continue;
+     reassign.add(new Option('→ '+targetColor+' ('+cards.length+'장)',targetColor));
+    }
+    reassign.onchange=()=>{
+     const dest=reassign.value;if(!dest||loading||stale)return;
+     for(const card of cards){
+      const r=card.querySelector('[data-field=role]');
+      if(['care-label','excluded'].includes(r.value))r.value='detail';
+      card.querySelector('[data-field=color]').value=dest;
+      card.dataset.colorOverride='true';
+      card.refreshPhotoView?.();
+     }
+     groupAfterColorChange(cards);
+     message.textContent=sectionNames[index]+' '+cards.length+'장을 '+dest+'(으)로 한 번에 옮겼어요.';
+    };
+    fragment.append(heading,reassign,...cards);
+   }else{
+    fragment.append(heading,...cards);
+   }
   }
   grid.replaceChildren(fragment);
   updatePhotoSummary();
+  updateMainBar();
  }
  sortButton.onclick=()=>{if(!loading&&!stale&&!photoDrag&&current){manualLayout=true;arrangePhotoGroups();rememberSelection();}};
 
@@ -268,10 +428,11 @@
  new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['data-channel','class']});document.addEventListener('register-state',sync);sync();
  dialog.querySelector('#manualPhotoReviewClose').onclick=()=>dialog.close();
  button.onclick=async()=>{
-  if(loading||dialog.open||!isSmartstore())return;const session=++openSequence;loading=true;stale=false;current=null;selectionAnchor=null;manualLayout=false;pointPanel.hidden=true;button.disabled=true;message.textContent='사진 목록을 불러오는 중…';selectionStatus.textContent='사진 목록을 불러오는 중…';grid.replaceChildren();dialog.querySelector('#manualPhotoReviewLegend').replaceChildren();updateBulkSelection();apply.disabled=true;dialog.showModal();
+  if(loading||dialog.open||!isSmartstore())return;const session=++openSequence;loading=true;stale=false;current=null;activeBrush=null;dialog.dataset.brushActive='false';hideQuickPopover();selectionAnchor=null;manualLayout=false;pointPanel.hidden=true;button.disabled=true;message.textContent='사진 목록을 불러오는 중…';selectionStatus.textContent='사진 목록을 불러오는 중…';grid.replaceChildren();brushBar.replaceChildren();mainBar.replaceChildren();dialog.querySelector('#manualPhotoReviewLegend').replaceChildren();updateBulkSelection();apply.disabled=true;dialog.showModal();
   try{const state=await(await fetch('/api/state?channel=smartstore')).json();if(state.busy)throw Error('현재 작업이 끝난 뒤 열어 주세요.');if(!state.product)throw Error('상품을 먼저 수집해 주세요.');if(session!==openSequence||!dialog.open)return;observedStyle=state.product.style;const r=await fetch('/api/smartstore-photo-review?channel=smartstore&style='+encodeURIComponent(state.product.style));const data=await r.json();if(!r.ok)throw Error(data.error);if(session!==openSequence||!dialog.open||!isSmartstore())return;if(data.style!==state.product.style||data.style!==observedStyle)throw Error('품번이 변경됐습니다. 다시 열어 주세요.');current=data;loadPointChoices(data.style);let localSelection=null;try{localSelection=JSON.parse(localStorage.getItem('smartstore.photo-selection.v1.'+data.style));}catch{}const restoreLocal=localSelection?.sourceUrl===data.sourceUrl&&localSelection.revision===data.revision&&Date.parse(localSelection.savedAt)>Date.parse(data.selectionSavedAt||'1970-01-01');if(restoreLocal&&localSelection.mainSelectionVersion===2&&(localSelection.mainId===null||data.items.some(i=>i.id===localSelection.mainId))){data.mainId=localSelection.mainId;for(const i of data.items)i.main=i.id===data.mainId;}if(restoreLocal)for(const item of data.items){const saved=localSelection.items?.find(i=>i.id===item.id);if(saved){if(saved.color||saved.colorOverride)item.color=saved.color;if(saved.role&&(!item.labelSuggested||saved.roleOverride!==false||saved.colorOverride)){item.role=saved.role;item.roleDefaulted=false;}item.colorOverride=!!saved.colorOverride;item.roleOverride=saved.roleOverride??true;item.roleMode=localSelection.roleSelectionVersion===2&&saved.roleMode==='manual'?'manual':'order';}}selectionStatus.textContent=restoreLocal?'브라우저에 보관한 선택을 복원했습니다.':data.selectionSavedAt?'✓ 저장한 선택을 불러왔습니다.':'선택은 자동 저장됩니다. 확인 후 사진 반영을 눌러 주세요.';
    if(restoreLocal){const order=new Map(localSelection.items.map((item,index)=>[item.id,index]));data.items.sort((a,b)=>(order.get(a.id)??Infinity)-(order.get(b.id)??Infinity));}
    const legend=dialog.querySelector('#manualPhotoReviewLegend');legend.replaceChildren();for(const [index,c] of data.colors.entries()){const badge=document.createElement('button');badge.type='button';badge.className='photo-color-badge';badge.dataset.color=c;badge.textContent=c;badge.title='함께 선택한 사진에 '+c+' 적용';badge.onclick=()=>setSelectedColor(c);decorateColor(badge,index);const count=document.createElement('small');count.className='photo-color-count';badge.append(count);legend.append(badge);}
+   renderBrushBar();
    dialog.querySelector('#manualPhotoReviewSummary').textContent=data.style+' · '+data.items.length+'장';
    const cardFragment=document.createDocumentFragment();for(const item of data.items){
     const card=document.createElement('div');
@@ -285,15 +446,23 @@
     img.draggable=false;img.loading='lazy';img.decoding='async';
     img.src='/smartstore-review-photo/'+item.id+'?channel=smartstore&style='+data.style;
     img.alt=item.name;
-    const mainLabel=document.createElement('label'),mainRadio=document.createElement('input');
+    img.onclick=()=>{if(activeBrush)applyBrushToCard(card);};
+    const mainRibbon=document.createElement('span');mainRibbon.className='photo-main-ribbon';mainRibbon.textContent='★ 대표사진';mainRibbon.setAttribute('aria-hidden','true');
+    const mainLabel=document.createElement('label'),mainRadio=document.createElement('input'),mainText=document.createElement('span');
     mainLabel.className='photo-main-choice';mainLabel.title='상품 대표사진으로 사용';
     mainRadio.type='radio';mainRadio.name='photo-main-choice';mainRadio.checked=item.main;
     mainRadio.setAttribute('aria-label',item.name+' 대표사진 선택');
-    mainLabel.append(mainRadio,document.createTextNode('대표'));
+    mainText.className='photo-main-choice-text';mainText.textContent=item.main?'★ 대표사진':'☆ 대표 지정';
+    mainLabel.append(mainRadio,mainText);
     mainRadio.onchange=()=>{
      if(loading||stale)return;
      current.mainId=item.id;
-     for(const c of grid.querySelectorAll(':scope > [data-photo-id]'))c.dataset.main=String(c.dataset.photoId===item.id);
+     for(const c of grid.querySelectorAll(':scope > [data-photo-id]')){
+      const isM=c.dataset.photoId===item.id;
+      c.dataset.main=String(isM);
+      const t=c.querySelector('.photo-main-choice-text');if(t)t.textContent=isM?'★ 대표사진':'☆ 대표 지정';
+     }
+     updateMainBar();
      rememberSelection();
     };
     const name=document.createElement('p');
@@ -308,7 +477,7 @@
     for(const [value,label] of [['','구도 선택'],['front','정면'],['side','옆면'],['back','후면'],['detail','디테일'],['care-label','케어라벨'],['excluded','사용 안 함']])role.add(new Option(label,value));
     role.value=item.role;
     const choiceLabel=document.createElement('label'),choice=document.createElement('input');choiceLabel.className='photo-bulk-choice';choiceLabel.title='같은 색상을 적용할 사진 체크 · Shift로 여러 장 지정';choice.type='checkbox';choice.dataset.selectPhoto='';choice.setAttribute('aria-label',item.name+' 일괄 색상 지정');choiceLabel.append(choice,document.createTextNode('색상 일괄'));
-    choice.onclick=event=>{if(loading||stale)return;manualLayout=true;const cards=photoCards(),start=cards.findIndex(c=>c.dataset.photoId===selectionAnchor),end=cards.indexOf(card);if(event.shiftKey&&start>=0)for(const c of cards.slice(Math.min(start,end),Math.max(start,end)+1))c.querySelector('[data-select-photo]').checked=choice.checked;selectionAnchor=item.id;updateBulkSelection();};
+    choice.onclick=event=>{if(loading||stale)return;manualLayout=true;const cards=photoCards(),start=cards.findIndex(c=>c.dataset.photoId===selectionAnchor),end=cards.indexOf(card);if(event.shiftKey&&start>=0)for(const c of cards.slice(Math.min(start,end),Math.max(start,end)+1))c.querySelector('[data-select-photo]').checked=choice.checked;selectionAnchor=item.id;updateBulkSelection();if(event.shiftKey||checkedCards().length>=2)showQuickPopover(card);};
     const roleChoices=document.createElement('div');roleChoices.className='photo-role-choices';roleChoices.setAttribute('aria-label',item.name+' 빠른 구도 선택');
     for(const [value,label] of [['front','정면'],['side','옆면'],['back','후면'],['detail','디테일'],['order','구도 자동(사진 순서)']]){const b=document.createElement('button');b.type='button';b.dataset.roleChoice=value;b.textContent=label;if(value==='order')b.title='이 사진의 구도를 색상별 순서로 지정: 첫째 정면 · 둘째 옆면 · 나머지 디테일';b.onclick=()=>{if(loading||stale||photoDrag||current.roleSelectionVersion!==2)return;manualLayout=true;card.dataset.roleMode=value==='order'?'order':'manual';card.dataset.roleOverride=String(value!=='order');role.value=value==='order'?'detail':value;update();updatePhotoSummary();rememberSelection();};roleChoices.append(b);}
     const badge=document.createElement('strong');badge.className='photo-color-badge';
@@ -341,7 +510,7 @@
     const colorLabel=document.createElement('label');colorLabel.append(document.createTextNode('색상'),color);
     const roleLabel=document.createElement('label');roleLabel.append(document.createTextNode('구도·사용'),role);
     fields.append(colorLabel,roleLabel);
-    card.append(cardTop,img,roleChoices,fields,name);cardFragment.append(card);
+    card.append(cardTop,img,mainRibbon,roleChoices,fields,name);cardFragment.append(card);
    }
    grid.append(cardFragment);arrangePhotoGroups();
    message.textContent='확인 필요 '+data.items.filter(i=>!i.role||(!['care-label','excluded'].includes(i.role)&&!data.colors.includes(i.color))).length+'장';apply.disabled=!data.items.length;if(restoreLocal)rememberSelection();
