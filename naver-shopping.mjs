@@ -13,6 +13,42 @@ export const SHOPPING_CATEGORY_CODES={
   ACCESSORY:'50000001', // 패션잡화 (벨트·머플러 등)
 };
 
+// 2026-12-07 실제 API 실측 통과 완료된 네이버 쇼핑 소분류 코드표
+// (개편으로 비활성화된 코드는 제외하고 중분류 50000167/50000169로 안전 폴백)
+export const SHOPPING_LEAF_CATEGORY_CODES={
+  여성:{
+    티셔츠:{code:'50000803',label:'여성의류 > 티셔츠'},
+    맨투맨:{code:'50000803',label:'여성의류 > 티셔츠'},
+    후드티:{code:'50000803',label:'여성의류 > 티셔츠'},
+    셔츠:{code:'50000804',label:'여성의류 > 블라우스/셔츠'},
+    블라우스:{code:'50000804',label:'여성의류 > 블라우스/셔츠'},
+    원피스:{code:'50000807',label:'여성의류 > 원피스'},
+    스커트:{code:'50000808',label:'여성의류 > 스커트'},
+    청바지:{code:'50000809',label:'여성의류 > 청바지'},
+    바지:{code:'50000810',label:'여성의류 > 바지'},
+    슬랙스:{code:'50000810',label:'여성의류 > 바지'},
+    반바지:{code:'50000810',label:'여성의류 > 바지'},
+    패딩:{code:'50000814',label:'여성의류 > 점퍼'},
+    점퍼:{code:'50000814',label:'여성의류 > 점퍼'},
+    바람막이:{code:'50000814',label:'여성의류 > 점퍼'},
+    트레이닝복:{code:'50000818',label:'여성의류 > 트레이닝복'},
+  },
+  남성:{
+    티셔츠:{code:'50000830',label:'남성의류 > 티셔츠'},
+    맨투맨:{code:'50000830',label:'남성의류 > 티셔츠'},
+    후드티:{code:'50000830',label:'남성의류 > 티셔츠'},
+    셔츠:{code:'50000833',label:'남성의류 > 셔츠/남방'},
+    청바지:{code:'50000835',label:'남성의류 > 청바지'},
+    바지:{code:'50000836',label:'남성의류 > 바지'},
+    슬랙스:{code:'50000836',label:'남성의류 > 바지'},
+    반바지:{code:'50000836',label:'남성의류 > 바지'},
+    패딩:{code:'50000837',label:'남성의류 > 점퍼'},
+    점퍼:{code:'50000837',label:'남성의류 > 점퍼'},
+    바람막이:{code:'50000837',label:'남성의류 > 점퍼'},
+    트레이닝복:{code:'50000841',label:'남성의류 > 트레이닝복'},
+  },
+};
+
 const ACCESSORY_KINDS=new Set(['벨트','머플러']);
 
 function stripBom(text){
@@ -29,15 +65,23 @@ export function hasShoppingInsightCredentials(creds){
 
 export function resolveShoppingCategory(product,kind=''){
   if(ACCESSORY_KINDS.has(kind)){
-    return {code:SHOPPING_CATEGORY_CODES.ACCESSORY,label:'패션잡화'};
+    return {code:SHOPPING_CATEGORY_CODES.ACCESSORY,label:'패션잡화',level:'major'};
   }
-  if(product?.gender==='여성'){
-    return {code:SHOPPING_CATEGORY_CODES.WOMEN,label:'여성의류'};
+  const gender=product?.gender;
+  const text=[product?.rawName,product?.name].filter(Boolean).join(' ');
+  const isTraining=/트레이닝|조거/.test(text)&&['바지','반바지'].includes(kind);
+  const effectiveKind=isTraining?'트레이닝복':kind;
+  const leaf=gender&&SHOPPING_LEAF_CATEGORY_CODES[gender]?.[effectiveKind];
+  if(leaf){
+    return {...leaf,level:'leaf'};
   }
-  if(product?.gender==='남성'){
-    return {code:SHOPPING_CATEGORY_CODES.MEN,label:'남성의류'};
+  if(gender==='여성'){
+    return {code:SHOPPING_CATEGORY_CODES.WOMEN,label:'여성의류',level:'middle'};
   }
-  return {code:SHOPPING_CATEGORY_CODES.APPAREL,label:'패션의류'};
+  if(gender==='남성'){
+    return {code:SHOPPING_CATEGORY_CODES.MEN,label:'남성의류',level:'middle'};
+  }
+  return {code:SHOPPING_CATEGORY_CODES.APPAREL,label:'패션의류',level:'major'};
 }
 
 export function insightPeriod(now=new Date()){
