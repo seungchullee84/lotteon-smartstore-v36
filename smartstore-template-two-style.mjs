@@ -65,20 +65,28 @@ export const templateTwoCss=`
   margin:0;
 }
 
-/* 2. 딥 차콜 에디토리얼 커버 히어로 */
+/* 2. 하프-다크 에디토리얼 커버 히어로 (상단 타이틀만 딥 차콜 + 사진부터 밝은 아이보리 오버랩) */
 .ss2-intro{
-  padding:48px 44px 56px;
+  padding:0 0 56px;
+  background:var(--paper);
+  color:var(--ink);
+  text-align:left;
+  border-bottom:1px solid var(--border);
+}
+.ss2-intro-band{
+  padding:44px 44px 168px;
   background:var(--opening);
   color:var(--openingInk);
-  text-align:left;
 }
+.ss2-intro.ss2-no-hero{padding-bottom:0}
+.ss2-intro.ss2-no-hero .ss2-intro-band{padding-bottom:52px}
 .ss2-intro-topbar{
   display:flex;
   align-items:baseline;
   justify-content:space-between;
   gap:16px;
   padding-bottom:20px;
-  margin-bottom:32px;
+  margin-bottom:28px;
   border-bottom:1px solid var(--openingRule);
 }
 .ss2-intro-store{
@@ -105,21 +113,27 @@ export const templateTwoCss=`
   font-size:46px;
   line-height:1.28;
   font-weight:400;
-  margin:0 0 20px;
+  margin:0 0 18px;
   color:var(--openingInk);
   text-wrap:balance;
 }
 .ss2-intro .ss2-intro-lead{
-  margin:0 0 36px;
+  margin:0;
   color:var(--openingMuted);
   font-size:22px;
   font-weight:400;
   line-height:1.6;
   max-width:720px;
 }
+.ss2-hero-wrap{
+  padding:0 44px;
+  margin-top:-124px;
+}
 .ss2-hero-frame{
   background:var(--card);
   padding:12px;
+  border:1px solid var(--border);
+  box-shadow:0 18px 40px rgba(24,23,21,0.12);
 }
 .ss2-hero-frame>img{
   width:100%;
@@ -132,11 +146,12 @@ export const templateTwoCss=`
   align-items:center;
   gap:16px;
   font-size:16px;
-  color:var(--openingMuted);
+  color:var(--muted);
   margin-top:16px;
-  padding-top:16px;
-  border-top:1px solid var(--openingRule);
+  padding-top:14px;
+  border-top:1px solid var(--border);
 }
+.ss2-photo-signature-empty{display:none}
 
 /* 3. 디자인과 원단의 특징 (에디토리얼 2x2 칼럼) */
 .ss2-points{
@@ -344,7 +359,7 @@ export const templateTwoCss=`
 }
 .ss2-official figure{margin:0}
 
-/* 8. 딥 차콜 브랜드 필름 구간 (상단 커버와 수미상관) */
+/* 8. 밝은 에디토리얼 브랜드 필름 구간 */
 .ss2-video-title{
   height:176px;
   display:flex;
@@ -354,9 +369,9 @@ export const templateTwoCss=`
   gap:12px;
   padding:24px 44px;
   text-align:center;
-  background:var(--opening);
-  color:var(--openingInk);
-  border-top:1px solid var(--openingRule);
+  background:var(--paper);
+  color:var(--ink);
+  border-top:2px solid var(--ink);
 }
 .ss2-video-title p{
   font-size:15px;
@@ -368,11 +383,11 @@ export const templateTwoCss=`
   font-size:32px;
   line-height:1.35;
   font-weight:400;
-  color:var(--openingInk);
+  color:var(--ink);
 }
 .ss2-video{
   padding:0 44px 48px;
-  background:var(--opening);
+  background:var(--paper);
 }
 .ss2-video video{
   display:block;
@@ -381,19 +396,19 @@ export const templateTwoCss=`
   height:auto;
   object-fit:contain;
   margin:0 auto;
-  border:1px solid var(--openingRule);
+  border:1px solid var(--border);
 }
 
-/* 9. 딥 차콜 에디토리얼 스토어 배너 (1안 톤 100% 통합) */
+/* 9. 밝은 스톤 아이보리 에디토리얼 스토어 배너 (답답함 0%) */
 .ss2-banner{
   display:grid;
   grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
   align-items:stretch;
   text-decoration:none;
-  color:var(--openingInk);
+  color:var(--ink);
   background:var(--banner);
-  border-top:1px solid var(--openingRule);
-  border-bottom:1px solid var(--openingRule);
+  border-top:1px solid var(--ink);
+  border-bottom:1px solid var(--border);
 }
 .ss2-banner-copy{
   padding:48px 40px 48px 44px;
@@ -406,15 +421,15 @@ export const templateTwoCss=`
   width:max-content;
   padding:6px 14px;
   margin-bottom:16px;
-  border:1px solid var(--accent);
-  color:var(--openingInk);
+  border:1px solid var(--ink);
+  color:var(--ink);
   font-size:14px;
   font-weight:700;
 }
 .ss2-banner-label{
   display:block;
   font-size:15px;
-  color:var(--openingMuted);
+  color:var(--muted);
   margin-bottom:12px;
 }
 .ss2-banner h2{
@@ -422,12 +437,12 @@ export const templateTwoCss=`
   font-size:38px;
   line-height:1.36;
   font-weight:400;
-  color:var(--openingInk);
+  color:var(--ink);
   margin:0 0 28px;
 }
 .ss2-banner strong{
   font-weight:400;
-  color:var(--openingInk);
+  color:var(--ink);
   border-bottom:2px solid var(--accent);
   padding-bottom:2px;
 }
@@ -436,7 +451,7 @@ export const templateTwoCss=`
   justify-content:space-between;
   align-items:center;
   gap:16px;
-  background:var(--button);
+  background:var(--opening);
   color:var(--openingInk);
   padding:18px 22px;
   font-size:18px;
@@ -445,7 +460,7 @@ export const templateTwoCss=`
 .ss2-banner-action b{font-size:24px;line-height:1;font-weight:400}
 .ss2-banner-copy>p{
   font-size:15px;
-  color:var(--openingMuted);
+  color:var(--muted);
   margin-top:16px;
 }
 .ss2-banner-model{
@@ -454,6 +469,7 @@ export const templateTwoCss=`
   display:flex;
   align-items:center;
   justify-content:center;
+  border-left:1px solid var(--border);
 }
 
 /* 10. 1안 에디토리얼 톤 100% 통합 푸터 (혜택·출고·교환반품·매장) */
@@ -654,7 +670,10 @@ export const templateTwoCss=`
   .ss2-header{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;column-gap:12px;padding:20px}
   .ss2-header .ss2-logo img{height:22px}
   .ss2-lotte-logo img{height:20px}
-  .ss2-intro,.ss2-points,.ss2-palette,.ss2-color,.ss2-footer{padding-left:20px;padding-right:20px}
+  .ss2-points,.ss2-palette,.ss2-color,.ss2-footer{padding-left:20px;padding-right:20px}
+  .ss2-intro-band{padding:28px 20px 104px}
+  .ss2-hero-wrap{padding:0 20px;margin-top:-76px}
+  .ss2-banner-model{border-left:0;border-top:1px solid var(--border)}
   .ss2-service.ss2-soft,.ss2-closing{margin-left:-20px;margin-right:-20px;padding-left:20px;padding-right:20px}
   .ss2-intro h1{font-size:30px}
   .ss2-intro .ss2-intro-lead{font-size:17px}
