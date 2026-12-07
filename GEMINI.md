@@ -77,3 +77,4 @@
 - **2026-12-07 오후 (AI 채팅 내역 2대 PC 자동 동기화 · BOM 파싱 수정 · 바탕화면 최신 런처 교체 완료)**:
   - **AI 채팅 내역 GitHub 자동 동기화 (`.gitignore`, `github-sync.mjs`, `mybox-deploy.mjs`)**: `data/register-assistant-chat.json`을 GitHub `main` 자동 반영에 포함해 어느 PC에서 `상품등록기 이어서하자`를 실행해도 코드·인수인계·채팅 내역이 함께 이어지도록 개선 (민감정보 검문 유지, Google Drive 배포용 `최신업데이트.zip`에서는 제외).
   - **UTF-8 BOM 설정 파일 안전 파싱 (`mybox-deploy.mjs`)**: `data/mybox-deploy/settings.json`에 UTF-8 BOM이 있어도 서버가 정상 기동되도록 보완.
+  - **스마트스토어 네이버 아이디 자동 로그인 OAuth 팝업 수정 (`smartstore-login.mjs`, `remote-browser.mjs`)**: 커머스→네이버 아이디 로그인 팝업의 실제 URL(`/oauth2.0/authorize?redirect_uri=https://accounts.commerce.naver.com/...`) 인식, 두 번째 로그인 탭 직접 `[🔑]` 실행 지원, 커머스 ID 칸 자동완성 오판 방지, `[🔑]` 수동 재시도(`forceRetry`) 허용.

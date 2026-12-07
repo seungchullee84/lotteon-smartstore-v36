@@ -64,3 +64,42 @@ test('실패는 한 번만 시도하고 CAPTCHA·다른 계정·외부 로그인
   await gated.context.close();
  }finally{await browser.close();}
 });
+
+test('실제 네이버 OAuth 팝업·두 번째 탭 직접 실행·자동완성 공존을 처리하고 외부 OAuth는 차단한다',async()=>{
+ const oauthCommerce='https://nid.naver.com/oauth2.0/authorize?response_type=code&client_id=test&redirect_uri='+encodeURIComponent('https://accounts.commerce.naver.com/oauth/callback')+'&auth_type=reauthenticate';
+ const oauthOutside='https://nid.naver.com/oauth2.0/authorize?response_type=code&client_id=test&redirect_uri='+encodeURIComponent('https://example.com/callback');
+ const browser=await chromium.launch({headless:true});
+ try{
+  const context=await browser.newContext(),reports=[];context.setDefaultTimeout(4000);
+  await context.exposeFunction('reportOAuth',data=>reports.push(data));
+  await context.route('**/*',route=>{
+   const url=new URL(route.request().url());let body;
+   if(url.origin==='https://sell.smartstore.naver.com')body='<input name="product.name" value="ok"><button>로그아웃</button>';
+   else if(url.origin==='https://accounts.commerce.naver.com')body=`<input placeholder="아이디 또는 이메일 주소" value="autofill@example.com"><input type="password" placeholder="비밀번호" value="autofill-pw"><button onclick="window.open('${oauthCommerce}','naver-oauth')">네이버 아이디로 로그인</button><button>로그인</button>`;
+   else if(url.origin==='https://nid.naver.com')body=`<input id="id"><input id="pw" type="password"><label><input id="loginStay" type="checkbox">로그인 상태 유지</label><button id="loginBtn_column" style="display:none">로그인</button><button id="loginBtn_row">로그인</button><script>document.querySelector('#loginBtn_row').onclick=async()=>{await window.reportOAuth({id:document.querySelector('#id').value,pw:document.querySelector('#pw').value,keep:document.querySelector('#loginStay').checked});if(window.opener){window.opener.location.href='${dashboard}';window.close();}else{location.href='${dashboard}';}};</script>`;
+   else body='';
+   return route.fulfill({contentType:'text/html; charset=utf-8',body:'<meta charset="utf-8">'+body});
+  });
+
+  // 1) 커머스 ID 칸에 자동완성이 채워져 있어도 네이버 아이디 로그인(OAuth 팝업) 완료
+  const page=await context.newPage();await page.goto(commerce);
+  const r1=await trySmartstoreLogin(page,{context,store:settings('naver'),timeout:2000,navigationTimeout:1500});
+  assert.equal(r1.status,'authenticated');assert.equal(r1.page,page);assert.equal(reports.length,1);assert.equal(reports[0].keep,true);
+
+  // 2) 이미 열려 있는 두 번째 탭(OAuth 팝업)에서 직접 실행해도 로그인 완료
+  const page2=await context.newPage();await page2.goto(commerce);
+  const popupPromise=page2.waitForEvent('popup');
+  await page2.getByRole('button',{name:/^네이버 아이디로\s*로그인$/}).click();
+  const popup=await popupPromise;
+  const r2=await trySmartstoreLogin(popup,{context,store:settings('naver'),timeout:2000,navigationTimeout:1500,forceRetry:true});
+  assert.equal(r2.status,'authenticated');assert.equal(r2.page,page2);assert.equal(reports.length,2);
+
+  // 3) 외부 사이트 redirect_uri OAuth 페이지는 차단
+  const outside=await context.newPage();await outside.goto(oauthOutside);
+  let loads=0;
+  const r3=await trySmartstoreLogin(outside,{context,store:{load:async()=>{loads++;return null;}}});
+  assert.equal(r3.status,'unrelated');assert.equal(loads,0);
+
+  await context.close();
+ }finally{await browser.close();}
+});

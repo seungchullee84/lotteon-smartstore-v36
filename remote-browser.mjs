@@ -31,7 +31,7 @@ function classifyTab(url){
 }
 
 function isLoginLikeUrl(url){
-  return /nidlogin|accounts\.commerce\.naver\.com\/login|together\.lotteshopping\.com\/EMDV3/i.test(String(url||''));
+  return /nidlogin|nid\.naver\.com\/oauth2\.0\/authorize|accounts\.commerce\.naver\.com\/login|together\.lotteshopping\.com\/EMDV3/i.test(String(url||''));
 }
 
 export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={}){
@@ -374,7 +374,7 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
       return {ok:false,channel,tabIndex:index,status:res.status,message:'로그인 입력칸을 찾지 못했습니다. 로그인 화면에서 눌러 주세요.'};
     }
 
-    const res=await trySmartstoreLogin(page,{context:page.context(),store});
+    const res=await trySmartstoreLogin(page,{context:page.context(),store,forceRetry:true});
     if(res.status==='authenticated'||res.status==='session'){
       return {ok:true,channel,tabIndex:index,status:res.status,message:'스마트스토어 자동 로그인 완료'};
     }
