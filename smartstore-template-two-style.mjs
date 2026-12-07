@@ -250,6 +250,11 @@ export const templateTwoCss=`
   color:var(--muted);
   margin:24px 0 0;
 }
+.ss2-palette .ss2-source-note{
+  margin-top:28px;
+  padding-top:16px;
+  border-top:1px solid var(--border);
+}
 
 /* 5. 매장 마네킹 착용 안내 밴드 */
 .ss2-mannequin-band{
@@ -555,6 +560,7 @@ export const templateTwoCss=`
   display:grid;
   grid-template-columns:repeat(3,minmax(0,1fr));
   gap:16px;
+  margin-top:28px;
 }
 .ss2-step-box{
   background:var(--card);
