@@ -2,7 +2,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import * as cheerio from 'cheerio';
 import sharp from 'sharp';
-import {chromium} from 'playwright';
+import {launchHeadlessChromium} from './browser-connection.mjs';
 
 export async function collectGoodwear(url,folder,log,cancelled,signal){
  const code=new URL(url).pathname.split('/')[2];
@@ -23,7 +23,7 @@ export async function collectGoodwear(url,folder,log,cancelled,signal){
  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const noticeHtml='<html lang="ko"><meta charset="utf-8"><style>body{font:18px sans-serif;color:#000;background:white;margin:24px}table{border-collapse:collapse;width:850px}td,th{border:1px solid #555;padding:14px;text-align:left}th{width:180px}</style><h2>'+esc(title)+'</h2><table>'+notices.map(x=>'<tr><th>'+esc(x.cdNm)+'</th><td>'+esc(plain(x.ntfcCont))+'</td></tr>').join('')+'</table></html>';
  await writeFile(path.join(folder,'공식몰고시.html'),noticeHtml);
- const browser=await chromium.launch({headless:true});try{const page=await browser.newPage({viewport:{width:900,height:900}});await page.setContent(noticeHtml);await page.screenshot({path:path.join(folder,'info.jpg'),type:'jpeg',fullPage:true});}finally{await browser.close();}
+ const browser=await launchHeadlessChromium();try{const page=await browser.newPage({viewport:{width:900,height:900}});await page.setContent(noticeHtml);await page.screenshot({path:path.join(folder,'info.jpg'),type:'jpeg',fullPage:true});}finally{await browser.close();}
  const brand=g.sysBrnd.brndKorFlterNm||g.sysBrnd.brndNm;
  const yearMonth=notice('NTFC_MNFCTUR_YM').match(/^(20\d{2})(\d{2})$/);
  const product={style:code,sourceBrand:brand,sourceSite:'goodwear',sourceUrl:url,originalDetailUrl:images.detail,rawName:title,gender,sourceCategory:[gender==='여성'?'WOMEN':'MEN',/점퍼/.test(title)?'OUTER':'',title].filter(Boolean),name:(gender+' '+title.replace(/^(여성|남성)\)\s*/,'')+' '+code).trim(),consumerPrice:g.god.cvrPrc,colors:['01'+g.god.colorNm.replace(/\s/g,'')],sizes:[...new Set(g.godItmExList.map(x=>x.optValNm||x.itmNm))],material:plain(notice('NTFC_PRD_PCL_MATR')),country:plain(notice('NTFC_MNFCTUR_NATION')),manufactured:yearMonth?yearMonth[1]+'-'+yearMonth[2]:'',washing:(g.godCareInfoList||[]).map(x=>x.careDesc).join(' / ')||plain(notice('NTFC_LNDR_MTHD')),images,category:{commonMiddle:'',commonSmall:'',channelMiddle:'',channelSmall:''},ocrText:notices.map(x=>x.cdNm+': '+plain(x.ntfcCont)).join('\n'),warnings:['보내주신 URL의 '+g.god.colorNm+' 색상 기준입니다. 다른 색상은 합치지 않았습니다.','롯데 브랜드·매장 및 채널 기본값은 별도 확인이 필요합니다.'],fieldStatus:{material:'공식몰 텍스트 원문',washing:'공식몰 세탁 안내 원문'}};

@@ -12,7 +12,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import sharp from 'sharp';
-import {chromium} from 'playwright';
+import {launchHeadlessChromium} from './browser-connection.mjs';
 import {imageDownloadFolder} from './desktop-downloads.mjs';
 import {smartstoreDetailDocument,TEMPLATE_ASSET_NAMES,TEMPLATE_ASSET_BASE} from './smartstore-detail.mjs';
 import {exportBrandVideo,requireBrandVideo,productVideoOptions} from './smartstore-brand-video.mjs';
@@ -267,7 +267,7 @@ export async function renderPreparedSmartstoreDetail(p,folder,output,{signal,...
   const cached=await restoreRenderedDetail(cacheRoot,p.style,cacheKey,output);check();
   if(cached&&Array.isArray(cached.photoRegions)&&Number.isFinite(cached.brandIntroHeight)&&Number.isInteger(cached.videoAfterTop)&&Number.isInteger(cached.footerTop)&&Number.isInteger(cached.bannerTop)&&Number.isInteger(cached.officialTop)){height=cached.height;photoRegions=cached.photoRegions;brandIntroHeight=cached.brandIntroHeight;videoAfterTop=cached.videoAfterTop;footerTop=cached.footerTop;bannerTop=cached.bannerTop;officialTop=cached.officialTop;renderCacheHit=true;options.log?.('사진·문구·템플릿 일치 · 상세이미지 재사용');}
   else{
-  browser=await chromium.launch({headless:true});check();
+  browser=await launchHeadlessChromium();check();
   const page=await browser.newPage({viewport:{width:860,height:1200},deviceScaleFactor:1});
   await page.setContent(document.html);await page.evaluate(()=>Promise.all([document.fonts.ready,...[...document.images].map(i=>i.decode())]));check();
   height=await page.evaluate(()=>document.documentElement.scrollHeight);photoRegions=await page.evaluate(mannequinPhotoRegions);

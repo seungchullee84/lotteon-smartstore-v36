@@ -4,6 +4,39 @@ import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {prepareRegistrarChromeAppearance} from './browser-appearance.mjs';
 
+let cachedGuiChromePath;
+export async function findGuiChromeExecutable(){
+  if(cachedGuiChromePath!==undefined)return cachedGuiChromePath;
+  if(process.platform!=='win32'){cachedGuiChromePath=null;return null;}
+  const candidates=[
+    ...[process.env.PROGRAMFILES,process.env['PROGRAMFILES(X86)'],process.env.LOCALAPPDATA]
+      .filter(Boolean)
+      .map(base=>path.join(base,'Google','Chrome','Application','chrome.exe')),
+    chromium.executablePath(),
+  ].filter(Boolean);
+  for(const file of candidates){
+    if(/chrome-headless-shell\.exe$/i.test(file))continue;
+    try{await access(file);cachedGuiChromePath=file;return file;}catch{}
+  }
+  cachedGuiChromePath=null;
+  return null;
+}
+
+/**
+ * Windows에서 Playwright 기본 chrome-headless-shell.exe(콘솔 CUI 앱)가 검은 도스창을 띄우는 문제를 막기 위해
+ * GUI 서브시스템의 정식 chrome.exe(--headless=new)를 우선 사용합니다.
+ */
+export async function launchHeadlessChromium(options={}){
+  const opts={headless:true,...options};
+  if(process.platform==='win32'&&!opts.executablePath&&!opts.channel){
+    const guiExe=await findGuiChromeExecutable();
+    if(guiExe){
+      try{return await chromium.launch({...opts,executablePath:guiExe});}catch{}
+    }
+  }
+  return await chromium.launch(opts);
+}
+
 export class BrowserAutomation {
   constructor(root,log){this.root=root;this.log=log;this.stopped=false;this.pending=null;}
   async stop(){

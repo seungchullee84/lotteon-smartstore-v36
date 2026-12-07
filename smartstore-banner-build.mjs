@@ -2,7 +2,7 @@ import {fileURLToPath} from 'node:url';
 // Rebuild the six extra banners from official photographs without altering faces/clothes.
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import {chromium} from 'playwright';
+import {launchHeadlessChromium} from './browser-connection.mjs';
 import sharp from 'sharp';
 const root=new URL('./',import.meta.url),asset=new URL('public/smartstore-template/',root),work=new URL('data/banner-work/',root);
 const sourcePage='https://www.giordano.co.kr/';
@@ -12,7 +12,7 @@ const photographs={
 };
 await mkdir(work,{recursive:true});
 const font=(await readFile(new URL('GowunDodum-Regular.ttf',asset))).toString('base64');
-const browser=await chromium.launch({headless:true});
+const browser=await launchHeadlessChromium();
 try{
  const page=await browser.newPage({viewport:{width:860,height:420},deviceScaleFactor:1});
  const manifest=JSON.parse(await readFile(new URL('store-discovery-sources.json',asset),'utf8'));

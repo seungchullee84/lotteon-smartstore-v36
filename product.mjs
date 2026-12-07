@@ -10,7 +10,7 @@ import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {collectColorImages,OFFICIAL_PRODUCT_IMAGE_SELECTOR} from './color-images.mjs';
-import { chromium } from 'playwright';
+import { launchHeadlessChromium } from './browser-connection.mjs';
 import {verifiedOcrMaterial} from './notice.mjs';
 import {analyzeNoticeCached} from './notice-cache.mjs';
 import {enrichOfficialProductFacts} from './apparel-product-facts.mjs';
@@ -372,7 +372,7 @@ export async function collect(style, folder, log, cancelled=()=>false,signal,opt
   const input=parseProductInput(style);style=input.style;await mkdir(folder,{recursive:true});
   log('공식몰 품번 검색');
   const searchUrl=`${OFFICIAL}/shop/search_result.php?search_str=${style}`;
-  const browser=await chromium.launch({headless:true});
+  const browser=await launchHeadlessChromium();
   const abort=()=>{void browser.close().catch(()=>{});};
   signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted){await browser.close();throw Error('사용자가 중단했습니다.');}
   try {

@@ -2,7 +2,7 @@ import {readFile,writeFile,mkdir,readdir} from 'node:fs/promises';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import sharp from 'sharp';
-import {chromium} from 'playwright';
+import {launchHeadlessChromium} from './browser-connection.mjs';
 import {load} from 'cheerio';
 import {imageDownloadFolder} from './desktop-downloads.mjs';
 import {BRAND_VIDEO_HEADING_HEIGHT} from './smartstore-brand-video.mjs';
@@ -53,7 +53,7 @@ export async function registerLongPhotoLayout(bytes,{style,regions,brandIntroHei
 }
 export async function backfillLongPhotoLayouts(style,{dataRoot=path.resolve('data'),downloadFolder,check=()=>{}}={}){
  downloadFolder||=await imageDownloadFolder();let files;try{files=(await readdir(downloadFolder)).filter(f=>f.startsWith(style+'_')&&f.endsWith('_제작정보.json'));}catch(e){if(e.code==='ENOENT')return 0;throw e;}
- if(!files.length)return 0;let count=0;const browser=await chromium.launch({headless:true});
+ if(!files.length)return 0;let count=0;const browser=await launchHeadlessChromium();
  try{const page=await browser.newPage({viewport:{width:860,height:1200},deviceScaleFactor:1});await page.route('**/*',route=>route.request().url().startsWith('data:')?route.continue():route.abort());
   for(const f of files){check();const meta=JSON.parse(await readFile(path.join(downloadFolder,f),'utf8'));if(meta.style!==style)continue;
    const stem=path.join(downloadFolder,f.replace(/_제작정보\.json$/,''));let html,bytes;try{html=await readFile(stem+'.html','utf8');bytes=await readFile(stem+'.png');}catch(e){if(e.code==='ENOENT')continue;throw e;}

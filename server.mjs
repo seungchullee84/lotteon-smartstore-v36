@@ -460,6 +460,7 @@ const server=http.createServer(async(req,res)=>{
           const child=spawn(process.execPath,[path.join(root,'server.mjs')],{
             cwd:root,
             detached:true,
+            windowsHide:true,
             stdio:'ignore',
             env:{...process.env,NO_AUTO_OPEN:'1',REGISTER_PORT:String(port)},
           });

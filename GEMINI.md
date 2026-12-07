@@ -78,3 +78,4 @@
   - **AI 채팅 내역 GitHub 자동 동기화 (`.gitignore`, `github-sync.mjs`, `mybox-deploy.mjs`)**: `data/register-assistant-chat.json`을 GitHub `main` 자동 반영에 포함해 어느 PC에서 `상품등록기 이어서하자`를 실행해도 코드·인수인계·채팅 내역이 함께 이어지도록 개선 (민감정보 검문 유지, Google Drive 배포용 `최신업데이트.zip`에서는 제외).
   - **UTF-8 BOM 설정 파일 안전 파싱 (`mybox-deploy.mjs`)**: `data/mybox-deploy/settings.json`에 UTF-8 BOM이 있어도 서버가 정상 기동되도록 보완.
   - **스마트스토어 네이버 아이디 자동 로그인 OAuth 팝업 수정 (`smartstore-login.mjs`, `remote-browser.mjs`)**: 커머스→네이버 아이디 로그인 팝업의 실제 URL(`/oauth2.0/authorize?redirect_uri=https://accounts.commerce.naver.com/...`) 인식, 두 번째 로그인 탭 직접 `[🔑]` 실행 지원, 커머스 ID 칸 자동완성 오판 방지, `[🔑]` 수동 재시도(`forceRetry`) 허용.
+  - **상품 검색 시 도스창 팝업 완전 제거 (`browser-connection.mjs`, `product.mjs` 등 7개 모듈, `server.mjs`)**: Playwright 기본 `chrome-headless-shell.exe`(콘솔 CUI 앱) 대신 GUI `chrome.exe` 기반 `launchHeadlessChromium()` 헬퍼 적용 및 서버 재시작 `windowsHide: true` 추가. 모바일 하단 탭바 위로 띄우기(`public/mobile-remote.css`).

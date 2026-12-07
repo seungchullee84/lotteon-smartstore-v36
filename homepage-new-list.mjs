@@ -35,8 +35,8 @@ export function retryDelay(failures){return Math.min(NEW_LIST_INTERVAL,5*60*1000
 export async function checkNewListingWithRecovery(options){
  try{return await checkNewListing(options);}catch(error){
   if(!/공식몰 목록|fetch failed|timeout|aborted/i.test(error.message))throw error;
-  const {chromium}=await import('playwright');
-  const browser=await chromium.launch({headless:true});
+  const {launchHeadlessChromium}=await import('./browser-connection.mjs');
+  const browser=await launchHeadlessChromium();
   try{
    const page=await browser.newPage();
    const fetchImpl=async url=>{
