@@ -23,7 +23,7 @@ async function fixture(){
 }
 test('MYBOX payload excludes credentials, sessions, tests and traversal paths',()=>{
   for(const file of ['product.mjs','public/app.js','data/category-matches.json'])assert.equal(updateFileAllowed(file),true);
-  for(const file of ['data/desktop-session.json','data/naver-api-settings.json','.env','test/private.test.mjs','../server.mjs'])assert.equal(updateFileAllowed(file),false,file);
+  for(const file of ['data/desktop-session.json','data/naver-api-settings.json','data/register-assistant-chat.json','.env','test/private.test.mjs','../server.mjs'])assert.equal(updateFileAllowed(file),false,file);
 });
 test('cumulative package contains missed updates and only copyable app files plus path text',async()=>{
   const {root,base,sha}=await fixture();

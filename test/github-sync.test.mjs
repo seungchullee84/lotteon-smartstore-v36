@@ -7,8 +7,8 @@ import os from 'node:os';
 import {publishable,syncGithub} from '../github-sync.mjs';
 const git=(cwd,args)=>execFileSync('git',args,{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe'],windowsHide:true});
 test('자동 반영 범위는 소스·정제된 공식 조사자료만 포함하고 개인 데이터와 인증 파일 제외',()=>{
- for(const file of ['public/app.js','test/check.test.mjs','server.mjs','.app-release.json','package.json','data/category-matches.json','data/category-itemscout-verified.json','data/washing-icon-library.json'])assert.equal(publishable(file),true,file);
- for(const file of ['data/desktop-session.json','data/product.json','data/naver-api-settings.json','data/category-secrets.json','.env','node_modules/a.js','credentials.mjs','private/password.js','../outside.mjs'])assert.equal(publishable(file),false,file);
+ for(const file of ['public/app.js','test/check.test.mjs','server.mjs','.app-release.json','package.json','data/category-matches.json','data/category-itemscout-verified.json','data/washing-icon-library.json','data/register-assistant-chat.json'])assert.equal(publishable(file),true,file);
+ for(const file of ['data/desktop-session.json','data/product.json','data/naver-api-settings.json','data/category-secrets.json','data/register-assistant-queue.json','.env','node_modules/a.js','credentials.mjs','private/password.js','../outside.mjs'])assert.equal(publishable(file),false,file);
  for(const file of ['research/official-benefits/manifest.json','research/official-benefits/shard-a.json'])assert.equal(publishable(file),true,file);
  for(const file of ['research/official-benefits/private.json','research/official-benefits/sources/a.jpg','research/official-benefits/shard-a.json/../../secret','research/other/manifest.json'])assert.equal(publishable(file),false,file);
  for(const file of ['Poppins-300.woff2','Poppins-400.woff2','Poppins-500.woff2','Poppins-700.woff2','Poppins-OFL.txt'])assert.equal(publishable('public/fonts/'+file),true,file);

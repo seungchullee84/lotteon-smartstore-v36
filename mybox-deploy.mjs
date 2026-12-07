@@ -67,7 +67,7 @@ export async function publishToGoogleDrive(request){
 }
 
 export function updateFileAllowed(file){
-  return publishable(file)&&!file.startsWith('test/')&&!/\.(?:md|cmd)$/.test(file)&&!['.gitignore','.gitattributes','mybox-apply-update.mjs'].includes(file);
+  return publishable(file)&&!file.startsWith('test/')&&!/\.(?:md|cmd)$/.test(file)&&!['.gitignore','.gitattributes','mybox-apply-update.mjs','data/register-assistant-chat.json'].includes(file);
 }
 
 export async function buildMyboxUpdate(root,sha,{base=MYBOX_BASE,outputRoot=path.join(root,'data','mybox-deploy')}={}){
