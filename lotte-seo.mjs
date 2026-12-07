@@ -4,6 +4,7 @@ import {keywordCandidates,queryNaver} from './naver-keywords.mjs';
 import {trendPeriod,interpretTrend} from './naver-title.mjs';
 import {auditItemscoutKeywords} from './itemscout-categories.mjs';
 import {createSearchAdClient,hasSearchAdCredentials} from './naver-searchad.mjs';
+import {createShoppingClient,hasShoppingCredentials,normalizeShoppingKeyword} from './naver-shopping.mjs';
 
 export const LOTTE_TITLE_RECOMMENDED_MAX=40;
 export const LOTTE_TITLE_HARD_MAX=50;
@@ -566,8 +567,9 @@ async function rankTermsWithNaver(terms,credentials,fetchImpl){
 }
 
 const defaultSearchAdClient=createSearchAdClient();
+const defaultShoppingClient=createShoppingClient();
 
-export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,searchAdCredentials,searchAdClient=defaultSearchAdClient,fetchImpl=fetch}={}){
+export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,searchAdCredentials,searchAdClient=defaultSearchAdClient,shoppingCredentials,shoppingClient=null,fetchImpl=fetch}={}){
   const baseProduct={...product};
   const sex=['남성','여성'].includes(product.gender)?product.gender:'';
   const style=String(product.style||'').trim();
@@ -578,6 +580,10 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
   const titleNotes=[];
   let usedNaverApi=false;
   let usedSearchAdApi=false;
+  let usedShoppingApi=false;
+  let shoppingVerifiedCount=0;
+  let shoppingExcludedCount=0;
+  let shoppingCachedTotal=0;
 
   // 1) 상품명 앞쪽 조합 키워드 구성: [성별+품목] (예: 여성베스트, 남성패딩, 남성바지, 여성니트)
   const comboHead=sex&&kind?`${sex}${kind}`:(kind||sex);
@@ -681,6 +687,43 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
     }
   }
 
+  // 4-C) 네이버 쇼핑 검색 API + 자동 누적 캐시로 실제 쇼핑 카테고리 일치율 검증
+  const activeShoppingClient=shoppingClient||(hasShoppingCredentials(shoppingCredentials)?defaultShoppingClient:null);
+  if(activeShoppingClient&&kind&&rankedKeywords.length){
+    try{
+      const auditTarget=rankedKeywords.slice(0,12);
+      const shopAudit=await activeShoppingClient.auditKeywords(auditTarget,product,kind,shoppingCredentials,{maxLiveQueries:8});
+      usedShoppingApi=shopAudit.usedLiveApi;
+      shoppingVerifiedCount=shopAudit.verifiedCount;
+      shoppingExcludedCount=shopAudit.excludedCount;
+      shoppingCachedTotal=shopAudit.cachedTotal;
+
+      if(shopAudit.map.size){
+        const verifiedPool=[];
+        const neutralPool=[];
+        for(const kw of rankedKeywords){
+          const ev=shopAudit.map.get(normalizeShoppingKeyword(kw));
+          if(ev?.status==='excluded')continue;
+          if(ev?.status==='verified')verifiedPool.push(kw);
+          else neutralPool.push(kw);
+        }
+        const combined=[...verifiedPool,...neutralPool];
+        if(combined.length)rankedKeywords=combined;
+
+        for(const item of searchAdRanking){
+          const ev=shopAudit.map.get(normalizeShoppingKeyword(item.keyword));
+          if(ev){
+            item.shoppingStatus=ev.status;
+            item.shoppingMatchPercent=ev.matchPercent;
+            item.shoppingProducts=ev.totalProducts;
+          }
+        }
+      }
+    }catch{
+      // 쇼핑 검색 API 일시 오류 시 기존 검색광고/팩트 랭킹으로 안전 진행
+    }
+  }
+
   const optimizedKeywords=packDistinctKeywords(rankedKeywords,SEARCH_KEYWORDS_MAX_LENGTH);
   const audit=auditLotteSeo({name:optimizedTitle,keywords:optimizedKeywords,product});
 
@@ -690,7 +733,11 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
     audit,
     usedNaverApi,
     usedSearchAdApi,
+    usedShoppingApi,
     itemscoutVerifiedCount:expansion.verifiedSet.size,
+    shoppingVerifiedCount,
+    shoppingExcludedCount,
+    shoppingCachedTotal,
     searchAdTop:searchAdRanking.slice(0,8),
     policy:{keepBrandKeyword:true,includeSeasonInTitle:false,comboTitleHead:true},
     notes:titleNotes,
