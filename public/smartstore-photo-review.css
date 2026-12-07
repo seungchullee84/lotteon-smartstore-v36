@@ -80,3 +80,53 @@
 #manualPhotoReviewGrid .photo-group-pending{font-size:12px;color:#667168;background:#f6f7f6}
 #manualPhotoReviewDialog button:focus-visible,#manualPhotoReviewDialog input:focus-visible{outline:3px solid #619879;outline-offset:2px}
 @media(max-width:480px){.photo-bulk-tools span{flex-basis:100%;order:3}.photo-selection-toolbar{gap:7px}.photo-bulk-tools button{margin-left:auto}}
+
+/* 눈에 확 들어오는 대표사진 상태 바 & 카드 강조 */
+.photo-main-bar{display:inline-flex;align-items:center;gap:8px;padding:4px 10px;border-radius:999px;cursor:pointer;font-size:12px;line-height:1.3;border:1px solid #d5ded7;background:#f7faf8}
+.photo-main-bar[data-state="empty"]{display:none}
+.photo-main-bar[data-state="missing"]{border-color:#d97706;background:#fffbeb;color:#92400e;font-weight:700}
+.photo-main-bar[data-state="selected"]{border-color:#059669;background:#ecfdf5;color:#065f46}
+.photo-main-bar-badge{font-weight:800}
+.photo-main-bar-text{font-weight:600}
+.photo-main-bar-thumb{width:28px;height:34px;object-fit:cover;border-radius:4px;border:1px solid #059669;flex:none}
+.photo-main-bar-info{display:flex;flex-direction:column;gap:1px}
+.photo-main-bar-info strong{font-size:12px;color:#065f46}
+.photo-main-bar-info small{font-size:11px;color:#047857;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+#manualPhotoReviewGrid>.photo-review-card{position:relative}
+#manualPhotoReviewGrid>.photo-review-card[data-main="true"]{border:3px solid #059669;background:#f0fdf7;box-shadow:0 8px 22px rgba(5,150,105,.18)}
+.photo-main-ribbon{display:none;position:absolute;top:52px;left:16px;z-index:2;padding:5px 11px;border-radius:999px;background:#059669;color:#fff;font-size:12px;font-weight:800;letter-spacing:.02em;box-shadow:0 4px 12px rgba(5,150,105,.38);pointer-events:none}
+#manualPhotoReviewGrid>.photo-review-card[data-main="true"]>.photo-main-ribbon{display:inline-flex;align-items:center}
+
+#manualPhotoReviewGrid .photo-main-choice{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;border:1.5px solid #9ab8a6;background:#ffffff;color:#1e5638;font-size:12px;font-weight:800;cursor:pointer;transition:background .1s ease,border-color .1s ease}
+#manualPhotoReviewGrid .photo-main-choice:hover{background:#e7f6ee;border-color:#059669}
+#manualPhotoReviewGrid .photo-review-card[data-main="true"] .photo-main-choice{background:#059669;border-color:#059669;color:#ffffff}
+#manualPhotoReviewGrid .photo-main-choice input{width:14px;height:14px;margin:0;accent-color:#ffffff}
+
+/* 방법 1: 빠른 색상 붓 팔레트 바 */
+.photo-brush-bar{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:8px 10px;border-radius:10px;border:1px solid #d4e0d8;background:#f4f8f5}
+.photo-brush-bar:empty{display:none}
+.photo-brush-label{font-size:12px;font-weight:800;padding:4px 9px;border-radius:6px;background:#1f2937;color:#f9fafb;margin-right:2px}
+.photo-brush-btn{display:inline-flex;align-items:center;gap:5px;margin:0;padding:5px 10px;min-height:32px;border-radius:999px;border:1.5px solid #c5d2c9;background:#fff;color:#1f2937;font-size:12px;font-weight:700;cursor:pointer}
+.photo-brush-btn kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 4px;border-radius:4px;background:#e5e7eb;color:#111827;font-family:inherit;font-size:11px;font-weight:800}
+.photo-brush-btn .photo-official-chip{width:15px;height:15px;min-width:15px;margin:0;border-radius:50%}
+.photo-brush-btn[aria-pressed="true"]{border-color:#1d4ed8;background:#eff6ff;color:#1e3a8a;box-shadow:0 0 0 2px rgba(29,78,216,.18)}
+.photo-brush-btn[aria-pressed="true"] kbd{background:#1d4ed8;color:#fff}
+.photo-brush-special[aria-pressed="true"]{border-color:#b91c1c;background:#fef2f2;color:#991b1b;box-shadow:0 0 0 2px rgba(185,28,28,.14)}
+.photo-brush-special[aria-pressed="true"] kbd{background:#b91c1c;color:#fff}
+#manualPhotoReviewDialog[data-brush-active="true"] #manualPhotoReviewGrid .photo-review-card>img{cursor:crosshair}
+#manualPhotoReviewDialog[data-brush-active="true"] #manualPhotoReviewGrid .photo-review-card:hover{border-color:#1d4ed8;box-shadow:0 6px 18px rgba(29,78,216,.14)}
+
+/* 방법 2: 묶음 통째로 변경 & 플로팅 색상 팝업 */
+#manualPhotoReviewGrid .photo-group-heading.has-group-reassign{grid-column:1/-2;border-radius:6px 0 0 6px}
+#manualPhotoReviewGrid .photo-group-reassign{grid-column:-2/-1;align-self:stretch;margin:6px 0 0;padding:6px 8px;min-height:36px;border:1px solid #c5d2c9;border-left:0;border-radius:0 6px 6px 0;background:#f4f6f4;color:#202a24;font-size:12px;font-weight:700;cursor:pointer}
+.photo-quick-popover{position:fixed;z-index:40;width:min(320px,90vw);padding:12px;border-radius:12px;background:#181c20;color:#f8fafc;box-shadow:0 18px 44px rgba(0,0,0,.35)}
+.photo-popover-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:12px}
+.photo-popover-close{margin:0;padding:2px 7px;min-height:24px;border:0;background:transparent;color:#cbd5e1;font-size:14px;cursor:pointer}
+.photo-popover-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.photo-popover-btn{display:inline-flex;align-items:center;gap:6px;margin:0;padding:7px 9px;min-height:34px;border-radius:8px;border:1px solid #334155;background:#262c36;color:#f8fafc;font-size:12px;font-weight:700;text-align:left;cursor:pointer}
+.photo-popover-btn:hover{background:#1d4ed8;border-color:#1d4ed8}
+.photo-popover-btn .photo-official-chip{width:15px;height:15px;min-width:15px;margin:0;border-radius:50%}
+.photo-popover-special{justify-content:center;background:#37282b;border-color:#5b353c}
+.photo-popover-special:hover{background:#b91c1c;border-color:#b91c1c}
+@media(max-width:760px){#manualPhotoReviewGrid .photo-group-heading.has-group-reassign{grid-column:1/-1;border-radius:6px}#manualPhotoReviewGrid .photo-group-reassign{grid-column:1/-1;margin-top:-6px;border-left:1px solid #c5d2c9;border-radius:6px}}
