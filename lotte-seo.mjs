@@ -475,6 +475,7 @@ function isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown,profile=n
   if(!f.hasTurtleneck&&/터틀넥|목폴라/.test(k))return false;
   if(!f.hasHood&&/후드|후디/.test(k))return false;
   if(!f.hasButton&&/단추/.test(k))return false;
+  if(!/포켓|주머니/.test(f.fullText)&&/포켓|주머니/.test(k))return false;
 
   // 4) 패턴·캐릭터
   if(!f.hasStripe&&/스트라이프|단가라|줄무늬/.test(k))return false;
