@@ -291,18 +291,22 @@ export function packDistinctKeywords(ranked,max=SEARCH_KEYWORDS_MAX_LENGTH){
 
   const stripSex=s=>s.replace(/^(?:남성|여성|남자|여자)/,'');
   const sexOf=s=>(s.match(/^(남성|여성|남자|여자)/)?.[1]||'');
+  const canonicalBag=s=>[...normalizeToken(s)].sort().join('');
 
   const overlapsPicked=cand=>{
     const c=normalizeToken(cand);
     const cSex=sexOf(c);
     const cBody=stripSex(c);
+    const cBag=canonicalBag(c);
     for(let i=1;i<picked.length;i++){
       const p=normalizeToken(picked[i]);
       const pSex=sexOf(p);
       const pBody=stripSex(p);
       // 1) 완전 일치 또는 한쪽이 다른 쪽을 그대로 포함하는 부분문자열 중복 차단
       if(p===c||p.includes(c)||c.includes(p))return true;
-      // 2) 같은 성별 접두어 + 핵심 품목어가 서로 포함될 때 중복 차단 (예: '여자경량패딩' <-> '여자패딩')
+      // 2) 어순만 바뀐 동일 조합 중복 차단 (예: '코듀로이남성팬츠' <-> '남성코듀로이팬츠')
+      if(c.length>=5&&p.length===c.length&&canonicalBag(p)===cBag)return true;
+      // 3) 같은 성별 접두어 + 핵심 품목어가 서로 포함될 때 중복 차단 (예: '여자경량패딩' <-> '여자패딩')
       if(cSex&&cSex===pSex&&cBody.length>=2&&pBody.length>=2&&(pBody.includes(cBody)||cBody.includes(pBody)))return true;
     }
     return false;
@@ -353,28 +357,36 @@ function isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown){
   if(kind!=='벨트'&&/벨트|허리띠/.test(k))return false;
   if(/장갑|넥타이|모자|비니|양말|신발|부츠|가방|백팩|무스탕|양털|모피|밍크|폭스|라쿤|수영복|래쉬가드|잠옷|파자마/.test(k))return false;
 
-  // 허위 소재·기장·속성 차단
+  // 허위 소재·기장·계절·속성 차단
   if(!hasRealDown&&/다운|오리털|거위털|구스|덕다운/.test(k))return false;
   const matText=[product?.rawName,product?.name,product?.material].filter(Boolean).join(' ');
-  const isKnitSource=/(?:니트|스웨터|캐시미어|모\s*\d+%?|양모|메리노|(?<![가-힣])울(?:\s*\d+%?|블렌드|혼방|니트|조끼|베스트)?)/.test(matText);
+  const isWoolSource=/(?:캐시미어|모\s*\d+%?|양모|메리노|(?<![가-힣])울(?:\s*\d+%?|블렌드|혼방|니트|조끼|베스트|코트|자켓|가디건|스웨터|바지|팬츠|머플러)?)/.test(matText);
+  const isKnitSource=/(?:니트|스웨터)/.test(matText)||isWoolSource;
   if(!/캐시미어/.test(matText)&&/캐시미어/.test(k))return false;
+  if(!isWoolSource&&/(?<!겨)울(?:조끼|베스트|니트|스웨터|가디건|카디건|코트|자켓|재킷|바지|팬츠|슬랙스|셔츠|머플러|목도리|혼방|블렌드|$)|모직|양모|메리노/.test(k))return false;
   if(!/린넨|리넨/.test(matText)&&/린넨|리넨/.test(k))return false;
   if(!/가죽|레더/.test(matText)&&/가죽|레더/.test(k))return false;
   if(!/코듀로이|골덴/.test(matText)&&/코듀로이|골덴/.test(k))return false;
   if(!/플리스|후리스|fleece/i.test(matText)&&/플리스|후리스|뽀글이/.test(k))return false;
+  if(!/데님|청바지/.test(matText)&&/청바지|데님|청팬츠|진팬츠/.test(k))return false;
+  if(!/슬랙스|정장|포멀|수트|슈트/.test(matText)&&/슬랙스|정장/.test(k))return false;
+  if(!/밴딩/.test(matText+' '+String(product?.officialDescription||''))&&/밴딩/.test(k))return false;
   if(!/롱/.test(matText)&&/롱/.test(k))return false;
   if(!/숏|크롭/.test(matText)&&/숏|크롭/.test(k))return false;
   if(!/하프/.test(matText)&&/하프/.test(k))return false;
   if(kind!=='후드티'&&!/후드/.test(matText)&&/후드/.test(k))return false;
-  if(kind==='베스트'&&!isKnitSource&&/니트|스웨터|모직|양모|(?<![가-힣])울/.test(k))return false;
+  if(kind==='베스트'&&!isKnitSource&&/니트|스웨터/.test(k))return false;
+  // 겨울 방한·패딩·기모·코듀로이 상품에 봄·여름 단독 키워드 차단
+  const isWinterItem=/패딩|다운|기모|브러[시쉬]드|코듀로이|골덴|플리스|후리스|겨울|방한/.test(matText);
+  if(isWinterItem&&!/봄|여름|간절기/.test(matText)&&/(?:^|남성|여성|남자|여자)(?:봄|여름|썸머)|봄조끼|봄패딩|봄바지|여름바지/.test(k))return false;
 
   // 품목 교차 오매핑 차단
-  if(kind==='베스트'&&/자켓|재킷|점퍼|코트|바지|팬츠|셔츠|맨투맨|후드/.test(k))return false;
-  if(kind==='패딩'&&/바지|팬츠|셔츠|니트|가디건|조끼|베스트|치마|원피스|코트/.test(k))return false;
-  if(['바지','슬랙스','청바지','반바지'].includes(kind)&&/자켓|재킷|점퍼|패딩|코트|니트|가디건|셔츠|맨투맨|후드|조끼|베스트/.test(k))return false;
+  if(kind==='베스트'&&/자켓|재킷|점퍼|코트|바지|팬츠|셔츠|남방|블라우스|맨투맨|후드/.test(k))return false;
+  if(kind==='패딩'&&/바지|팬츠|셔츠|남방|블라우스|니트|가디건|조끼|베스트|치마|원피스|코트/.test(k))return false;
+  if(['바지','슬랙스','청바지','반바지'].includes(kind)&&/자켓|재킷|점퍼|패딩|코트|니트|가디건|셔츠|남방|블라우스|맨투맨|후드|조끼|베스트/.test(k))return false;
   if(kind==='셔츠'&&/티셔츠|맨투맨|후드|바지|팬츠|패딩/.test(k))return false;
   if(['티셔츠','맨투맨','후드티'].includes(kind)&&/(?<!스웨트|스웻|티)셔츠|남방|블라우스|바지|팬츠|패딩|코트/.test(k))return false;
-  if(['니트','가디건'].includes(kind)&&/바지|팬츠|패딩|코트|자켓|재킷|셔츠/.test(k))return false;
+  if(['니트','가디건'].includes(kind)&&/바지|팬츠|패딩|코트|자켓|재킷|셔츠|남방/.test(k))return false;
 
   return true;
 }
