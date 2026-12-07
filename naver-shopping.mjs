@@ -50,13 +50,39 @@ export function insightPeriod(now=new Date()){
   };
 }
 
-function sumRatios(points){
-  if(!Array.isArray(points)||!points.length)return 0;
-  return points.reduce((acc,p)=>acc+(Number(p?.ratio)||0),0);
+function analyzeRatioSeries(points){
+  if(!Array.isArray(points)||!points.length){
+    return {sum:0,prevSum:0,recentSum:0,momentum:1,isRising:false};
+  }
+  const vals=points.map(p=>Math.max(0,Number(p?.ratio)||0));
+  const sum=vals.reduce((acc,v)=>acc+v,0);
+  if(vals.length<2){
+    return {sum,prevSum:0,recentSum:sum,momentum:1,isRising:false};
+  }
+  const mid=Math.floor(vals.length/2);
+  const prevSum=vals.slice(0,mid).reduce((acc,v)=>acc+v,0);
+  const recentSum=vals.slice(mid).reduce((acc,v)=>acc+v,0);
+  let momentum=1;
+  if(prevSum>=1){
+    momentum=recentSum/prevSum;
+  }else if(recentSum>=5){
+    momentum=2;
+  }
+  const roundedMomentum=Math.round(momentum*100)/100;
+  const isRising=roundedMomentum>=1.2&&recentSum>=5;
+  return {
+    sum,
+    prevSum:Math.round(prevSum*10)/10,
+    recentSum:Math.round(recentSum*10)/10,
+    momentum:roundedMomentum,
+    isRising,
+  };
 }
 
-export function evaluateInsightScore({sum,anchorSum,category,categoryLabel}){
+export function evaluateInsightScore({sum,anchorSum,category,categoryLabel,momentum=1,isRising=false,prevSum=0,recentSum=0}){
   const roundedSum=Math.round(sum*10)/10;
+  const safeMomentum=Math.round((Number(momentum)||1)*100)/100;
+  const rising=!!isRising&&sum>0;
   if(anchorSum>0){
     const ratio=sum/anchorSum;
     const status=sum<=0||ratio<0.02?'excluded':ratio>=0.15?'verified':'mixed';
@@ -64,6 +90,10 @@ export function evaluateInsightScore({sum,anchorSum,category,categoryLabel}){
       status,
       clickSum:roundedSum,
       relativeScore:Math.round(ratio*1000)/1000,
+      momentum:safeMomentum,
+      isRising:status!=='excluded'&&rising,
+      prevSum,
+      recentSum,
       category,
       categoryLabel,
     };
@@ -73,6 +103,10 @@ export function evaluateInsightScore({sum,anchorSum,category,categoryLabel}){
     status,
     clickSum:roundedSum,
     relativeScore:sum>0?1:0,
+    momentum:safeMomentum,
+    isRising:status!=='excluded'&&rising,
+    prevSum,
+    recentSum,
     category,
     categoryLabel,
   };
@@ -175,12 +209,12 @@ export function createShoppingInsightClient({
 
     const payload=await response.json();
     const rows=Array.isArray(payload?.results)?payload.results:[];
-    const sums=new Map();
+    const series=new Map();
     for(const row of rows){
       const name=normalizeShoppingKeyword(row?.title||row?.keyword?.[0]);
-      if(name)sums.set(name,sumRatios(row?.data));
+      if(name)series.set(name,analyzeRatioSeries(row?.data));
     }
-    return sums;
+    return series;
   }
 
   async function verify(credentials){
@@ -188,7 +222,7 @@ export function createShoppingInsightClient({
       throw Error('NAVER API HUB Client ID와 Client Secret이 필요합니다.');
     }
     const period=insightPeriod(new Date(clock()));
-    const sums=await queryBatch({
+    const series=await queryBatch({
       categoryCode:SHOPPING_CATEGORY_CODES.APPAREL,
       keywords:['패딩','바지'],
       credentials,
@@ -197,7 +231,7 @@ export function createShoppingInsightClient({
     return {
       verified:true,
       verifiedAt:new Date(clock()).toISOString(),
-      sampleCount:sums.size,
+      sampleCount:series.size,
     };
   }
 
@@ -217,6 +251,10 @@ export function createShoppingInsightClient({
           status:cached.status,
           clickSum:cached.clickSum,
           relativeScore:cached.relativeScore,
+          momentum:cached.momentum??1,
+          isRising:!!cached.isRising,
+          prevSum:cached.prevSum??0,
+          recentSum:cached.recentSum??0,
           category:categoryCode,
           categoryLabel,
           fromCache:true,
@@ -229,6 +267,10 @@ export function createShoppingInsightClient({
           status:cached.status,
           clickSum:cached.clickSum,
           relativeScore:cached.relativeScore,
+          momentum:cached.momentum??1,
+          isRising:!!cached.isRising,
+          prevSum:cached.prevSum??0,
+          recentSum:cached.recentSum??0,
           category:categoryCode,
           categoryLabel,
           fromCache:true,
@@ -255,19 +297,23 @@ export function createShoppingInsightClient({
       const now=clock();
       for(const batch of batches){
         try{
-          const sums=await queryBatch({categoryCode,keywords:batch,credentials,period});
+          const seriesMap=await queryBatch({categoryCode,keywords:batch,credentials,period});
           usedLiveApi=true;
-          const anchorSum=sums.get(anchor)||0;
-          // 앵커 자체가 0이면 배치 내 최대값을 보조 기준점으로 사용
-          const effectiveAnchor=anchorSum>0?anchorSum:Math.max(0,...sums.values());
+          const anchorSum=seriesMap.get(anchor)?.sum||0;
+          const maxSum=Math.max(0,...[...seriesMap.values()].map(s=>s.sum));
+          const effectiveAnchor=anchorSum>0?anchorSum:maxSum;
           for(const kw of batch){
             if(!toFetch.includes(kw))continue;
-            const sum=sums.get(kw)||0;
+            const s=seriesMap.get(kw)||{sum:0,prevSum:0,recentSum:0,momentum:1,isRising:false};
             const ev=evaluateInsightScore({
-              sum,
+              sum:s.sum,
               anchorSum:effectiveAnchor,
               category:categoryCode,
               categoryLabel,
+              momentum:s.momentum,
+              isRising:s.isRising,
+              prevSum:s.prevSum,
+              recentSum:s.recentSum,
             });
             results.set(kw,ev);
             entries.set(cacheKeyFor(categoryCode,kw),{
@@ -278,11 +324,14 @@ export function createShoppingInsightClient({
               status:ev.status,
               clickSum:ev.clickSum,
               relativeScore:ev.relativeScore,
+              momentum:ev.momentum,
+              isRising:ev.isRising,
+              prevSum:ev.prevSum,
+              recentSum:ev.recentSum,
             });
             dirty=true;
           }
         }catch{
-          // 일시 오류 시 기존 랭킹 유지
           break;
         }
       }
