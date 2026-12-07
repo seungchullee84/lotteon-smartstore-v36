@@ -1134,9 +1134,11 @@ const server=http.createServer(async(req,res)=>{
             product.name=seo.title;
             product.keywords=seo.keywords;
             const adTag=seo.usedSearchAdApi?' · 검색광고 월간검색량 연동':'';
+            const roles=seo.portfolio?.pickedRoles;
+            const roleTag=roles&&(roles.rising||roles.niche)?` [메인${roles.main}·상승${roles.rising}·선점${roles.niche}]`:'';
             const shopTag=seo.usedShoppingApi
-              ?` · 쇼핑인사이트 검증(통과 ${seo.shoppingVerifiedCount}·차단 ${seo.shoppingExcludedCount}·누적 ${seo.shoppingCachedTotal})`
-              :(seo.shoppingVerifiedCount>0?` · 누적 쇼핑인사이트 검증(${seo.shoppingVerifiedCount})`:'');
+              ?` · 쇼핑인사이트 검증(통과 ${seo.shoppingVerifiedCount}·차단 ${seo.shoppingExcludedCount}·누적 ${seo.shoppingCachedTotal})${roleTag}`
+              :(seo.shoppingVerifiedCount>0?` · 누적 쇼핑인사이트 검증(${seo.shoppingVerifiedCount})${roleTag}`:roleTag);
             log(`롯데ON SEO 자동 적용 · 상품명 ${seo.title.length}자 · 키워드 ${seo.keywords.length}/40자 (${seo.audit.score}점${adTag}${shopTag})`);
           }else{
             product.keywords=buildKeywords(product);

@@ -569,6 +569,134 @@ async function rankTermsWithNaver(terms,credentials,fetchImpl){
 const defaultSearchAdClient=createSearchAdClient();
 const defaultShoppingClient=createShoppingInsightClient();
 
+// 공통 3단 균형 키워드 포트폴리오 선별기 (롯데ON · 추후 스마트스토어 공용)
+// - main  : 월간 검색량 높고 쇼핑 인사이트 검증 통과한 대표 유입 키워드
+// - rising: 최근 2주 쇼핑 클릭이 이전 2주 대비 +20% 이상 치고 올라오는 뜨는 키워드
+// - niche : 경쟁 낮음/중간 + 중소형 검색량(50~8,000건)의 알짜 선점(롱테일) 키워드
+export function buildKeywordPortfolio({candidates=[],searchAdMap=new Map(),shopAuditMap=new Map()}={}){
+  const unique=[];
+  const seen=new Set();
+  for(const raw of candidates){
+    const k=normalizeShoppingKeyword(raw);
+    if(!k||seen.has(k))continue;
+    seen.add(k);
+    unique.push(k);
+  }
+
+  const excluded=[];
+  const eligible=[];
+  for(const k of unique){
+    const shop=shopAuditMap.get(k);
+    if(shop?.status==='excluded'){
+      excluded.push(k);
+      continue;
+    }
+    eligible.push(k);
+  }
+
+  if(!eligible.length){
+    return {
+      ordered:unique,
+      main:[],
+      rising:[],
+      niche:[],
+      excluded,
+      roleByKeyword:new Map(),
+    };
+  }
+
+  const isLowComp=ad=>ad&&(ad.compIdx==='낮음'||ad.compIdx==='중간');
+  const isNicheCandidate=(k)=>{
+    const ad=searchAdMap.get(k);
+    if(!ad)return false;
+    if(ad.compIdx==='낮음'&&ad.total>=50&&ad.total<=15000)return true;
+    if(ad.compIdx==='중간'&&ad.total>=50&&ad.total<=6000)return true;
+    return false;
+  };
+  const statusWeight=(k)=>{
+    const st=shopAuditMap.get(k)?.status;
+    return st==='verified'?2:st==='mixed'?1:0;
+  };
+
+  // 1) 뜨는 상승 키워드 (최근 2주 상승률 >= 1.2)
+  const rising=eligible
+    .filter(k=>shopAuditMap.get(k)?.isRising)
+    .sort((a,b)=>{
+      const sa=shopAuditMap.get(a),sb=shopAuditMap.get(b);
+      if((sb?.momentum||1)!==(sa?.momentum||1))return (sb?.momentum||1)-(sa?.momentum||1);
+      return (searchAdMap.get(b)?.total||0)-(searchAdMap.get(a)?.total||0);
+    });
+
+  // 2) 저경쟁 알짜 선점 키워드 (낮음/중간 경쟁 + 중소형 검색량)
+  const niche=eligible
+    .filter(isNicheCandidate)
+    .sort((a,b)=>{
+      const sw=statusWeight(b)-statusWeight(a);
+      if(sw!==0)return sw;
+      const aa=searchAdMap.get(a),ab=searchAdMap.get(b);
+      const ca=aa?.compIdx==='낮음'?1:0,cb=ab?.compIdx==='낮음'?1:0;
+      if(cb!==ca)return cb-ca;
+      return (ab?.total||0)-(aa?.total||0);
+    });
+
+  // 3) 메인 유입 대표 키워드 (쇼핑 검증 우선 + 원래 검색량/팩트 순위 유지)
+  const main=eligible
+    .slice()
+    .sort((a,b)=>{
+      const sw=statusWeight(b)-statusWeight(a);
+      if(sw!==0)return sw;
+      const ta=searchAdMap.get(a)?.total||0;
+      const tb=searchAdMap.get(b)?.total||0;
+      if(tb!==ta)return tb-ta;
+      return eligible.indexOf(a)-eligible.indexOf(b);
+    });
+
+  // 인터리빙 순서: 메인1 -> 급상승1 -> 저경쟁선점1 -> 메인2 -> 저경쟁선점2 -> 급상승2 -> 나머지
+  const ordered=[];
+  const picked=new Set();
+  const roleByKeyword=new Map();
+
+  const takeFrom=(list,role)=>{
+    for(const k of list){
+      if(!picked.has(k)){
+        picked.add(k);
+        ordered.push(k);
+        roleByKeyword.set(k,role);
+        return k;
+      }
+    }
+    return null;
+  };
+
+  const mainHead=takeFrom(main,'main');
+  // 메인 1위가 이미 급상승/저경쟁 특성도 있으면 역할 태그는 유지하되 다음 슬롯에서 다른 키워드를 선별
+  const risingSlot1=takeFrom(rising,'rising');
+  const nicheSlot1=takeFrom(niche,'niche');
+  takeFrom(main,'main');
+  takeFrom(niche,'niche');
+  takeFrom(rising,'rising');
+
+  // 남은 verified 우선 -> 나머지 eligible 순으로 채우기
+  for(const k of main){
+    if(!picked.has(k)){
+      picked.add(k);
+      ordered.push(k);
+      const ad=searchAdMap.get(k);
+      const sh=shopAuditMap.get(k);
+      roleByKeyword.set(k,sh?.isRising?'rising':(isLowComp(ad)&&isNicheCandidate(k)?'niche':'main'));
+    }
+  }
+
+  return {
+    ordered,
+    main:mainHead?[mainHead,...main.filter(k=>k!==mainHead)].slice(0,5):main.slice(0,5),
+    rising:risingSlot1?[risingSlot1,...rising.filter(k=>k!==risingSlot1)].slice(0,5):rising.slice(0,5),
+    niche:nicheSlot1?[nicheSlot1,...niche.filter(k=>k!==nicheSlot1)].slice(0,5):niche.slice(0,5),
+    excluded,
+    roleByKeyword,
+  };
+}
+
 export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,searchAdCredentials,searchAdClient=defaultSearchAdClient,shoppingCredentials,shoppingClient=null,fetchImpl=fetch}={}){
   const baseProduct={...product};
   const sex=['남성','여성'].includes(product.gender)?product.gender:'';
@@ -641,12 +769,13 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
     optimizedTitle=[comboHead,...bodyTokens,...(style?[style]:[])].filter(Boolean).join(' ').trim();
   }
 
-  // 4) 40자 검색키워드: 팩트 매핑 + ItemScout 411건 DB 검문 + 네이버 검색광고 API(월간검색량) + 부분문자열 중복 제거!
+  // 4) 40자 검색키워드: 팩트 매핑 + ItemScout 411건 DB 검문 + 네이버 검색광고 API(월간검색량·경쟁도) + 쇼핑 인사이트(클릭·상승추세) + 3단 균형 포트폴리오!
   const expansion=buildLotteExpansionCandidates({...baseProduct,name:optimizedTitle},optimizedTitle,kind);
   let rankedKeywords=[...expansion.nonOverlapping,...expansion.overlapping];
   const searchAdRanking=[];
+  const searchAdMap=new Map();
 
-  // 4-A) 네이버 검색광고 공식 API (블랙키위 원천 데이터: 실제 월간 검색량 + 연관 조합 키워드)
+  // 4-A) 네이버 검색광고 공식 API (블랙키위 원천 데이터: 실제 월간 검색량 + 경쟁정도 + 연관 조합 키워드)
   if(hasSearchAdCredentials(searchAdCredentials)){
     try{
       const hints=[comboHead,expansion.nonOverlapping[0],expansion.nonOverlapping[1]].filter(Boolean).slice(0,3);
@@ -661,6 +790,7 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
         const adAudit=auditItemscoutKeywords(product,filteredRelated.map(r=>r.keyword));
         const adAllowed=new Set(adAudit.entries.filter(e=>e.status!=='excluded').map(e=>e.keyword));
         const topAd=filteredRelated.filter(r=>adAllowed.has(r.keyword));
+        for(const r of topAd)searchAdMap.set(normalizeShoppingKeyword(r.keyword),r);
         for(const r of topAd.slice(0,12))searchAdRanking.push(r);
         rankedKeywords=[...new Set([...topAd.map(r=>r.keyword),...rankedKeywords])];
       }
@@ -687,13 +817,22 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
     }
   }
 
-  // 4-C) NAVER API HUB 쇼핑 인사이트 + 자동 누적 캐시로 실제 네이버 쇼핑 카테고리 클릭 검증
+  // 4-C) NAVER API HUB 쇼핑 인사이트 + 자동 누적 캐시로 실제 네이버 쇼핑 카테고리 클릭·상승 추세 검증
   // (별도 키 없이 기존 naverCredentials를 그대로 활용, 별도 shoppingCredentials 전달 시 우선)
   const insightCreds=hasShoppingInsightCredentials(shoppingCredentials)?shoppingCredentials:naverCredentials;
   const activeShoppingClient=shoppingClient||(hasShoppingInsightCredentials(insightCreds)?defaultShoppingClient:null);
+  let shopAuditMap=new Map();
   if(activeShoppingClient&&kind&&rankedKeywords.length){
     try{
-      const auditTarget=rankedKeywords.slice(0,12);
+      // 메인 상위 6개 + 저경쟁(낮음/중간) 중소형 후보 6개를 함께 골라 쇼핑 인사이트 검증
+      const topMain=rankedKeywords.slice(0,6);
+      const lowCompExtra=rankedKeywords
+        .filter(k=>{
+          const ad=searchAdMap.get(normalizeShoppingKeyword(k));
+          return ad&&(ad.compIdx==='낮음'||ad.compIdx==='중간')&&ad.total>=50&&ad.total<=8000;
+        })
+        .slice(0,6);
+      const auditTarget=[...new Set([...topMain,...lowCompExtra,...rankedKeywords.slice(0,12)])].slice(0,12);
       const shopAudit=await activeShoppingClient.auditKeywords(auditTarget,product,kind,insightCreds,{
         anchorKeyword:comboHead||auditTarget[0],
         maxLiveQueries:12,
@@ -702,26 +841,16 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
       shoppingVerifiedCount=shopAudit.verifiedCount;
       shoppingExcludedCount=shopAudit.excludedCount;
       shoppingCachedTotal=shopAudit.cachedTotal;
+      shopAuditMap=shopAudit.map;
 
-      if(shopAudit.map.size){
-        const verifiedPool=[];
-        const neutralPool=[];
-        for(const kw of rankedKeywords){
-          const ev=shopAudit.map.get(normalizeShoppingKeyword(kw));
-          if(ev?.status==='excluded')continue;
-          if(ev?.status==='verified')verifiedPool.push(kw);
-          else neutralPool.push(kw);
-        }
-        const combined=[...verifiedPool,...neutralPool];
-        if(combined.length)rankedKeywords=combined;
-
-        for(const item of searchAdRanking){
-          const ev=shopAudit.map.get(normalizeShoppingKeyword(item.keyword));
-          if(ev){
-            item.shoppingStatus=ev.status;
-            item.shoppingClickSum=ev.clickSum;
-            item.shoppingRelativeScore=ev.relativeScore;
-          }
+      for(const item of searchAdRanking){
+        const ev=shopAuditMap.get(normalizeShoppingKeyword(item.keyword));
+        if(ev){
+          item.shoppingStatus=ev.status;
+          item.shoppingClickSum=ev.clickSum;
+          item.shoppingRelativeScore=ev.relativeScore;
+          item.shoppingMomentum=ev.momentum;
+          item.shoppingRising=ev.isRising;
         }
       }
     }catch{
@@ -729,7 +858,21 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
     }
   }
 
+  // 4-D) 3단 균형 포트폴리오 적용 (메인 검증 + 뜨는 상승 + 저경쟁 선점)
+  const portfolio=buildKeywordPortfolio({
+    candidates:rankedKeywords,
+    searchAdMap,
+    shopAuditMap,
+  });
+  rankedKeywords=portfolio.ordered;
+
   const optimizedKeywords=packDistinctKeywords(rankedKeywords,SEARCH_KEYWORDS_MAX_LENGTH);
+  const pickedKeywords=optimizedKeywords.split(',').slice(1);
+  const pickedRoles={main:0,rising:0,niche:0};
+  for(const kw of pickedKeywords){
+    const role=portfolio.roleByKeyword.get(normalizeShoppingKeyword(kw))||'main';
+    if(Object.hasOwn(pickedRoles,role))pickedRoles[role]++;
+  }
   const audit=auditLotteSeo({name:optimizedTitle,keywords:optimizedKeywords,product});
 
   return {
@@ -743,6 +886,12 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
     shoppingVerifiedCount,
     shoppingExcludedCount,
     shoppingCachedTotal,
+    portfolio:{
+      pickedRoles,
+      main:portfolio.main,
+      rising:portfolio.rising,
+      niche:portfolio.niche,
+    },
     searchAdTop:searchAdRanking.slice(0,8),
     policy:{keepBrandKeyword:true,includeSeasonInTitle:false,comboTitleHead:true},
     notes:titleNotes,
