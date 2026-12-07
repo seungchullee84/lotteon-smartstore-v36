@@ -39,6 +39,23 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
   let activeTabIndex=null;
   let compactActive=false;
   let savedWindowBounds=null;
+  let idleTimer=null;
+
+  function clearIdleTimer(){
+    if(idleTimer){
+      clearTimeout(idleTimer);
+      idleTimer=null;
+    }
+  }
+
+  function scheduleIdleRelease(delayMs=4000){
+    clearIdleTimer();
+    idleTimer=setTimeout(()=>{
+      idleTimer=null;
+      void close().catch(()=>{});
+    },delayMs);
+    idleTimer.unref?.();
+  }
 
   async function resolveContext(){
     for(const bot of getAutomations()){
@@ -68,9 +85,10 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
     }
   }
 
-  async function getPages(){
+  async function getPages({keepIdle=true}={}){
     const context=await resolveContext();
     if(!context)return {connected:false,pages:[]};
+    if(keepIdle&&attachedBrowser?.isConnected?.())scheduleIdleRelease(4000);
     const pages=context.pages().filter(p=>!p.isClosed());
     return {connected:true,pages};
   }
@@ -206,12 +224,16 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
   }
 
   async function focusWindow({preferredChannel}={}){
-    const {connected,pages}=await getPages();
+    const {connected,pages}=await getPages({keepIdle:false});
     if(!connected||!pages.length)return false;
     const {page}=pickPage(pages,null,preferredChannel);
     if(!page)return false;
-    await raiseWindow(page);
-    return true;
+    try{
+      await raiseWindow(page);
+      return true;
+    }finally{
+      await close().catch(()=>{});
+    }
   }
 
   async function capture({tabIndex,preferredChannel,quality=85}={}){
@@ -424,13 +446,16 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
       return {ok:true,compact:false,message:'PC 최대화 화면으로 복구했습니다.'};
     }finally{
       await cdp.detach().catch(()=>{});
+      if(mode!=='compact')await close().catch(()=>{});
     }
   }
 
   async function close(){
+    clearIdleTimer();
     if(attachedBrowser){
-      await attachedBrowser.close().catch(()=>{});
+      const b=attachedBrowser;
       attachedBrowser=null;
+      await b.close().catch(()=>{});
     }
   }
 

@@ -257,7 +257,7 @@ function startPhotoColorDraft(product,folder){
   state.photoPreparation={style:product.style,status:'selecting',message:state.photoColorDraft.message+' 구도 확인 후 반영하면 템플릿을 만듭니다.'};log(state.photoColorDraft.message);
  }).catch(e=>{if(current()&&!controller.signal.aborted){state.photoColorDraft={style:product.style,status:'needs-review',message:'색상 자동 추정 확인 필요: '+e.message};state.photoPreparation={style:product.style,status:'selecting',message:state.photoColorDraft.message};log(state.photoColorDraft.message);}});
 }
-function job(phase,fn){if(state.busy)throw Error('진행 중인 작업이 있습니다.');newProductResearch.pause();const controller=new AbortController();activeAbort=controller;state.busy=true;state.phase=phase;state.error=null;state.completedJob=null;if(phase==='smartstore-auto'){state.autoStep='collect';state.autoProgress=startSmartstoreProgress();}Promise.resolve().then(fn).then(()=>{state.phase=controller.signal.aborted?'stopped':'done';if(!controller.signal.aborted){state.completedJob=phase;if(phase==='smartstore-detail-only')log('상세설명 교체 완료 · 편집기에서 확인해 주세요. 상품 저장·등록은 하지 않았습니다.');}}).catch(e=>{state.error=controller.signal.aborted?null:e.message;if(state.photoPreparation?.status==='preparing')state.photoPreparation={...state.photoPreparation,status:controller.signal.aborted?'stopped':'needs-review',message:controller.signal.aborted?'사진 준비를 중단했습니다.':e.message};if(['PHOTO_ANALYSIS_REQUIRED','PHOTO_FOLDER_EMPTY'].includes(e.code)&&!controller.signal.aborted)state.photoPreparation={style:state.product?.style,status:e.code==='PHOTO_ANALYSIS_REQUIRED'?'needs-analysis':'missing',photoCount:e.photoCount||0,unknownCount:e.unknownCount||0,message:e.message};if(e.code==='DETAIL_SOURCE_MISSING'&&!controller.signal.aborted)state.detailFallbackRequest={input:state.collectionInput};state.phase=controller.signal.aborted?'stopped':'error';log(controller.signal.aborted?'작업을 중단했습니다.':e.message);}).finally(()=>{if(phase==='smartstore-auto')finishSmartstoreProgress(state.autoProgress,state.phase,state.error);state.busy=false;state.paused=null;activeAbort=null;});}
+function job(phase,fn){if(state.busy)throw Error('진행 중인 작업이 있습니다.');newProductResearch.pause();const controller=new AbortController();activeAbort=controller;state.busy=true;state.phase=phase;state.error=null;state.completedJob=null;if(phase==='smartstore-auto'){state.autoStep='collect';state.autoProgress=startSmartstoreProgress();}Promise.resolve().then(fn).then(()=>{state.phase=controller.signal.aborted?'stopped':'done';if(!controller.signal.aborted){state.completedJob=phase;if(phase==='smartstore-detail-only')log('상세설명 교체 완료 · 편집기에서 확인해 주세요. 상품 저장·등록은 하지 않았습니다.');}}).catch(e=>{state.error=controller.signal.aborted?null:e.message;if(state.photoPreparation?.status==='preparing')state.photoPreparation={...state.photoPreparation,status:controller.signal.aborted?'stopped':'needs-review',message:controller.signal.aborted?'사진 준비를 중단했습니다.':e.message};if(['PHOTO_ANALYSIS_REQUIRED','PHOTO_FOLDER_EMPTY'].includes(e.code)&&!controller.signal.aborted)state.photoPreparation={style:state.product?.style,status:e.code==='PHOTO_ANALYSIS_REQUIRED'?'needs-analysis':'missing',photoCount:e.photoCount||0,unknownCount:e.unknownCount||0,message:e.message};if(e.code==='DETAIL_SOURCE_MISSING'&&!controller.signal.aborted)state.detailFallbackRequest={input:state.collectionInput};state.phase=controller.signal.aborted?'stopped':'error';log(controller.signal.aborted?'작업을 중단했습니다.':e.message);}).finally(()=>{if(phase==='smartstore-auto')finishSmartstoreProgress(state.autoProgress,state.phase,state.error);state.busy=false;state.paused=null;activeAbort=null;void Promise.all([bot.releaseConnection?.(),smartBot.releaseConnection?.()]).catch(()=>{});});}
 const server=http.createServer(async(req,res)=>{
   let backgroundMutation=false,backgroundSourceChange=false;
   try{
@@ -323,7 +323,14 @@ const server=http.createServer(async(req,res)=>{
         await bot.open();
       }
       if(b.bringToFront)await remoteBrowser.focusWindow({preferredChannel:ch}).catch(()=>{});
-      return json(res,200,{ok:true,channel:ch,focused:!!b.bringToFront,status:await remoteBrowser.getStatus({preferredChannel:ch})});
+      const status=await remoteBrowser.getStatus({preferredChannel:ch});
+      // PC 창 열기 후에는 CDP 제어 연결을 즉시 해제해 전용 크롬이 일반 크롬처럼 자유롭게 동작하도록 유지
+      await Promise.all([
+        bot.releaseConnection?.(),
+        smartBot.releaseConnection?.(),
+        b.bringToFront?remoteBrowser.close?.():Promise.resolve(),
+      ]).catch(()=>{});
+      return json(res,200,{ok:true,channel:ch,focused:!!b.bringToFront,status});
     }
     if(req.method==='POST'&&url.pathname==='/api/remote-browser/action'){
       const b=await body(req);
@@ -1051,7 +1058,8 @@ const server=http.createServer(async(req,res)=>{
       }
       if(url.pathname==='/api/smartstore-open'){
         if(state.busy)throw Error('진행 중인 작업이 있습니다.');
-        await smartBot.open();return json(res,200,{ok:true});
+        try{await smartBot.open();}finally{await smartBot.releaseConnection?.().catch(()=>{});}
+        return json(res,200,{ok:true});
       }
       if(url.pathname==='/api/smartstore-plan'||url.pathname==='/api/smartstore-test'){
         assertSmartstoreInputTitle(smartstoreTitle(b.product),b.product?.smartstoreNameUserEdited);
@@ -1151,7 +1159,7 @@ const server=http.createServer(async(req,res)=>{
             '전용 크롬에서 로그인이나 추가 인증을 완료한 뒤 상품등록 화면 열기를 다시 눌러 주세요.';
           state.error=null;
           return json(res,200,{ok:true,registrationReady,message});
-        }finally{state.busy=false;state.phase=previousPhase;}
+        }finally{state.busy=false;state.phase=previousPhase;await bot.releaseConnection?.().catch(()=>{});}
       }
       if(url.pathname==='/api/collect'){
         if(state.busy)return json(res,409,{error:'진행 중인 작업이 있습니다.'});
