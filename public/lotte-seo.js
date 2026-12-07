@@ -214,6 +214,9 @@
       }
       if(data.title)nameInput.value=data.title;
       if(data.keywords)kwInput.value=data.keywords;
+      document.dispatchEvent(new CustomEvent('lotte-seo-reapplied',{
+        detail:{style:style.length===6?style:'',title:data.title,keywords:data.keywords},
+      }));
       renderAudit(data.audit);
       const kwStatus=document.getElementById('keywordStatus');
       if(kwStatus)kwStatus.textContent=`최신 SEO 적용 완료 · ${data.keywords.length}/40자`;

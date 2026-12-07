@@ -1395,6 +1395,24 @@ function rememberProductInput(event){
 }
 $('form').addEventListener('input',rememberProductInput);$('form').addEventListener('change',rememberProductInput);
 $('smartstoreName').addEventListener('input',rememberProductInput);
+document.addEventListener('lotte-seo-reapplied',event=>{
+ const detail=event?.detail||{};
+ const targetStyle=detail.style||product?.style;
+ if(targetStyle&&localProductEdits.has(targetStyle)){
+  const fields=localProductEdits.get(targetStyle);
+  delete fields.name;
+  delete fields.keywords;
+  try{
+   if(Object.keys(fields).length)localStorage.setItem('product-edits.v1.'+targetStyle,JSON.stringify(fields));
+   else localStorage.removeItem('product-edits.v1.'+targetStyle);
+  }catch{}
+ }
+ if(product&&(!targetStyle||product.style===targetStyle)){
+  if(typeof detail.title==='string')product.name=detail.title;
+  if(typeof detail.keywords==='string')product.keywords=detail.keywords;
+  if(product.userEditedFields){delete product.userEditedFields.name;delete product.userEditedFields.keywords;}
+ }
+});
 const populateWithManualEdits=populate;
 populate=function(p){
  if(product?.style!==p.style)productInputComposition=null;
