@@ -95,7 +95,7 @@
 
 #manualPhotoReviewGrid>.photo-review-card{position:relative}
 #manualPhotoReviewGrid>.photo-review-card[data-main="true"]{border:3px solid #059669;background:#f0fdf7;box-shadow:0 8px 22px rgba(5,150,105,.18)}
-.photo-main-ribbon{display:none;position:absolute;top:52px;left:16px;z-index:2;padding:5px 11px;border-radius:999px;background:#059669;color:#fff;font-size:12px;font-weight:800;letter-spacing:.02em;box-shadow:0 4px 12px rgba(5,150,105,.38);pointer-events:none}
+.photo-main-ribbon{display:none;position:absolute;top:88px;left:18px;z-index:2;padding:5px 11px;border-radius:999px;background:#059669;color:#fff;font-size:12px;font-weight:800;letter-spacing:.02em;box-shadow:0 4px 12px rgba(5,150,105,.38);pointer-events:none}
 #manualPhotoReviewGrid>.photo-review-card[data-main="true"]>.photo-main-ribbon{display:inline-flex;align-items:center}
 
 #manualPhotoReviewGrid .photo-main-choice{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;border:1.5px solid #059669;background:#ecfdf5;color:#065f46;font-size:12px;font-weight:800;cursor:pointer;transition:background .1s ease,border-color .1s ease}
