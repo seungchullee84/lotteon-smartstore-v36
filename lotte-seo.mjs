@@ -385,6 +385,9 @@ function isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown){
   if(isWinterItem&&!/봄|여름|간절기/.test(matText)&&/(?:^|남성|여성|남자|여자)(?:봄|여름|썸머)|봄조끼|봄패딩|봄바지|여름바지/.test(k))return false;
 
   // 품목 교차 오매핑 차단
+  if(kind!=='원피스'&&/원피스|드레스/.test(k))return false;
+  if(kind!=='스커트'&&/스커트|치마/.test(k))return false;
+  if(kind!=='레깅스'&&/레깅스/.test(k))return false;
   if(kind==='베스트'&&/자켓|재킷|점퍼|코트|가디건|카디건|바지|팬츠|셔츠|남방|블라우스|맨투맨|후드/.test(k))return false;
   if(kind==='패딩'&&/바지|팬츠|셔츠|남방|블라우스|니트|가디건|조끼|베스트|치마|원피스|코트/.test(k))return false;
   if(['바지','슬랙스','청바지','반바지'].includes(kind)&&/자켓|재킷|점퍼|패딩|코트|니트|가디건|셔츠|남방|블라우스|맨투맨|후드|조끼|베스트/.test(k))return false;
