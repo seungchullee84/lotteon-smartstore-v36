@@ -255,6 +255,39 @@ test('3단 균형 포트폴리오: 메인 검증 + 최근 2주 상승(뜨는) + 
   assert.equal(p.roleByKeyword.get('간절기조끼'),'niche');
 });
 
+test('026980 회귀: 상세페이지(레귤러핏 크루넥 기모 맨투맨) 팩트 프로필로 오버핏·반집업·니트·가을·단독 티셔츠 100% 차단',async()=>{
+  const product={
+    style:'026980',
+    gender:'남성',
+    rawName:'[변우석] 기모 테리 맨투맨',
+    name:'남성 기모 테리 맨투맨 026980',
+    material:'면 60%, 폴리에스터 40%',
+    officialDescription:'베이직한 크루넥 디자인과 여유로운 레귤러 핏으로 편안한 착용감 제공 260GSM 기모 테리 소재에 안쪽 기모 가공을 더해 부드럽고 포근한 착용감 제공',
+    category:{commonSmall:'00681 : 남성스웨트셔츠/후드/집업',channelSmall:'긴팔티셔츠/맨투맨'},
+  };
+  const mockSearchAdClient={
+    queryRelated:async()=>[
+      {keyword:'남자맨투맨',pc:3000,mobile:25000,total:28000,compIdx:'높음'},
+      {keyword:'오버핏맨투맨',pc:2000,mobile:22000,total:24000,compIdx:'높음'}, // 레귤러핏 -> 차단
+      {keyword:'반집업맨투맨',pc:1800,mobile:19000,total:20800,compIdx:'높음'}, // 크루넥 -> 차단
+      {keyword:'니트맨투맨',pc:1500,mobile:15000,total:16500,compIdx:'높음'},   // 테리 -> 차단
+      {keyword:'가을맨투맨',pc:1200,mobile:12000,total:13200,compIdx:'중간'},   // 기모 겨울 -> 차단
+      {keyword:'티셔츠',pc:5000,mobile:40000,total:45000,compIdx:'높음'},       // 단독 포괄어 -> 차단
+      {keyword:'남자기모맨투맨',pc:1600,mobile:14000,total:15600,compIdx:'중간'}, // 통과
+      {keyword:'겨울맨투맨',pc:900,mobile:8200,total:9100,compIdx:'중간'},        // 통과
+      {keyword:'크루넥맨투맨',pc:400,mobile:2100,total:2500,compIdx:'낮음'},      // 통과 (저경쟁 선점)
+    ],
+  };
+  const result=await optimizeLotteSeo(product,{
+    searchAdCredentials:{customerId:'1234567',apiLicense:'0100000000abcdef1234',secretKey:'AQAAAA1234567890secret'},
+    searchAdClient:mockSearchAdClient,
+  });
+  assert.ok(!/오버핏|반집업|니트|가을/.test(result.keywords),result.keywords);
+  assert.ok(!result.keywords.split(',').includes('티셔츠'),result.keywords);
+  assert.ok(/남자맨투맨|기모맨투맨|크루넥맨투맨|겨울맨투맨/.test(result.keywords),result.keywords);
+  assert.equal(result.audit.ok,true);
+});
+
 test('lotte-seo.js 프론트엔드 스크립트 구문 오류 없음',async()=>{
   const js=await readFile(new URL('../public/lotte-seo.js',import.meta.url),'utf8');
   assert.doesNotThrow(()=>new vm.Script(js));
