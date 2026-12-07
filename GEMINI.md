@@ -79,3 +79,9 @@
   - **UTF-8 BOM 설정 파일 안전 파싱 (`mybox-deploy.mjs`)**: `data/mybox-deploy/settings.json`에 UTF-8 BOM이 있어도 서버가 정상 기동되도록 보완.
   - **스마트스토어 네이버 아이디 자동 로그인 OAuth 팝업 수정 (`smartstore-login.mjs`, `remote-browser.mjs`)**: 커머스→네이버 아이디 로그인 팝업의 실제 URL(`/oauth2.0/authorize?redirect_uri=https://accounts.commerce.naver.com/...`) 인식, 두 번째 로그인 탭 직접 `[🔑]` 실행 지원, 커머스 ID 칸 자동완성 오판 방지, `[🔑]` 수동 재시도(`forceRetry`) 허용.
   - **상품 검색 시 도스창 팝업 완전 제거 (`browser-connection.mjs`, `product.mjs` 등 7개 모듈, `server.mjs`)**: Playwright 기본 `chrome-headless-shell.exe`(콘솔 CUI 앱) 대신 GUI `chrome.exe` 기반 `launchHeadlessChromium()` 헬퍼 적용 및 서버 재시작 `windowsHide: true` 추가. 모바일 하단 탭바 위로 띄우기(`public/mobile-remote.css`).
+- **2026-12-07 저녁 (쇼핑 인사이트 SEO 고도화 · 전용 크롬 클릭 먹통 해결 · 템플릿 2 백화점 에디토리얼 전면 개편 · 빠른 사진 컬러 매핑 & 대표사진 강조 완료)**:
+  - **NAVER API HUB 쇼핑 인사이트 + 롯데ON/스마트스토어 SEO 고도화 (`naver-shopping.mjs`, `lotte-seo.mjs`, `smartstore-seo.mjs`)**: 실측 14개 소분류 매핑 + 최근 2주 상승률/저경쟁 3단 포트폴리오 + 스마트스토어 3종 추천안(27~39자) & 황금 태그 10개 자동 선별.
+  - **전용 크롬 클릭·이동 먹통 해결 (`browser-connection.mjs`, `remote-browser.mjs`, `server.mjs`)**: 작업/창열기 직후 CDP 제어 연결만 해제(`releaseConnection()`)해 브라우저 다이얼로그 자동 취소 방지.
+  - **스마트스토어 템플릿 2 대대적 개편 (`smartstore-template-two-*.mjs`, `dongtan-editorial-magazine-20261207-v3`)**: 1안 백화점 에디토리얼 매거진 + 대안 ① 하프-다크 오버랩(상단 타이틀만 딥 차콜, 사진부터 밝은 아이보리) + 에디토리얼 통합 하단(브랜드 필름·스토어 배너·혜택·정품출고·교환반품·매장) + 중복 어구 정리(상단 `동탄롯데백화점 공식 매장` 1회 + 하단 매장 안내 1회). 템플릿 1 무손상 유지, 43/43 테스트 통과.
+  - **빠른 사진 컬러 매핑 & 대표사진 강조 (`smartstore-photo-fast-draft.mjs`, `public/smartstore-photo-review.js`, `public/smartstore-photo-review.css`)**: CIELAB 색공간·주름 오탐 복구·연속 촬영 인접 보정(`thumbnail-color-label-v3`, `416972` 11/11 적중) + 빠른 색상 붓(`1~9`, `L`, `0`, `ESC`) + Shift 구간 마우스 옆 플로팅 팝업(자동 체크 해제) + 묶음 통째로 변경 + 상단 대표사진 썸네일 바·카드 `★ 대표사진` 리본 강조. 34/34 테스트 통과.
+
