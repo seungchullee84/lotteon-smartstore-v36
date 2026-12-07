@@ -12,7 +12,7 @@ import {templateTwoCss} from './smartstore-template-two-style.mjs';
 import {templateTwoSxoBody,templateTwoSxoCss} from './smartstore-template-two-sxo.mjs';
 
 export {mannequinWearingNote,productSellingPoints};
-export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-magazine-20261207-v2';
+export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-magazine-20261207-v3';
 const shippingPromoAssets={men:'shipping-promo-men.png',women:'shipping-promo-women.png',neutral:STORE_SHIPPING_PROMO_ASSET};
 export const TEMPLATE_ASSET_NAMES=['giordano-official.png','lotte-department-official.png','store.jpg','GowunDodum-Regular.ttf',...Object.values(shippingPromoAssets)];
 export const TEMPLATE_ASSET_BASE='https://raw.githubusercontent.com/seungchullee84/lotteon-smartstore-v36/main/public/smartstore-template/';
@@ -31,7 +31,7 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
  const vars=Object.entries(theme).filter(([,v])=>/^#[a-f0-9]{6}$/i.test(v)).map(([k,v])=>'--'+k+':'+v).join(';');
  const hero=draft?.heroImage?.startsWith('/smartstore-photo/')?draft.heroImage:null;
 
- let body=`<header class="ss2-header"><div class="ss2-logo" data-giordano-logo>${common('giordano-official.png','지오다노 공식 홈페이지 로고')}</div><div class="ss2-lotte-logo" data-lotte-logo>${common('lotte-department-official.png','롯데백화점 공식 로고')}</div><span class="ss2-meta">${theme.key==='women'?'WOMEN':theme.key==='men'?'MEN':''}</span><span class="ss2-store">롯데백화점 동탄점</span></header>`;
+ let body=`<header class="ss2-header"><div class="ss2-logo" data-giordano-logo>${common('giordano-official.png','지오다노 공식 홈페이지 로고')}</div><div class="ss2-lotte-logo" data-lotte-logo>${common('lotte-department-official.png','롯데백화점 공식 로고')}</div><span class="ss2-meta">${theme.key==='women'?'WOMEN':theme.key==='men'?'MEN':''}</span></header>`;
 
  body+=`<section data-product-intro data-intro-layout="benefit-and-mannequin" data-editorial-layout="magazine-half-dark" class="ss2-intro${hero?'':' ss2-no-hero'}"><div class="ss2-intro-band"><div class="ss2-intro-topbar"><span class="ss2-intro-store">동탄롯데백화점 공식 매장</span><div class="ss2-product-line"><span>${esc(name)}</span><small data-style-number>STYLE NO. ${esc(p.style)}</small></div></div><p class="ss2-kicker">${esc(name)}</p><h1 data-benefit-headline data-template-main-title data-template-default-title="${esc(headline.join('\n'))}" style="white-space:pre-line;overflow-wrap:anywhere;">${templateMainHeadline(p)?esc(templateMainHeadline(p)):headline.map(line=>'<span style="display:block">'+esc(line)+'</span>').join('')}</h1>${points[0]?.description?'<p class="ss2-description">'+esc(points[0].description)+'</p>':''}</div>${hero?'<div class="ss2-hero-wrap"><div class="ss2-hero-frame">'+photo(hero,'현재 상품 '+p.style+' 매장 마네킹 착용 모습')+'</div><div class="ss2-photo-signature"><span>GIORDANO</span><span>매장 마네킹 실제 착용사진</span></div></div>':'<div class="ss2-photo-signature ss2-photo-signature-empty"><span>GIORDANO</span><span></span></div>'}</section>`;
 
@@ -82,7 +82,7 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
  const officialSources=original.sources.filter(src=>src===p.images.detail||!embedded.has(src));
  body+='<section data-official-detail class="ss2-official"><div class="ss2-section-bar"><h2 class="ss2-section-title">'+OFFICIAL_DETAIL_TITLE+'</h2><span class="ss2-section-index">OFFICIAL DETAIL</span></div>'+officialSources.map(src=>'<figure>'+photo(src,'현재 상품의 공식 상세 및 상품정보')+'</figure>').join('')+'</section>';
 
- body+=`<section data-store-banner><a class="ss2-banner" href="${STORE_BANNER_URL}" target="_blank" rel="noopener" aria-label="지오다노 다른 상품 보기 · 롯데백화점 동탄점 스토어로 이동"><div class="ss2-banner-copy"><span class="ss2-banner-badge">지오다노 상품 더 보기</span><span class="ss2-banner-label">GIORDANO · 롯데백화점 동탄점</span><h2>지오다노의<br><strong>다른 상품도</strong><br>살펴보세요.</h2><span class="ss2-banner-action">다른 상품 보러 가기 <b aria-hidden="true">↗</b></span><p>이 배너를 누르면 스토어로 이동합니다.</p></div>${p.images.main?'<div class="ss2-banner-model">'+photo(p.images.main,'현재 상품의 지오다노 공식 상품사진')+'</div>':''}</a></section>`;
+ body+=`<section data-store-banner><a class="ss2-banner" href="${STORE_BANNER_URL}" target="_blank" rel="noopener" aria-label="다른 상품 보기 · 공식 스토어로 이동"><div class="ss2-banner-copy"><span class="ss2-banner-badge">MORE ITEMS</span><h2><strong>다른 상품도</strong><br>살펴보세요.</h2><span class="ss2-banner-action">다른 상품 보러 가기 <b aria-hidden="true">↗</b></span><p>이 배너를 누르면 스토어로 이동합니다.</p></div>${p.images.main?'<div class="ss2-banner-model">'+photo(p.images.main,'현재 상품의 지오다노 공식 상품사진')+'</div>':''}</a></section>`;
 
  body+=templateTwoFooter(common);
  body=templateTwoSxoBody(body,p,name,points);

@@ -21,9 +21,8 @@ export const templateTwoCss=`
   display:grid;
   grid-template-columns:minmax(0,1fr) auto auto;
   column-gap:24px;
-  row-gap:8px;
   align-items:center;
-  padding:28px 44px 24px;
+  padding:24px 44px;
   border-bottom:1px solid var(--border);
   background:var(--paper);
 }

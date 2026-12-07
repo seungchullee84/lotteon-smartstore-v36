@@ -6,7 +6,7 @@ export function templateTwoFooter(photo){
 </div>
 <section class="ss2-service">
  <div class="ss2-service-head">
-  <h2>동탄롯데 지오다노에서<br>구매하면 좋은 이유.</h2>
+  <h2>공식 매장에서<br>구매하면 좋은 이유.</h2>
   <span class="ss2-service-index">01 / 03</span>
  </div>
  <div class="ss2-service-grid">
@@ -18,7 +18,7 @@ export function templateTwoFooter(photo){
 </section>
 <section class="ss2-service ss2-soft">
  <div class="ss2-service-head">
-  <h2>롯데백화점<br>정품 상품 출고 안내</h2>
+  <h2>정품 검수 및<br>출고 안내</h2>
   <span class="ss2-service-index">AUTHENTIC</span>
  </div>
  <p class="ss2-service-lead">고객님께서 주문하신 롯데백화점 정품 상품이 꼼꼼한 검수를 거쳐 안전하고 신속하게 출고됩니다.</p>
@@ -48,6 +48,6 @@ export function templateTwoFooter(photo){
  <p class="ss2-store-addr">경기도 화성시 동탄역로 160, 지하 1층 지오다노</p>
  <div class="ss2-store-photo">${photo('store.jpg','매장 안내')}</div>
 </section>
-<div class="ss2-closing"><span>GIORDANO</span><span>롯데백화점 동탄점 공식 매장</span></div>
+<div class="ss2-closing"><span>GIORDANO</span><span>DONGTAN</span></div>
 </div>`;
 }
