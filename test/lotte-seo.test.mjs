@@ -175,6 +175,54 @@ test('네이버 검색광고 API 연동: 실제 월간 검색량 우선 정렬 �
   assert.equal(result.audit.ok,true);
 });
 
+test('검색광고 + 쇼핑 검색 API 결합: 월간검색량 높아도 타 카테고리 키워드는 자동 탈락 · 검증 키워드 우선 배치',async()=>{
+  const product={
+    style:'375912',
+    gender:'여성',
+    rawName:'CLOUD LIGHT 경량 베스트',
+    name:'여성 경량 베스트 375912',
+    material:'겉감: 나일론 100% / 충전재: 폴리에스터 100%',
+    category:{commonSmall:'조끼/베스트',channelSmall:'조끼/베스트'},
+  };
+  const mockSearchAdClient={
+    queryRelated:async()=>[
+      {keyword:'방한조끼',pc:5000,mobile:35000,total:40000,compIdx:'높음'}, // 검색량 1위지만 쇼핑 카테고리가 등산/작업용(excluded)
+      {keyword:'여자패딩조끼',pc:2100,mobile:14500,total:16600,compIdx:'높음'}, // 여성 베스트 95%(verified)
+      {keyword:'간절기조끼',pc:900,mobile:6100,total:7000,compIdx:'중간'}, // 여성 베스트 80%(verified)
+      {keyword:'이너조끼',pc:700,mobile:4800,total:5500,compIdx:'중간'}, // 혼재(mixed)
+    ],
+  };
+  const mockShoppingClient={
+    auditKeywords:async()=>({
+      map:new Map([
+        ['방한조끼',{status:'excluded',matchPercent:10,totalProducts:45000,topCategory:'스포츠/레저 > 등산 > 등산의류'}],
+        ['여자패딩조끼',{status:'verified',matchPercent:95,totalProducts:18000,topCategory:'패션의류 > 여성의류 > 베스트'}],
+        ['간절기조끼',{status:'verified',matchPercent:80,totalProducts:9200,topCategory:'패션의류 > 여성의류 > 베스트'}],
+        ['이너조끼',{status:'mixed',matchPercent:50,totalProducts:12000,topCategory:'패션의류 > 여성의류 > 베스트'}],
+      ]),
+      usedLiveApi:true,
+      usedCacheCount:0,
+      verifiedCount:2,
+      excludedCount:1,
+      cachedTotal:42,
+    }),
+  };
+  const result=await optimizeLotteSeo(product,{
+    searchAdCredentials:{customerId:'1234567',apiLicense:'0100000000abcdef1234',secretKey:'AQAAAA1234567890secret'},
+    searchAdClient:mockSearchAdClient,
+    shoppingCredentials:{clientId:'ClientId12345',clientSecret:'ClientSecret12345'},
+    shoppingClient:mockShoppingClient,
+  });
+  assert.equal(result.usedSearchAdApi,true);
+  assert.equal(result.usedShoppingApi,true);
+  assert.equal(result.shoppingVerifiedCount,2);
+  assert.equal(result.shoppingExcludedCount,1);
+  assert.equal(result.shoppingCachedTotal,42);
+  assert.ok(!result.keywords.includes('방한조끼'),result.keywords);
+  assert.ok(result.keywords.startsWith('지오다노,여자패딩조끼,'),result.keywords);
+  assert.equal(result.audit.ok,true);
+});
+
 test('lotte-seo.js 프론트엔드 스크립트 구문 오류 없음',async()=>{
   const js=await readFile(new URL('../public/lotte-seo.js',import.meta.url),'utf8');
   assert.doesNotThrow(()=>new vm.Script(js));
