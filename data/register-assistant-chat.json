@@ -264,6 +264,22 @@
       "jobId": "reg-1796618411250-4eb3fa",
       "restartNeeded": true,
       "createdAt": "2026-12-07T04:41:32.901Z"
+    },
+    {
+      "id": "msg-1796619063025-4358",
+      "role": "user",
+      "kind": "request",
+      "text": "되었어?",
+      "jobId": "reg-1796619063025-2722c5",
+      "planJobId": null,
+      "context": {
+        "channel": "lotte",
+        "style": null,
+        "phase": "idle",
+        "error": null,
+        "recentLogs": []
+      },
+      "createdAt": "2026-12-07T04:51:03.025Z"
     }
   ]
 }
