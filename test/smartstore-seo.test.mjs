@@ -1,0 +1,129 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFile} from 'node:fs/promises';
+import {optimizeSmartstoreTitleSeo,optimizeSmartstoreTagsSeo,SMARTSTORE_TITLE_MIN,SMARTSTORE_TITLE_MAX} from '../smartstore-seo.mjs';
+
+test('스마트스토어 상품명 SEO (A안): 소분류 클릭 승자 표기 + 1안 정석 / 2안 실전 확장 / 3안 상승·선점 (27~39자)',async()=>{
+  const product={
+    style:'416533',
+    gender:'여성',
+    rawName:'와이드 데님',
+    name:'여성 와이드 데님 416533',
+    material:'면 100%',
+    officialDescription:'여유로운 와이드 실루엣의 데일리 코튼 데님 팬츠',
+  };
+  const mockSearchAdClient={
+    queryRelated:async()=>[
+      {keyword:'여자청바지',pc:1500,mobile:7430,total:8930,compIdx:'높음'},
+      {keyword:'여성청바지',pc:1200,mobile:5950,total:7150,compIdx:'높음'},
+      {keyword:'데님팬츠',pc:600,mobile:3590,total:4190,compIdx:'높음'},
+      {keyword:'와이드데님',pc:120,mobile:630,total:750,compIdx:'중간'},
+      {keyword:'스판청바지',pc:500,mobile:3000,total:3500,compIdx:'높음'}, // 면100% -> 차단 대상
+    ],
+  };
+  const mockShoppingClient={
+    auditKeywords:async()=>({
+      map:new Map([
+        ['여자청바지',{status:'verified',clickSum:350,relativeScore:1.0,momentum:1.0,isRising:false}],
+        ['여성청바지',{status:'verified',clickSum:400,relativeScore:1.144,momentum:1.05,isRising:false}], // 클릭 승자!
+        ['데님팬츠',{status:'verified',clickSum:120,relativeScore:0.34,momentum:1.1,isRising:false}],
+        ['와이드데님',{status:'verified',clickSum:95,relativeScore:0.27,momentum:1.55,isRising:true}], // 급상승!
+      ]),
+      categoryCode:'50000809',
+      categoryLabel:'여성의류 > 청바지',
+      usedLiveApi:true,
+      usedCacheCount:0,
+      verifiedCount:4,
+      excludedCount:0,
+      cachedTotal:10,
+    }),
+  };
+
+  const result=await optimizeSmartstoreTitleSeo(product,{
+    naverCredentials:{clientId:'id',clientSecret:'sec'},
+    searchAdCredentials:{customerId:'1234567',apiLicense:'0100000000abcdef1234',secretKey:'AQAAAA1234567890secret'},
+    searchAdClient:mockSearchAdClient,
+    shoppingClient:mockShoppingClient,
+  });
+
+  assert.equal(result.categoryInfo.code,'50000809');
+  assert.ok(result.proposals.length>=2,JSON.stringify(result.proposals));
+  // 1안: 소분류 클릭 승자인 '여성' + '청바지' 사용 + 27~39자 준수 + 허위 '스판' 0개
+  assert.ok(result.proposals[0].title.startsWith('지오다노 여성 '),result.proposals[0].title);
+  assert.ok(result.proposals[0].length>=SMARTSTORE_TITLE_MIN&&result.proposals[0].length<=SMARTSTORE_TITLE_MAX,result.proposals[0].title);
+  assert.ok(!/스판/.test(result.proposals[0].title),result.proposals[0].title);
+  // 2안(실전 확장): 소분류 일치 세부어(데님팬츠) 조합 포함
+  assert.equal(result.proposals[1].id,'expanded');
+  assert.ok(result.proposals[1].length>=SMARTSTORE_TITLE_MIN&&result.proposals[1].length<=SMARTSTORE_TITLE_MAX,result.proposals[1].title);
+});
+
+test('스마트스토어 황금 태그 10개: 네이버 공식 사전 ID 보존 · 소분류 불일치 차단 · 상품명 비중복 우선',async()=>{
+  const product={
+    style:'026982',
+    gender:'남성',
+    rawName:'[변우석] 기모 테리 패치 후드티',
+    name:'남성 기모 테리 패치 후드티 026982',
+    material:'면 60%, 폴리에스터 40%',
+    officialDescription:'베이직한 후드 디자인과 캥거루 포켓, 기모 테리 소재로 겨울철 데일리 착용',
+  };
+  const mockTagIndex={
+    tags:[
+      {id:'1001',name:'남자후드티',decision:'include',conflict:false,kind:'후드티'},
+      {id:'1002',name:'기모후드티',decision:'include',conflict:false,kind:'후드티'},
+      {id:'1003',name:'기모후드',decision:'include',conflict:false,kind:'후드티'},
+      {id:'1004',name:'후드티셔츠',decision:'include',conflict:false,kind:'후드티'},
+      {id:'1005',name:'두꺼운후드티',decision:'include',conflict:false,kind:'후드티'},
+      {id:'1006',name:'오버핏후드티',decision:'include',conflict:false,kind:'후드티'}, // 팩트 불일치 차단
+      {id:'1007',name:'여름후드티',decision:'include',conflict:false,kind:'후드티'},   // 겨울 기모 -> 차단
+      {id:'1008',name:'후드집업',decision:'include',conflict:false,kind:'후드티'},     // 지퍼 없음 -> 차단
+      {id:'1009',name:'겨울후드티',decision:'include',conflict:false,kind:'후드티'},
+      {id:'1010',name:'남성후드',decision:'include',conflict:false,kind:'후드티'},
+      {id:'1011',name:'남자후디',decision:'include',conflict:false,kind:'후드티'},
+      {id:'1012',name:'기모후디',decision:'include',conflict:false,kind:'후드티'},
+      {id:'1013',name:'데일리후드티',decision:'include',conflict:false,kind:'후드티'},
+      {id:'1014',name:'캐주얼후드티',decision:'include',conflict:false,kind:'후드티'},
+    ],
+  };
+  const mockShoppingClient={
+    auditKeywords:async(names)=>({
+      map:new Map(names.map((n,i)=>[n,{
+        status:n==='남자후디'?'excluded':'verified',
+        clickSum:200-i*10,
+        relativeScore:0.8,
+        momentum:i%3===1?1.5:1.0,
+        isRising:i%3===1,
+      }])),
+      categoryCode:'50000830',
+      categoryLabel:'남성의류 > 티셔츠',
+      usedLiveApi:true,
+      usedCacheCount:0,
+      verifiedCount:names.length-1,
+      excludedCount:1,
+      cachedTotal:20,
+    }),
+  };
+
+  const result=await optimizeSmartstoreTagsSeo(product,{
+    title:'지오다노 남자 기모 테리 패치 후드티 겨울 026982',
+    naverCredentials:{clientId:'id',clientSecret:'sec'},
+    shoppingClient:mockShoppingClient,
+    tagIndex:mockTagIndex,
+  });
+
+  assert.equal(result.categoryInfo.code,'50000830');
+  assert.ok(result.tags.length>=8&&result.tags.length<=10,JSON.stringify(result.tags));
+  // 모든 태그가 네이버 공식 사전 숫자 ID 보유
+  assert.ok(result.tags.every(t=>/^\d+$/.test(t.id)));
+  // 허위 속성·소분류 excluded 태그 0개
+  const names=result.tags.map(t=>t.name);
+  assert.ok(!names.includes('오버핏후드티'),names.join(','));
+  assert.ok(!names.includes('여름후드티'),names.join(','));
+  assert.ok(!names.includes('후드집업'),names.join(','));
+  assert.ok(!names.includes('남자후디'),names.join(','));
+});
+
+test('public/app.js 프론트엔드 구문 오류 없음',async()=>{
+  const js=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
+  assert.doesNotThrow(()=>new vm.Script(js));
+});

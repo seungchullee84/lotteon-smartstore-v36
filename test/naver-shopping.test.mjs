@@ -5,6 +5,7 @@ import path from 'node:path';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {
   SHOPPING_CATEGORY_CODES,
+  SHOPPING_LEAF_CATEGORY_CODES,
   hasShoppingInsightCredentials,
   resolveShoppingCategory,
   insightPeriod,
@@ -12,9 +13,10 @@ import {
   createShoppingInsightClient,
 } from '../naver-shopping.mjs';
 
-test('쇼핑 인사이트 카테고리 코드 매핑 및 기간 계산',()=>{
+test('쇼핑 인사이트 카테고리 코드 매핑 (소분류 실측 코드 + 중분류 폴백) 및 기간 계산',()=>{
   assert.equal(resolveShoppingCategory({gender:'여성'},'베스트').code,SHOPPING_CATEGORY_CODES.WOMEN);
-  assert.equal(resolveShoppingCategory({gender:'남성'},'바지').code,SHOPPING_CATEGORY_CODES.MEN);
+  assert.equal(resolveShoppingCategory({gender:'남성'},'바지').code,SHOPPING_LEAF_CATEGORY_CODES.남성.바지.code);
+  assert.equal(resolveShoppingCategory({gender:'여성'},'청바지').code,SHOPPING_LEAF_CATEGORY_CODES.여성.청바지.code);
   assert.equal(resolveShoppingCategory({gender:'남성'},'벨트').code,SHOPPING_CATEGORY_CODES.ACCESSORY);
   assert.equal(resolveShoppingCategory({gender:'공용'},'티셔츠').code,SHOPPING_CATEGORY_CODES.APPAREL);
   assert.equal(hasShoppingInsightCredentials({clientId:'id',clientSecret:'sec'}),true);
