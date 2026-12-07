@@ -371,6 +371,10 @@ function isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown){
   if(!/데님|청바지/.test(matText)&&/청바지|데님|청팬츠|진팬츠/.test(k))return false;
   if(!/슬랙스|정장|포멀|수트|슈트/.test(matText)&&/슬랙스|정장/.test(k))return false;
   if(!/밴딩/.test(matText+' '+String(product?.officialDescription||''))&&/밴딩/.test(k))return false;
+  const fullFactText=matText+' '+String(product?.officialDescription||'');
+  if(!/브이넥|v\s*넥/i.test(fullFactText)&&/브이넥/.test(k))return false;
+  if(!/터틀넥|목폴라/.test(fullFactText)&&/터틀넥|목폴라/.test(k))return false;
+  if(!/퀼팅|누빔/.test(fullFactText)&&/퀼팅|누빔/.test(k))return false;
   if(!/롱/.test(matText)&&/롱/.test(k))return false;
   if(!/숏|크롭/.test(matText)&&/숏|크롭/.test(k))return false;
   if(!/하프/.test(matText)&&/하프/.test(k))return false;
