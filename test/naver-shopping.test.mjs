@@ -60,8 +60,8 @@ test('쇼핑 인사이트 클라이언트: 배치 조회 · 14일 자동 누적 
       const body=JSON.parse(opts.body);
       assert.equal(body.category,SHOPPING_CATEGORY_CODES.WOMEN);
       const scores={
-        여성베스트:[{period:'2026-11-09',ratio:80},{period:'2026-11-16',ratio:100}],
-        여자패딩조끼:[{period:'2026-11-09',ratio:90},{period:'2026-11-16',ratio:95}],
+        여성베스트:[{period:'2026-11-09',ratio:80},{period:'2026-11-16',ratio:85},{period:'2026-11-23',ratio:90},{period:'2026-11-30',ratio:95}],
+        여자패딩조끼:[{period:'2026-11-09',ratio:30},{period:'2026-11-16',ratio:35},{period:'2026-11-23',ratio:80},{period:'2026-11-30',ratio:100}],
         등산조끼:[{period:'2026-11-09',ratio:0.1}],
       };
       return {
@@ -81,6 +81,8 @@ test('쇼핑 인사이트 클라이언트: 배치 조회 · 14일 자동 누적 
     assert.equal(audit1.excludedCount,1);
     assert.equal(audit1.cachedTotal,2);
     assert.equal(audit1.map.get('여자패딩조끼').status,'verified');
+    assert.equal(audit1.map.get('여자패딩조끼').isRising,true);
+    assert.ok(audit1.map.get('여자패딩조끼').momentum>=2);
     assert.equal(audit1.map.get('등산조끼').status,'excluded');
 
     // 새 클라이언트 인스턴스: 디스크 캐시에서 로드해 추가 호출 0회
