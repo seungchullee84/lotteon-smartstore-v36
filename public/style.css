@@ -1248,3 +1248,68 @@ header>.bar #refreshPage{margin-left:0}
     margin-left: 0;
   }
 }
+
+
+/* SmartStore clean view: keep every editable field, image and notice visible at a glance while removing noisy helper copy and decorative banners. */
+body[data-channel="smartstore"] .workspace-subtitle,
+body[data-channel="smartstore"] #collectionCard > p,
+body[data-channel="smartstore"] .workspace-moment,
+body[data-channel="smartstore"] .giordano-signature,
+body[data-channel="smartstore"] .research-tag-panel > small,
+body[data-channel="smartstore"] .title-comparison > p.note,
+body[data-channel="smartstore"] #templateHeadlineStatus,
+body[data-channel="smartstore"] #noticeRegionStatus,
+body[data-channel="smartstore"] #washingIconPanel > p.note,
+body[data-channel="smartstore"] #mainSourceNote,
+body[data-channel="smartstore"] .registration-footer .fixed,
+body[data-channel="smartstore"] #progressCard > p:last-of-type {
+  display: none !important;
+}
+
+body[data-channel="smartstore"] header {
+  padding-top: 14px;
+  padding-bottom: 12px;
+}
+
+body[data-channel="smartstore"] .release-info {
+  font-size: 11px;
+  opacity: 0.78;
+}
+
+body[data-channel="smartstore"] #collectionCard {
+  padding-top: 18px;
+  padding-bottom: 18px;
+}
+
+body[data-channel="smartstore"] #twoChoicePanel:not([open]) {
+  padding: 10px 16px;
+  margin-bottom: 14px;
+}
+
+body[data-channel="smartstore"] #twoChoicePanel > summary {
+  font-size: 13px;
+  color: #4f6458;
+}
+
+body[data-channel="smartstore"] #review {
+  padding-top: 20px;
+}
+
+body[data-channel="smartstore"] .smartstore-title-panel {
+  padding: 16px 18px;
+  margin-bottom: 16px;
+}
+
+body[data-channel="smartstore"] .template-headline-editor {
+  padding: 12px 14px;
+  margin: 12px 0;
+}
+
+body[data-channel="smartstore"] .template-headline-editor textarea {
+  margin: 6px 0 8px;
+}
+
+body[data-channel="smartstore"] .registration-footer {
+  margin-top: 18px;
+  padding-top: 14px;
+}
