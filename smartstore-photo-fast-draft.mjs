@@ -10,7 +10,32 @@ import {careLabelText} from './smartstore-care-label-text.mjs';
 
 // A quick, explicitly unconfirmed color suggestion, never a garment segmentation
 // or a human review. Original pixels, mappings and seller uploads are untouched.
-export const FAST_PHOTO_VERSION='thumbnail-color-label-v2';
+export const FAST_PHOTO_VERSION='thumbnail-color-label-v3';
+
+function rgbToLab(r,g,b){
+ const lin=v=>{const s=v/255;return s<=0.04045?s/12.92:((s+0.055)/1.055)**2.4;};
+ const rl=lin(r),gl=lin(g),bl=lin(b);
+ const x=(rl*0.4124564+gl*0.3575761+bl*0.1804375)/0.95047;
+ const y=(rl*0.2126729+gl*0.7151522+bl*0.0721750);
+ const z=(rl*0.0193339+gl*0.1191920+bl*0.9503041)/1.08883;
+ const f=t=>t>0.008856?Math.cbrt(t):7.787*t+16/116;
+ const fx=f(x),fy=f(y),fz=f(z);
+ return [116*fy-16,500*(fx-fy),200*(fy-fz)];
+}
+
+function labDistance(q,ref){
+ const a=rgbToLab(q[0][1],q[1][1],q[2][1]);
+ const b=rgbToLab(ref[0][1],ref[1][1],ref[2][1]);
+ // Reduce L weight slightly because shop warm lighting shifts brightness more than hue.
+ return Math.hypot((a[0]-b[0])*0.72,a[1]-b[1],a[2]-b[2]);
+}
+
+function isDenseTextDocument(text){
+ const cleaned=String(text||'').replace(/\s+/g,'');
+ const meaningful=(cleaned.match(/[가-힣A-Za-z0-9]/g)||[]).length;
+ return meaningful>=35;
+}
+
 export async function inspectPhotoThumbnail(bytes,kind){
  const {data,info}=await sharp(bytes).rotate().resize({width:320,height:480,fit:'inside',withoutEnlargement:true}).flatten({background:'#fff'}).removeAlpha().raw().toBuffer({resolveWithObject:true});
  const gray=Uint8Array.from({length:info.width*info.height},(_,i)=>Math.round((data[i*3]+data[i*3+1]+data[i*3+2])/3));
@@ -22,6 +47,14 @@ export async function inspectPhotoThumbnail(bytes,kind){
  const quantiles=values.map(v=>{v.sort((a,b)=>a-b);return [.2,.5,.8].map(q=>v[Math.floor(q*v.length)]);});
  const span=(v,size)=>{v.sort((a,b)=>a-b);return [Math.max(0,(v[Math.floor(v.length*.02)]-6)/size),Math.min(1,(v[Math.floor(v.length*.98)]+6)/size)];};
  return {textCandidate,quantiles,inkRatio:ink/gray.length,textRows,textBounds:textCandidate?{x:span(inkX,info.width),y:span(inkY,info.height)}:null};
+}
+
+function pickBestLabColor(quantiles,colors,references){
+ if(!quantiles||!colors.length)return null;
+ const ranked=colors.map((color,i)=>({color,distance:references[i]?.quantiles?labDistance(quantiles,references[i].quantiles):Infinity})).sort((a,b)=>a.distance-b.distance);
+ if(!ranked[0]||!Number.isFinite(ranked[0].distance))return null;
+ const gap=ranked[1]&&Number.isFinite(ranked[1].distance)?ranked[1].distance-ranked[0].distance:99;
+ return {color:ranked[0].color,distance:ranked[0].distance,gap};
 }
 
 export async function classifyFastPhotoDraft(product,photos,{dataRoot,folder,signal,log=()=>{},recognizePhoto}={}){
@@ -47,16 +80,28 @@ export async function classifyFastPhotoDraft(product,photos,{dataRoot,folder,sig
    let record;try{record=JSON.parse(await readFile(file,'utf8'));if(record.version!==FAST_PHOTO_VERSION||record.hash!==digest)record=null;}catch(e){if(e.code!=='ENOENT'&&!(e instanceof SyntaxError))throw e;}
    if(record)reused++;
    else{
-    const sample=await inspectPhotoThumbnail(photo.bytes,kind);let label=false,text='',ocrFailed=false;
+    const sample=await inspectPhotoThumbnail(photo.bytes,kind);let label=false,text='',ocrFailed=false,denseDoc=false;
     if(sample.textCandidate){
-     try{ocrCount++;text=await recognize(photo.bytes,sample);label=careLabelText(text);}catch(e){signal?.throwIfAborted();ocrFailed=true;log('라벨 자동 구분 확인 필요 · '+photo.name);}
+     try{
+      ocrCount++;
+      text=await recognize(photo.bytes,sample);
+      label=careLabelText(text);
+      denseDoc=!label&&isDenseTextDocument(text);
+     }catch(e){signal?.throwIfAborted();ocrFailed=true;log('라벨 자동 구분 확인 필요 · '+photo.name);}
     }
-    // Dense text without a confirmed label must not become an apparel color.
-    const colorResult=label||sample.textCandidate?null:resolveDraftPhotoColor({quantiles:sample.quantiles},product.colors,references);
-    record={version:FAST_PHOTO_VERSION,hash:digest,color:colorResult?.color||'',careLabel:label,needsReview:!label,quantiles:sample.textCandidate?null:sample.quantiles,evidence:label?{basis:'사진의 제조·혼용·취급 문구 확인',text}: {basis:'축소 사진 중앙 표본과 현재 공식 색상칩 비교 · 자동 추정',textCandidate:sample.textCandidate},elapsedMs:Math.round(performance.now()-started)};
+    // Only skip color when confirmed care-label or dense text document.
+    // Fabric textures/strings/zippers that trigger edge-density must still get color matching.
+    const skipColor=label||denseDoc||(sample.textCandidate&&ocrFailed);
+    let colorResult=skipColor?null:resolveDraftPhotoColor({quantiles:sample.quantiles},product.colors,references);
+    const labPick=skipColor?null:pickBestLabColor(sample.quantiles,product.colors,references);
+    if(!skipColor&&labPick&&(!colorResult?.color||(!colorResult.supported&&labPick.gap>=6&&labPick.distance<=28))){
+     colorResult={supported:labPick.gap>=6&&labPick.distance<=24,color:labPick.color,distance:labPick.distance,basis:'CIELAB 지각 색공간과 공식 색상칩 비교 · 자동 추정'};
+    }
+    const lowConfidence=!label&&(!!denseDoc||!colorResult?.color||(labPick&&labPick.gap<4.5));
+    record={version:FAST_PHOTO_VERSION,hash:digest,color:colorResult?.color||'',careLabel:label,needsReview:!label,lowConfidence,quantiles:skipColor?null:sample.quantiles,evidence:label?{basis:'사진의 제조·혼용·취급 문구 확인',text}:{basis:colorResult?.basis||'축소 사진 중앙 표본과 현재 공식 색상칩 비교 · 자동 추정',textCandidate:sample.textCandidate,denseDoc,labGap:labPick?Number(labPick.gap.toFixed(1)):null},elapsedMs:Math.round(performance.now()-started)};
     if(!ocrFailed){const temp=file+'.'+randomUUID()+'.tmp';await writeFile(temp,JSON.stringify(record));signal?.throwIfAborted();await rename(temp,file);}
    }
-   results.push({...photo,color:record.color,role:record.careLabel?'care-label':'detail',automatic:true,needsReview:record.needsReview,evidence:record.evidence});samples.push({index:results.length-1,quantiles:record.quantiles,colorResult:{color:record.color}});
+   results.push({...photo,color:record.color,role:record.careLabel?'care-label':'detail',automatic:true,needsReview:record.needsReview,lowConfidence:!!record.lowConfidence,evidence:record.evidence});samples.push({index:results.length-1,quantiles:record.quantiles,colorResult:{color:record.color}});
    log('사진 대조 '+results.length+'/'+photos.length+' · '+photo.name+(record.careLabel?' · 케어라벨 자동 구분':''));
   }
  }finally{signal?.removeEventListener('abort',abort);await worker?.terminate();}
@@ -66,6 +111,18 @@ export async function classifyFastPhotoDraft(product,photos,{dataRoot,folder,sig
  const neutralRows=samples.filter(r=>r.quantiles&&neutral.some(n=>n.color===r.colorResult.color));
  refineNeutralDraftColors(neutralRows,neutral.map(r=>r.color),neutral.map(r=>r.reference));
  for(const row of neutralRows)if(row.colorResult.basis){results[row.index].color=row.colorResult.color;results[row.index].evidence={...results[row.index].evidence,brightnessBasis:row.colorResult.basis};}
+
+ // Continuity smoothing for detail close-ups sandwiched between two identical-color shots in capture order.
+ for(let i=1;i<results.length-1;i++){
+  const cur=results[i],prev=results[i-1],next=results[i+1];
+  if(cur.role==='care-label'||prev.role==='care-label'||next.role==='care-label')continue;
+  if(!prev.color||prev.color!==next.color)continue;
+  if(!cur.color||(cur.lowConfidence&&cur.color!==prev.color)){
+   cur.color=prev.color;
+   cur.evidence={...cur.evidence,continuityBasis:'연속 촬영 인접 컷과 동일 색상 추정 보정'};
+  }
+ }
+
  signal?.throwIfAborted();log('빠른 사진 초안 · '+photos.length+'장 · '+((performance.now()-started)/1000).toFixed(2)+'초 · 라벨 문구 확인 '+ocrCount+'장 · 재사용 '+reused+'장');
  return results;
 }
