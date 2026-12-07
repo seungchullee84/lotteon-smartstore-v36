@@ -1,4 +1,4 @@
-import {readFile,writeFile,mkdir,rename} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,rename,unlink} from 'node:fs/promises';
 import path from 'node:path';
 import {channelCategoryPath} from './category.mjs';
 import {validateTemplateHeadline} from './smartstore-template-headline.mjs';
@@ -55,6 +55,22 @@ export function createProductEditStore(dataRoot){
    const operation=writes.catch(()=>{}).then(async()=>{
     const old=await read(clean.style),merged={style:clean.style,fields:{...old?.fields,...clean.fields},updatedAt:new Date().toISOString()};
     await mkdir(root,{recursive:true});const target=file(clean.style);await writeFile(target+'.tmp',JSON.stringify(merged,null,2));await rename(target+'.tmp',target);return merged;
+   });writes=operation;return operation;
+  },
+  clearFields(style,keys=[]){
+   validateProductEdits({style,fields:{}},style);
+   const drop=new Set(keys);
+   const operation=writes.catch(()=>{}).then(async()=>{
+    const old=await read(style);
+    if(!old)return null;
+    const next=Object.fromEntries(Object.entries(old.fields).filter(([k])=>!drop.has(k)));
+    const target=file(style);
+    if(!Object.keys(next).length){
+     await unlink(target).catch(()=>{});
+     return null;
+    }
+    const merged={style,fields:next,updatedAt:new Date().toISOString()};
+    await mkdir(root,{recursive:true});await writeFile(target+'.tmp',JSON.stringify(merged,null,2));await rename(target+'.tmp',target);return merged;
    });writes=operation;return operation;
   }
  };

@@ -14,7 +14,8 @@
     <div class="lotte-seo-inline-row">
       <span id="lotteSeoBadge" class="lotte-seo-badge">SEO 자동 적용</span>
       <span id="lotteSeoSummary" class="lotte-seo-inline-meta">품번 수집 시 롯데ON SEO 기준 자동 적용</span>
-      <button type="button" id="openSearchAdModal" class="lotte-seo-searchad-btn">SEO API 설정</button>
+      <button type="button" id="reapplyLotteSeoBtn" class="lotte-seo-searchad-btn" style="margin-left:auto">🔄 최신 SEO 다시 적용</button>
+      <button type="button" id="openSearchAdModal" class="lotte-seo-searchad-btn" style="margin-left:0">SEO API 설정</button>
     </div>
     <ul id="lotteSeoList" class="lotte-seo-list" hidden></ul>
   `;
@@ -25,6 +26,7 @@
   const badge=bar.querySelector('#lotteSeoBadge');
   const summary=bar.querySelector('#lotteSeoSummary');
   const list=bar.querySelector('#lotteSeoList');
+  const reapplyBtn=bar.querySelector('#reapplyLotteSeoBtn');
   const searchAdBtn=bar.querySelector('#openSearchAdModal');
 
   // 네이버 검색광고 공식 API 설정 모달 (광고비 0원 · 블랙키위 원천 월간 검색량 연동)
@@ -180,6 +182,48 @@
   }
 
   searchAdBtn.addEventListener('click',openModal);
+  reapplyBtn.addEventListener('click',async()=>{
+    const styleEl=document.getElementById('style');
+    const style=(styleEl?.value||'').replace(/\D/g,'').slice(0,6);
+    reapplyBtn.disabled=true;
+    const origText=reapplyBtn.textContent;
+    reapplyBtn.textContent='적용 중…';
+    try{
+      // 브라우저 localStorage에 남아있던 옛날 수동 키워드·상품명 덮어쓰기 초기화
+      if(style.length===6){
+        try{
+          const raw=localStorage.getItem('product-edits.v1.'+style);
+          if(raw){
+            const saved=JSON.parse(raw);
+            delete saved.keywords;
+            delete saved.name;
+            if(Object.keys(saved).length)localStorage.setItem('product-edits.v1.'+style,JSON.stringify(saved));
+            else localStorage.removeItem('product-edits.v1.'+style);
+          }
+        }catch{}
+      }
+      const res=await fetch('/api/lotte-seo-optimize',{
+        method:'POST',
+        headers:{'content-type':'application/json'},
+        body:JSON.stringify({style:style.length===6?style:undefined,apply:true}),
+      });
+      const data=await res.json().catch(()=>({}));
+      if(!res.ok){
+        summary.textContent=data.error||'먼저 품번을 수집해 주세요.';
+        return;
+      }
+      if(data.title)nameInput.value=data.title;
+      if(data.keywords)kwInput.value=data.keywords;
+      renderAudit(data.audit);
+      const kwStatus=document.getElementById('keywordStatus');
+      if(kwStatus)kwStatus.textContent=`최신 SEO 적용 완료 · ${data.keywords.length}/40자`;
+    }catch{
+      summary.textContent='최신 SEO 적용 중 통신 오류가 발생했습니다.';
+    }finally{
+      reapplyBtn.disabled=false;
+      reapplyBtn.textContent=origText;
+    }
+  });
   closeBtn.addEventListener('click',closeModal);
   cancelBtn.addEventListener('click',closeModal);
   overlay.addEventListener('click',e=>{

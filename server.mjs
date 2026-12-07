@@ -430,6 +430,16 @@ const server=http.createServer(async(req,res)=>{
       const b=await body(req);
       if(b.style&&b.style!==state.product.style)return json(res,409,{error:'현재 수집한 상품의 품번을 확인해 주세요.'});
       const result=await optimizeLotteSeo(state.product,{currentTitle:b.name,naverCredentials,searchAdCredentials,searchAdClient,shoppingClient});
+      if(b.apply===true){
+        await productEdits.clearFields(state.product.style,['name','keywords']);
+        state.product.name=result.title;
+        state.product.keywords=result.keywords;
+        if(state.product.userEditedFields){
+          delete state.product.userEditedFields.name;
+          delete state.product.userEditedFields.keywords;
+        }
+        state.revision++;
+      }
       return json(res,200,result);
     }
     if(req.method==='POST'&&url.pathname==='/api/server-restart'){

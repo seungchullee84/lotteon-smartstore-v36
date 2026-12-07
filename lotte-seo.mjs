@@ -449,10 +449,11 @@ export function extractProductFactProfile(product,kind=''){
     hasCrewneck:/크루\s*넥|라운드/.test(fullText)&&!/브이넥|v\s*넥|터틀\s*넥|목폴라/i.test(titleText),
     hasHood:/후드|후디/.test(matText)||kind==='후드티',
     hasButton:/단추|버튼/.test(fullText)||['셔츠','가디건','블라우스'].includes(kind),
-    // 패턴·캐릭터
+    // 패턴·캐릭터·그래픽
     hasStripe:/스트라이프|단가라|줄무늬/.test(fullText),
     hasCheck:/체크/.test(fullText),
     hasCharacter:/스누피|피너츠|캐릭터/.test(fullText),
+    hasGraphic:/패치|그래픽|자수|프린트|아플리케|로고|노르딕|아가일|레터링/.test(fullText),
     // 소매·기장·계절
     hasShortSleeve:/반팔|민소매|나시|숏\s*슬리브/.test(fullText),
     hasLong:/롱/.test(matText),
@@ -564,11 +565,11 @@ function isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown,profile=n
   if(!f.hasButton&&/단추/.test(k))return false;
   if(!/포켓|주머니/.test(f.fullText)&&/포켓|주머니/.test(k))return false;
 
-  // 4) 패턴·캐릭터
+  // 4) 패턴·캐릭터·그래픽
   if(!f.hasStripe&&/스트라이프|단가라|줄무늬/.test(k))return false;
   if(!f.hasCheck&&/체크/.test(k))return false;
   if(!f.hasCharacter&&/스누피|캐릭터/.test(k))return false;
-  if(f.hasCharacter&&/무지/.test(k))return false;
+  if((f.hasCharacter||f.hasGraphic||f.hasStripe||f.hasCheck)&&/무지/.test(k))return false;
 
   // 5) 소매·기장·계절
   if(!f.hasShortSleeve&&/반팔|민소매/.test(k))return false;
