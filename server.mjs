@@ -6,6 +6,7 @@ import {createRemoteBrowserController} from './remote-browser.mjs';
 import {createAssistantQueueStore} from './assistant-queue.mjs';
 import {auditLotteSeo,optimizeLotteSeo} from './lotte-seo.mjs';
 import {createSearchAdClient,hasSearchAdCredentials,loadSearchAdCredentials,saveSearchAdCredentials,maskCustomerId} from './naver-searchad.mjs';
+import {createShoppingClient,hasShoppingCredentials,loadShoppingCredentials,saveShoppingCredentials,maskClientId} from './naver-shopping.mjs';
 import {generateLocalStudioBackground,isStudioBackgroundSource} from './background-local-extend.mjs';
 import {createPriceChangerLauncher} from './price-changer-launcher.mjs';
 import {startNewProductResearch} from './new-product-research.mjs';
@@ -116,6 +117,8 @@ const naverConnectionRetry=setInterval(()=>{if(!naverVerification.verified)void 
 let naverLastAttempt=null;
 let searchAdCredentials=await loadSearchAdCredentials(dataRoot);
 const searchAdClient=createSearchAdClient();
+let shoppingCredentials=await loadShoppingCredentials(dataRoot);
+const shoppingClient=createShoppingClient({dataRoot});
 const desktopSession=process.env.REGISTER_DESKTOP==='1'?JSON.parse(await readFile(path.join(dataRoot,'desktop-session.json'),'utf8')):null;
 const token=desktopSession?.token||randomBytes(24).toString('hex');
 let backgroundApiKey=await loadSmartstoreAIKey(dataRoot);
@@ -401,6 +404,40 @@ const server=http.createServer(async(req,res)=>{
         message:'네이버 검색광고 공식 API 연결을 확인하고 저장했습니다.',
       });
     }
+    if(req.method==='GET'&&url.pathname==='/api/naver-shopping-status'){
+      const stats=await shoppingClient.getStats();
+      return json(res,200,{
+        configured:hasShoppingCredentials(shoppingCredentials),
+        clientIdMasked:maskClientId(shoppingCredentials.clientId),
+        ...stats,
+      });
+    }
+    if(req.method==='POST'&&url.pathname==='/api/naver-shopping-settings'){
+      if(state.busy)return json(res,409,{error:'진행 중인 작업이 끝난 뒤 설정을 변경해 주세요.'});
+      const b=await body(req);
+      if(b.clear){
+        shoppingCredentials=await saveShoppingCredentials(dataRoot,{clear:true});
+        const stats=await shoppingClient.getStats();
+        return json(res,200,{configured:false,clientIdMasked:'',...stats,message:'네이버 쇼핑 검색 API 저장 정보를 삭제했습니다.'});
+      }
+      const candidate={
+        clientId:String(b.clientId||'').trim(),
+        clientSecret:String(b.clientSecret||'').trim(),
+      };
+      if(!/^\S{5,100}$/.test(candidate.clientId)||!/^\S{5,100}$/.test(candidate.clientSecret)){
+        return json(res,400,{error:'네이버 개발자센터 Client ID와 Client Secret을 확인해 주세요.'});
+      }
+      const verified=await shoppingClient.verify(candidate);
+      shoppingCredentials=await saveShoppingCredentials(dataRoot,candidate);
+      const stats=await shoppingClient.getStats();
+      return json(res,200,{
+        configured:true,
+        clientIdMasked:maskClientId(shoppingCredentials.clientId),
+        ...verified,
+        ...stats,
+        message:'네이버 쇼핑 검색 API 연결을 확인하고 저장했습니다.',
+      });
+    }
     if(req.method==='POST'&&url.pathname==='/api/lotte-seo-audit'){
       const b=await body(req);
       return json(res,200,auditLotteSeo({name:b.name,keywords:b.keywords,product:state.product}));
@@ -409,7 +446,7 @@ const server=http.createServer(async(req,res)=>{
       if(!state.product)return json(res,400,{error:'먼저 상품을 수집해 주세요.'});
       const b=await body(req);
       if(b.style&&b.style!==state.product.style)return json(res,409,{error:'현재 수집한 상품의 품번을 확인해 주세요.'});
-      const result=await optimizeLotteSeo(state.product,{currentTitle:b.name,naverCredentials,searchAdCredentials,searchAdClient});
+      const result=await optimizeLotteSeo(state.product,{currentTitle:b.name,naverCredentials,searchAdCredentials,searchAdClient,shoppingCredentials,shoppingClient});
       return json(res,200,result);
     }
     if(req.method==='POST'&&url.pathname==='/api/server-restart'){
@@ -707,16 +744,19 @@ const server=http.createServer(async(req,res)=>{
       if(url.pathname==='/api/naver-keywords'){
         if(state.busy||!state.product||b.style!==state.product.style)throw Error('수집 완료 후 현재 상품으로 다시 조회해 주세요.');
         const current=state.product;
-        const seo=await optimizeLotteSeo(current,{currentTitle:current.name,naverCredentials,searchAdCredentials,searchAdClient});
+        const seo=await optimizeLotteSeo(current,{currentTitle:current.name,naverCredentials,searchAdCredentials,searchAdClient,shoppingCredentials,shoppingClient});
         if(state.busy||state.product!==current)throw Error('상품이 변경되어 키워드를 적용하지 않았습니다.');
         const period={startDate:new Date(Date.now()-28*86400000).toISOString().slice(0,10),endDate:new Date().toISOString().slice(0,10)};
+        const shopSuffix=seo.usedShoppingApi
+          ?' + 쇼핑카테고리 실시간 검증'
+          :(seo.shoppingVerifiedCount>0?' + 누적 쇼핑카테고리 검증':'');
         return json(res,200,{
           keywords:seo.keywords,
           length:seo.keywords.length,
           period,
-          source:seo.usedSearchAdApi
+          source:(seo.usedSearchAdApi
             ?'롯데ON SEO · 네이버 검색광고 월간검색량'
-            :(seo.usedNaverApi?'롯데ON SEO · 네이버 데이터랩 검색 상대지수':'롯데ON SEO · 팩트+ItemScout 조합 규칙'),
+            :(seo.usedNaverApi?'롯데ON SEO · 네이버 데이터랩 검색 상대지수':'롯데ON SEO · 팩트+ItemScout 조합 규칙'))+shopSuffix,
           needsMoreKeywords:seo.keywords.length<35,
           audit:seo.audit,
         });
@@ -1106,11 +1146,14 @@ const server=http.createServer(async(req,res)=>{
           const options=b.channel==='smartstore'?smartstoreCollectionOptions:{};
           let product=await collect(b.style,folder,log,()=>bot.stopped,activeAbort.signal,{...options,allowMissingDetail:b.allowMissingDetail===true});
           if(b.channel!=='smartstore'){
-            const seo=await optimizeLotteSeo(product,{currentTitle:product.name,naverCredentials,searchAdCredentials,searchAdClient});
+            const seo=await optimizeLotteSeo(product,{currentTitle:product.name,naverCredentials,searchAdCredentials,searchAdClient,shoppingCredentials,shoppingClient});
             product.name=seo.title;
             product.keywords=seo.keywords;
             const adTag=seo.usedSearchAdApi?' · 검색광고 월간검색량 연동':'';
-            log(`롯데ON SEO 자동 적용 · 상품명 ${seo.title.length}자 · 키워드 ${seo.keywords.length}/40자 (${seo.audit.score}점${adTag})`);
+            const shopTag=seo.usedShoppingApi
+              ?` · 쇼핑카테고리 검증(통과 ${seo.shoppingVerifiedCount}·차단 ${seo.shoppingExcludedCount}·누적 ${seo.shoppingCachedTotal})`
+              :(seo.shoppingVerifiedCount>0?` · 누적카테고리 검증(${seo.shoppingVerifiedCount})`:'');
+            log(`롯데ON SEO 자동 적용 · 상품명 ${seo.title.length}자 · 키워드 ${seo.keywords.length}/40자 (${seo.audit.score}점${adTag}${shopTag})`);
           }else{
             product.keywords=buildKeywords(product);
           }
