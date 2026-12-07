@@ -485,13 +485,13 @@ const FORBIDDEN_OTHER_KINDS_BY_KIND={
   슬랙스:/치마|반바지|쇼츠|청바지|데님|면바지|트레이닝|자켓|재킷|점퍼|패딩|코트|니트|스웨터|가디건|카디건|셔츠|남방|블라우스|맨투맨|후드|티셔츠|조끼|베스트|원피스|스커트|레깅스/,
   청바지:/치마|반바지|쇼츠|슬랙스|정장|트레이닝|자켓|재킷|점퍼|패딩|코트|니트|스웨터|가디건|카디건|셔츠|남방|블라우스|맨투맨|후드|티셔츠|조끼|베스트|원피스|스커트|레깅스/,
   반바지:/슬랙스|정장|자켓|재킷|점퍼|패딩|코트|니트|스웨터|가디건|카디건|셔츠|남방|블라우스|맨투맨|후드|티셔츠|조끼|베스트|원피스|스커트|레깅스/,
-  레깅스:/진$|패딩|조끼|베스트|코트|자켓|재킷|점퍼|니트|스웨터|가디건|카디건|셔츠|남방|블라우스|맨투맨|후드|티셔츠|청바지|슬랙스|원피스|스커트/,
+  레깅스:/반바지|쇼츠|진$|패딩|조끼|베스트|코트|자켓|재킷|점퍼|니트|스웨터|가디건|카디건|셔츠|남방|블라우스|맨투맨|후드|티셔츠|청바지|슬랙스|원피스|스커트/,
   원피스:/패딩|조끼|베스트|코트|자켓|재킷|점퍼|가디건|카디건|셔츠|남방|맨투맨|후드|바지|팬츠|청바지|슬랙스|레깅스/,
   스커트:/패딩|조끼|베스트|코트|자켓|재킷|점퍼|니트|가디건|셔츠|남방|맨투맨|후드|티셔츠|바지|팬츠|청바지|슬랙스|원피스|레깅스/,
 };
 
 // 품목·성별·상세페이지 팩트 프로필과 100% 일치하는지 엄격 화이트리스트 검문
-function isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown,profile=null){
+export function isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown,profile=null){
   const k=String(keyword||'').trim();
   if(!k||k==='지오다노'||k.length<2||k.length>12)return false;
   if(!/^[가-힣A-Za-z0-9]+$/.test(k))return false;
@@ -577,6 +577,7 @@ function isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown,profile=n
   if(!f.hasLong&&/롱/.test(k))return false;
   if(!f.hasShort&&/숏|크롭/.test(k))return false;
   if(!f.hasHalf&&/하프|미디/.test(k))return false;
+  if(!f.hasSpringSummer&&!f.hasLinen&&/여름|썸머/.test(k))return false;
   if(f.isWinter&&!f.hasSpringSummer&&/(?:^|남성|여성|남자|여자)(?:봄|여름|썸머)|봄조끼|봄패딩|봄바지|봄맨투맨|여름바지/.test(k))return false;
   if((f.hasGimo||f.hasDown||f.hasFleece||kind==='패딩')&&!/가을/.test(f.matText)&&/가을/.test(k))return false;
 

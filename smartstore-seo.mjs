@@ -3,6 +3,7 @@ import {
   detectKind,
   resolveEffectiveGender,
   extractProductFactProfile,
+  isKeywordConsistentWithFacts,
   isSearchAdRelatedStrict,
   cleanLotteForbidden,
   buildKeywordPortfolio,
@@ -114,17 +115,34 @@ function buildFactualTitleFillers(product,kind,profile){
   return fillers;
 }
 
-function cleanRawTokens(product,sex,style,kind){
+function cleanRawTokens(product,sex,style,kind,primaryKind=''){
   const raw=cleanLotteForbidden(product?.rawName||product?.name||'')
     .replace(/[()]/g,' ')
-    .replace(/지오다노|giordano|cloud\s*light|cloud\s*puff|g-?motion/gi,' ')
+    .replace(/지오다노|giordano|cloud\s*light|cloud\s*puff|g[\s-]*motion/gi,' ')
     .replace(/\s+/g,' ')
     .trim();
+  const synByKind={
+    바지:['바지','팬츠','트라우저'],
+    슬랙스:['슬랙스','바지','팬츠'],
+    청바지:['청바지','데님팬츠','데님바지'],
+    니트:['니트','스웨터','풀오버'],
+    가디건:['가디건','카디건'],
+    자켓:['자켓','재킷'],
+    베스트:['베스트','조끼'],
+    후드티:['후드티','후드','후디','후드집업'],
+    맨투맨:['맨투맨','스웨트셔츠','스웻셔츠'],
+    티셔츠:['티셔츠','긴팔티','반팔티'],
+    셔츠:['셔츠','남방'],
+    머플러:['머플러','목도리'],
+    벨트:['벨트','허리띠'],
+  };
   const skip=new Set([
     style,
     sex,
     sex==='남성'?'남자':sex==='여성'?'여자':'',
     kind,
+    primaryKind,
+    ...(synByKind[kind]||[]),
     '브러시드','브러쉬드','푸퍼',
   ].filter(Boolean).map(normalizeToken));
   const out=[];
@@ -220,7 +238,14 @@ export async function optimizeSmartstoreTitleSeo(product,{
   const categoryInfo=resolveShoppingCategory(baseProduct,kind);
 
   const sexPair=sex==='남성'?['남자','남성']:sex==='여성'?['여자','여성']:[];
-  const kindConf=KIND_PRIMARY_VARIANTS[kind]||{primary:[kind],expand:[]};
+  const baseKindConf=KIND_PRIMARY_VARIANTS[kind]||{primary:[kind],expand:[]};
+  const kindConf=kind==='티셔츠'
+    ?(factProfile.hasShortSleeve
+      ?{primary:['반팔티','티셔츠'],expand:['반팔티셔츠','면반팔티','무지반팔티','기본반팔티']}
+      :{primary:['티셔츠','긴팔티'],expand:['긴팔티셔츠','이너티셔츠','라운드티','기본티']})
+    :(kind==='후드티'&&factProfile.hasZip
+      ?{primary:['후드집업','후드티'],expand:['집업후드','기모후드','후드티셔츠','후디']}
+      :baseKindConf);
 
   // 1) 소분류 승자 판별 후보 구성 (예: 남자청바지 vs 남성청바지, 남자데님팬츠 vs 남성데님팬츠)
   const probeSet=new Set();
@@ -325,7 +350,7 @@ export async function optimizeSmartstoreTitleSeo(product,{
   const expandWord=pickExtraCombo([...portfolio.main,...factualExpand]);
   const nicheOrRisingWord=pickExtraCombo([...portfolio.rising,...portfolio.niche]);
 
-  const rawTokens=cleanRawTokens(baseProduct,sex,style,kind);
+  const rawTokens=cleanRawTokens(baseProduct,sex,style,kind,bestPrimaryKind);
   const fillers=buildFactualTitleFillers(baseProduct,kind,factProfile);
 
   // 1안: 정석 · 소분류 클릭 최대안 (동의어 중복 0개)
@@ -466,20 +491,22 @@ export async function optimizeSmartstoreTagsSeo(product,{
   }
 
   // 후보가 적으면 공식 사전 전체(include & !conflict)에서 팩트 화이트리스트 통과 태그 안전 보강
-  if(tagIndex&&poolMap.size<28&&kind){
+  if(tagIndex&&poolMap.size<35&&kind){
     for(const t of (tagIndex.tags||[])){
       if(t.decision!=='include'||t.conflict||!/^\d+$/.test(t.id)||poolMap.has(t.id))continue;
-      if(isSearchAdRelatedStrict(t.name,baseProduct,kind,factProfile.hasDown,factProfile)){
-        poolMap.set(t.id,{id:t.id,name:t.name,baseScore:5});
+      if(isKeywordConsistentWithFacts(t.name,baseProduct,kind,factProfile.hasDown,factProfile)){
+        // 품목 연관어 확인 (타 품목 무관 일반어 제외)
+        const rel=t.kind===kind||isSearchAdRelatedStrict(t.name,baseProduct,kind,factProfile.hasDown,factProfile);
+        if(rel)poolMap.set(t.id,{id:t.id,name:t.name,baseScore:5});
       }
-      if(poolMap.size>=60)break;
+      if(poolMap.size>=70)break;
     }
   }
 
-  // 2) 상세페이지 팩트 화이트리스트로 거짓 속성 태그 차단
+  // 2) 상세페이지 팩트 화이트리스트로 거짓 속성 태그 차단 (공식 사전 태그 ID 유지)
   const cleanPool=[];
   for(const tag of poolMap.values()){
-    if(!kind||isSearchAdRelatedStrict(tag.name,baseProduct,kind,factProfile.hasDown,factProfile)){
+    if(!kind||isKeywordConsistentWithFacts(tag.name,baseProduct,kind,factProfile.hasDown,factProfile)){
       cleanPool.push(tag);
     }
   }
