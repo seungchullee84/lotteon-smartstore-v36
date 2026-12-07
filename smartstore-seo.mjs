@@ -1,0 +1,598 @@
+import {smartstoreTitle} from './smartstore-title.mjs';
+import {
+  detectKind,
+  resolveEffectiveGender,
+  extractProductFactProfile,
+  isSearchAdRelatedStrict,
+  cleanLotteForbidden,
+  buildKeywordPortfolio,
+} from './lotte-seo.mjs';
+import {createSearchAdClient,hasSearchAdCredentials} from './naver-searchad.mjs';
+import {
+  createShoppingInsightClient,
+  hasShoppingInsightCredentials,
+  resolveShoppingCategory,
+  normalizeShoppingKeyword,
+  insightPeriod,
+} from './naver-shopping.mjs';
+import {loadTagResearch,matchResearchTags} from './apparel-tag-research.mjs';
+
+export const SMARTSTORE_TITLE_MIN=27;
+export const SMARTSTORE_TITLE_MAX=39;
+
+const defaultSearchAdClient=createSearchAdClient();
+const defaultShoppingClient=createShoppingInsightClient();
+
+function normalizeToken(value){
+  return String(value||'').replace(/\s+/g,'').toLowerCase();
+}
+
+// 품목별 소분류 승자 판별용 대표 표기 후보 + 실전 확장 보조 조합어(A안 2안용)
+const KIND_PRIMARY_VARIANTS={
+  청바지:{primary:['청바지','데님팬츠'],expand:['데님팬츠','청바지','와이드데님','진팬츠']},
+  바지:{primary:['바지','팬츠'],expand:['면바지','치노팬츠','데일리팬츠','캐주얼팬츠','기모팬츠','코듀로이팬츠','플리스팬츠','와이드팬츠']},
+  슬랙스:{primary:['슬랙스','정장바지'],expand:['정장바지','출근바지','데일리팬츠','오피스룩']},
+  반바지:{primary:['반바지','쇼츠'],expand:['하프팬츠','쇼츠','캐주얼반바지']},
+  레깅스:{primary:['레깅스','발열내의'],expand:['발열레깅스','겨울내복','보온내의','이너레깅스']},
+  패딩:{primary:['패딩','패딩점퍼'],expand:['패딩점퍼','겨울점퍼','경량패딩','오리털패딩','겨울아우터']},
+  점퍼:{primary:['점퍼','블루종'],expand:['블루종','캐주얼점퍼','겨울아우터','플리스집업']},
+  바람막이:{primary:['바람막이','윈드브레이커'],expand:['윈드브레이커','바람막이점퍼','경량아우터']},
+  코트:{primary:['코트','울코트'],expand:['모직코트','울코트','캐시미어코트','겨울아우터']},
+  자켓:{primary:['자켓','재킷'],expand:['재킷','누빔자켓','경량자켓','가죽자켓','캐주얼재킷']},
+  베스트:{primary:['베스트','조끼'],expand:['패딩조끼','후리스조끼','니트조끼','이너조끼','경량조끼','겨울조끼']},
+  니트:{primary:['니트','스웨터'],expand:['스웨터','울니트','꽈배기니트','레이어드니트','이너니트']},
+  가디건:{primary:['가디건','카디건'],expand:['니트가디건','카디건','집업가디건','울가디건','레이어드가디건']},
+  맨투맨:{primary:['맨투맨','스웨트셔츠'],expand:['스웨트셔츠','기모맨투맨','맨투맨티셔츠','크루넥맨투맨','반집업맨투맨']},
+  후드티:{primary:['후드티','후드집업'],expand:['후드집업','후드티셔츠','기모후드','후드후리스','후디']},
+  티셔츠:{primary:['티셔츠','긴팔티'],expand:['긴팔티셔츠','반팔티셔츠','이너티셔츠','라운드티','기본티']},
+  셔츠:{primary:['셔츠','남방'],expand:['캐주얼남방','체크남방','카라셔츠','레이어드셔츠','면셔츠']},
+  블라우스:{primary:['블라우스','셔츠'],expand:['셔츠블라우스','오피스룩','데일리블라우스']},
+  원피스:{primary:['원피스'],expand:['데일리원피스','캐주얼원피스']},
+  스커트:{primary:['스커트','치마'],expand:['데일리치마','캐주얼스커트']},
+  벨트:{primary:['벨트','허리띠'],expand:['가죽허리띠','정장벨트','캐주얼벨트']},
+  머플러:{primary:['머플러','목도리'],expand:['겨울목도리','패딩머플러','방한목도리']},
+};
+
+// 상세페이지 팩트 기반 보강 특징 토큰 (27~39자 자연 완성용, 실제 근거 있는 항목만 포함)
+function buildFactualTitleFillers(product,kind,profile){
+  const fillers=[];
+  const push=word=>{
+    const clean=String(word||'').trim();
+    if(clean&&!fillers.includes(clean))fillers.push(clean);
+  };
+
+  // 1) 소재 근거
+  if(profile.hasCashmere)push('캐시미어');
+  if(profile.hasGooseDown)push('구스다운');
+  else if(profile.hasDuckDown)push('덕다운');
+  if(profile.hasCorduroy)push('코듀로이');
+  if(profile.hasFleece)push('플리스');
+  if(profile.hasLinen)push('린넨');
+  if(profile.hasLeather)push('레더');
+  if(profile.hasWool)push('울혼방');
+  if(profile.hasCotton&&/^(?:면|코튼)\s*100\s*%$/i.test(String(product?.material||'').trim()))push('면100%');
+  else if(profile.hasCotton&&!['청바지'].includes(kind))push('코튼');
+
+  // 2) 가공·조직·기능
+  if(profile.hasGimo)push('기모');
+  if(profile.hasLight)push('경량');
+  if(profile.hasQuilting)push('퀼팅');
+  if(profile.hasCable)push('케이블');
+  if(profile.hasRibbed)push('골지');
+  if(profile.hasThermal)push('발열');
+  if(profile.hasSpan)push('스판');
+  if(profile.hasBanding&&['바지','슬랙스','청바지','반바지'].includes(kind))push('밴딩');
+
+  // 3) 핏·넥·여밈·패턴
+  if(profile.hasWide)push('와이드');
+  else if(profile.hasOverfit)push('오버핏');
+  else if(profile.hasTapered)push('테이퍼드');
+  else if(profile.hasStraight)push('스트레이트');
+  else if(profile.hasSlim)push('슬림핏');
+  else if(/레귤러\s*핏/.test(profile.fullText))push('레귤러핏');
+
+  if(profile.hasHalfZip)push('반집업');
+  else if(profile.hasZip)push('집업');
+  if(profile.hasVneck)push('브이넥');
+  else if(profile.hasTurtleneck)push('터틀넥');
+  else if(profile.hasCrewneck&&!['바지','슬랙스','청바지','반바지','셔츠','블라우스','벨트','머플러'].includes(kind))push('크루넥');
+  if(profile.hasStripe)push('스트라이프');
+  if(profile.hasCheck)push('체크');
+  if(profile.hasShortSleeve)push('반팔');
+  else if(['티셔츠','셔츠','니트','가디건'].includes(kind))push('긴팔');
+
+  // 4) 계절·착용 용도 (실제 팩트 확인 시)
+  if(profile.isWinter)push('겨울');
+  else if(profile.hasShortSleeve)push('여름');
+  if(/이너|레이어드/.test(profile.safeDetail))push('레이어드');
+  if(/오피스|출근|정장|포멀/.test(profile.safeDetail)||kind==='슬랙스')push('오피스룩');
+  if(/데일리|베이직|기본|캐주얼/.test(profile.safeDetail))push('데일리');
+  push('캐주얼');
+  if(profile.isWinter)push('방한');
+  push('베이직');
+
+  return fillers;
+}
+
+function cleanRawTokens(product,sex,style,kind){
+  const raw=cleanLotteForbidden(product?.rawName||product?.name||'')
+    .replace(/[()]/g,' ')
+    .replace(/지오다노|giordano|cloud\s*light|cloud\s*puff|g-?motion/gi,' ')
+    .replace(/\s+/g,' ')
+    .trim();
+  const skip=new Set([
+    style,
+    sex,
+    sex==='남성'?'남자':sex==='여성'?'여자':'',
+    kind,
+    '브러시드','브러쉬드','푸퍼',
+  ].filter(Boolean).map(normalizeToken));
+  const out=[];
+  for(const word of raw.split(/\s+/).filter(Boolean)){
+    const nw=normalizeToken(word);
+    if(!nw||skip.has(nw)||nw===normalizeToken(style))continue;
+    if(!out.some(t=>normalizeToken(t)===nw))out.push(word);
+  }
+  return out;
+}
+
+function assembleSmartstoreTitle({
+  sexWord,
+  primaryKind,
+  extraComboWord='',
+  rawTokens=[],
+  fillers=[],
+  style,
+  allowSynonyms=false,
+}){
+  const tokens=['지오다노'];
+  if(sexWord)tokens.push(sexWord);
+
+  const hasAlready=(candidate)=>{
+    const nc=normalizeToken(candidate);
+    if(!nc)return true;
+    const joined=normalizeToken(tokens.join(''));
+    if(joined.includes(nc))return true;
+    // 동일 단어 반복 차단 (예: 바지+바지, 패딩+패딩)
+    for(const t of tokens){
+      const nt=normalizeToken(t);
+      if(nt===nc)return true;
+      if(!allowSynonyms&&nt.length>=2&&nc.length>=2&&(nt.includes(nc)||nc.includes(nt)))return true;
+    }
+    return false;
+  };
+
+  // 앞단 핵심어 배치
+  const headWords=[];
+  for(const w of rawTokens){
+    if(headWords.length>=2)break;
+    if(!hasAlready(w))headWords.push(w);
+  }
+  for(const w of headWords)tokens.push(w);
+  if(primaryKind&&!hasAlready(primaryKind))tokens.push(primaryKind);
+
+  // A안 2안(실전 확장 조합안): 소분류 일치 검증 통과한 세부 조합어 1개 추가
+  if(extraComboWord&&!hasAlready(extraComboWord)){
+    const candidateLen=[...([...tokens,extraComboWord,style].filter(Boolean).join(' '))].length;
+    if(candidateLen<=SMARTSTORE_TITLE_MAX){
+      tokens.push(extraComboWord);
+    }
+  }
+
+  // 나머지 원본 토큰 보강
+  for(const w of rawTokens){
+    if(hasAlready(w))continue;
+    const preview=[...([...tokens,w,style].filter(Boolean).join(' '))].length;
+    if(preview<=SMARTSTORE_TITLE_MAX)tokens.push(w);
+  }
+
+  // 27자 미만이면 상세페이지 팩트 기반 보강어로 27~39자 황금 길이 자동 완성
+  for(const f of fillers){
+    const currentLen=[...([...tokens,style].filter(Boolean).join(' '))].length;
+    if(currentLen>=33)break;
+    if(hasAlready(f))continue;
+    const nextLen=[...([...tokens,f,style].filter(Boolean).join(' '))].length;
+    if(nextLen<=SMARTSTORE_TITLE_MAX)tokens.push(f);
+  }
+
+  // 39자 초과 시 뒤쪽 보조 토큰 정리
+  while([...([...tokens,style].filter(Boolean).join(' '))].length>SMARTSTORE_TITLE_MAX&&tokens.length>3){
+    tokens.pop();
+  }
+
+  return [...tokens,style].filter(Boolean).join(' ').trim();
+}
+
+export async function optimizeSmartstoreTitleSeo(product,{
+  naverCredentials,
+  searchAdCredentials,
+  searchAdClient=defaultSearchAdClient,
+  shoppingClient=defaultShoppingClient,
+}={}){
+  const sex=resolveEffectiveGender(product);
+  const baseProduct={...product,gender:sex||product?.gender};
+  const style=String(baseProduct?.style||'').trim();
+  const kind=detectKind(baseProduct);
+  if(!kind){
+    throw Error('상품 종류를 확인할 수 없습니다. 공식 상품명을 확인해 주세요.');
+  }
+  const factProfile=extractProductFactProfile(baseProduct,kind);
+  const categoryInfo=resolveShoppingCategory(baseProduct,kind);
+
+  const sexPair=sex==='남성'?['남자','남성']:sex==='여성'?['여자','여성']:[];
+  const kindConf=KIND_PRIMARY_VARIANTS[kind]||{primary:[kind],expand:[]};
+
+  // 1) 소분류 승자 판별 후보 구성 (예: 남자청바지 vs 남성청바지, 남자데님팬츠 vs 남성데님팬츠)
+  const probeSet=new Set();
+  for(const s of (sexPair.length?sexPair:[''])){
+    for(const pk of kindConf.primary){
+      probeSet.add(s+pk);
+    }
+  }
+  const factualExpand=kindConf.expand.filter(kw=>isSearchAdRelatedStrict(kw,baseProduct,kind,factProfile.hasDown,factProfile));
+  for(const ex of factualExpand.slice(0,4))probeSet.add(ex);
+
+  // 2) 검색광고 API: 월간 검색량 + 경쟁도 + 연관 조합어
+  let usedSearchAdApi=false;
+  const searchAdMap=new Map();
+  const adRelatedFiltered=[];
+  if(hasSearchAdCredentials(searchAdCredentials)){
+    try{
+      const hints=[...probeSet].slice(0,3);
+      const related=await searchAdClient.queryRelated(hints,searchAdCredentials);
+      if(related.length){
+        usedSearchAdApi=true;
+        for(const r of related){
+          const nk=normalizeShoppingKeyword(r.keyword);
+          if(nk)searchAdMap.set(nk,r);
+        }
+        const strict=related
+          .filter(r=>r.total>=30&&isSearchAdRelatedStrict(r.keyword,baseProduct,kind,factProfile.hasDown,factProfile))
+          .sort((a,b)=>b.total-a.total);
+        for(const r of strict)adRelatedFiltered.push(r);
+        for(const r of strict.slice(0,6))probeSet.add(r.keyword);
+      }
+    }catch{}
+  }
+
+  // 3) 쇼핑 인사이트 소분류 API: 실제 소분류 클릭력 + 최근 2주 상승률
+  let usedShoppingApi=false;
+  let shopAuditMap=new Map();
+  const probeList=[...probeSet].slice(0,12);
+  const anchor=sexPair[0]?sexPair[0]+kindConf.primary[0]:kindConf.primary[0];
+  if(shoppingClient&&probeList.length){
+    try{
+      const audit=await shoppingClient.auditKeywords(probeList,baseProduct,kind,naverCredentials,{
+        anchorKeyword:anchor,
+        maxLiveQueries:12,
+      });
+      usedShoppingApi=audit.usedLiveApi;
+      shopAuditMap=audit.map;
+    }catch{}
+  }
+
+  // 4) 소분류 클릭 승자 표기 판정 (남자 vs 남성 / 여자 vs 여성, 대표 품목명)
+  const scoreOf=(kw)=>{
+    const nk=normalizeShoppingKeyword(kw);
+    const sh=shopAuditMap.get(nk);
+    const ad=searchAdMap.get(nk);
+    // 실제 쇼핑 소분류 클릭 비중(relativeScore) 최우선 + 검색광고 월간검색량 보조
+    const shopScore=sh?(sh.status==='excluded'?-1:sh.relativeScore*1000):0;
+    const adScore=ad?Math.log10(ad.total+10)*20:0;
+    return shopScore+adScore;
+  };
+
+  let bestSexWord=sex||'';
+  if(sexPair.length===2){
+    const s0=Math.max(...kindConf.primary.map(pk=>scoreOf(sexPair[0]+pk)));
+    const s1=Math.max(...kindConf.primary.map(pk=>scoreOf(sexPair[1]+pk)));
+    bestSexWord=s1>s0?sexPair[1]:sexPair[0];
+  }
+
+  const bestPrimaryKind=[...kindConf.primary].sort((a,b)=>{
+    const sa=scoreOf((bestSexWord||'')+a);
+    const sb=scoreOf((bestSexWord||'')+b);
+    return sb-sa;
+  })[0]||kind;
+
+  // 5) 3단 균형 포트폴리오로 소분류 검증된 확장어/상승어/저경쟁 선점어 선별
+  const allCandidates=[
+    ...adRelatedFiltered.map(r=>r.keyword),
+    ...factualExpand,
+    ...probeList,
+  ];
+  const portfolio=buildKeywordPortfolio({
+    candidates:allCandidates,
+    searchAdMap,
+    shopAuditMap,
+  });
+
+  // 2안(실전 확장 조합안)용 소분류 일치 보조 조합어 선택 (동일 단어 반복 회피)
+  const pickExtraCombo=(pool)=>{
+    const pNorm=normalizeToken(bestPrimaryKind);
+    for(const rawKw of pool){
+      const stripped=rawKw.replace(/^(?:남성용|여성용|남성|여성|남자|여자)/,'');
+      const ns=normalizeToken(stripped);
+      if(!ns||ns.length<2||ns.length>7)continue;
+      if(ns===pNorm||ns.includes(pNorm)||pNorm.includes(ns))continue;
+      const sh=shopAuditMap.get(normalizeShoppingKeyword(rawKw));
+      if(sh?.status==='excluded')continue;
+      return stripped;
+    }
+    return '';
+  };
+
+  const expandWord=pickExtraCombo([...portfolio.main,...factualExpand]);
+  const nicheOrRisingWord=pickExtraCombo([...portfolio.rising,...portfolio.niche]);
+
+  const rawTokens=cleanRawTokens(baseProduct,sex,style,kind);
+  const fillers=buildFactualTitleFillers(baseProduct,kind,factProfile);
+
+  // 1안: 정석 · 소분류 클릭 최대안 (동의어 중복 0개)
+  const title1=assembleSmartstoreTitle({
+    sexWord:bestSexWord,
+    primaryKind:bestPrimaryKind,
+    rawTokens,
+    fillers,
+    style,
+    allowSynonyms:false,
+  });
+
+  // 2안: 실전 확장 조합안 (A안 허용 · 소분류 일치 세부 조합어 1개 추가)
+  const title2=expandWord?assembleSmartstoreTitle({
+    sexWord:bestSexWord,
+    primaryKind:bestPrimaryKind,
+    extraComboWord:expandWord,
+    rawTokens,
+    fillers,
+    style,
+    allowSynonyms:true,
+  }):'';
+
+  // 3안: 상승·저경쟁 선점안 (최근 2주 상승 또는 저경쟁 검증어 전진 배치)
+  const title3=nicheOrRisingWord?assembleSmartstoreTitle({
+    sexWord:bestSexWord,
+    primaryKind:bestPrimaryKind,
+    extraComboWord:nicheOrRisingWord,
+    rawTokens,
+    fillers,
+    style,
+    allowSynonyms:true,
+  }):'';
+
+  const proposals=[];
+  const seenTitles=new Set();
+  const addProposal=(id,label,badge,title,reason)=>{
+    const clean=String(title||'').trim();
+    if(!clean||seenTitles.has(clean))return;
+    seenTitles.add(clean);
+    proposals.push({id,label,badge,title:clean,length:[...clean].length,reason});
+  };
+
+  addProposal(
+    'standard',
+    '1안 · 정석 (소분류 클릭 최대)',
+    '정석',
+    title1,
+    `${categoryInfo.label} 소분류 클릭 승자(${bestSexWord}${bestPrimaryKind}) · 동의어 0중복`
+  );
+  if(title2&&title2!==title1){
+    addProposal(
+      'expanded',
+      '2안 · 실전 확장 조합 (A안)',
+      '실전확장',
+      title2,
+      `${categoryInfo.label} 소분류 일치 세부어(${expandWord}) 조합으로 검색 유입 확장`
+    );
+  }
+  if(title3&&!seenTitles.has(title3)){
+    addProposal(
+      'momentum',
+      '3안 · 상승·저경쟁 선점안',
+      '상승/선점',
+      title3,
+      `최근 2주 상승 또는 저경쟁 선점어(${nicheOrRisingWord}) 반영`
+    );
+  }
+
+  // 기존 UI 호환용 후보 랭킹 리스트
+  const candidates=probeList
+    .map(kw=>{
+      const nk=normalizeShoppingKeyword(kw);
+      const sh=shopAuditMap.get(nk);
+      const ad=searchAdMap.get(nk);
+      return {
+        keyword:kw,
+        score:sh?sh.relativeScore:(ad?Math.min(1,ad.total/20000):0),
+        monthlySearch:ad?.total||0,
+        compIdx:ad?.compIdx||'',
+        shopStatus:sh?.status||'unverified',
+        momentum:sh?.momentum||1,
+        isRising:!!sh?.isRising,
+      };
+    })
+    .filter(c=>c.shopStatus!=='excluded')
+    .sort((a,b)=>b.score-a.score||b.monthlySearch-a.monthlySearch)
+    .slice(0,12);
+
+  const period=insightPeriod();
+  let originalTitle='';
+  try{originalTitle=smartstoreTitle({...baseProduct,smartstoreName:'',smartstoreNameUserEdited:false});}
+  catch{originalTitle=baseProduct.name||baseProduct.rawName||'';}
+
+  const sourceParts=[];
+  if(usedShoppingApi||shopAuditMap.size)sourceParts.push(`소분류 쇼핑인사이트(${categoryInfo.label})`);
+  if(usedSearchAdApi)sourceParts.push('검색광고 월간검색량');
+  if(!sourceParts.length)sourceParts.push('상세페이지 팩트 규칙');
+
+  return {
+    title:proposals[0].title,
+    length:proposals[0].length,
+    originalTitle,
+    proposals,
+    categoryInfo,
+    period,
+    source:sourceParts.join(' + '),
+    hasData:usedShoppingApi||usedSearchAdApi||shopAuditMap.size>0,
+    researchUsed:true,
+    expanded:true,
+    usedShoppingApi,
+    usedSearchAdApi,
+    candidates,
+    note:'네이버 쇼핑 소분류 실제 클릭·검색광고 월간검색량·상세페이지 팩트 기반으로 27~39자 추천안을 생성했습니다.',
+  };
+}
+
+// 스마트스토어 황금 태그 10개 자동 선별 (3,099개 네이버 공식 사전 ID 보존 + 소분류 일치 + 메인4/상승3/선점3)
+export async function optimizeSmartstoreTagsSeo(product,{
+  title='',
+  naverCredentials,
+  searchAdCredentials,
+  searchAdClient=defaultSearchAdClient,
+  shoppingClient=defaultShoppingClient,
+  tagIndex=loadTagResearch(),
+}={}){
+  const sex=resolveEffectiveGender(product);
+  const baseProduct={...product,gender:sex||product?.gender};
+  const kind=detectKind(baseProduct);
+  const factProfile=extractProductFactProfile(baseProduct,kind);
+  const categoryInfo=resolveShoppingCategory(baseProduct,kind);
+
+  // 1) 3,099개 네이버 공식 사전에서 1차 매칭 태그 확보
+  const matched=tagIndex?matchResearchTags(baseProduct,tagIndex,{limit:80}):[];
+  const poolMap=new Map();
+  for(const t of matched){
+    if(t?.id&&t?.name)poolMap.set(t.id,{id:t.id,name:t.name,baseScore:t.score||10});
+  }
+
+  // 후보가 적으면 공식 사전 전체(include & !conflict)에서 팩트 화이트리스트 통과 태그 안전 보강
+  if(tagIndex&&poolMap.size<28&&kind){
+    for(const t of (tagIndex.tags||[])){
+      if(t.decision!=='include'||t.conflict||!/^\d+$/.test(t.id)||poolMap.has(t.id))continue;
+      if(isSearchAdRelatedStrict(t.name,baseProduct,kind,factProfile.hasDown,factProfile)){
+        poolMap.set(t.id,{id:t.id,name:t.name,baseScore:5});
+      }
+      if(poolMap.size>=60)break;
+    }
+  }
+
+  // 2) 상세페이지 팩트 화이트리스트로 거짓 속성 태그 차단
+  const cleanPool=[];
+  for(const tag of poolMap.values()){
+    if(!kind||isSearchAdRelatedStrict(tag.name,baseProduct,kind,factProfile.hasDown,factProfile)){
+      cleanPool.push(tag);
+    }
+  }
+  const activePool=cleanPool.length>=5?cleanPool:[...poolMap.values()];
+
+  // 3) 검색광고 API 월간 검색량·경쟁도 매칭
+  const searchAdMap=new Map();
+  let usedSearchAdApi=false;
+  if(hasSearchAdCredentials(searchAdCredentials)&&activePool.length){
+    try{
+      const sexAlias=sex==='남성'?'남자':sex==='여성'?'여자':'';
+      const hints=[sexAlias+kind,sex+kind,activePool[0]?.name].filter(Boolean).slice(0,3);
+      const related=await searchAdClient.queryRelated(hints,searchAdCredentials);
+      if(related.length){
+        usedSearchAdApi=true;
+        for(const r of related){
+          const nk=normalizeShoppingKeyword(r.keyword);
+          if(nk)searchAdMap.set(nk,r);
+        }
+      }
+    }catch{}
+  }
+
+  // 4) 소분류 쇼핑 인사이트 검증 (상위 20개 후보 검증)
+  let usedShoppingApi=false;
+  let shopAuditMap=new Map();
+  const auditNames=activePool.slice(0,20).map(t=>t.name);
+  if(shoppingClient&&kind&&auditNames.length){
+    try{
+      const sexAlias=sex==='남성'?'남자':sex==='여성'?'여자':'';
+      const anchor=sexAlias?sexAlias+kind:auditNames[0];
+      const audit=await shoppingClient.auditKeywords(auditNames,baseProduct,kind,naverCredentials,{
+        anchorKeyword:anchor,
+        maxLiveQueries:16,
+      });
+      usedShoppingApi=audit.usedLiveApi;
+      shopAuditMap=audit.map;
+    }catch{}
+  }
+
+  // 5) 상품명 비중복 우선 + 메인4 / 상승3 / 선점3 균형 10개 선별
+  const titleNorm=normalizeToken(title||baseProduct.smartstoreName||baseProduct.name||'');
+  const titlePieces=new Set((title||baseProduct.smartstoreName||baseProduct.name||'').split(/\s+/).map(normalizeToken).filter(Boolean));
+  const isInTitle=name=>{
+    const n=normalizeToken(name);
+    return titlePieces.has(n)||titleNorm.includes(n);
+  };
+
+  // excluded 탈락 + 비중복 우선 정렬
+  const eligible=activePool.filter(t=>shopAuditMap.get(normalizeShoppingKeyword(t.name))?.status!=='excluded');
+  const byName=new Map(eligible.map(t=>[normalizeShoppingKeyword(t.name),t]));
+
+  const nonDupNames=eligible.filter(t=>!isInTitle(t.name)).map(t=>t.name);
+  const dupNames=eligible.filter(t=>isInTitle(t.name)).map(t=>t.name);
+
+  const portfolio=buildKeywordPortfolio({
+    candidates:[...nonDupNames,...dupNames],
+    searchAdMap,
+    shopAuditMap,
+  });
+
+  // 10개 균형 슬롯: 메인 4 + 상승 3 + 저경쟁 선점 3 (부족분은 남은 순위에서 자동 보충)
+  const picked=[];
+  const pickedSet=new Set();
+  const pickFrom=(list,role,limit)=>{
+    let count=0;
+    for(const name of list){
+      if(count>=limit||picked.length>=10)break;
+      const nk=normalizeShoppingKeyword(name);
+      if(pickedSet.has(nk))continue;
+      const tag=byName.get(nk);
+      if(!tag)continue;
+      pickedSet.add(nk);
+      const ad=searchAdMap.get(nk);
+      const sh=shopAuditMap.get(nk);
+      picked.push({
+        id:tag.id,
+        name:tag.name,
+        role,
+        roleLabel:role==='rising'?'상승':role==='niche'?'선점':'메인',
+        monthlySearch:ad?.total||0,
+        compIdx:ad?.compIdx||'',
+        shopStatus:sh?.status||'unverified',
+        momentum:sh?.momentum||1,
+        isRising:!!sh?.isRising,
+        inTitle:isInTitle(tag.name),
+      });
+      count++;
+    }
+  };
+
+  // 비중복 우선 풀에서 메인4 -> 상승3 -> 선점3
+  const onlyNonDup=list=>list.filter(n=>!isInTitle(n));
+  pickFrom(onlyNonDup(portfolio.main),'main',4);
+  pickFrom(onlyNonDup(portfolio.rising),'rising',3);
+  pickFrom(onlyNonDup(portfolio.niche),'niche',3);
+  // 10개 미만이면 남은 후보(비중복 -> 전체)에서 보충
+  pickFrom(onlyNonDup(portfolio.ordered),'main',10-picked.length);
+  pickFrom(portfolio.ordered,'main',10-picked.length);
+
+  const roleCounts={main:0,rising:0,niche:0};
+  for(const t of picked)if(Object.hasOwn(roleCounts,t.role))roleCounts[t.role]++;
+
+  return {
+    style:baseProduct.style,
+    categoryInfo,
+    tags:picked,
+    count:picked.length,
+    roleCounts,
+    usedShoppingApi,
+    usedSearchAdApi,
+    excludedCount:portfolio.excluded.length,
+    source:(usedShoppingApi||shopAuditMap.size?`소분류 쇼핑인사이트(${categoryInfo.label})`:'공식 사전+팩트 규칙')
+      +(usedSearchAdApi?' + 검색광고 월간검색량':''),
+  };
+}
