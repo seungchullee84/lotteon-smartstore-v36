@@ -118,7 +118,7 @@ exit /b %UPDATE_EXIT%
 export async function createGdriveDeployment(root,{publish,build=buildMyboxUpdate,check,isBusy=()=>false,delayMs=15000,base=MYBOX_BASE}={}){
   const home=path.join(root,'data','mybox-deploy');await mkdir(home,{recursive:true});
   const settingsFile=path.join(home,'settings.json'),statusFile=path.join(home,'status.json');
-  const load=async file=>{try{return JSON.parse(await readFile(file,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;return {};}};
+  const load=async file=>{try{return JSON.parse((await readFile(file,'utf8')).replace(/^\uFEFF/,''));}catch(e){if(e.code!=='ENOENT')throw e;return {};}};
   let settings=await load(settingsFile),saved=await load(statusFile),pending=null,running=false,timer,stopped=false,attemptedSha=null,activeSha=null;
   const resolvedDir=await resolveGdriveDeployDir(settings);
   // Google Drive 폴더가 이미 존재하고 settings.json이 아직 없으면 기본 ON으로 자동 활성화 (테스트 환경 등 폴더가 없으면 기본 OFF)
