@@ -288,6 +288,51 @@ test('026980 회귀: 상세페이지(레귤러핏 크루넥 기모 맨투맨) �
   assert.equal(result.audit.ok,true);
 });
 
+test('5대 구조 수정 회귀: 티셔츠 오판 방지 · 레깅스 앵커 · 타품목 복합어/허위 소재 차단 · 성별 보완',async()=>{
+  // 1) 243801: 티셔츠가 셔츠로 오판되지 않아야 함
+  const r243801=await optimizeLotteSeo({
+    style:'243801',gender:'남성',rawName:'3팩 반팔 티셔츠 패키지 (공용)',name:'남성 3팩 반팔 티셔츠 243801',material:'면 100%',
+  });
+  assert.ok(r243801.title.startsWith('남성티셔츠 '),r243801.title);
+  assert.ok(!/남방|남자셔츠/.test(r243801.keywords),r243801.keywords);
+
+  // 2) 216710: 레깅스 앵커로 패딩·맨투맨 완전 차단
+  const r216710=await optimizeLotteSeo({
+    style:'216710',gender:'남성',rawName:'NEW 지워머 레깅스(에센셜)',name:'남성 지워머 레깅스 216710',material:'폴리에스터50,면44,폴리우레탄6',
+  },{
+    searchAdCredentials:{customerId:'1234567',apiLicense:'0100000000abcdef1234',secretKey:'AQAAAA1234567890secret'},
+    searchAdClient:{queryRelated:async()=>[
+      {keyword:'패딩조끼',pc:5000,mobile:20000,total:25000,compIdx:'높음'},
+      {keyword:'남성맨투맨',pc:4000,mobile:18000,total:22000,compIdx:'높음'},
+      {keyword:'남자레깅스',pc:1200,mobile:8000,total:9200,compIdx:'중간'},
+      {keyword:'남자발열내의',pc:800,mobile:6000,total:6800,compIdx:'낮음'},
+    ]},
+  });
+  assert.ok(!/패딩|맨투맨|티셔츠/.test(r216710.keywords),r216710.keywords);
+  assert.ok(/레깅스|내의/.test(r216710.keywords),r216710.keywords);
+
+  // 3) 376915: 플리스 보아 베스트에 패딩·니트 차단 (상세 코디 문구 '니트와 레이어드' 오탐 차단)
+  const r376915=await optimizeLotteSeo({
+    style:'376915',gender:'여성',rawName:'플리스 보아 베스트',name:'여성 플리스 보아 베스트 376915',material:'폴리에스터 100%',
+    officialDescription:'깔끔한 브이넥 디자인으로 티셔츠부터 스웨트셔츠, 니트 등 다양한 이너와 레이어드하기 좋으며',
+  },{
+    searchAdCredentials:{customerId:'1234567',apiLicense:'0100000000abcdef1234',secretKey:'AQAAAA1234567890secret'},
+    searchAdClient:{queryRelated:async()=>[
+      {keyword:'패딩조끼',pc:5000,mobile:20000,total:25000,compIdx:'높음'},
+      {keyword:'니트조끼',pc:4000,mobile:18000,total:22000,compIdx:'높음'},
+      {keyword:'여자플리스조끼',pc:1000,mobile:7000,total:8000,compIdx:'중간'},
+    ]},
+  });
+  assert.ok(!/패딩|니트|스웨터/.test(r376915.keywords),r376915.keywords);
+
+  // 4) 116960: gender 공란 시 sourceCategory에서 남성 추론
+  const r116960=await optimizeLotteSeo({
+    style:'116960',gender:'',sourceCategory:['신상품','남성'],rawName:'NEW 플리스 스웻 팬츠',name:'플리스 스웻 팬츠 116960',material:'폴리에스터 100%',
+  });
+  assert.ok(r116960.title.startsWith('남성바지 '),r116960.title);
+  assert.ok(!/여성|여자|면바지|코튼/.test(r116960.keywords),r116960.keywords);
+});
+
 test('lotte-seo.js 프론트엔드 스크립트 구문 오류 없음',async()=>{
   const js=await readFile(new URL('../public/lotte-seo.js',import.meta.url),'utf8');
   assert.doesNotThrow(()=>new vm.Script(js));
