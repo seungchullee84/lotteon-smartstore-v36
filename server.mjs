@@ -7,6 +7,7 @@ import {createAssistantQueueStore} from './assistant-queue.mjs';
 import {auditLotteSeo,optimizeLotteSeo} from './lotte-seo.mjs';
 import {createSearchAdClient,hasSearchAdCredentials,loadSearchAdCredentials,saveSearchAdCredentials,maskCustomerId} from './naver-searchad.mjs';
 import {createShoppingInsightClient,hasShoppingInsightCredentials} from './naver-shopping.mjs';
+import {optimizeSmartstoreTitleSeo,optimizeSmartstoreTagsSeo} from './smartstore-seo.mjs';
 import {generateLocalStudioBackground,isStudioBackgroundSource} from './background-local-extend.mjs';
 import {createPriceChangerLauncher} from './price-changer-launcher.mjs';
 import {startNewProductResearch} from './new-product-research.mjs';
@@ -774,7 +775,29 @@ const server=http.createServer(async(req,res)=>{
         if(state.busy)throw Error('진행 중인 작업이 끝난 뒤 조회해 주세요.');
         if(!state.product||b.product?.style!==state.product.style)throw Error('현재 수집한 상품을 다시 확인해 주세요.');
         const p={...state.product,name:b.product.name,gender:b.product.gender,smartstoreName:b.product.smartstoreName};
-        return json(res,200,await optimizeNaverTitle(p,naverCredentials));
+        try{
+          const seo=await optimizeSmartstoreTitleSeo(p,{naverCredentials,searchAdCredentials,searchAdClient,shoppingClient});
+          return json(res,200,seo);
+        }catch{
+          return json(res,200,await optimizeNaverTitle(p,naverCredentials));
+        }
+      }
+      if(url.pathname==='/api/smartstore-tags-optimize'){
+        if(state.busy)throw Error('진행 중인 작업이 끝난 뒤 실행해 주세요.');
+        if(!state.product||b.style!==state.product.style)throw Error('현재 상품 품번을 확인해 주세요.');
+        const current=state.product;
+        const result=await optimizeSmartstoreTagsSeo(current,{
+          title:typeof b.title==='string'?b.title:current.smartstoreName||current.name,
+          naverCredentials,
+          searchAdCredentials,
+          searchAdClient,
+          shoppingClient,
+        });
+        if(b.apply!==false&&result.tags.length){
+          await saveSelectedProductTags(current,result.tags.map(({id,name})=>({id,name})),{dataRoot});
+          state.tagResult=null;state.tagValidation=null;state.revision++;
+        }
+        return json(res,200,result);
       }
       if(['/api/smartstore-tags','/api/smartstore-tags-validate'].includes(url.pathname)){
         if(state.busy)throw Error('진행 중인 작업이 끝난 뒤 실행해 주세요.');

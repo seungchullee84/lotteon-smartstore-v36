@@ -205,6 +205,78 @@
   background: #f1f5f9;
 }
 
+.ss-proposals {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+.ss-proposal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  cursor: pointer;
+  transition: border-color .15s, background-color .15s;
+}
+.ss-proposal-card:hover {
+  border-color: #2563eb;
+  background: #f8fafc;
+}
+.ss-proposal-card.active {
+  border-color: #1d4ed8;
+  background: #eff6ff;
+  box-shadow: 0 0 0 1px #1d4ed8 inset;
+}
+.ss-proposal-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.ss-proposal-badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #e2e8f0;
+  color: #1e293b;
+}
+.ss-proposal-badge[data-kind="standard"] {
+  background: #dbeafe;
+  color: #1e40af;
+}
+.ss-proposal-badge[data-kind="expanded"] {
+  background: #dcfce7;
+  color: #166534;
+}
+.ss-proposal-badge[data-kind="momentum"] {
+  background: #fef3c7;
+  color: #92400e;
+}
+.ss-proposal-len {
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #475569;
+}
+.ss-proposal-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+  word-break: keep-all;
+}
+.ss-proposal-reason {
+  font-size: 11.5px;
+  color: #475569;
+}
+
 .mobile-meta-toggle,
 .mobile-only-tab,
 .mobile-new-alert-bar {
