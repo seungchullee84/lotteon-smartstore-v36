@@ -77,7 +77,7 @@ export function detectKind(product){
       [/머플러|목도리/,'머플러'],
       [/조끼|베스트/,'베스트'],
       [/슬랙스/,'슬랙스'],
-      [/청바지|데님(?:\s*(?:팬츠|바지))?/,'청바지'],
+      [/청바지|데님\s*(?:팬츠|바지|진)/,'청바지'],
       [/반바지|쇼츠|쇼트\s*팬츠/,'반바지'],
       [/레깅스/,'레깅스'],
       [/바지|팬츠|트라우저/,'바지'],
@@ -95,6 +95,8 @@ export function detectKind(product){
       [/셔츠|남방/,'셔츠'],
       [/원피스|드레스/,'원피스'],
       [/스커트|치마/,'스커트'],
+      [/집업/,'점퍼'],
+      [/데님/,'청바지'],
     ];
     for(const [re,kind] of checks){
       if(re.test(clean))return kind;
@@ -276,13 +278,13 @@ function extractOfficialFeatureTokens(product,kind){
   else if(/슬림\s*핏/.test(combined))push('슬림핏');
   else if(/크롭/.test(titleText))push('크롭');
 
-  // 넥/디테일
+  // 넥/디테일 (상품명 기준 우선, 상세 코디 문구 오탐 방지)
   if(/목넥/.test(titleText))push('목넥');
-  else if(/터틀넥|목폴라/.test(combined))push('터틀넥');
+  else if(/터틀넥|목폴라/.test(titleText))push('터틀넥');
   else if(/브이넥|v\s*넥/i.test(titleText))push('브이넥');
-  else if(/크루\s*넥|라운드/.test(combined)&&!['바지','슬랙스','청바지','반바지','벨트','머플러'].includes(kind))push('라운드');
-  if(/반집업|하프\s*집업/i.test(combined))push('반집업');
-  else if(/집업/.test(titleText))push('집업');
+  else if(/크루\s*넥|라운드/.test(combined)&&!['바지','슬랙스','청바지','반바지','벨트','머플러'].includes(kind)&&!/브이넥|v\s*넥|터틀넥|목폴라|목넥|하이넥|하프넥/i.test(titleText))push('라운드');
+  if(/반집업|하프\s*집업/i.test(titleText))push('반집업');
+  else if(/집업|풀\s*집/.test(titleText))push('집업');
   if(/후드/.test(titleText)&&kind!=='후드티')push('후드');
 
   // 용도·계절 (실제 긍정 근거 확인 시만)
@@ -383,7 +385,9 @@ export function extractProductFactProfile(product,kind=''){
   const hasWool=/(?:캐시미어|모\s*\d+%?|양모|메리노|(?<![가-힣])울(?:\s*\d+%?|블렌드|혼방|니트|조끼|베스트|코트|자켓|가디건|스웨터|바지|팬츠|머플러|캐시)?)/.test(matText);
   // 니트 판정은 반드시 상품명·고시·품목만 사용 (상세설명 "니트와 레이어드" 오탐 원천 차단)
   const hasKnit=/(?:니트|스웨터|카디건|가디건)/.test(matText)||['니트','가디건'].includes(kind)||(kind==='베스트'&&hasWool);
-  const hasDown=/덕\s*다운|오리털|구스\s*다운|거위털/.test(matText);
+  const hasDuckDown=/덕\s*다운|오리털/.test(matText);
+  const hasGooseDown=/구스\s*다운|거위털/.test(matText);
+  const hasDown=hasDuckDown||hasGooseDown;
   const hasGimo=/기모|브러[시쉬]드|brushed/i.test(fullText);
   const hasLight=/경량|라이트|light/i.test(fullText);
   const hasCotton=/면\s*\d|(?<![가-힣])면(?:\s*100|바지|티|셔츠|혼방|팬츠|$)|코튼|cotton/i.test(matText);
@@ -406,6 +410,8 @@ export function extractProductFactProfile(product,kind=''){
     fullText,
     // 소재·기능·조직
     hasDown,
+    hasDuckDown,
+    hasGooseDown,
     hasWool,
     hasKnit,
     hasGimo,
@@ -433,12 +439,13 @@ export function extractProductFactProfile(product,kind=''){
     hasStraight,
     hasBanding:/밴딩|허리\s*밴드/.test(fullText),
     hasSlacks:/슬랙스|정장|포멀|수트|슈트/.test(fullText)||kind==='슬랙스',
-    // 넥·여밈·디테일
-    hasZip:/반집업|하프\s*집업|집업|지퍼/.test(fullText),
-    hasCollar:/카라|칼라|폴로|피케/.test(fullText)||['셔츠','블라우스'].includes(kind),
-    hasVneck:/브이넥|v\s*넥/i.test(fullText),
-    hasTurtleneck:/터틀\s*넥|목폴라|하이넥/.test(fullText),
-    hasCrewneck:/크루\s*넥|라운드/.test(fullText),
+    // 넥·여밈·디테일 (상세 코디 문구 오탐 방지를 위해 핵심 넥·집업은 상품명 기준 우선)
+    hasHalfZip:/반집업|하프\s*집업/i.test(titleText),
+    hasZip:/반집업|하프\s*집업|집업|풀\s*집|지퍼/i.test(titleText),
+    hasCollar:/카라|칼라|폴로|피케/.test(titleText)||['셔츠','블라우스'].includes(kind),
+    hasVneck:/브이넥|v\s*넥/i.test(titleText),
+    hasTurtleneck:/터틀\s*넥|목폴라/.test(titleText),
+    hasCrewneck:/크루\s*넥|라운드/.test(fullText)&&!/브이넥|v\s*넥|터틀\s*넥|목폴라/i.test(titleText),
     hasHood:/후드|후디/.test(matText)||kind==='후드티',
     hasButton:/단추|버튼/.test(fullText)||['셔츠','가디건','블라우스'].includes(kind),
     // 패턴·캐릭터
@@ -472,9 +479,9 @@ const FORBIDDEN_OTHER_KINDS_BY_KIND={
   후드티:/조끼|베스트|점퍼|자켓|재킷|패딩|코트|니트|스웨터|가디건|카디건|(?<!스웨트|스웻|티)셔츠|남방|블라우스|바지|팬츠|청바지|슬랙스|원피스|스커트|레깅스/,
   맨투맨:/후드|후디|조끼|베스트|점퍼|자켓|재킷|패딩|코트|니트|스웨터|가디건|카디건|(?<!스웨트|스웻|티)셔츠|남방|블라우스|바지|팬츠|청바지|슬랙스|원피스|스커트|레깅스/,
   티셔츠:/맨투맨|후드|후디|조끼|베스트|점퍼|자켓|재킷|패딩|코트|니트|스웨터|가디건|카디건|(?<!티)셔츠|남방|블라우스|바지|팬츠|청바지|슬랙스|원피스|스커트|레깅스/,
-  바지:/자켓|재킷|점퍼|패딩|코트|니트|스웨터|가디건|카디건|셔츠|남방|블라우스|맨투맨|후드|티셔츠|조끼|베스트|원피스|스커트|레깅스/,
-  슬랙스:/청바지|데님|면바지|트레이닝|자켓|재킷|점퍼|패딩|코트|니트|스웨터|가디건|카디건|셔츠|남방|블라우스|맨투맨|후드|티셔츠|조끼|베스트|원피스|스커트|레깅스/,
-  청바지:/슬랙스|정장|트레이닝|자켓|재킷|점퍼|패딩|코트|니트|스웨터|가디건|카디건|셔츠|남방|블라우스|맨투맨|후드|티셔츠|조끼|베스트|원피스|스커트|레깅스/,
+  바지:/치마|반바지|쇼츠|자켓|재킷|점퍼|패딩|코트|니트|스웨터|가디건|카디건|셔츠|남방|블라우스|맨투맨|후드|티셔츠|조끼|베스트|원피스|스커트|레깅스/,
+  슬랙스:/치마|반바지|쇼츠|청바지|데님|면바지|트레이닝|자켓|재킷|점퍼|패딩|코트|니트|스웨터|가디건|카디건|셔츠|남방|블라우스|맨투맨|후드|티셔츠|조끼|베스트|원피스|스커트|레깅스/,
+  청바지:/치마|반바지|쇼츠|슬랙스|정장|트레이닝|자켓|재킷|점퍼|패딩|코트|니트|스웨터|가디건|카디건|셔츠|남방|블라우스|맨투맨|후드|티셔츠|조끼|베스트|원피스|스커트|레깅스/,
   반바지:/슬랙스|정장|자켓|재킷|점퍼|패딩|코트|니트|스웨터|가디건|카디건|셔츠|남방|블라우스|맨투맨|후드|티셔츠|조끼|베스트|원피스|스커트|레깅스/,
   레깅스:/패딩|조끼|베스트|코트|자켓|재킷|점퍼|니트|스웨터|가디건|카디건|셔츠|남방|블라우스|맨투맨|후드|티셔츠|청바지|슬랙스|원피스|스커트/,
   원피스:/패딩|조끼|베스트|코트|자켓|재킷|점퍼|가디건|카디건|셔츠|남방|맨투맨|후드|바지|팬츠|청바지|슬랙스|레깅스/,
@@ -509,6 +516,8 @@ function isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown,profile=n
   // [상세페이지 팩트 기반 속성 화이트리스트] — 실제 상품 근거에 없는 속성은 100% 차단!
   // 1) 소재·기능·조직
   if(!hasRealDown&&!f.hasDown&&/다운|오리털|거위털|구스|덕다운/.test(k))return false;
+  if(f.hasDuckDown&&!f.hasGooseDown&&/구스|거위털/.test(k))return false;
+  if(f.hasGooseDown&&!f.hasDuckDown&&/덕다운|오리털/.test(k))return false;
   if(!f.hasPaddingFill&&/패딩/.test(k))return false;
   if(!f.hasCashmere&&/캐시미어/.test(k))return false;
   if(!f.hasWool&&/(?<!겨)울(?:조끼|베스트|니트|스웨터|가디건|카디건|코트|자켓|재킷|바지|팬츠|슬랙스|셔츠|머플러|목도리|혼방|블렌드|$)|모직|양모|메리노/.test(k))return false;
@@ -542,10 +551,13 @@ function isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown,profile=n
   if(!f.hasSlacks&&/슬랙스|정장/.test(k))return false;
 
   // 3) 넥·여밈·디테일
-  if(!f.hasZip&&/반집업|하프집업|집업|지퍼/.test(k))return false;
+  if(!f.hasHalfZip&&/반집업|하프집업/.test(k))return false;
+  if(!f.hasZip&&/집업|지퍼/.test(k))return false;
   if(!f.hasCollar&&/카라/.test(k))return false;
   if(!f.hasVneck&&/브이넥/.test(k))return false;
+  if(f.hasVneck&&/라운드|크루넥|터틀넥|목폴라/.test(k))return false;
   if(!f.hasTurtleneck&&/터틀넥|목폴라/.test(k))return false;
+  if(f.hasCrewneck&&/브이넥|터틀넥|목폴라/.test(k))return false;
   if(!f.hasHood&&/후드|후디/.test(k))return false;
   if(!f.hasButton&&/단추/.test(k))return false;
   if(!/포켓|주머니/.test(f.fullText)&&/포켓|주머니/.test(k))return false;
@@ -938,7 +950,7 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
     if(!w||w===style||w===sex||/지오다노/i.test(w))return false;
     const nw=normalizeToken(w);
     if(kindAliases.has(nw))return false;
-    if(bodyTokens.some(t=>normalizeToken(t)===nw))return false;
+    if(bodyTokens.some(t=>normalizeToken(t)===nw||normalizeToken(t).includes(nw)))return false;
     // 앞 조합 키워드에 이미 포함된 단어 중복 차단
     if(comboHead&&normalizeToken(comboHead).includes(nw)&&nw.length>=2)return false;
     // 동의어 그룹 중복 차단
