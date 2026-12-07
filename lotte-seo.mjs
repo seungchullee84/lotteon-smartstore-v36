@@ -4,7 +4,7 @@ import {keywordCandidates,queryNaver} from './naver-keywords.mjs';
 import {trendPeriod,interpretTrend} from './naver-title.mjs';
 import {auditItemscoutKeywords} from './itemscout-categories.mjs';
 import {createSearchAdClient,hasSearchAdCredentials} from './naver-searchad.mjs';
-import {createShoppingClient,hasShoppingCredentials,normalizeShoppingKeyword} from './naver-shopping.mjs';
+import {createShoppingInsightClient,hasShoppingInsightCredentials,normalizeShoppingKeyword} from './naver-shopping.mjs';
 
 export const LOTTE_TITLE_RECOMMENDED_MAX=40;
 export const LOTTE_TITLE_HARD_MAX=50;
@@ -567,7 +567,7 @@ async function rankTermsWithNaver(terms,credentials,fetchImpl){
 }
 
 const defaultSearchAdClient=createSearchAdClient();
-const defaultShoppingClient=createShoppingClient();
+const defaultShoppingClient=createShoppingInsightClient();
 
 export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,searchAdCredentials,searchAdClient=defaultSearchAdClient,shoppingCredentials,shoppingClient=null,fetchImpl=fetch}={}){
   const baseProduct={...product};
@@ -687,12 +687,17 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
     }
   }
 
-  // 4-C) 네이버 쇼핑 검색 API + 자동 누적 캐시로 실제 쇼핑 카테고리 일치율 검증
-  const activeShoppingClient=shoppingClient||(hasShoppingCredentials(shoppingCredentials)?defaultShoppingClient:null);
+  // 4-C) NAVER API HUB 쇼핑 인사이트 + 자동 누적 캐시로 실제 네이버 쇼핑 카테고리 클릭 검증
+  // (별도 키 없이 기존 naverCredentials를 그대로 활용, 별도 shoppingCredentials 전달 시 우선)
+  const insightCreds=hasShoppingInsightCredentials(shoppingCredentials)?shoppingCredentials:naverCredentials;
+  const activeShoppingClient=shoppingClient||(hasShoppingInsightCredentials(insightCreds)?defaultShoppingClient:null);
   if(activeShoppingClient&&kind&&rankedKeywords.length){
     try{
       const auditTarget=rankedKeywords.slice(0,12);
-      const shopAudit=await activeShoppingClient.auditKeywords(auditTarget,product,kind,shoppingCredentials,{maxLiveQueries:8});
+      const shopAudit=await activeShoppingClient.auditKeywords(auditTarget,product,kind,insightCreds,{
+        anchorKeyword:comboHead||auditTarget[0],
+        maxLiveQueries:12,
+      });
       usedShoppingApi=shopAudit.usedLiveApi;
       shoppingVerifiedCount=shopAudit.verifiedCount;
       shoppingExcludedCount=shopAudit.excludedCount;
@@ -714,13 +719,13 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
           const ev=shopAudit.map.get(normalizeShoppingKeyword(item.keyword));
           if(ev){
             item.shoppingStatus=ev.status;
-            item.shoppingMatchPercent=ev.matchPercent;
-            item.shoppingProducts=ev.totalProducts;
+            item.shoppingClickSum=ev.clickSum;
+            item.shoppingRelativeScore=ev.relativeScore;
           }
         }
       }
     }catch{
-      // 쇼핑 검색 API 일시 오류 시 기존 검색광고/팩트 랭킹으로 안전 진행
+      // 쇼핑 인사이트 API 일시 오류 시 기존 검색광고/팩트 랭킹으로 안전 진행
     }
   }
 

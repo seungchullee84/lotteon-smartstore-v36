@@ -68,24 +68,15 @@
         </section>
 
         <section class="searchad-section">
-          <h4 class="searchad-section-title">2. 네이버 쇼핑 검색 API (카테고리 실시간 검증 · 자동 누적 DB)</h4>
+          <h4 class="searchad-section-title">2. NAVER API HUB 쇼핑 인사이트 (실제 쇼핑 클릭 검증 · 자동 누적 DB)</h4>
           <p class="searchad-guide">
-            후보 키워드로 실제 네이버 쇼핑 상위 20개 상품의 카테고리를 확인해 <strong>성별·품목 일치(70% 이상)</strong> 키워드만 우선 추천하고, 결과를 로컬 DB에 자동 누적합니다.<br>
-            <span class="searchad-guide-sub">무료 발급(일 25,000회): <a href="https://developers.naver.com/apps/#/register" target="_blank" rel="noopener noreferrer">developers.naver.com</a> → 애플리케이션 등록 → 사용 API <strong>검색</strong> 체크</span>
+            이미 등록기에 연결된 <strong>NAVER API HUB 키를 자동 공유</strong>해, 실제 네이버 쇼핑 의류 카테고리(여성·남성·패션잡화)에서 클릭이 발생하는 키워드만 우선 추천하고 로컬 DB에 자동 누적합니다.<br>
+            <span class="searchad-guide-sub">별도 키 발급 불필요 · 기존 네이버 API 설정을 그대로 사용합니다.</span>
           </p>
           <div id="shoppingStatusBox" class="searchad-status-box">연결 상태 확인 중...</div>
-          <label class="searchad-field">
-            <span>Client ID</span>
-            <input type="text" id="shoppingClientId" autocomplete="off" placeholder="예: AbCdEfGhIjKlMnOpQrSt">
-          </label>
-          <label class="searchad-field">
-            <span>Client Secret</span>
-            <input type="password" id="shoppingClientSecret" autocomplete="off" placeholder="Client Secret 입력">
-          </label>
           <p id="shoppingMessage" class="searchad-message" hidden></p>
           <div class="searchad-actions">
-            <button type="button" id="saveShoppingBtn" class="searchad-primary-btn">쇼핑 검색 연결 저장</button>
-            <button type="button" id="clearShoppingBtn" class="searchad-secondary-btn">삭제</button>
+            <button type="button" id="verifyShoppingBtn" class="searchad-primary-btn">쇼핑 인사이트 연결 확인</button>
             <button type="button" id="cancelSearchAdBtn" class="searchad-secondary-btn">닫기</button>
           </div>
         </section>
@@ -105,23 +96,20 @@
   const cancelBtn=overlay.querySelector('#cancelSearchAdBtn');
 
   const shoppingStatusBox=overlay.querySelector('#shoppingStatusBox');
-  const shoppingClientIdInput=overlay.querySelector('#shoppingClientId');
-  const shoppingClientSecretInput=overlay.querySelector('#shoppingClientSecret');
   const shoppingMessageEl=overlay.querySelector('#shoppingMessage');
-  const saveShoppingBtn=overlay.querySelector('#saveShoppingBtn');
-  const clearShoppingBtn=overlay.querySelector('#clearShoppingBtn');
+  const verifyShoppingBtn=overlay.querySelector('#verifyShoppingBtn');
 
   let apiFlags={searchAd:false,shopping:false,cachedCount:0};
 
   function updateApiButtonLabel(){
     if(apiFlags.searchAd&&apiFlags.shopping){
-      searchAdBtn.textContent=`검색광고+쇼핑 API 연결됨 ✓`;
+      searchAdBtn.textContent='검색광고+쇼핑인사이트 연결됨 ✓';
       searchAdBtn.dataset.connected='1';
     }else if(apiFlags.searchAd){
       searchAdBtn.textContent='검색광고 API 연결됨 ✓';
       searchAdBtn.dataset.connected='1';
     }else if(apiFlags.shopping){
-      searchAdBtn.textContent='쇼핑 검증 API 연결됨 ✓';
+      searchAdBtn.textContent='쇼핑인사이트 연결됨 ✓';
       searchAdBtn.dataset.connected='1';
     }else{
       searchAdBtn.textContent='SEO API 설정';
@@ -164,15 +152,15 @@
         const s=await shopRes.json();
         apiFlags.shopping=!!s.configured;
         apiFlags.cachedCount=Number(s.cachedCount)||0;
-        const dbInfo=`기본 411건 + 실시간 누적 ${apiFlags.cachedCount}건`;
+        const dbInfo=`기본 411건 + 쇼핑인사이트 누적 ${apiFlags.cachedCount}건`;
         if(s.configured){
-          shoppingStatusBox.textContent=`현재 상태: 연결됨 (Client ID: ${s.clientIdMasked||'설정됨'}) · 검증 DB: ${dbInfo}`;
+          shoppingStatusBox.textContent=`현재 상태: 자동 연결됨 (${s.source||'NAVER API HUB'}) · 검증 DB: ${dbInfo}`;
           shoppingStatusBox.dataset.connected='1';
-          clearShoppingBtn.hidden=false;
+          verifyShoppingBtn.disabled=false;
         }else{
-          shoppingStatusBox.textContent=`현재 상태: 미연결 · 검증 DB: ${dbInfo} (키 없이도 누적 캐시+기본 411건 사용)`;
+          shoppingStatusBox.textContent=`현재 상태: NAVER API HUB 키 미설정 · 검증 DB: ${dbInfo} (상단 네이버 API 설정 후 자동 활성화)`;
           shoppingStatusBox.dataset.connected='0';
-          clearShoppingBtn.hidden=true;
+          verifyShoppingBtn.disabled=true;
         }
       }
       updateApiButtonLabel();
@@ -189,7 +177,6 @@
     overlay.hidden=true;
     apiLicenseInput.value='';
     secretKeyInput.value='';
-    shoppingClientSecretInput.value='';
   }
 
   searchAdBtn.addEventListener('click',openModal);
@@ -256,57 +243,26 @@
     }
   });
 
-  saveShoppingBtn.addEventListener('click',async()=>{
-    const clientId=shoppingClientIdInput.value.trim();
-    const clientSecret=shoppingClientSecretInput.value.trim();
-    if(!clientId||!clientSecret){
-      showShoppingMessage('네이버 개발자센터 Client ID와 Client Secret을 모두 입력해 주세요.','error');
-      return;
-    }
-    saveShoppingBtn.disabled=true;
-    showShoppingMessage('네이버 쇼핑 검색 API 연결을 확인하고 있습니다...','info');
+  verifyShoppingBtn.addEventListener('click',async()=>{
+    verifyShoppingBtn.disabled=true;
+    showShoppingMessage('기존 NAVER API HUB 키로 쇼핑 인사이트 연동 상태를 확인하고 있습니다...','info');
     try{
-      const res=await fetch('/api/naver-shopping-settings',{
+      const res=await fetch('/api/naver-shopping-verify',{
         method:'POST',
         headers:{'content-type':'application/json'},
-        body:JSON.stringify({clientId,clientSecret}),
+        body:JSON.stringify({}),
       });
       const data=await res.json().catch(()=>({}));
       if(!res.ok){
-        showShoppingMessage(data.error||'연결 확인에 실패했습니다.','error');
+        showShoppingMessage(data.error||'쇼핑 인사이트 연결 확인에 실패했습니다.','error');
         return;
       }
-      shoppingClientSecretInput.value='';
       await refreshSearchAdStatus();
-      showShoppingMessage(data.message||'연결을 확인하고 저장했습니다. 다음 품번 수집부터 실시간 카테고리 검증 및 자동 누적이 동작합니다.','good');
+      showShoppingMessage(data.message||'기존 NAVER API HUB 키로 쇼핑 인사이트 연동이 확인되었습니다.','good');
     }catch{
       showShoppingMessage('서버 통신에 실패했습니다. 잠시 후 다시 시도해 주세요.','error');
     }finally{
-      saveShoppingBtn.disabled=false;
-    }
-  });
-
-  clearShoppingBtn.addEventListener('click',async()=>{
-    clearShoppingBtn.disabled=true;
-    try{
-      const res=await fetch('/api/naver-shopping-settings',{
-        method:'POST',
-        headers:{'content-type':'application/json'},
-        body:JSON.stringify({clear:true}),
-      });
-      const data=await res.json().catch(()=>({}));
-      if(!res.ok){
-        showShoppingMessage(data.error||'삭제하지 못했습니다.','error');
-        return;
-      }
-      shoppingClientIdInput.value='';
-      shoppingClientSecretInput.value='';
-      await refreshSearchAdStatus();
-      showShoppingMessage(data.message||'저장 정보를 삭제했습니다.','info');
-    }catch{
-      showShoppingMessage('삭제 요청 중 오류가 발생했습니다.','error');
-    }finally{
-      clearShoppingBtn.disabled=false;
+      verifyShoppingBtn.disabled=false;
     }
   });
 
