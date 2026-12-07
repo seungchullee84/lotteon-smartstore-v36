@@ -1,12 +1,667 @@
+/* Hallmark · Editorial Department Store Template 2 · Deep charcoal cover, warm ivory paper, 1px hairline grid, bronze indices, and unified editorial banner and store service footer. */
 export const templateTwoCss=`
-.ss2-detail-bridge{margin-top:36px;min-height:220px;padding:38px 6%;border-top:2px solid var(--border);border-bottom:2px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;background:var(--alternate)}.ss2-detail-bridge-logo{width:100px;max-width:30%;margin-bottom:2px}.ss2-detail-bridge h2{font-size:24px;font-weight:500;line-height:1.6;color:var(--ink)}.ss2-detail-bridge p{font-size:15px;line-height:1.8;color:var(--muted)}.ss2-detail-bridge-rule{display:block;width:44px;border-top:1px solid var(--border);margin-top:8px}
+.ss2{
+  width:860px;
+  max-width:100%;
+  margin:0 auto;
+  background:var(--paper);
+  color:var(--ink);
+  font:400 18px/1.7 'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif;
+  word-break:keep-all;
+  overflow-wrap:break-word;
+  text-align:left;
+  overflow-x:clip;
+}
+.ss2 *,.ss2 *::before,.ss2 *::after{box-sizing:border-box}
+.ss2 img{display:block;width:100%;height:auto;max-width:100%;border:0}
+.ss2 h1,.ss2 h2,.ss2 h3,.ss2 p,.ss2 figure{margin:0}
 
-.ss2{width:860px;max-width:100%;margin:auto;background:var(--paper);color:var(--ink);font:15px/1.8 GowunDodum,'Malgun Gothic',sans-serif;word-break:keep-all;overflow-wrap:break-word;text-align:left}.ss2 *{box-sizing:border-box}.ss2 img{display:block;width:100%;height:auto;max-width:100%;border:0}.ss2 h1,.ss2 h2,.ss2 h3,.ss2 p,.ss2 figure{margin:0}.ss2-header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:15px;padding:26px 6%;border-bottom:1px solid var(--border);background:var(--opening)}.ss2-store{font-size:15px;font-weight:500}.ss2-logo{width:230px;max-width:100%}.ss2-meta{font-size:10px;letter-spacing:1px;text-align:right;color:var(--muted)}.ss2-intro{padding:48px 12% 26px;background:var(--opening);text-align:center}.ss2-kicker{font-size:11px;letter-spacing:2px;color:var(--muted)}.ss2 h1{font-size:45px;line-height:1.65;letter-spacing:-2px;font-weight:500;margin:22px 0}.ss2-description{font-size:15px;line-height:2.2;color:var(--muted)}.ss2-product-line{margin:30px 0 35px;padding:17px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);display:flex;justify-content:center;gap:12px 25px;align-items:center;flex-wrap:wrap;font-size:14px}.ss2-product-line small{font-size:10px;letter-spacing:1px;color:var(--muted)}.ss2-photo-signature{display:flex;justify-content:space-between;gap:15px;font-size:10px;color:var(--muted);margin-top:14px}.ss2-video-title{height:176px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px 6%;text-align:center;background:var(--paper);color:var(--ink);border-top:1px solid var(--border)}.ss2-video-title h2{font-size:25px;line-height:1.7;font-weight:500}.ss2-video-title p{font-size:11px;letter-spacing:2px;color:var(--muted)}.ss2-video{padding:0 6% 35px;background:var(--paper)}.ss2-video video{display:block;width:100%;max-width:680px;height:auto;object-fit:contain;margin:auto}.ss2-palette{padding:40px 5%;background:var(--soft)}.ss2-section-title{font-size:26px;line-height:1.7;font-weight:500;margin-bottom:25px!important}.ss2-palette-grid{display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));gap:12px;margin-top:25px}.ss2-palette-item{color:inherit;text-decoration:none;min-width:0}.ss2-palette-name{display:block;font-size:18px;border-top:2px solid var(--accent);margin-top:10px;padding-top:10px}.ss2-pending{aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--muted);background:var(--paper)}.ss2-photo-heading{padding:35px 5% 25px;border-top:1px solid var(--border);font-size:26px;font-weight:500}.ss2-color{padding:30px 5% 45px;border-top:1px solid var(--border)}.ss2-color:nth-of-type(even){background:var(--alternate)}.ss2-color-head{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap;margin-bottom:25px}.ss2-color-number{font:700 54px/1 Arial,sans-serif;letter-spacing:-3px;color:var(--accent)}.ss2-color-head h2{font-size:32px;font-weight:500;line-height:1.5}.ss2-caption{margin-left:auto;font-size:17px;font-weight:500;line-height:1.7;color:var(--muted)}.ss2-color-photos{display:grid;grid-template-columns:1.2fr 1fr;gap:20px;align-items:start}.ss2-color-photos figure:nth-child(2){margin-top:65px}.ss2-color-photos figure:nth-child(3){grid-column:2}.ss2-color-photos figure:only-child{grid-column:1/-1}.ss2-color-photos[data-count-many]{grid-template-columns:1fr 1fr}.ss2-color-photos[data-count-many] figure:nth-child(3){grid-column:auto}.ss2-color-photos[data-count-many] figure:nth-child(2){margin-top:0}.ss2-source-note{font-size:14px;color:var(--muted);margin:10px 0!important}.ss2-points{margin-top:36px;padding:56px 6%;border-top:3px solid var(--accent);border-bottom:1px solid var(--border);background:var(--soft)}.ss2-point-grid{display:grid;grid-template-columns:1fr 1fr;gap:25px}.ss2-point-grid>div{border-top:2px solid var(--accent);padding-top:18px}.ss2-point-grid h3{font-size:28px;font-weight:500}.ss2-point-grid p{font-size:24px;line-height:1.9;color:var(--muted);margin-top:12px}.ss2-official{padding:56px 5% 20px}.ss2-official figure{margin-bottom:24px}.ss2-banner{display:grid;grid-template-columns:1.15fr 1fr;align-items:center;text-decoration:none;color:var(--ink);background:var(--banner);border-top:4px solid var(--button);border-bottom:4px solid var(--button)}.ss2-banner-copy{padding:32px 10%}.ss2-banner-badge{display:inline-block;padding:6px 11px;margin-bottom:14px;background:var(--button);color:var(--paper);font-size:11px;line-height:1.7}.ss2-banner-label{display:block;font-size:10px;line-height:1.8}.ss2-banner h2{font-size:39px;line-height:1.45;font-weight:500;letter-spacing:-1.5px;margin:20px 0 28px}.ss2-banner strong{font-weight:700;color:var(--button);text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:7px}.ss2-banner-action{display:flex;justify-content:space-between;align-items:center;gap:15px;background:var(--button);color:var(--paper);padding:19px 20px;font-size:17px;font-weight:700}.ss2-banner-action b{font:32px/1 Arial,sans-serif}.ss2-banner-copy>p{font-size:12px;color:var(--button);margin-top:18px}.ss2-banner-model{background:var(--paper);display:flex;align-items:center;align-self:stretch}.ss2-footer{padding:40px 5% 0;background:var(--alternate)}.ss2-service{padding:25px 0;border-top:1px solid var(--border)}.ss2-service h2{font-size:27px;line-height:1.7;font-weight:500;margin-bottom:25px}.ss2-service-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:25px}.ss2-service-grid>div>span,.ss2-return-row>span{font-size:13px;font-weight:700;color:var(--accent)}.ss2-service h3{font-size:20px;font-weight:500;margin:12px 0}.ss2-service p{font-size:19px;line-height:1.95;color:var(--muted)}.ss2-service small{display:block;font-size:16px;line-height:1.9;color:var(--muted);margin-top:10px}.ss2-service-note{font-size:16px;line-height:2;color:var(--muted);padding-top:25px}.ss2-shipping-steps{display:flex;gap:20px;flex-wrap:wrap;font-size:18px;margin-top:20px}.ss2-return-row{display:grid;grid-template-columns:25px 1fr;gap:15px;padding:22px 0;border-top:1px solid var(--border)}.ss2-return-row h3{margin-top:0}.ss2-important{background:var(--banner);padding:18px;margin-top:18px!important;color:var(--ink)!important}.ss2-contact-grid{display:grid;grid-template-columns:1fr 1fr;gap:30px;padding-top:25px;border-top:1px solid var(--border)}.ss2-contact-grid .ss2-phone{font-size:24px;color:var(--ink);overflow-wrap:anywhere}.ss2-service>img{margin-top:25px}.ss2-closing{padding:35px 5%;font-size:13px;text-align:center;color:var(--muted)}.ss2-footer p{-webkit-text-stroke:.24px currentColor;font-weight:500}@media(max-width:600px){.ss2{width:100%}.ss2-header{grid-template-columns:1fr auto}.ss2-logo{width:165px}.ss2-meta{display:none}.ss2-store{font-size:13px}.ss2-intro{padding-left:7%;padding-right:7%}.ss2 h1{font-size:36px}.ss2-palette-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.ss2-point-grid,.ss2-service-grid,.ss2-contact-grid{grid-template-columns:1fr}.ss2-color-head h2{font-size:27px}.ss2-caption{width:100%;margin-left:0;font-size:17px}.ss2-color-number{font-size:44px}.ss2-color-photos{gap:12px}.ss2-color-photos figure:nth-child(2){margin-top:35px}.ss2-banner-copy{padding:24px 8%}.ss2-banner h2{font-size:26px}.ss2-banner-action{font-size:13px;padding:15px 11px}.ss2-banner-copy>p{font-size:10px}.ss2-banner-badge{font-size:10px}.ss2-service h2{font-size:24px}}
-.ss2-header{grid-template-columns:minmax(0,1fr) auto auto;column-gap:25px;row-gap:12px;align-items:center}.ss2-header .ss2-logo{grid-column:1;grid-row:1;width:245px;max-width:100%;height:46px;display:flex;align-items:center}.ss2-lotte-logo{grid-column:2;grid-row:1;width:220px;max-width:100%;height:46px;display:flex;align-items:center}.ss2-header .ss2-meta{grid-column:3;grid-row:1;white-space:nowrap;font-size:11px}.ss2-header .ss2-store{grid-column:1;grid-row:2;font-size:15px;margin:0}@media(max-width:600px){.ss2-header{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;column-gap:14px;row-gap:8px}.ss2-header .ss2-logo,.ss2-lotte-logo{width:100%;height:38px}.ss2-header .ss2-meta{display:block;font-size:10px}.ss2-header .ss2-store{font-size:12px;grid-column:1/-1}}
-/* Give video, palette and store photos distinct breathing room. */
-.ss2-video{padding-bottom:64px}.ss2-palette{margin-top:32px;padding-top:64px;padding-bottom:64px}.ss2-photo-heading{margin-top:40px;padding-top:48px;padding-bottom:40px}.ss2-photo-heading+.ss2-source-note{margin-bottom:28px!important}@media(max-width:600px){.ss2-video{padding-bottom:48px}.ss2-palette{margin-top:24px;padding-top:48px;padding-bottom:48px}.ss2-photo-heading{margin-top:30px;padding-top:38px;padding-bottom:32px}}
-/* Larger complete mannequin photographs, with no crop or source changes. */
-.ss2-intro{padding-left:8%;padding-right:8%}.ss2-color{padding-left:3%;padding-right:3%}.ss2-color-photos{gap:14px}@media(max-width:600px){.ss2-intro{padding-left:6%;padding-right:6%}.ss2-color{padding-left:3%;padding-right:3%}.ss2-color-photos{gap:10px}}
-/* Keep the introduction photograph; enlarge only the color photographs. */
-.ss2-color{padding-left:0;padding-right:0}.ss2-color-head{padding-left:4%;padding-right:4%}.ss2-color-photos{gap:4px}.ss2-color-photos figure:nth-child(2){margin-top:20px}.ss2-color-photos[data-count-many] figure:nth-child(2){margin-top:0}@media(max-width:600px){.ss2-color{padding-left:0;padding-right:0}.ss2-color-photos{gap:4px}.ss2-color-photos figure:nth-child(2){margin-top:12px}.ss2-color-photos[data-count-many] figure:nth-child(2){margin-top:0}}
+/* 1. 상단 공식 로고 헤더 */
+.ss2-header{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto auto;
+  column-gap:24px;
+  row-gap:8px;
+  align-items:center;
+  padding:28px 44px 24px;
+  border-bottom:1px solid var(--border);
+  background:var(--paper);
+}
+.ss2-header .ss2-logo{
+  grid-column:1;
+  grid-row:1;
+  width:220px;
+  max-width:100%;
+  height:36px;
+  display:flex;
+  align-items:center;
+}
+.ss2-header .ss2-logo img{width:auto;max-width:100%;height:28px;object-fit:contain}
+.ss2-lotte-logo{
+  grid-column:2;
+  grid-row:1;
+  width:190px;
+  max-width:100%;
+  height:36px;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+}
+.ss2-lotte-logo img{width:auto;max-width:100%;height:26px;object-fit:contain}
+.ss2-header .ss2-meta{
+  grid-column:3;
+  grid-row:1;
+  white-space:nowrap;
+  font-size:14px;
+  font-weight:700;
+  color:var(--accent);
+  text-align:right;
+}
+.ss2-header .ss2-store{
+  grid-column:1 / -1;
+  grid-row:2;
+  font-size:16px;
+  color:var(--muted);
+  margin:0;
+}
+
+/* 2. 딥 차콜 에디토리얼 커버 히어로 */
+.ss2-intro{
+  padding:48px 44px 56px;
+  background:var(--opening);
+  color:var(--openingInk);
+  text-align:left;
+}
+.ss2-intro-topbar{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:16px;
+  padding-bottom:20px;
+  margin-bottom:32px;
+  border-bottom:1px solid var(--openingRule);
+}
+.ss2-intro-store{
+  font-family:GowunDodum,'Malgun Gothic',sans-serif;
+  font-size:20px;
+  color:var(--openingMuted);
+}
+.ss2-product-line{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:12px;
+  margin:0;
+  padding:0;
+  border:0;
+}
+.ss2-product-line [data-style-number]{
+  font-size:17px;
+  color:var(--openingMuted);
+  font-variant-numeric:tabular-nums;
+}
+.ss2-intro h1{
+  font-family:GowunDodum,'Malgun Gothic',sans-serif;
+  font-size:46px;
+  line-height:1.28;
+  font-weight:400;
+  margin:0 0 20px;
+  color:var(--openingInk);
+  text-wrap:balance;
+}
+.ss2-intro .ss2-intro-lead{
+  margin:0 0 36px;
+  color:var(--openingMuted);
+  font-size:22px;
+  font-weight:400;
+  line-height:1.6;
+  max-width:720px;
+}
+.ss2-hero-frame{
+  background:var(--card);
+  padding:12px;
+}
+.ss2-hero-frame>img{
+  width:100%;
+  height:auto;
+  display:block;
+}
+.ss2-photo-signature{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:16px;
+  font-size:16px;
+  color:var(--openingMuted);
+  margin-top:16px;
+  padding-top:16px;
+  border-top:1px solid var(--openingRule);
+}
+
+/* 3. 디자인과 원단의 특징 (에디토리얼 2x2 칼럼) */
+.ss2-points{
+  margin:0;
+  padding:64px 44px;
+  background:var(--paper);
+  border-bottom:1px solid var(--border);
+}
+.ss2-section-bar{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:16px;
+  margin-bottom:32px;
+}
+.ss2-section-title{
+  font-family:GowunDodum,'Malgun Gothic',sans-serif;
+  font-size:36px;
+  line-height:1.32;
+  font-weight:400;
+  color:var(--ink);
+  text-wrap:balance;
+}
+.ss2-section-index{
+  font-size:17px;
+  color:var(--accent);
+  white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
+.ss2-point-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  border-top:1px solid var(--ink);
+}
+.ss2-point-grid>div{
+  padding:32px 28px 32px 0;
+  border-bottom:1px solid var(--border);
+  min-width:0;
+}
+.ss2-point-grid>div:nth-child(even){
+  padding-left:28px;
+  padding-right:0;
+  border-left:1px solid var(--border);
+}
+.ss2-point-num{
+  display:block;
+  font-family:GowunDodum,'Malgun Gothic',sans-serif;
+  font-size:21px;
+  color:var(--accent);
+  margin-bottom:12px;
+}
+.ss2-point-grid h3{
+  font-size:26px;
+  line-height:1.38;
+  font-weight:700;
+  color:var(--ink);
+  margin:0 0 12px;
+}
+.ss2-point-grid p{
+  font-size:21px;
+  line-height:1.62;
+  color:var(--muted);
+  margin:0;
+}
+
+/* 4. 컬러 팔레트 */
+.ss2-palette{
+  margin:0;
+  padding:64px 44px;
+  background:var(--card);
+  border-bottom:1px solid var(--border);
+}
+.ss2-palette-grid{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:24px 16px;
+  align-items:start;
+}
+.ss2-palette-item{
+  color:inherit;
+  text-decoration:none;
+  min-width:0;
+}
+.ss2-palette-photo{
+  background:var(--paper);
+  border:1px solid var(--border);
+  overflow:hidden;
+}
+.ss2-palette-name{
+  display:block;
+  font-size:18px;
+  line-height:1.4;
+  font-weight:700;
+  color:var(--ink);
+  margin-top:14px;
+  padding-top:12px;
+  border-top:1px solid var(--ink);
+}
+.ss2-pending{
+  aspect-ratio:3 / 4;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:16px;
+  color:var(--muted);
+  background:var(--soft);
+}
+.ss2-source-note{
+  font-size:17px;
+  line-height:1.65;
+  color:var(--muted);
+  margin:24px 0 0;
+}
+
+/* 5. 매장 마네킹 착용 안내 밴드 */
+.ss2-mannequin-band{
+  padding:40px 44px;
+  background:var(--soft);
+  border-bottom:1px solid var(--border);
+  text-align:center;
+}
+.ss2-photo-heading{
+  font-family:GowunDodum,'Malgun Gothic',sans-serif;
+  font-size:30px;
+  font-weight:400;
+  color:var(--ink);
+  margin:0;
+}
+.ss2-mannequin-band .ss2-source-note{
+  margin:10px 0 0;
+  font-size:19px;
+}
+
+/* 6. 색상별 에디토리얼 화보 챕터 */
+.ss2-color{
+  padding:56px 44px 60px;
+  background:var(--card);
+  border-bottom:1px solid var(--border);
+}
+.ss2-color:nth-of-type(even){background:var(--paper)}
+.ss2-color-head{
+  display:flex;
+  align-items:baseline;
+  gap:16px;
+  flex-wrap:wrap;
+  padding-bottom:20px;
+  margin-bottom:28px;
+  border-bottom:1px solid var(--ink);
+}
+.ss2-color-number{
+  font-family:GowunDodum,'Malgun Gothic',sans-serif;
+  font-size:38px;
+  line-height:1;
+  font-weight:400;
+  color:var(--accent);
+  font-variant-numeric:tabular-nums;
+}
+.ss2-color-head h2{
+  font-family:GowunDodum,'Malgun Gothic',sans-serif;
+  font-size:34px;
+  font-weight:400;
+  line-height:1.3;
+  color:var(--ink);
+}
+.ss2-caption{
+  margin-left:auto;
+  font-size:18px;
+  line-height:1.5;
+  color:var(--muted);
+}
+.ss2-color-photos{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+  align-items:start;
+}
+.ss2-color-photos figure{min-width:0}
+.ss2-color-photos figure:only-child{grid-column:1 / -1}
+.ss2-color-photos[data-count-three] figure:first-child{grid-column:1 / -1}
+.ss2-color [data-photo-note]{
+  font-size:17px !important;
+  color:var(--muted);
+  text-align:center;
+  margin:20px 0 0 !important;
+  font-weight:600;
+}
+
+/* 7. 주 7일 배송 안내 & 공식 상세 원본 */
+.ss2-color+[data-shipping-promo],
+[data-folder-photos]+[data-shipping-promo]{padding-top:var(--shipping-gallery-gap,48px)}
+[data-shipping-promo]{border-bottom:1px solid var(--border)}
+
+.ss2-official{
+  padding:64px 0 0;
+  background:var(--card);
+}
+.ss2-official>.ss2-section-bar{
+  padding:0 44px;
+  margin-bottom:28px;
+}
+.ss2-official figure{margin:0}
+
+/* 8. 딥 차콜 브랜드 필름 구간 (상단 커버와 수미상관) */
+.ss2-video-title{
+  height:176px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  padding:24px 44px;
+  text-align:center;
+  background:var(--opening);
+  color:var(--openingInk);
+  border-top:1px solid var(--openingRule);
+}
+.ss2-video-title p{
+  font-size:15px;
+  color:var(--accent);
+  font-weight:700;
+}
+.ss2-video-title h2{
+  font-family:GowunDodum,'Malgun Gothic',sans-serif;
+  font-size:32px;
+  line-height:1.35;
+  font-weight:400;
+  color:var(--openingInk);
+}
+.ss2-video{
+  padding:0 44px 48px;
+  background:var(--opening);
+}
+.ss2-video video{
+  display:block;
+  width:100%;
+  max-width:720px;
+  height:auto;
+  object-fit:contain;
+  margin:0 auto;
+  border:1px solid var(--openingRule);
+}
+
+/* 9. 딥 차콜 에디토리얼 스토어 배너 (1안 톤 100% 통합) */
+.ss2-banner{
+  display:grid;
+  grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
+  align-items:stretch;
+  text-decoration:none;
+  color:var(--openingInk);
+  background:var(--banner);
+  border-top:1px solid var(--openingRule);
+  border-bottom:1px solid var(--openingRule);
+}
+.ss2-banner-copy{
+  padding:48px 40px 48px 44px;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+}
+.ss2-banner-badge{
+  display:inline-block;
+  width:max-content;
+  padding:6px 14px;
+  margin-bottom:16px;
+  border:1px solid var(--accent);
+  color:var(--openingInk);
+  font-size:14px;
+  font-weight:700;
+}
+.ss2-banner-label{
+  display:block;
+  font-size:15px;
+  color:var(--openingMuted);
+  margin-bottom:12px;
+}
+.ss2-banner h2{
+  font-family:GowunDodum,'Malgun Gothic',sans-serif;
+  font-size:38px;
+  line-height:1.36;
+  font-weight:400;
+  color:var(--openingInk);
+  margin:0 0 28px;
+}
+.ss2-banner strong{
+  font-weight:400;
+  color:var(--openingInk);
+  border-bottom:2px solid var(--accent);
+  padding-bottom:2px;
+}
+.ss2-banner-action{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:16px;
+  background:var(--button);
+  color:var(--openingInk);
+  padding:18px 22px;
+  font-size:18px;
+  font-weight:700;
+}
+.ss2-banner-action b{font-size:24px;line-height:1;font-weight:400}
+.ss2-banner-copy>p{
+  font-size:15px;
+  color:var(--openingMuted);
+  margin-top:16px;
+}
+.ss2-banner-model{
+  background:var(--card);
+  padding:16px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+
+/* 10. 1안 에디토리얼 톤 100% 통합 푸터 (혜택·출고·교환반품·매장) */
+.ss2-footer{
+  padding:64px 44px 0;
+  background:var(--paper);
+  color:var(--ink);
+}
+.ss2-footer-intro{
+  padding-bottom:28px;
+  border-bottom:1px solid var(--ink);
+}
+.ss2-footer-kicker{
+  display:block;
+  font-size:15px;
+  font-weight:700;
+  color:var(--accent);
+  margin-bottom:10px;
+}
+.ss2-service{
+  padding:48px 0;
+  border-bottom:1px solid var(--border);
+}
+.ss2-service.ss2-soft{
+  margin:0 -44px;
+  padding:48px 44px;
+  background:var(--soft);
+  border-bottom:1px solid var(--border);
+}
+.ss2-service-head{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:16px;
+  margin-bottom:28px;
+}
+.ss2-service h2{
+  font-family:GowunDodum,'Malgun Gothic',sans-serif;
+  font-size:32px;
+  line-height:1.38;
+  font-weight:400;
+  color:var(--ink);
+}
+.ss2-service-index{
+  font-size:15px;
+  font-weight:700;
+  color:var(--accent);
+  white-space:nowrap;
+}
+.ss2-service-lead{
+  font-size:20px;
+  line-height:1.7;
+  color:var(--muted);
+  margin-bottom:28px;
+}
+.ss2-service-grid{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:24px;
+  border-top:1px solid var(--border);
+  padding-top:28px;
+}
+.ss2-service-grid>div{
+  min-width:0;
+  padding-right:16px;
+  border-right:1px solid var(--border);
+}
+.ss2-service-grid>div:last-child{padding-right:0;border-right:0}
+.ss2-service-grid>div>span,
+.ss2-return-row>span{
+  display:block;
+  font-family:GowunDodum,'Malgun Gothic',sans-serif;
+  font-size:20px;
+  color:var(--accent);
+}
+.ss2-service h3{
+  font-size:21px;
+  line-height:1.4;
+  font-weight:700;
+  color:var(--ink);
+  margin:12px 0 10px;
+}
+.ss2-service p{
+  font-size:18px;
+  line-height:1.68;
+  color:var(--muted);
+}
+.ss2-service small{
+  display:block;
+  font-size:16px;
+  line-height:1.6;
+  color:var(--muted);
+  margin-top:8px;
+}
+.ss2-service-note{
+  font-size:16px;
+  line-height:1.75;
+  color:var(--muted);
+  margin-top:28px;
+  padding-top:20px;
+  border-top:1px solid var(--border);
+}
+.ss2-shipping-steps{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:16px;
+}
+.ss2-step-box{
+  background:var(--card);
+  border:1px solid var(--border);
+  border-top:2px solid var(--ink);
+  padding:20px 18px;
+}
+.ss2-step-box small{
+  display:block;
+  margin:0 0 8px;
+  font-size:14px;
+  font-weight:700;
+  color:var(--accent);
+}
+.ss2-step-box strong{
+  display:block;
+  font-size:21px;
+  font-weight:700;
+  color:var(--ink);
+}
+.ss2-return-row{
+  display:grid;
+  grid-template-columns:36px minmax(0,1fr);
+  gap:16px;
+  padding:24px 0;
+  border-top:1px solid var(--border);
+}
+.ss2-return-row h3{margin-top:0}
+.ss2-important{
+  background:var(--soft);
+  border-left:3px solid var(--accent);
+  padding:16px 20px;
+  margin-top:16px !important;
+  color:var(--ink) !important;
+  font-weight:700;
+}
+.ss2-contact-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:28px;
+  padding-top:28px;
+  border-top:1px solid var(--border);
+}
+.ss2-contact-grid>div{
+  background:var(--card);
+  border:1px solid var(--border);
+  padding:24px;
+  min-width:0;
+}
+.ss2-contact-kicker{
+  display:block;
+  font-size:13px;
+  font-weight:700;
+  color:var(--accent);
+  margin-bottom:6px;
+}
+.ss2-contact-grid h3{margin:0 0 12px}
+.ss2-contact-grid .ss2-phone{
+  font-family:GowunDodum,'Malgun Gothic',sans-serif;
+  font-size:26px;
+  line-height:1.35;
+  color:var(--ink);
+  margin-bottom:10px;
+  overflow-wrap:anywhere;
+}
+.ss2-store-location{border-bottom:0}
+.ss2-store-addr{
+  font-size:20px;
+  color:var(--muted);
+  margin:0 0 24px !important;
+}
+.ss2-store-photo{
+  background:var(--card);
+  border:1px solid var(--border);
+  padding:10px;
+}
+.ss2-closing{
+  margin:0 -44px;
+  padding:28px 44px;
+  background:var(--opening);
+  color:var(--openingMuted);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  font-size:15px;
+}
+
+@media(max-width:600px){
+  .ss2{width:100%}
+  .ss2-header{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;column-gap:12px;padding:20px}
+  .ss2-header .ss2-logo img{height:22px}
+  .ss2-lotte-logo img{height:20px}
+  .ss2-intro,.ss2-points,.ss2-palette,.ss2-color,.ss2-footer{padding-left:20px;padding-right:20px}
+  .ss2-service.ss2-soft,.ss2-closing{margin-left:-20px;margin-right:-20px;padding-left:20px;padding-right:20px}
+  .ss2-intro h1{font-size:30px}
+  .ss2-intro .ss2-intro-lead{font-size:17px}
+  .ss2-section-title,.ss2-service h2{font-size:24px}
+  .ss2-point-grid,.ss2-service-grid,.ss2-shipping-steps,.ss2-contact-grid,.ss2-banner{grid-template-columns:minmax(0,1fr)}
+  .ss2-point-grid>div:nth-child(even){padding-left:0;border-left:0}
+  .ss2-service-grid>div{padding-right:0;border-right:0;border-bottom:1px solid var(--border);padding-bottom:20px}
+  .ss2-service-grid>div:last-child{border-bottom:0;padding-bottom:0}
+  .ss2-palette-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
+  .ss2-palette-name{font-size:14px}
+  .ss2-color-photos{gap:8px}
+  .ss2-official>.ss2-section-bar{padding:0 20px}
+  .ss2-banner-copy{padding:32px 20px}
+  .ss2-banner h2{font-size:26px}
+}
 `;
