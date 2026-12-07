@@ -282,9 +282,9 @@ function extractOfficialFeatureTokens(product,kind){
   if(/목넥/.test(titleText))push('목넥');
   else if(/터틀넥|목폴라/.test(titleText))push('터틀넥');
   else if(/브이넥|v\s*넥/i.test(titleText))push('브이넥');
-  else if(/크루\s*넥|라운드/.test(combined)&&!['바지','슬랙스','청바지','반바지','벨트','머플러'].includes(kind)&&!/브이넥|v\s*넥|터틀넥|목폴라|목넥|하이넥|하프넥/i.test(titleText))push('라운드');
+  else if(/크루\s*넥|라운드/.test(combined)&&!['바지','슬랙스','청바지','반바지','벨트','머플러','셔츠','블라우스'].includes(kind)&&!/브이넥|v\s*넥|터틀넥|목폴라|목넥|하이넥|하프넥/i.test(titleText))push('라운드');
   if(/반집업|하프\s*집업/i.test(titleText))push('반집업');
-  else if(/집업|풀\s*집/.test(titleText))push('집업');
+  else if(/집업/.test(titleText)&&!/풀\s*집/.test(titleText))push('집업');
   if(/후드/.test(titleText)&&kind!=='후드티')push('후드');
 
   // 용도·계절 (실제 긍정 근거 확인 시만)
@@ -307,25 +307,25 @@ export function packDistinctKeywords(ranked,max=SEARCH_KEYWORDS_MAX_LENGTH){
   const picked=[brand];
   let len=brand.length;
 
-  const stripSex=s=>s.replace(/^(?:남성|여성|남자|여자)/,'');
-  const sexOf=s=>(s.match(/^(남성|여성|남자|여자)/)?.[1]||'');
+  const stripSex=s=>s.replace(/^(?:남성용|여성용|남성|여성|남자|여자)/,'');
+  const sexGroupOf=s=>/^(?:남성|남자)/.test(s)?'M':(/^(?:여성|여자)/.test(s)?'F':'');
   const canonicalBag=s=>[...normalizeToken(s)].sort().join('');
 
   const overlapsPicked=cand=>{
     const c=normalizeToken(cand);
-    const cSex=sexOf(c);
+    const cSex=sexGroupOf(c);
     const cBody=stripSex(c);
     const cBag=canonicalBag(c);
     for(let i=1;i<picked.length;i++){
       const p=normalizeToken(picked[i]);
-      const pSex=sexOf(p);
+      const pSex=sexGroupOf(p);
       const pBody=stripSex(p);
       // 1) 완전 일치 또는 한쪽이 다른 쪽을 그대로 포함하는 부분문자열 중복 차단
       if(p===c||p.includes(c)||c.includes(p))return true;
       // 2) 어순만 바뀐 동일 조합 중복 차단 (예: '코듀로이남성팬츠' <-> '남성코듀로이팬츠')
       if(c.length>=5&&p.length===c.length&&canonicalBag(p)===cBag)return true;
-      // 3) 같은 성별 접두어 + 핵심 품목어가 서로 포함될 때 중복 차단 (예: '여자경량패딩' <-> '여자패딩')
-      if(cSex&&cSex===pSex&&cBody.length>=2&&pBody.length>=2&&(pBody.includes(cBody)||cBody.includes(pBody)))return true;
+      // 3) 같은 성별군(남성=남자, 여성=여자) + 동일/포함 핵심어 중복 차단 (예: '남성남방'<->'남자남방', '여자바지'<->'여성바지')
+      if(cSex&&cSex===pSex&&cBody.length>=2&&pBody.length>=2&&(pBody===cBody||pBody.includes(cBody)||cBody.includes(pBody)))return true;
     }
     return false;
   };
@@ -399,9 +399,10 @@ export function extractProductFactProfile(product,kind=''){
 
   const hasWide=/와이드|통\s*바지/.test(fullText);
   const hasSlim=/슬림\s*핏|스키니/.test(fullText);
+  const hasRegularFit=/레귤러\s*핏/.test(matText);
   const hasTapered=/테이퍼드/.test(fullText);
   const hasStraight=/스트레이트/.test(fullText);
-  const hasOverfit=/오버\s*핏|오버\s*사이즈|루즈\s*핏|박시\s*핏/.test(fullText)&&!hasSlim;
+  const hasOverfit=/오버\s*핏|오버\s*사이즈|루즈\s*핏|박시\s*핏/.test(fullText)&&!hasSlim&&!hasRegularFit;
 
   return {
     titleText,
@@ -526,8 +527,9 @@ function isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown,profile=n
   if(!f.hasSpan&&/스판|스트레치/.test(k))return false;
   if(!f.hasTerry&&/테리/.test(k))return false;
   if(!f.hasGimo&&/기모/.test(k))return false;
+  if((f.isHeavyPuffer||f.hasGimo)&&/얇은/.test(k))return false;
   if(!f.hasLight&&/경량|초경량/.test(k))return false;
-  if(f.isHeavyPuffer&&/얇은/.test(k))return false;
+  if(f.hasFleece&&/바람막이|윈드브레이커/.test(k))return false;
   if(!f.hasLinen&&/린넨|리넨/.test(k))return false;
   if(!f.hasLeather&&/가죽|레더/.test(k))return false;
   if(!f.hasCorduroy&&/코듀로이|골덴/.test(k))return false;
@@ -566,6 +568,7 @@ function isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown,profile=n
   if(!f.hasStripe&&/스트라이프|단가라|줄무늬/.test(k))return false;
   if(!f.hasCheck&&/체크/.test(k))return false;
   if(!f.hasCharacter&&/스누피|캐릭터/.test(k))return false;
+  if(f.hasCharacter&&/무지/.test(k))return false;
 
   // 5) 소매·기장·계절
   if(!f.hasShortSleeve&&/반팔|민소매/.test(k))return false;
@@ -933,8 +936,11 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
   const comboHead=sex&&kind?`${sex}${kind}`:(kind||sex);
   if(sex&&kind)titleNotes.push(`조합 키워드 전진 배치: ${comboHead}`);
 
-  // 2) 원본 제목에서 잔여 특징 토큰 추출 (2-B 정책: 영문 시즌 제외, 하이픈·금칙어·중복 품목어 제거)
-  const cleanedRaw=koreanTitle(cleanLotteForbidden(product.rawName||currentTitle||product.name||''),sex,style);
+  // 2) 원본 제목에서 잔여 특징 토큰 추출 (2-B 정책: 영문 시즌 제외, 하이픈·금칙어·괄호·중복 품목어 제거)
+  const cleanedRaw=koreanTitle(cleanLotteForbidden(product.rawName||currentTitle||product.name||''),sex,style)
+    .replace(/[()]/g,' ')
+    .replace(/\s+/g,' ')
+    .trim();
   const rawWords=cleanedRaw.split(/\s+/).filter(Boolean);
   const kindAliases=new Set([
     kind,
