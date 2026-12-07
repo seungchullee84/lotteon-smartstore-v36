@@ -381,11 +381,11 @@ function isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown){
   if(kind!=='후드티'&&!/후드/.test(matText)&&/후드/.test(k))return false;
   if(kind==='베스트'&&!isKnitSource&&/니트|스웨터/.test(k))return false;
   // 겨울 방한·패딩·기모·코듀로이 상품에 봄·여름 단독 키워드 차단
-  const isWinterItem=/패딩|다운|기모|브러[시쉬]드|코듀로이|골덴|플리스|후리스|겨울|방한/.test(matText);
+  const isWinterItem=/패딩|다운|기모|브러[시쉬]드|코듀로이|골덴|플리스|후리스|겨울|방한|퀼팅|누빔/.test(fullFactText);
   if(isWinterItem&&!/봄|여름|간절기/.test(matText)&&/(?:^|남성|여성|남자|여자)(?:봄|여름|썸머)|봄조끼|봄패딩|봄바지|여름바지/.test(k))return false;
 
   // 품목 교차 오매핑 차단
-  if(kind==='베스트'&&/자켓|재킷|점퍼|코트|바지|팬츠|셔츠|남방|블라우스|맨투맨|후드/.test(k))return false;
+  if(kind==='베스트'&&/자켓|재킷|점퍼|코트|가디건|카디건|바지|팬츠|셔츠|남방|블라우스|맨투맨|후드/.test(k))return false;
   if(kind==='패딩'&&/바지|팬츠|셔츠|남방|블라우스|니트|가디건|조끼|베스트|치마|원피스|코트/.test(k))return false;
   if(['바지','슬랙스','청바지','반바지'].includes(kind)&&/자켓|재킷|점퍼|패딩|코트|니트|가디건|셔츠|남방|블라우스|맨투맨|후드|조끼|베스트/.test(k))return false;
   if(kind==='셔츠'&&/티셔츠|맨투맨|후드|바지|팬츠|패딩/.test(k))return false;
