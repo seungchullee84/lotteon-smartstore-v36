@@ -43,6 +43,10 @@ export class BrowserAutomation {
     this.stopped=true;this.pending?.reject(Error('사용자가 중단했습니다.'));this.pending=null;
     // Disconnect this automation client to cancel Playwright's in-flight waits.
     // The separately launched Chrome window and entered form stay open.
+    await this.releaseConnection();
+  }
+  // 작업 완료 후 Playwright CDP 제어 연결만 해제 (크롬 창과 입력 내용은 100% 유지, 일반 크롬처럼 클릭·이동·확인창 정상 동작)
+  async releaseConnection(){
     const connection=this.browser;this.browser=null;this.context=null;this.page=null;
     if(connection)await connection.close().catch(()=>{});
   }
