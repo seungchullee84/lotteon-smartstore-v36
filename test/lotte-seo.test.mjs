@@ -331,6 +331,26 @@ test('5대 구조 수정 회귀: 티셔츠 오판 방지 · 레깅스 앵커 · 
   });
   assert.ok(r116960.title.startsWith('남성바지 '),r116960.title);
   assert.ok(!/여성|여자|면바지|코튼/.test(r116960.keywords),r116960.keywords);
+
+  // 5) 성별군 중복 차단(남성남방 <-> 남자남방, 여자바지 <-> 여성바지)
+  const packedSex=packDistinctKeywords(['남성남방','남자남방','체크남방','레이어드셔츠','면셔츠'],40);
+  assert.ok(packedSex.includes('남성남방'),packedSex);
+  assert.ok(!packedSex.includes('남자남방'),packedSex);
+
+  // 6) 괄호 품목 중복 제거('후드티(공용)') + 캐릭터에 '무지' 차단 + 기모에 '얇은' 차단
+  const r026989=await optimizeLotteSeo({
+    style:'026989',gender:'남성',rawName:'스누피 기모 테리 후드티(공용)',name:'남성 스누피 기모 테리 후드티(공용) 026989',material:'면 60%, 폴리에스터 40%',
+  },{
+    searchAdCredentials:{customerId:'1234567',apiLicense:'0100000000abcdef1234',secretKey:'AQAAAA1234567890secret'},
+    searchAdClient:{queryRelated:async()=>[
+      {keyword:'무지후드티',pc:3000,mobile:20000,total:23000,compIdx:'높음'},
+      {keyword:'얇은후드티',pc:2000,mobile:15000,total:17000,compIdx:'중간'},
+      {keyword:'남자후드티',pc:2500,mobile:18000,total:20500,compIdx:'높음'},
+      {keyword:'스누피후드티',pc:800,mobile:5000,total:5800,compIdx:'낮음'},
+    ]},
+  });
+  assert.equal((r026989.title.match(/후드티/g)||[]).length,1,r026989.title);
+  assert.ok(!/무지|얇은/.test(r026989.keywords),r026989.keywords);
 });
 
 test('lotte-seo.js 프론트엔드 스크립트 구문 오류 없음',async()=>{
