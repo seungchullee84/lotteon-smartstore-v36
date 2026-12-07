@@ -1252,11 +1252,18 @@ header>.bar #refreshPage{margin-left:0}
 
 /* SmartStore clean view: keep every editable field, image and notice visible at a glance while removing noisy helper copy and decorative banners. */
 body[data-channel="smartstore"] .workspace-subtitle,
+body[data-channel="smartstore"] #smartstoreWorkflow,
 body[data-channel="smartstore"] #collectionCard > p,
 body[data-channel="smartstore"] .workspace-moment,
 body[data-channel="smartstore"] .giordano-signature,
+body[data-channel="smartstore"] .smartstore-workflow-step > p:not([role="alert"]):not(#photoPreparationStatus),
+body[data-channel="smartstore"] #researchTagStatus,
 body[data-channel="smartstore"] .research-tag-panel > small,
+body[data-channel="smartstore"] #manualTagSaveStatus,
+body[data-channel="smartstore"] #manualTagSelectionStatus,
+body[data-channel="smartstore"] #manualTagPicker > small,
 body[data-channel="smartstore"] .title-comparison > p.note,
+body[data-channel="smartstore"] #naverTitleResult,
 body[data-channel="smartstore"] #templateHeadlineStatus,
 body[data-channel="smartstore"] #noticeRegionStatus,
 body[data-channel="smartstore"] #washingIconPanel > p.note,
@@ -1264,6 +1271,17 @@ body[data-channel="smartstore"] #mainSourceNote,
 body[data-channel="smartstore"] .registration-footer .fixed,
 body[data-channel="smartstore"] #progressCard > p:last-of-type {
   display: none !important;
+}
+
+body[data-channel="smartstore"] #manualTagPicker {
+  padding: 10px 12px;
+  margin-top: 8px;
+}
+
+body[data-channel="smartstore"] #detailPreview:empty {
+  min-height: 44px;
+  height: 44px;
+  padding: 10px;
 }
 
 body[data-channel="smartstore"] header {
