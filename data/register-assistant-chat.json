@@ -289,6 +289,22 @@
       "jobId": "reg-1796619063025-2722c5",
       "restartNeeded": false,
       "createdAt": "2026-12-07T04:51:26.187Z"
+    },
+    {
+      "id": "msg-1796622211664-9113",
+      "role": "user",
+      "kind": "request",
+      "text": "지금채팅은꼭 안티그래비티를켜야지사용가능한거지?",
+      "jobId": "reg-1796622211663-8eed82",
+      "planJobId": null,
+      "context": {
+        "channel": "lotte",
+        "style": null,
+        "phase": "idle",
+        "error": null,
+        "recentLogs": []
+      },
+      "createdAt": "2026-12-07T05:43:31.663Z"
     }
   ]
 }
