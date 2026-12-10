@@ -196,9 +196,10 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
       "if (-not $main) { exit 0 }",
       "$gp = Get-Process -Id $main.ProcessId",
       "if (-not $gp -or $gp.MainWindowHandle -eq 0) { exit 0 }",
-      "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class AgyWinTop { [DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport(\"user32.dll\")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport(\"user32.dll\")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f); }'",
+      "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class AgyWinTop { [DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport(\"user32.dll\")] public static extern bool IsIconic(IntPtr h); [DllImport(\"user32.dll\")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport(\"user32.dll\")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f); }'",
       "$h = [IntPtr]$gp.MainWindowHandle",
-      "[AgyWinTop]::ShowWindow($h, 9) | Out-Null",
+      "if ([AgyWinTop]::IsIconic($h)) { [AgyWinTop]::ShowWindow($h, 9) | Out-Null }",
+      "[AgyWinTop]::ShowWindow($h, 3) | Out-Null",
       "[AgyWinTop]::SetWindowPos($h, [IntPtr](-1), 0, 0, 0, 0, 0x0001 -bor 0x0002 -bor 0x0040) | Out-Null",
       "[AgyWinTop]::SetWindowPos($h, [IntPtr](-2), 0, 0, 0, 0, 0x0001 -bor 0x0002 -bor 0x0040) | Out-Null",
       "[AgyWinTop]::SetForegroundWindow($h) | Out-Null",
@@ -212,9 +213,13 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
     try{
       const cdp=await page.context().newCDPSession(page);
       try{
-        const {windowId}=await cdp.send('Browser.getWindowForTarget');
-        await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'normal'}}).catch(()=>{});
-        await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'maximized'}}).catch(()=>{});
+        const {windowId,bounds}=await cdp.send('Browser.getWindowForTarget');
+        if(bounds?.windowState==='minimized'){
+          await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'normal'}}).catch(()=>{});
+        }
+        if(bounds?.windowState!=='maximized'){
+          await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'maximized'}}).catch(()=>{});
+        }
       }finally{
         await cdp.detach().catch(()=>{});
       }

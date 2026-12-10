@@ -33,7 +33,7 @@ export class LotteAutomation extends BrowserAutomation {
     this.page.setDefaultTimeout(8000);
     if(!this.page.url().startsWith('https://together.lotteshopping.com/'))await this.page.goto(PORTAL,{waitUntil:'domcontentloaded'});
     const cdp=await this.context.newCDPSession(this.page);
-    try{const {windowId}=await cdp.send('Browser.getWindowForTarget');await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'normal'}});await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'maximized'}});}finally{await cdp.detach();}
+    try{const {windowId,bounds}=await cdp.send('Browser.getWindowForTarget');if(bounds?.windowState==='minimized')await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'normal'}});if(bounds?.windowState!=='maximized')await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'maximized'}});}finally{await cdp.detach();}
     this.check();
     await this.page.bringToFront();
     const login=await this.ensureLogin(true);
