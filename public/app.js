@@ -454,7 +454,7 @@ if($('openShortsStudio'))$('openShortsStudio').onclick=async()=>{
   if(parsed.protocol!=='http:'||parsed.username||parsed.password||parsed.pathname!=='/')throw Error('숏츠등록기 연결 주소를 확인해 주세요.');
   const targetHost=window.location.hostname||'127.0.0.1';
   const targetUrl=new URL(`${parsed.protocol}//${targetHost}:${parsed.port||'4180'}/`);
-  const activeStyle=($('style')?.value||'').trim();
+  const activeStyle=($('style')?.value||$('source')?.textContent||'').trim();
   const styleCode=activeStyle.match(/\b(\d{6})\b/)?.[1]||'';
   if(styleCode)targetUrl.searchParams.set('style',styleCode);
   if(!destination.closed)destination.location.replace(targetUrl.href);
