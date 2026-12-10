@@ -442,6 +442,25 @@ $('openPriceChanger').onclick=async()=>{
  }catch(error){destination.close();announce(error.message,'failed');}
  finally{button.disabled=false;button.removeAttribute('aria-busy');}
 };
+if($('openShortsStudio'))$('openShortsStudio').onclick=async()=>{
+ const button=$('openShortsStudio');if(button.disabled)return;
+ const destination=window.open('about:blank','_blank');
+ if(!destination){announce('숏츠등록기를 열려면 이 사이트의 팝업을 허용해 주세요.','failed');return;}
+ destination.opener=null;destination.document.title='숏츠등록기 연결 중';destination.document.body.textContent='숏츠등록기를 연결하고 있습니다…';
+ button.disabled=true;button.setAttribute('aria-busy','true');
+ try{
+  const result=await post('shorts-studio/open');
+  const parsed=new URL(result.url);
+  if(parsed.protocol!=='http:'||parsed.username||parsed.password||parsed.pathname!=='/')throw Error('숏츠등록기 연결 주소를 확인해 주세요.');
+  const targetHost=window.location.hostname||'127.0.0.1';
+  const targetUrl=new URL(`${parsed.protocol}//${targetHost}:${parsed.port||'4180'}/`);
+  const activeStyle=($('style')?.value||state?.product?.style||'').trim();
+  const styleCode=activeStyle.match(/\b(\d{6})\b/)?.[1]||'';
+  if(styleCode)targetUrl.searchParams.set('style',styleCode);
+  if(!destination.closed)destination.location.replace(targetUrl.href);
+ }catch(error){destination.close();announce(error.message,'failed');}
+ finally{button.disabled=false;button.removeAttribute('aria-busy');}
+};
 
 $('shutdownApp').onclick=async()=>{
  if(serverBusy||requestLock){announce('진행 중인 작업이 있습니다. 중단 후 작업이 멈추면 종료해 주세요.','failed');return;}

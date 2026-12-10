@@ -10,6 +10,7 @@ import {createShoppingInsightClient,hasShoppingInsightCredentials} from './naver
 import {optimizeSmartstoreTitleSeo,optimizeSmartstoreTagsSeo} from './smartstore-seo.mjs';
 import {generateLocalStudioBackground,isStudioBackgroundSource} from './background-local-extend.mjs';
 import {createPriceChangerLauncher} from './price-changer-launcher.mjs';
+import {createShortsStudioLauncher} from './shorts-studio-launcher.mjs';
 import {startNewProductResearch} from './new-product-research.mjs';
 import {reusableSmartstoreCollection} from './smartstore-resume-collection.mjs';
 import {smartstorePreparationStatus} from './smartstore-preparation-status.mjs';
@@ -97,6 +98,7 @@ const bundledPriceChanger=process.env.REGISTER_BUNDLED_PRICE_CHANGER==='1';
 const priceChanger=createPriceChangerLauncher({registrarRoot:root,...(bundledPriceChanger?{
  appDir:path.join(root,'price-changer'),port:0,bundledPython:path.join(root,'..','python','python.exe'),
 }:{})});
+const shortsStudio=createShortsStudioLauncher({registrarRoot:root});
 const browserLogins={lotte:createBrowserLoginStore(dataRoot),smartstore:createBrowserLoginStore(dataRoot,{channel:'smartstore'})};
 function browserLoginFor(channel='lotte'){if(!Object.hasOwn(browserLogins,channel))throw Error('자동 로그인 판매채널을 확인해 주세요.');return browserLogins[channel];}
 let naverCredentials={clientId:process.env.NAVER_CLIENT_ID?.trim()||'',clientSecret:process.env.NAVER_CLIENT_SECRET?.trim()||''};
@@ -683,6 +685,7 @@ const server=http.createServer(async(req,res)=>{
         return;
       }
       if(url.pathname==='/api/price-changer/open')return json(res,200,await priceChanger.open());
+      if(url.pathname==='/api/shorts-studio/open')return json(res,200,await shortsStudio.open());
       if(url.pathname==='/api/smartstore-template-headline'){
         if(state.busy||b.channel!=='smartstore'||!state.product||b.style!==state.product.style||b.sourceUrl!==state.product.sourceUrl)throw Error('현재 스마트스토어 상품과 작업 상태를 확인해 주세요.');
         const current=state.product,folder=state.folder,title=validateTemplateHeadline(b.title),detailTemplate=resolveDetailTemplate(b.detailTemplate??current.detailTemplate),fields=templateHeadlineEdits(current,title,detailTemplate);
