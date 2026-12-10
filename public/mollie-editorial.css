@@ -953,6 +953,12 @@ dialog::backdrop {
   backdrop-filter: blur(4px);
 }
 
+/* Hide redundant "상품등록" dock button on both PC and mobile */
+#mobileTabRegisterBtn,
+.remote-dock-btn.mobile-only-tab {
+  display: none !important;
+}
+
 /* ── Floating Remote Dock (PC: Sleek Espresso Pill Bar · Zero Overlap) ───── */
 @media (min-width: 769px) {
   .remote-dock {
