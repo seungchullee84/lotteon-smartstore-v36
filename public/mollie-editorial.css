@@ -1,0 +1,1180 @@
+/* ============================================================================
+ * GIORDANO PRODUCT REGISTRAR — Mollie Editorial Theme Overlay
+ * Design System: Cashmere Counter (#ffffff / #f7f4f1) · Dark Ledger (#1c120b)
+ *                Ledger Brown CTA (#3b281d) · Pretendard Editorial Typography
+ * 1-Second Rollback: Remove <link rel="stylesheet" href="/mollie-editorial.css">
+ *                    from public/index.html (zero changes to style.css/app.js)
+ * ============================================================================ */
+
+@font-face {
+  font-family: 'Pretendard';
+  src: url('/fonts/Pretendard-SemiBold.woff2') format('woff2');
+  font-weight: 400 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Pretendard';
+  src: url('/fonts/Pretendard-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Pretendard';
+  src: url('/fonts/Pretendard-ExtraBold.woff2') format('woff2');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --me-canvas: #ffffff;
+  --me-oat: #f7f4f1;
+  --me-oat-deep: #efeae4;
+  --me-card: #ffffff;
+  --me-ink: #11100e;
+  --me-ink-soft: #4e4741;
+  --me-muted: #787068;
+  --me-line: #e7e1da;
+  --me-line-strong: #d4cbc1;
+  --me-ledger: #3b281d;
+  --me-ledger-hover: #291b13;
+  --me-espresso: #1c120b;
+  --me-copper: #d9641e;
+  --me-lotte: #c8102e;
+  --me-lotte-soft: #fdf2f4;
+  --me-lotte-line: #f1c6ce;
+  --me-naver: #03a94d;
+  --me-naver-deep: #02873d;
+  --me-naver-soft: #eefaf2;
+  --me-naver-line: #bde8cc;
+  --me-radius-card: 18px;
+  --me-radius-inner: 12px;
+  --me-radius-pill: 999px;
+  --me-shadow-xs: 0 1px 2px rgba(28, 18, 11, 0.04);
+  --me-shadow-sm: 0 4px 16px rgba(28, 18, 11, 0.05);
+  --me-shadow-md: 0 14px 36px rgba(28, 18, 11, 0.09);
+  --me-font: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', 'Segoe UI', sans-serif;
+  --line: var(--me-line);
+}
+
+/* ── Global Base ─────────────────────────────────────────────────────────── */
+html {
+  background: var(--me-oat);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-family: var(--me-font);
+  background: linear-gradient(180deg, #faf8f5 0%, var(--me-oat) 100%) !important;
+  color: var(--me-ink) !important;
+  padding-bottom: 92px !important;
+  letter-spacing: -0.015em;
+}
+
+body::before,
+body::after {
+  display: none !important;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: var(--me-font);
+}
+
+/* ── Header: Compact Editorial Top Bar ───────────────────────────────────── */
+body > header {
+  max-width: var(--workspace-max-width, 1520px);
+  margin: 0 auto !important;
+  padding: 18px var(--workspace-gutter, 24px) 14px !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+body > header > .bar {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-wrap: wrap;
+  margin: 0 0 14px !important;
+  padding: 0 0 12px !important;
+  border-bottom: 1px solid var(--me-line) !important;
+}
+
+body > header > .bar .tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--me-muted) !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase;
+  box-shadow: none !important;
+}
+
+body > header > .bar .tag::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--me-lotte);
+  flex: none;
+}
+
+body[data-channel="smartstore"] > header > .bar .tag::before {
+  background: var(--me-naver);
+}
+
+/* Top bar utility buttons — unified neutral pills (no rainbow clash) */
+body > header > .bar #openPriceChanger,
+body > header > .bar #refreshPage,
+body > header > .bar #shutdownApp {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  min-height: 42px !important;
+  height: 42px !important;
+  padding: 0 15px !important;
+  border-radius: var(--me-radius-pill) !important;
+  border: 1px solid var(--me-line-strong) !important;
+  background: var(--me-canvas) !important;
+  color: var(--me-ink-soft) !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.01em;
+  box-shadow: var(--me-shadow-xs) !important;
+  white-space: nowrap !important;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+
+body > header > .bar #openPriceChanger svg,
+body > header > .bar #shutdownApp svg {
+  width: 15px !important;
+  height: 15px !important;
+}
+
+body > header > .bar #openPriceChanger {
+  margin-left: auto !important;
+  background: var(--me-oat-deep) !important;
+  border-color: transparent !important;
+  color: var(--me-ledger) !important;
+}
+
+body > header > .bar #openPriceChanger:hover:not(:disabled) {
+  background: #e6ddd4 !important;
+  color: var(--me-espresso) !important;
+  transform: translateY(-1px);
+}
+
+body > header > .bar #refreshPage:hover:not(:disabled) {
+  background: var(--me-oat) !important;
+  border-color: var(--me-ledger) !important;
+  color: var(--me-ink) !important;
+  transform: translateY(-1px);
+}
+
+body > header > .bar #shutdownApp {
+  color: #8f3528 !important;
+  border-color: #e9d2ce !important;
+  background: #fffafa !important;
+}
+
+body > header > .bar #shutdownApp:hover:not(:disabled) {
+  background: #fdf0ee !important;
+  border-color: #d69d95 !important;
+  color: #742419 !important;
+  transform: translateY(-1px);
+}
+
+/* Brand Logos & Headline */
+body > header .lotte-department-logo {
+  height: 22px !important;
+  width: auto !important;
+  display: block;
+  margin: 0 0 6px !important;
+  opacity: 0.86;
+}
+
+body[data-channel="smartstore"] > header .lotte-department-logo {
+  display: none !important;
+}
+
+body > header .naver-title-logo {
+  margin: 0 0 6px !important;
+}
+
+body > header .naver-title-logo img {
+  height: 22px !important;
+  width: auto !important;
+  display: block;
+}
+
+body > header h1 {
+  display: inline-flex !important;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-family: var(--me-font) !important;
+  font-size: clamp(24px, 2.4vw, 31px) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.04em !important;
+  line-height: 1.2 !important;
+  color: var(--me-ink) !important;
+}
+
+body > header h1 #activeChannelName.lotteon-brand {
+  color: var(--me-lotte) !important;
+}
+
+body[data-channel="smartstore"] > header h1 #activeChannelName {
+  color: var(--me-naver-deep) !important;
+}
+
+/* Header Meta Row */
+body > header .header-details {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+  margin-top: 6px !important;
+}
+
+body > header .workspace-subtitle {
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  text-align: left !important;
+  align-self: flex-start !important;
+  color: var(--me-muted) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 1.5 !important;
+}
+
+body > header .header-details .release-info {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 6px 8px !important;
+  margin: 0 !important;
+  padding: 8px 12px !important;
+  border-radius: var(--me-radius-inner) !important;
+  border: 1px solid var(--me-line) !important;
+  background: rgba(255, 255, 255, 0.78) !important;
+  color: var(--me-muted) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  line-height: 1.4 !important;
+}
+
+body > header .release-info #releaseVersion,
+body > header .release-info #githubSyncStatus,
+body > header .release-info #benefitResearchStatus,
+body > header .release-info #gdriveDeployStatus {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px !important;
+  margin: 0 !important;
+  border-radius: var(--me-radius-pill) !important;
+  background: var(--me-oat) !important;
+  border: 1px solid var(--me-line) !important;
+  color: var(--me-ink-soft) !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.4 !important;
+}
+
+body > header .release-info #releaseVersion {
+  background: var(--me-espresso) !important;
+  border-color: var(--me-espresso) !important;
+  color: #ffffff !important;
+}
+
+body > header .release-info #gdriveDeployToggle,
+body > header .release-info #gdriveDeployNow {
+  min-height: 26px !important;
+  height: 26px !important;
+  padding: 0 11px !important;
+  margin: 0 !important;
+  border-radius: var(--me-radius-pill) !important;
+  border: 1px solid var(--me-line-strong) !important;
+  background: var(--me-canvas) !important;
+  color: var(--me-ledger) !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+  white-space: nowrap !important;
+}
+
+body > header .release-info #gdriveDeployToggle {
+  background: var(--me-ledger) !important;
+  border-color: var(--me-ledger) !important;
+  color: #ffffff !important;
+}
+
+body > header .release-info #gdriveDeployToggle:hover:not(:disabled) {
+  background: var(--me-ledger-hover) !important;
+}
+
+body > header .release-info #gdriveDeployNow:hover:not(:disabled) {
+  background: var(--me-oat) !important;
+  border-color: var(--me-ledger) !important;
+}
+
+/* ── Website Daily Updates Strip ─────────────────────────────────────────── */
+#websiteUpdates.website-updates {
+  width: calc(100% - 2 * var(--workspace-gutter, 24px)) !important;
+  max-width: calc(var(--workspace-max-width, 1520px) - 2 * var(--workspace-gutter, 24px)) !important;
+  margin: 0 auto 12px !important;
+  padding: 9px 14px !important;
+  border-radius: var(--me-radius-inner) !important;
+  border: 1px solid var(--me-line) !important;
+  background: var(--me-canvas) !important;
+  box-shadow: var(--me-shadow-xs) !important;
+  color: var(--me-ink-soft) !important;
+  font-size: 12.5px !important;
+}
+
+#websiteUpdates #websiteUpdateSummary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--me-ink-soft) !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+}
+
+#websiteUpdates button {
+  min-height: 28px !important;
+  padding: 4px 11px !important;
+  border-radius: var(--me-radius-pill) !important;
+  border: 1px solid var(--me-line-strong) !important;
+  background: var(--me-oat) !important;
+  color: var(--me-ink) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+}
+
+#websiteUpdates button:hover:not(:disabled) {
+  background: var(--me-oat-deep) !important;
+  border-color: var(--me-ledger) !important;
+}
+
+/* ── Channel Switcher: Editorial Segmented Control ───────────────────────── */
+.channel-switcher {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: wrap;
+  gap: 10px 16px !important;
+  margin: 0 auto 16px !important;
+  padding: 8px 10px !important;
+  border-radius: 16px !important;
+  border: 1px solid var(--me-line) !important;
+  background: var(--me-canvas) !important;
+  box-shadow: var(--me-shadow-sm) !important;
+}
+
+.channel-buttons {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+}
+
+.channel-buttons .channel-button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  min-height: 40px !important;
+  padding: 0 20px !important;
+  border-radius: var(--me-radius-pill) !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--me-muted) !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+  white-space: nowrap !important;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.channel-buttons .channel-button:hover:not([aria-pressed="true"]) {
+  background: var(--me-oat) !important;
+  color: var(--me-ink) !important;
+}
+
+.channel-buttons .channel-button.channel-lotte[aria-pressed="true"] {
+  background: var(--me-lotte) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(200, 16, 46, 0.24) !important;
+}
+
+.channel-buttons .channel-button.channel-smartstore[aria-pressed="true"] {
+  background: var(--me-naver) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(3, 169, 77, 0.24) !important;
+}
+
+.channel-buttons .channel-button .naver-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: rgba(3, 169, 77, 0.14);
+  color: var(--me-naver-deep);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.channel-buttons .channel-button.channel-smartstore[aria-pressed="true"] .naver-mark {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.channel-buttons #openGiordanoHome {
+  margin-left: auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  min-height: 38px !important;
+  padding: 0 15px !important;
+  border-radius: var(--me-radius-pill) !important;
+  border: 1px solid var(--me-line-strong) !important;
+  background: var(--me-oat) !important;
+  color: var(--me-ink) !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  text-decoration: none !important;
+  white-space: nowrap !important;
+  box-shadow: none !important;
+}
+
+.channel-buttons #openGiordanoHome svg {
+  width: 15px !important;
+  height: 15px !important;
+}
+
+.channel-buttons #openGiordanoHome:hover {
+  background: var(--me-oat-deep) !important;
+  border-color: var(--me-ledger) !important;
+  color: var(--me-espresso) !important;
+}
+
+.naver-connection {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--me-muted);
+}
+
+.naver-connection #naverConnectionStatus {
+  margin: 0 !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  color: var(--me-ink-soft) !important;
+}
+
+.naver-connection #naverConnectionMenu summary {
+  cursor: pointer;
+  padding: 4px 10px;
+  border-radius: var(--me-radius-pill);
+  border: 1px solid var(--me-line-strong);
+  background: var(--me-oat);
+  color: var(--me-ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* ── Main Layout & Cards ─────────────────────────────────────────────────── */
+main {
+  margin: 0 auto !important;
+  padding-top: 0 !important;
+}
+
+.card {
+  background: var(--me-card) !important;
+  border: 1px solid var(--me-line) !important;
+  border-radius: var(--me-radius-card) !important;
+  box-shadow: var(--me-shadow-sm) !important;
+  color: var(--me-ink) !important;
+}
+
+.card h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--me-font) !important;
+  font-size: 19px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.03em !important;
+  color: var(--me-ink) !important;
+}
+
+.card h2[data-step]::before {
+  content: attr(data-step);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 7px;
+  background: var(--me-oat-deep) !important;
+  color: var(--me-ledger) !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.02em;
+}
+
+/* ── Step 1: Collection Card (Fix button wrap & remove dead whitespace) ──── */
+#collectionCard {
+  padding: 24px 26px !important;
+  min-height: 0 !important;
+}
+
+@media (min-width: 1150px) {
+  #collectionCard {
+    min-height: 0 !important;
+    padding: 24px 26px !important;
+  }
+}
+
+#collectionCard > p:first-of-type {
+  margin: 8px 0 16px !important;
+  color: var(--me-muted) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1.55 !important;
+}
+
+#collectionCard #browserLoginSettings {
+  min-height: 34px !important;
+  padding: 6px 14px !important;
+  border-radius: var(--me-radius-pill) !important;
+  border: 1px solid var(--me-line-strong) !important;
+  background: var(--me-oat) !important;
+  color: var(--me-ink-soft) !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+}
+
+#collectionCard #browserLoginSettings:hover:not(:disabled) {
+  background: var(--me-oat-deep) !important;
+  border-color: var(--me-ledger) !important;
+  color: var(--me-ink) !important;
+}
+
+.collection-tools {
+  gap: 12px !important;
+  align-items: flex-end !important;
+}
+
+.collection-tools #open,
+.collection-tools #smartstoreOpen {
+  min-height: 46px !important;
+  padding: 0 20px !important;
+  border-radius: var(--me-radius-pill) !important;
+  border: 1px solid var(--me-line-strong) !important;
+  background: var(--me-oat) !important;
+  color: var(--me-ink) !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  box-shadow: none !important;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.collection-tools #open:hover:not(:disabled),
+.collection-tools #smartstoreOpen:hover:not(:disabled) {
+  background: var(--me-oat-deep) !important;
+  border-color: var(--me-ledger) !important;
+  transform: translateY(-1px);
+}
+
+.collection-tools .search {
+  gap: 10px !important;
+  align-items: stretch !important;
+}
+
+.collection-search-field {
+  min-width: 0 !important;
+}
+
+.collection-search-field label {
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  color: var(--me-muted) !important;
+}
+
+.collection-tools .search input#style {
+  min-height: 54px !important;
+  height: 54px !important;
+  padding: 18px 16px 6px !important;
+  border-radius: var(--me-radius-inner) !important;
+  border: 1.5px solid var(--me-line-strong) !important;
+  background: var(--me-canvas) !important;
+  color: var(--me-ink) !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  box-shadow: inset 0 1px 2px rgba(28, 18, 11, 0.03) !important;
+}
+
+.collection-tools .search input#style:focus {
+  outline: none !important;
+  border-color: var(--me-ledger) !important;
+  box-shadow: 0 0 0 3px rgba(59, 40, 29, 0.12) !important;
+}
+
+/* Primary CTA: Collect Button — Never wraps or clips! */
+.collection-tools .search button#collect {
+  width: auto !important;
+  min-width: 176px !important;
+  flex: 0 0 auto !important;
+  min-height: 54px !important;
+  height: 54px !important;
+  padding: 0 24px !important;
+  border-radius: var(--me-radius-pill) !important;
+  border: 1px solid var(--me-ledger) !important;
+  background: var(--me-ledger) !important;
+  color: #ffffff !important;
+  font-size: 14.5px !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+  word-break: keep-all !important;
+  box-shadow: 0 6px 16px rgba(59, 40, 29, 0.2) !important;
+  transition: background 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.collection-tools .search button#collect:hover:not(:disabled) {
+  background: var(--me-ledger-hover) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(59, 40, 29, 0.26) !important;
+}
+
+body[data-channel="smartstore"] .collection-tools .search button#collect {
+  background: var(--me-naver) !important;
+  border-color: var(--me-naver) !important;
+  box-shadow: 0 6px 16px rgba(3, 169, 77, 0.22) !important;
+}
+
+body[data-channel="smartstore"] .collection-tools .search button#collect:hover:not(:disabled) {
+  background: var(--me-naver-deep) !important;
+}
+
+#smartstoreImportPhotos {
+  min-height: 46px !important;
+  padding: 0 18px !important;
+  border-radius: var(--me-radius-pill) !important;
+  border: 1px solid var(--me-line-strong) !important;
+  background: var(--me-canvas) !important;
+  color: var(--me-ink-soft) !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+#smartstoreImportPhotos:hover:not(:disabled) {
+  background: var(--me-oat) !important;
+  border-color: var(--me-naver) !important;
+  color: var(--me-naver-deep) !important;
+}
+
+/* Status Banner */
+#collectionStatus {
+  margin-top: 14px !important;
+  padding: 12px 16px !important;
+  border-radius: var(--me-radius-inner) !important;
+  border-width: 1px !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+}
+
+#collectionStatus.collect-complete {
+  background: #edf9f1 !important;
+  border-color: #a9dfba !important;
+  color: #14532d !important;
+}
+
+#collectionStatus.collect-pending {
+  background: #fff7e6 !important;
+  border-color: #eed08d !important;
+  color: #784c00 !important;
+}
+
+#collectionStatus.collect-failed {
+  background: #fef2f2 !important;
+  border-color: #f3b8b8 !important;
+  color: #991b1b !important;
+}
+
+/* Tame oversized decorative rocket & keep brand footer crisp */
+#collectionCard .workspace-moment {
+  margin-top: 18px !important;
+  padding: 12px 16px !important;
+  border-radius: var(--me-radius-inner) !important;
+  border: 1px solid var(--me-line) !important;
+  background: var(--me-oat) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 12px !important;
+  min-height: 0 !important;
+}
+
+#collectionCard .workspace-moment .moment-scene {
+  transform: scale(0.68);
+  margin: -10px !important;
+}
+
+#collectionCard .workspace-moment p {
+  margin: 0 !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  color: var(--me-ink-soft) !important;
+}
+
+#collectionCard .workspace-moment p span {
+  display: inline !important;
+  margin-left: 8px;
+  font-weight: 600 !important;
+  color: var(--me-muted) !important;
+}
+
+#collectionCard .giordano-signature {
+  margin-top: 16px !important;
+  padding-top: 14px !important;
+  border-top: 1px solid var(--me-line) !important;
+  opacity: 0.78;
+}
+
+#collectionCard .giordano-official-logo {
+  max-height: 18px !important;
+  width: auto !important;
+}
+
+#collectionCard .maker-credit {
+  color: var(--me-muted) !important;
+  font-size: 11px !important;
+}
+
+/* ── Global Form Inputs, Selects, Textareas, Secondary Buttons ───────────── */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+select,
+textarea {
+  border: 1.5px solid var(--me-line-strong) !important;
+  border-radius: 10px !important;
+  background: var(--me-canvas) !important;
+  color: var(--me-ink) !important;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+select:focus,
+textarea:focus {
+  outline: none !important;
+  border-color: var(--me-ledger) !important;
+  box-shadow: 0 0 0 3px rgba(59, 40, 29, 0.11) !important;
+}
+
+button.secondary {
+  border-radius: var(--me-radius-pill) !important;
+  border: 1px solid var(--me-line-strong) !important;
+  background: var(--me-canvas) !important;
+  color: var(--me-ink-soft) !important;
+  font-weight: 700 !important;
+  box-shadow: var(--me-shadow-xs) !important;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+button.secondary:not(:disabled):hover {
+  background: var(--me-oat) !important;
+  border-color: var(--me-ledger) !important;
+  color: var(--me-ink) !important;
+}
+
+/* ── Step 2: Review Card & SmartStore Workflow ───────────────────────────── */
+#review {
+  padding: 24px 26px !important;
+}
+
+#smartstoreWorkflow {
+  border-radius: var(--me-radius-card) !important;
+  border: 1px solid var(--me-line) !important;
+  background: var(--me-canvas) !important;
+  box-shadow: var(--me-shadow-sm) !important;
+}
+
+#smartstoreWorkflow a {
+  border-radius: 12px !important;
+  border-color: var(--me-line) !important;
+  background: var(--me-oat) !important;
+  color: var(--me-ink-soft) !important;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+#smartstoreWorkflow a:hover {
+  background: var(--me-oat-deep) !important;
+  border-color: var(--me-naver) !important;
+}
+
+.form-section-title {
+  color: var(--me-ledger) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em;
+  border-bottom: 1px solid var(--me-line);
+  padding-bottom: 6px;
+}
+
+.note,
+.fixed {
+  border-radius: var(--me-radius-inner) !important;
+  border-color: var(--me-line) !important;
+  background: var(--me-oat) !important;
+  color: var(--me-ink-soft) !important;
+}
+
+.detail-preview-scroll,
+.notice-original-scroll {
+  border-color: var(--me-line-strong) !important;
+  border-radius: var(--me-radius-inner) !important;
+}
+
+/* Main Registration Action CTAs */
+#run,
+#smartstoreStart,
+#continue,
+#openBackgroundRequest,
+#photoImportApply,
+#smartstoreOptimizeTitle,
+#smartstoreAutoTags {
+  border-radius: var(--me-radius-pill) !important;
+  border: 1px solid var(--me-ledger) !important;
+  background: var(--me-ledger) !important;
+  color: #ffffff !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em;
+  box-shadow: 0 8px 20px rgba(59, 40, 29, 0.22) !important;
+  transition: background 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+#run:hover:not(:disabled),
+#continue:hover:not(:disabled),
+#openBackgroundRequest:hover:not(:disabled) {
+  background: var(--me-ledger-hover) !important;
+  transform: translateY(-1px);
+}
+
+body[data-channel="lotte"] #run {
+  background: var(--me-lotte) !important;
+  border-color: var(--me-lotte) !important;
+  box-shadow: 0 8px 20px rgba(200, 16, 46, 0.24) !important;
+}
+
+body[data-channel="lotte"] #run:hover:not(:disabled) {
+  background: #a80d26 !important;
+}
+
+body[data-channel="smartstore"] #smartstoreStart,
+body[data-channel="smartstore"] #smartstoreOptimizeTitle,
+body[data-channel="smartstore"] #smartstoreAutoTags,
+body[data-channel="smartstore"] #photoImportApply {
+  background: var(--me-naver) !important;
+  border-color: var(--me-naver) !important;
+  box-shadow: 0 8px 20px rgba(3, 169, 77, 0.22) !important;
+}
+
+body[data-channel="smartstore"] #smartstoreStart:hover:not(:disabled),
+body[data-channel="smartstore"] #smartstoreOptimizeTitle:hover:not(:disabled),
+body[data-channel="smartstore"] #smartstoreAutoTags:hover:not(:disabled),
+body[data-channel="smartstore"] #photoImportApply:hover:not(:disabled) {
+  background: var(--me-naver-deep) !important;
+}
+
+/* ── Step 3: Progress & Logs Card ────────────────────────────────────────── */
+#progressCard {
+  padding: 20px 24px !important;
+}
+
+#progressCard #status {
+  padding: 4px 12px !important;
+  border-radius: var(--me-radius-pill) !important;
+  background: var(--me-oat-deep) !important;
+  border: 1px solid var(--me-line) !important;
+  color: var(--me-ledger) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+}
+
+#progressCard #logs,
+#collectionTimelineLogs {
+  border-radius: var(--me-radius-inner) !important;
+  border: 1px solid var(--me-line) !important;
+  background: #faf8f5 !important;
+  color: #2d2723 !important;
+  font-family: 'Cascadia Code', Consolas, 'Pretendard', monospace !important;
+  font-size: 12.5px !important;
+  line-height: 1.65 !important;
+  padding: 12px 14px !important;
+}
+
+#collectionTimeline {
+  border-radius: var(--me-radius-card) !important;
+  border: 1px solid var(--me-line) !important;
+  background: var(--me-canvas) !important;
+  box-shadow: var(--me-shadow-xs) !important;
+}
+
+#twoChoicePanel {
+  padding: 18px 24px !important;
+}
+
+#twoChoicePanel > summary {
+  font-weight: 800 !important;
+  color: var(--me-ink) !important;
+  cursor: pointer;
+}
+
+/* ── Dialogs (Modals) ────────────────────────────────────────────────────── */
+dialog {
+  border: 1px solid var(--me-line) !important;
+  border-radius: 20px !important;
+  background: var(--me-canvas) !important;
+  color: var(--me-ink) !important;
+  box-shadow: 0 24px 64px rgba(28, 18, 11, 0.24) !important;
+}
+
+dialog::backdrop {
+  background: rgba(28, 18, 11, 0.48) !important;
+  backdrop-filter: blur(4px);
+}
+
+/* ── Floating Remote Dock (PC: Sleek Espresso Pill Bar · Zero Overlap) ───── */
+@media (min-width: 769px) {
+  .remote-dock {
+    right: 20px !important;
+    bottom: 18px !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 6px !important;
+    padding: 6px !important;
+    border-radius: var(--me-radius-pill) !important;
+    background: rgba(28, 18, 11, 0.92) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    box-shadow: 0 12px 32px rgba(28, 18, 11, 0.28) !important;
+    backdrop-filter: blur(12px);
+  }
+
+  .remote-dock-btn {
+    min-height: 36px !important;
+    height: 36px !important;
+    padding: 0 14px !important;
+    border-radius: var(--me-radius-pill) !important;
+    border: 1px solid transparent !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: #f7f4f1 !important;
+    font-size: 12.5px !important;
+    font-weight: 700 !important;
+    box-shadow: none !important;
+    white-space: nowrap !important;
+  }
+
+  .remote-dock-btn:hover {
+    background: rgba(255, 255, 255, 0.18) !important;
+    transform: translateY(-1px) !important;
+  }
+
+  .remote-dock-btn.ai-btn {
+    background: var(--me-copper) !important;
+    color: #ffffff !important;
+  }
+
+  .remote-dock-btn.ai-btn:hover {
+    background: #c25616 !important;
+  }
+}
+
+/* Mobile Responsive Polish */
+@media (max-width: 768px) {
+  body {
+    padding-bottom: 96px !important;
+  }
+
+  body > header {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    padding: 12px 14px 10px !important;
+  }
+
+  body > header > .bar {
+    order: 1 !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 6px !important;
+    margin: 0 !important;
+    padding: 0 0 8px !important;
+  }
+
+  body > header > .bar .tag {
+    display: none !important;
+  }
+
+  body > header > .bar #openPriceChanger {
+    margin-left: 0 !important;
+    flex: 1 1 auto !important;
+  }
+
+  body > header > .bar #openPriceChanger,
+  body > header > .bar #refreshPage,
+  body > header > .bar #shutdownApp {
+    min-height: 42px !important;
+    height: 42px !important;
+    padding: 0 10px !important;
+    font-size: 12px !important;
+  }
+
+  body > header .lotte-department-logo,
+  body > header .naver-title-logo {
+    order: 2 !important;
+    margin: 0 !important;
+  }
+
+  body > header h1 {
+    order: 3 !important;
+    width: 100% !important;
+    font-size: 22px !important;
+    white-space: nowrap !important;
+  }
+
+  body > header .header-details {
+    order: 4 !important;
+  }
+
+  body > header #mobileMetaToggle {
+    order: 5 !important;
+    width: 100% !important;
+    min-height: 38px !important;
+    border-radius: var(--me-radius-pill) !important;
+    background: var(--me-canvas) !important;
+    border: 1px solid var(--me-line-strong) !important;
+    color: var(--me-ink-soft) !important;
+    font-size: 12.5px !important;
+    font-weight: 700 !important;
+  }
+
+  .channel-switcher {
+    padding: 8px !important;
+    border-radius: 14px !important;
+  }
+
+  .channel-buttons .channel-button {
+    min-height: 38px !important;
+    padding: 0 12px !important;
+    font-size: 13px !important;
+  }
+
+  #collectionCard,
+  #review,
+  #progressCard {
+    padding: 16px !important;
+    border-radius: 14px !important;
+  }
+
+  .collection-tools,
+  .collection-tools .search,
+  .collection-search-field {
+    width: 100% !important;
+    align-items: stretch !important;
+  }
+
+  .collection-tools .search button#collect,
+  .collection-tools #open,
+  .collection-tools #smartstoreOpen {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 48px !important;
+    min-height: 48px !important;
+  }
+
+  #collectionCard .workspace-moment {
+    flex-direction: column !important;
+    gap: 6px !important;
+    text-align: center;
+  }
+
+  #collectionCard .workspace-moment p span {
+    display: block !important;
+    margin-left: 0;
+  }
+
+  /* Match mobile bottom tab bar to Mollie palette with high contrast */
+  .remote-dock {
+    background: rgba(255, 255, 255, 0.97) !important;
+    border-top: 1px solid var(--me-line-strong) !important;
+    box-shadow: 0 -4px 18px rgba(28, 18, 11, 0.08) !important;
+    backdrop-filter: blur(12px);
+  }
+
+  .remote-dock-btn {
+    background: transparent !important;
+    color: var(--me-ink-soft) !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .remote-dock-btn.mobile-only-tab.active {
+    color: var(--me-ledger) !important;
+    font-weight: 800 !important;
+  }
+
+  .remote-dock-btn.ai-btn {
+    background: var(--me-ledger) !important;
+    color: #ffffff !important;
+    border-radius: 12px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

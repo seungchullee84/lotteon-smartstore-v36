@@ -1241,14 +1241,14 @@ const server=http.createServer(async(req,res)=>{
       res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store'});
       return res.end(await readFile(path.join(root,'smartstore-title.mjs')));
     }
-    if(req.method==='GET'&&/^\/fonts\/Poppins-(?:300|400|500|700)\.woff2$/.test(url.pathname)){
+    if(req.method==='GET'&&/^\/fonts\/(?:Poppins-(?:300|400|500|700)|Pretendard-(?:SemiBold|Bold|ExtraBold))\.woff2$/.test(url.pathname)){
       const font=await readFile(path.join(root,'public','fonts',path.basename(url.pathname)));
       res.writeHead(200,{'Content-Type':'font/woff2','Cache-Control':'public, max-age=86400'});
       return res.end(font);
     }
-    if(req.method==='GET'&&['/','/app.js','/mybox-deploy.js','/remote-browser.js','/assistant-chat.js','/lotte-seo.js','/smartstore-progress.js','/smartstore-template-headline.js','/website-daily.js','/detail-preview.js','/two-choice.js','/smartstore-photo-review.js','/smartstore-photo-review.css','/lotte-category-picker.js','/style.css','/mobile-remote.css'].includes(url.pathname)){
+    if(req.method==='GET'&&['/','/app.js','/mybox-deploy.js','/remote-browser.js','/assistant-chat.js','/lotte-seo.js','/smartstore-progress.js','/smartstore-template-headline.js','/website-daily.js','/detail-preview.js','/two-choice.js','/smartstore-photo-review.js','/smartstore-photo-review.css','/lotte-category-picker.js','/style.css','/mobile-remote.css','/mollie-editorial.css'].includes(url.pathname)){
       const name=url.pathname==='/'?'index.html':url.pathname.slice(1);
-      const types={'index.html':'text/html','app.js':'text/javascript','mybox-deploy.js':'text/javascript','remote-browser.js':'text/javascript','assistant-chat.js':'text/javascript','lotte-seo.js':'text/javascript','smartstore-progress.js':'text/javascript','smartstore-template-headline.js':'text/javascript','website-daily.js':'text/javascript','detail-preview.js':'text/javascript','two-choice.js':'text/javascript','smartstore-photo-review.js':'text/javascript','smartstore-photo-review.css':'text/css','lotte-category-picker.js':'text/javascript','style.css':'text/css','mobile-remote.css':'text/css'};
+      const types={'index.html':'text/html','app.js':'text/javascript','mybox-deploy.js':'text/javascript','remote-browser.js':'text/javascript','assistant-chat.js':'text/javascript','lotte-seo.js':'text/javascript','smartstore-progress.js':'text/javascript','smartstore-template-headline.js':'text/javascript','website-daily.js':'text/javascript','detail-preview.js':'text/javascript','two-choice.js':'text/javascript','smartstore-photo-review.js':'text/javascript','smartstore-photo-review.css':'text/css','lotte-category-picker.js':'text/javascript','style.css':'text/css','mobile-remote.css':'text/css','mollie-editorial.css':'text/css'};
       res.writeHead(200,{'Content-Type':types[name]+'; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'"});return res.end(await readFile(path.join(root,'public',name)));
     }
     json(res,404,{error:'없는 경로'});
