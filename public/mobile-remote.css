@@ -359,9 +359,13 @@
   flex-direction: column;
   overflow: hidden;
 }
-.remote-sheet.chat-sheet {
-  width: min(560px, 100%);
-  height: min(760px, 90vh);
+.remote-sheet.chat-sheet,
+.remote-sheet.ac-sheet {
+  width: min(480px, 95vw);
+  height: min(740px, 88vh);
+  border-radius: 22px;
+  background: #f2f5f9;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(15, 23, 42, 0.06);
 }
 .remote-sheet-header {
   display: flex;
@@ -723,146 +727,582 @@
   cursor: pointer;
 }
 
-/* AI 수정 요청 채팅 UI */
-.ac-status-bar {
-  padding: 8px 14px;
-  background: #f1f5f9;
-  border-bottom: 1px solid #e2e8f0;
-  font-size: 12px;
-  color: #334155;
+/* AI 수정 요청 채팅 UI (모던 메신저 앱 스타일) */
+.ac-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  flex-shrink: 0;
 }
-.ac-messages {
+.ac-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
   flex: 1 1 auto;
-  overflow-y: auto;
-  padding: 14px;
+}
+.ac-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
+}
+.ac-title-wrap {
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  background: #f8fafc;
+  gap: 2px;
 }
-.ac-msg {
-  max-width: 90%;
-  padding: 10px 13px;
-  border-radius: 12px;
-  font-size: 14px;
+.ac-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.3px;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ac-subline {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #64748b;
+  line-height: 1.2;
+  flex-wrap: wrap;
+}
+.ac-subline .remote-status-dot {
+  width: 7px;
+  height: 7px;
+}
+.ac-pause-pill {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #b45309;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.ac-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.ac-icon-btn {
+  width: 34px;
+  height: 34px;
+  min-width: 34px !important;
+  min-height: 34px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  background: #f8fafc !important;
+  color: #475569 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: none !important;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+.ac-icon-btn:hover {
+  background: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+.ac-icon-btn:active {
+  transform: scale(0.94);
+}
+.ac-icon-btn.ac-close-btn {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+.ac-messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: #f2f5f9;
+}
+.ac-welcome {
+  margin: auto 0;
+  padding: 22px 18px;
+  border-radius: 20px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.ac-welcome-badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.ac-welcome h4 {
+  margin: 2px 0 0;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.3px;
+}
+.ac-welcome p {
+  margin: 0;
+  font-size: 13px;
   line-height: 1.55;
-  white-space: pre-wrap;
+  color: #64748b;
+}
+.ac-quick-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.ac-quick-chip {
+  min-height: 32px !important;
+  padding: 6px 12px !important;
+  border-radius: 999px !important;
+  border: 1px solid #dbeafe !important;
+  background: #f8fafc !important;
+  color: #1e40af !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+  box-shadow: none !important;
+}
+.ac-quick-chip:hover {
+  background: #eff6ff !important;
+}
+
+.ac-row {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+.ac-row.user {
+  align-items: flex-end;
+}
+.ac-row.assistant {
+  align-items: flex-start;
+}
+.ac-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 100%;
+}
+.ac-row.user .ac-col {
+  align-items: flex-end;
+}
+.ac-row.assistant .ac-col {
+  align-items: flex-start;
+  width: 100%;
+}
+.ac-sender-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 4px;
+}
+.ac-sender-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #64748b;
+}
+.ac-kind-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.ac-kind-badge.plan {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+.ac-kind-badge.error {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.ac-bubble-line {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: 100%;
+}
+.ac-row.user .ac-bubble-line {
+  justify-content: flex-end;
+}
+.ac-row.assistant .ac-bubble-line {
+  justify-content: flex-start;
+  width: 100%;
+}
+.ac-time {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #94a3b8;
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding-bottom: 2px;
+}
+
+.ac-msg {
+  max-width: min(86%, 400px);
+  padding: 11px 14px;
+  border-radius: 18px;
+  font-size: 14px;
+  line-height: 1.58;
   word-break: break-word;
+  overflow-wrap: anywhere;
 }
 .ac-msg.user {
-  align-self: flex-end;
-  background: #1d4ed8;
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
   color: #ffffff;
-  border-bottom-right-radius: 4px;
+  border-bottom-right-radius: 5px;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.22);
 }
 .ac-msg.assistant {
-  align-self: flex-start;
   background: #ffffff;
   color: #0f172a;
-  border: 1px solid #e2e8f0;
-  border-bottom-left-radius: 4px;
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  border-top-left-radius: 5px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+}
+.ac-msg.assistant.plan-card {
+  max-width: min(92%, 420px);
+  border-color: #bfdbfe;
+  box-shadow: 0 6px 20px rgba(37, 99, 235, 0.09);
 }
 .ac-msg.system {
   align-self: center;
-  background: #fef3c7;
-  color: #92400e;
+  max-width: 92%;
+  background: rgba(15, 23, 42, 0.06);
+  color: #475569;
   font-size: 12px;
+  font-weight: 600;
   border-radius: 999px;
-  padding: 5px 12px;
+  padding: 6px 13px;
+  text-align: center;
 }
-.ac-msg-meta {
-  font-size: 11px;
-  opacity: 0.72;
-  margin-bottom: 4px;
+
+/* 안전한 마크다운 서식 */
+.ac-msg-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
+.ac-md-p {
+  margin: 0;
+}
+.ac-md-gap {
+  height: 5px;
+}
+.ac-md-h {
+  font-size: 14px;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 6px 0 2px;
+  letter-spacing: -0.2px;
+}
+.ac-msg.user .ac-md-h {
+  color: #ffffff;
+}
+.ac-md-ul,
+.ac-md-ol {
+  margin: 2px 0 4px;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ac-md-ul li,
+.ac-md-ol li {
+  margin: 0;
+}
+.ac-md-quote {
+  margin: 4px 0;
+  padding: 7px 10px;
+  border-left: 3px solid #3b82f6;
+  border-radius: 0 8px 8px 0;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12.8px;
+  line-height: 1.5;
+}
+.ac-msg.user .ac-md-quote {
+  background: rgba(255, 255, 255, 0.14);
+  border-left-color: rgba(255, 255, 255, 0.7);
+  color: #ffffff;
+}
+.ac-md-code {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+  vertical-align: baseline;
+}
+.ac-msg.user .ac-md-code {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+/* 계획 승인 · 취소 · 재시작 액션 */
 .ac-plan-actions {
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px dashed #cbd5e1;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #e2e8f0;
   display: flex;
   gap: 8px;
+  align-items: center;
   flex-wrap: wrap;
 }
 .ac-plan-actions button {
-  min-height: 38px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 700;
+  min-height: 42px !important;
+  padding: 9px 14px !important;
+  border-radius: 12px !important;
+  font-size: 13.5px !important;
+  font-weight: 800 !important;
   cursor: pointer;
+  margin: 0 !important;
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+.ac-plan-actions button:active {
+  transform: scale(0.97);
 }
 .ac-approve-btn {
-  background: #16a34a !important;
-  color: #fff !important;
+  flex: 1 1 auto;
+  background: linear-gradient(135deg, #16a34a 0%, #15803d 100%) !important;
+  color: #ffffff !important;
   border: none !important;
+  box-shadow: 0 4px 12px rgba(22, 163, 74, 0.26) !important;
 }
 .ac-cancel-btn {
-  background: #e2e8f0 !important;
-  color: #334155 !important;
-  border: none !important;
+  background: #f1f5f9 !important;
+  color: #475569 !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: none !important;
 }
 .ac-restart-btn {
-  background: #ea580c !important;
-  color: #fff !important;
+  width: 100%;
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%) !important;
+  color: #ffffff !important;
   border: none !important;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.25) !important;
 }
-.ac-live-logs {
-  padding: 8px 14px;
-  background: #eff6ff;
-  border-top: 1px solid #bfdbfe;
+.ac-plan-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 999px;
   font-size: 12px;
-  color: #1e3a8a;
-  max-height: 92px;
-  overflow-y: auto;
+  font-weight: 700;
 }
+.ac-plan-pill.approved {
+  background: #dcfce7;
+  color: #15803d;
+}
+.ac-plan-pill.cancelled {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+/* 실시간 작업 진행 상태 바 */
+.ac-live-logs {
+  margin: 0 12px 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-height: 82px;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+.ac-live-logs[hidden] {
+  display: none !important;
+}
+.ac-pulse-dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: #2563eb;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.5);
+  animation: ac-live-pulse 1.5s infinite;
+}
+@keyframes ac-live-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45); }
+  70% { box-shadow: 0 0 0 7px rgba(37, 99, 235, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+}
+.ac-live-text {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #1e40af;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* 하단 캡슐형 입력바 */
 .ac-composer {
-  padding: 10px 12px;
+  padding: 8px 12px 12px;
   background: #ffffff;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
+  flex-shrink: 0;
 }
 .ac-composer-options {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
-  color: #475569;
   gap: 8px;
+  padding: 0 2px;
 }
-.ac-composer-options input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  margin: 0;
+.ac-ctx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #64748b;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+  border: 1px solid transparent;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
-.ac-composer-row {
+.ac-ctx-chip.active {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+.ac-ctx-chip input[type="checkbox"] {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.ac-ctx-ico {
+  font-size: 11.5px;
+  line-height: 1;
+}
+.ac-send-status {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #64748b;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ac-input-shell {
   display: flex;
-  gap: 8px;
   align-items: flex-end;
+  gap: 8px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 24px;
+  background: #f1f5f9;
+  border: 1.5px solid transparent;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.ac-composer-row textarea {
+.ac-input-shell:focus-within {
+  background: #ffffff;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+.ac-input-shell textarea {
   flex: 1 1 auto;
-  min-height: 44px;
-  max-height: 120px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid #cbd5e1;
+  min-width: 0;
+  min-height: 24px !important;
+  max-height: 116px;
+  padding: 6px 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  outline: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #0f172a;
   font-size: 15px;
-  resize: vertical;
+  line-height: 1.45;
+  resize: none;
   font-family: inherit;
 }
-.ac-composer-row button {
-  min-height: 44px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  font-weight: 700;
-  white-space: nowrap;
+.ac-input-shell textarea::placeholder {
+  color: #94a3b8;
+}
+.ac-send-btn {
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  min-height: 38px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 50% !important;
+  border: none !important;
+  background: #cbd5e1 !important;
+  color: #ffffff !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  box-shadow: none !important;
+  transition: background 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+}
+.ac-send-btn.ready {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.32) !important;
+}
+.ac-send-btn.ready:active {
+  transform: scale(0.93);
+}
+.ac-send-btn:disabled {
+  cursor: default;
+  opacity: 0.72;
 }
 
 /* ==========================================================================
@@ -1329,12 +1769,34 @@
   }
   .remote-sheet,
   .remote-sheet.rb-sheet,
-  .remote-sheet.chat-sheet {
+  .remote-sheet.chat-sheet,
+  .remote-sheet.ac-sheet {
     width: 100vw !important;
     height: 100dvh !important;
     max-width: 100vw !important;
     max-height: 100dvh !important;
     border-radius: 0 !important;
+  }
+  .ac-header {
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px !important;
+  }
+  .ac-messages {
+    padding: 14px 12px 16px !important;
+    gap: 12px !important;
+  }
+  .ac-msg {
+    max-width: 84% !important;
+    font-size: 14.5px !important;
+    padding: 10px 13px !important;
+  }
+  .ac-msg.assistant.plan-card {
+    max-width: 90% !important;
+  }
+  .ac-composer {
+    padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .ac-input-shell textarea {
+    font-size: 16px !important;
   }
   .rb-topbar {
     padding: calc(4px + env(safe-area-inset-top, 0px)) 6px 4px !important;
