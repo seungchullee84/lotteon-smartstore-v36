@@ -84,4 +84,9 @@
   - **전용 크롬 클릭·이동 먹통 해결 (`browser-connection.mjs`, `remote-browser.mjs`, `server.mjs`)**: 작업/창열기 직후 CDP 제어 연결만 해제(`releaseConnection()`)해 브라우저 다이얼로그 자동 취소 방지.
   - **스마트스토어 템플릿 2 대대적 개편 (`smartstore-template-two-*.mjs`, `dongtan-editorial-magazine-20261207-v3`)**: 1안 백화점 에디토리얼 매거진 + 대안 ① 하프-다크 오버랩(상단 타이틀만 딥 차콜, 사진부터 밝은 아이보리) + 에디토리얼 통합 하단(브랜드 필름·스토어 배너·혜택·정품출고·교환반품·매장) + 중복 어구 정리(상단 `동탄롯데백화점 공식 매장` 1회 + 하단 매장 안내 1회). 템플릿 1 무손상 유지, 43/43 테스트 통과.
   - **빠른 사진 컬러 매핑 & 대표사진 강조 (`smartstore-photo-fast-draft.mjs`, `public/smartstore-photo-review.js`, `public/smartstore-photo-review.css`)**: CIELAB 색공간·주름 오탐 복구·연속 촬영 인접 보정(`thumbnail-color-label-v3`, `416972` 11/11 적중) + 빠른 색상 붓(`1~9`, `L`, `0`, `ESC`) + Shift 구간 마우스 옆 플로팅 팝업(자동 체크 해제) + 묶음 통째로 변경 + 상단 대표사진 썸네일 바·카드 `★ 대표사진` 리본 강조. 34/34 테스트 통과.
+- **2026-12-10 밤 (Mollie 에디토리얼 UI 적용 · 전용 크롬 자동 축소 수정 · 숏츠등록기 서포터 원클릭/품번 연동 완료)**:
+  - **Mollie 에디토리얼 고퀄 UI 분리형 오버레이 (`public/mollie-editorial.css`, `public/fonts/Pretendard-*.woff2`, `public/index.html`, `server.mjs`)**: 기존 `style.css`·`app.js` 무손상(1초 원상복구 가능), 캐시미어 화이트·오트 크림·레저 브라운 톤 통일 + 채널색(롯데 버건디/스마트스토어 네이버 그린) 강조 + 로켓 장식(`.workspace-moment`) 및 불필요한 `상품등록` 플로팅 아이콘 제거 + 모바일 세로 여백 컴팩트 최적화.
+  - **전용 크롬 창 자동 축소 버그 해결 (`remote-browser.mjs`, `automation.mjs`)**: 이미 최대화된 창에 `SW_RESTORE(9)`를 호출해 작아지던 원인을 수정(`IsIconic` 최소화 상태일 때만 복원, 평소엔 최대화 유지).
+  - **메인(상품등록기) → 서포터(숏츠등록기 · 가격변경기) 원클릭 연동 (`shorts-studio-launcher.mjs`, `server.mjs`, `public/index.html`, `public/app.js`)**: 상단 바에 `[▷ 숏츠등록기]` 추가(꺼져 있으면 자동 실행 후 새 탭 연결, 현재 작업 중 품번 `?style=XXXXXX` 자동 전달, PC·모바일 호스트 자동 유지).
+
 
