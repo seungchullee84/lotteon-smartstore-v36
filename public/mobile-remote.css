@@ -364,8 +364,8 @@
   width: min(480px, 95vw);
   height: min(740px, 88vh);
   border-radius: 22px;
-  background: #f2f5f9;
-  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(15, 23, 42, 0.06);
+  background: #f6f3ef;
+  box-shadow: 0 24px 64px rgba(28, 18, 11, 0.24), 0 0 0 1px rgba(28, 18, 11, 0.08);
 }
 .remote-sheet-header {
   display: flex;
@@ -751,7 +751,7 @@
   width: 36px;
   height: 36px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+  background: linear-gradient(135deg, #2d2018 0%, #1c120b 100%);
   color: #ffffff;
   font-size: 13px;
   font-weight: 800;
@@ -760,7 +760,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
+  box-shadow: 0 4px 12px rgba(28, 18, 11, 0.22);
 }
 .ac-title-wrap {
   min-width: 0;
@@ -846,15 +846,15 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  background: #f2f5f9;
+  background: #f6f3ef;
 }
 .ac-welcome {
   margin: auto 0;
   padding: 22px 18px;
   border-radius: 20px;
   background: #ffffff;
-  border: 1px solid rgba(15, 23, 42, 0.06);
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+  border: 1px solid #e5dfd7;
+  box-shadow: 0 8px 24px rgba(28, 18, 11, 0.05);
   text-align: center;
   display: flex;
   flex-direction: column;
@@ -864,8 +864,8 @@
 .ac-welcome-badge {
   padding: 4px 10px;
   border-radius: 999px;
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: #f2ece4;
+  color: #3b281d;
   font-size: 11.5px;
   font-weight: 800;
 }
@@ -873,14 +873,14 @@
   margin: 2px 0 0;
   font-size: 16.5px;
   font-weight: 800;
-  color: #0f172a;
+  color: #11100e;
   letter-spacing: -0.3px;
 }
 .ac-welcome p {
   margin: 0;
   font-size: 13px;
   line-height: 1.55;
-  color: #64748b;
+  color: #575049;
 }
 .ac-quick-prompts {
   display: flex;
@@ -893,16 +893,16 @@
   min-height: 32px !important;
   padding: 6px 12px !important;
   border-radius: 999px !important;
-  border: 1px solid #dbeafe !important;
-  background: #f8fafc !important;
-  color: #1e40af !important;
+  border: 1px solid #d9d0c5 !important;
+  background: #faf8f5 !important;
+  color: #2d2018 !important;
   font-size: 12px !important;
   font-weight: 700 !important;
   cursor: pointer;
   box-shadow: none !important;
 }
 .ac-quick-chip:hover {
-  background: #eff6ff !important;
+  background: #efeae2 !important;
 }
 
 .ac-row {
@@ -947,8 +947,8 @@
   border-radius: 999px;
 }
 .ac-kind-badge.plan {
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: #efe7dc;
+  color: #3b281d;
 }
 .ac-kind-badge.error {
   background: #fee2e2;
@@ -970,8 +970,8 @@
 }
 .ac-time {
   font-size: 10.5px;
-  font-weight: 500;
-  color: #94a3b8;
+  font-weight: 600;
+  color: #787068;
   white-space: nowrap;
   flex-shrink: 0;
   padding-bottom: 2px;
@@ -981,34 +981,36 @@
   max-width: min(86%, 400px);
   padding: 11px 14px;
   border-radius: 18px;
-  font-size: 14px;
-  line-height: 1.58;
+  font-size: 14.5px;
+  line-height: 1.6;
   word-break: break-word;
   overflow-wrap: anywhere;
 }
 .ac-msg.user {
-  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-  color: #ffffff;
+  background: #eae3d9;
+  color: #11100e;
+  font-weight: 600;
+  border: 1px solid #d9cfc2;
   border-bottom-right-radius: 5px;
-  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.22);
+  box-shadow: 0 2px 8px rgba(28, 18, 11, 0.07);
 }
 .ac-msg.assistant {
   background: #ffffff;
-  color: #0f172a;
-  border: 1px solid rgba(15, 23, 42, 0.07);
+  color: #11100e;
+  border: 1px solid #e2dcd4;
   border-top-left-radius: 5px;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 3px 12px rgba(28, 18, 11, 0.05);
 }
 .ac-msg.assistant.plan-card {
   max-width: min(92%, 420px);
-  border-color: #bfdbfe;
-  box-shadow: 0 6px 20px rgba(37, 99, 235, 0.09);
+  border-color: #c8b8a4;
+  box-shadow: 0 6px 20px rgba(59, 40, 29, 0.09);
 }
 .ac-msg.system {
   align-self: center;
   max-width: 92%;
-  background: rgba(15, 23, 42, 0.06);
-  color: #475569;
+  background: rgba(28, 18, 11, 0.07);
+  color: #4e4741;
   font-size: 12px;
   font-weight: 600;
   border-radius: 999px;
@@ -1024,19 +1026,20 @@
 }
 .ac-md-p {
   margin: 0;
+  color: inherit;
 }
 .ac-md-gap {
   height: 5px;
 }
 .ac-md-h {
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 800;
-  color: #0f172a;
+  color: #11100e;
   margin: 6px 0 2px;
   letter-spacing: -0.2px;
 }
 .ac-msg.user .ac-md-h {
-  color: #ffffff;
+  color: #11100e;
 }
 .ac-md-ul,
 .ac-md-ol {
@@ -1053,32 +1056,34 @@
 .ac-md-quote {
   margin: 4px 0;
   padding: 7px 10px;
-  border-left: 3px solid #3b82f6;
+  border-left: 3px solid #3b281d;
   border-radius: 0 8px 8px 0;
-  background: #f8fafc;
-  color: #334155;
-  font-size: 12.8px;
+  background: #f7f4f0;
+  color: #3b332d;
+  font-size: 13px;
   line-height: 1.5;
 }
 .ac-msg.user .ac-md-quote {
-  background: rgba(255, 255, 255, 0.14);
-  border-left-color: rgba(255, 255, 255, 0.7);
-  color: #ffffff;
+  background: rgba(255, 255, 255, 0.55);
+  border-left-color: #3b281d;
+  color: #11100e;
 }
 .ac-md-code {
   display: inline-block;
   padding: 1px 6px;
   border-radius: 6px;
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: #f2ede6;
+  color: #3b281d;
+  border: 1px solid #e2d8cc;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 700;
   vertical-align: baseline;
 }
 .ac-msg.user .ac-md-code {
-  background: rgba(255, 255, 255, 0.2);
-  color: #ffffff;
+  background: rgba(255, 255, 255, 0.72);
+  color: #1c120b;
+  border-color: #cfc3b4;
 }
 
 /* 계획 승인 · 취소 · 재시작 액션 */
@@ -1146,8 +1151,8 @@
   margin: 0 12px 8px;
   padding: 9px 12px;
   border-radius: 12px;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
+  background: #f5efe7;
+  border: 1px solid #d9cbb9;
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -1163,21 +1168,21 @@
   height: 8px;
   margin-top: 5px;
   border-radius: 50%;
-  background: #2563eb;
+  background: #3b281d;
   flex-shrink: 0;
-  box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.5);
+  box-shadow: 0 0 0 0 rgba(59, 40, 29, 0.45);
   animation: ac-live-pulse 1.5s infinite;
 }
 @keyframes ac-live-pulse {
-  0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45); }
-  70% { box-shadow: 0 0 0 7px rgba(37, 99, 235, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(59, 40, 29, 0.45); }
+  70% { box-shadow: 0 0 0 7px rgba(59, 40, 29, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(59, 40, 29, 0); }
 }
 .ac-live-text {
   font-size: 12px;
   font-weight: 600;
   line-height: 1.45;
-  color: #1e40af;
+  color: #2d2018;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -1186,7 +1191,7 @@
 .ac-composer {
   padding: 8px 12px 12px;
   background: #ffffff;
-  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  border-top: 1px solid rgba(28, 18, 11, 0.09);
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -1205,8 +1210,8 @@
   gap: 5px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: #f1f5f9;
-  color: #64748b;
+  background: #f5f3f0;
+  color: #6b635b;
   font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
@@ -1215,9 +1220,9 @@
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 .ac-ctx-chip.active {
-  background: #eff6ff;
-  color: #1d4ed8;
-  border-color: #bfdbfe;
+  background: #f2ece4;
+  color: #2d2018;
+  border-color: #d6cabd;
 }
 .ac-ctx-chip input[type="checkbox"] {
   position: absolute;
@@ -1233,7 +1238,7 @@
 .ac-send-status {
   font-size: 11.5px;
   font-weight: 600;
-  color: #64748b;
+  color: #6b635b;
   text-align: right;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1245,14 +1250,14 @@
   gap: 8px;
   padding: 6px 6px 6px 14px;
   border-radius: 24px;
-  background: #f1f5f9;
-  border: 1.5px solid transparent;
+  background: #f4f1ec;
+  border: 1.5px solid #e5ded5;
   transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .ac-input-shell:focus-within {
   background: #ffffff;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+  border-color: #3b281d;
+  box-shadow: 0 0 0 3px rgba(59, 40, 29, 0.12);
 }
 .ac-input-shell textarea {
   flex: 1 1 auto;
@@ -1265,14 +1270,14 @@
   outline: none !important;
   background: transparent !important;
   box-shadow: none !important;
-  color: #0f172a;
+  color: #11100e;
   font-size: 15px;
   line-height: 1.45;
   resize: none;
   font-family: inherit;
 }
 .ac-input-shell textarea::placeholder {
-  color: #94a3b8;
+  color: #8c847b;
 }
 .ac-send-btn {
   width: 38px !important;
@@ -1283,7 +1288,7 @@
   margin: 0 !important;
   border-radius: 50% !important;
   border: none !important;
-  background: #cbd5e1 !important;
+  background: #d5cdc3 !important;
   color: #ffffff !important;
   display: inline-flex;
   align-items: center;
@@ -1294,8 +1299,8 @@
   transition: background 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
 }
 .ac-send-btn.ready {
-  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.32) !important;
+  background: linear-gradient(135deg, #2d2018 0%, #1c120b 100%) !important;
+  box-shadow: 0 4px 12px rgba(28, 18, 11, 0.25) !important;
 }
 .ac-send-btn.ready:active {
   transform: scale(0.93);
