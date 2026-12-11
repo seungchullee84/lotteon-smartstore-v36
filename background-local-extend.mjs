@@ -43,6 +43,11 @@ export async function isStudioBackgroundSource(sourcePath){
   const {width,height}=info;
   const portrait=height>=width;
   const diffs=[];
+  const sideA=[],sideB=[];
+  const pushPx=(arr,x,y)=>{
+    const i=(y*width+x)*3;
+    arr.push([data[i],data[i+1],data[i+2]]);
+  };
   if(portrait){
     for(let y=1;y<height;y++){
       for(const x of [0,1,2,width-3,width-2,width-1]){
@@ -50,6 +55,8 @@ export async function isStudioBackgroundSource(sourcePath){
         const a=(y*width+x)*3,b=((y-1)*width+x)*3;
         diffs.push(Math.abs(data[a]-data[b])+Math.abs(data[a+1]-data[b+1])+Math.abs(data[a+2]-data[b+2]));
       }
+      pushPx(sideA,1,y);
+      pushPx(sideB,Math.max(0,width-2),y);
     }
   }else{
     for(let x=1;x<width;x++){
@@ -58,11 +65,34 @@ export async function isStudioBackgroundSource(sourcePath){
         const a=(y*width+x)*3,b=(y*width+(x-1))*3;
         diffs.push(Math.abs(data[a]-data[b])+Math.abs(data[a+1]-data[b+1])+Math.abs(data[a+2]-data[b+2]));
       }
+      pushPx(sideA,x,1);
+      pushPx(sideB,x,Math.max(0,height-2));
     }
   }
+  const sideStats=arr=>{
+    if(!arr.length)return {mean:[255,255,255],spread:0,maxSat:0};
+    const r=arr.map(p=>p[0]),g=arr.map(p=>p[1]),b=arr.map(p=>p[2]);
+    const med=[medianOf([...r]),medianOf([...g]),medianOf([...b])];
+    const devs=arr.map(p=>Math.abs(p[0]-med[0])+Math.abs(p[1]-med[1])+Math.abs(p[2]-med[2])).sort((a,b)=>a-b);
+    const p90=devs[Math.floor(devs.length*0.9)]||0;
+    const sats=arr.map(p=>Math.max(p[0],p[1],p[2])-Math.min(p[0],p[1],p[2])).sort((a,b)=>a-b);
+    const sat90=sats[Math.floor(sats.length*0.9)]||0;
+    return {mean:med,spread:p90,maxSat:sat90};
+  };
+  const stA=sideStats(sideA),stB=sideStats(sideB);
   const meanStep=diffs.length?diffs.reduce((s,v)=>s+v,0)/diffs.length:0;
-  // 스튜디오/단색/그라데이션 배경은 인접 픽셀 변화량이 매우 낮음 (일반적으로 < 10)
-  return {isStudio:meanStep<14,meanStep:Number(meanStep.toFixed(2))};
+  const sideDiff=Math.abs(stA.mean[0]-stB.mean[0])+Math.abs(stA.mean[1]-stB.mean[1])+Math.abs(stA.mean[2]-stB.mean[2]);
+  const maxSpread=Math.max(stA.spread,stB.spread);
+  const maxSat=Math.max(stA.maxSat,stB.maxSat);
+  // 진짜 균일한 무채색 단색 스튜디오 배경(좌우 색 동일·옷/사물 미접촉·저채도)만 로컬 확장 허용
+  const isStudio=meanStep<6&&maxSpread<26&&sideDiff<24&&maxSat<30;
+  return {
+    isStudio,
+    meanStep:Number(meanStep.toFixed(2)),
+    sideDiff:Number(sideDiff.toFixed(1)),
+    maxSpread:Number(maxSpread.toFixed(1)),
+    maxSat:Number(maxSat.toFixed(1)),
+  };
 }
 
 /**

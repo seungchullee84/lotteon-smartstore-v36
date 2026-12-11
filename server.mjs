@@ -618,10 +618,9 @@ const server=http.createServer(async(req,res)=>{
         const current=backgroundWorkflow.dispatch(b);
         const prompt=backgroundPrompt(current,{root,nodePath:process.execPath});
         const listener=await assistantQueue.getListenerStatus();
-        const edgeCheck=await isStudioBackgroundSource(current.sourcePath).catch(()=>({isStudio:true,meanStep:0}));
 
-        // 1) 복잡한 야외/실내 배경 + Antigravity 리스너 연결 시 → Antigravity AI 이미지 생성 활용
-        if(!edgeCheck.isStudio&&listener.connected){
+        // 1) Antigravity 리스너 연결 시 → 무조건 100% Antigravity AI 아웃페인팅·육안 검수 우선 (블러 늘리기 절대 금지)
+        if(listener.connected){
           try{
             await assistantQueue.enqueueBackgroundJob({
               jobId:b.jobId,
@@ -632,16 +631,24 @@ const server=http.createServer(async(req,res)=>{
             });
             backgroundWorkflow.inspect(b);
             log(`Antigravity AI 배경 늘리기·합성 시작 · 품번 ${current.style} (${current.key})`);
-            return json(res,200,{ok:true,started:true,engine:'antigravity',message:'Antigravity AI가 복잡한 배경을 자연스럽게 확장·검수하고 있습니다. 완료되면 대표이미지에 자동 적용합니다.'});
+            return json(res,200,{ok:true,started:true,engine:'antigravity',message:'Antigravity AI가 배경·의상 연결부를 자연스럽게 확장·검수하고 있습니다. 완료되면 대표이미지에 자동 적용합니다.'});
           }catch(error){
             backgroundWorkflow.fail({jobId:b.jobId,message:error.message});
             throw error;
           }
         }
 
-        // 2) 스튜디오 배경 또는 리스너 미연결(PC 단독 실행) → 로컬 초고속 스튜디오 배경 확장 (0.3초 · 0원 · 100% 원본 보존)
+        // 2) 리스너 미연결(PC 단독) 시 → 진짜 균일한 단색 스튜디오 배경만 로컬 확장 허용, 복잡 배경·옷 걸림은 블러 오용 차단
+        const edgeCheck=await isStudioBackgroundSource(current.sourcePath).catch(()=>({isStudio:false,meanStep:99}));
+        if(!edgeCheck.isStudio){
+          const reason='배경이 복잡하거나 옷·사물이 가장자리에 걸쳐 있어 단순 블러 확장을 중단했습니다. Antigravity에서 상품등록기 리스너를 켠 뒤 다시 합성 진행을 눌러 주세요.';
+          backgroundWorkflow.fail({jobId:b.jobId,message:reason});
+          log('배경 합성 대기: '+reason);
+          return json(res,200,{ok:false,started:false,engine:'blocked-complex',message:reason});
+        }
+
         backgroundWorkflow.inspect(b);
-        log(`로컬 스튜디오 배경 늘리기·합성 시작 · 품번 ${current.style} (${current.key})`);
+        log(`로컬 단색 스튜디오 배경 늘리기·합성 시작 · 품번 ${current.style} (${current.key})`);
         const targetJobId=b.jobId;
         const sourcePath=current.sourcePath;
         setTimeout(async()=>{
