@@ -1332,7 +1332,7 @@ dialog::backdrop {
 @media (min-width: 769px) {
   .remote-dock {
     right: 20px !important;
-    bottom: 18px !important;
+    bottom: 64px !important;
     flex-direction: row !important;
     align-items: center !important;
     gap: 6px !important;
