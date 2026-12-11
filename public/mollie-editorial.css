@@ -893,14 +893,14 @@ button.secondary:not(:disabled):hover {
 @media (min-width: 640px) {
   #review .columns {
     display: grid !important;
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr) !important;
-    gap: 20px !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    gap: 16px !important;
     align-items: start !important;
   }
 
   #review .columns > aside {
     min-width: 0 !important;
-    padding: 0 0 0 20px !important;
+    padding: 0 0 0 16px !important;
     border-top: 0 !important;
     border-left: 1px solid var(--me-line) !important;
     border-radius: 0 !important;
@@ -915,19 +915,19 @@ button.secondary:not(:disabled):hover {
 
 @media (min-width: 1150px) {
   #review .columns {
-    gap: 28px !important;
+    gap: 20px !important;
   }
 
   #review .columns > aside {
-    padding-left: 24px !important;
+    padding-left: 18px !important;
   }
 }
 
-/* 대표이미지 하단 여백 최소화 · 정보고시 상단 정렬 · 추가이미지 수평 칼맞춤 · 우측 패널 에디토리얼 통일 */
+/* 대표이미지 하단 여백 최소화 · 정보고시 상단 정렬 · 추가이미지 수평 칼맞춤 · 사진/정보고시 면적 극대화 */
 #review aside {
   display: flex !important;
   flex-direction: column !important;
-  gap: 12px !important;
+  gap: 10px !important;
 }
 
 #review aside .notice-heading-row {
@@ -982,6 +982,7 @@ button.secondary:not(:disabled):hover {
 
 #review aside .notice-original-scroll {
   width: 100% !important;
+  max-height: 680px !important;
   box-sizing: border-box !important;
   margin: 0 !important;
   border: 1px solid var(--me-line-strong) !important;
@@ -1000,7 +1001,7 @@ button.secondary:not(:disabled):hover {
 #review aside .image-workbench {
   display: block !important;
   margin: 0 !important;
-  padding: 12px !important;
+  padding: 8px !important;
   border-radius: 14px !important;
   border: 1px solid var(--me-line) !important;
   background: var(--me-oat) !important;
@@ -1009,7 +1010,7 @@ button.secondary:not(:disabled):hover {
 #review aside .main-preview-column {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 8px !important;
+  gap: 6px 8px !important;
   align-items: center !important;
   width: 100% !important;
   max-width: none !important;
@@ -1025,17 +1026,18 @@ button.secondary:not(:disabled):hover {
 
 #review aside .main-preview-column > .main-image-heading {
   margin: 0 !important;
+  padding: 0 2px !important;
 }
 
 #review aside .main-preview-column > #main {
   width: 100% !important;
-  max-width: 340px !important;
+  max-width: 100% !important;
   aspect-ratio: 1 / 1 !important;
   object-fit: contain !important;
-  margin: 0 auto !important;
+  margin: 0 !important;
   background: #ffffff !important;
   border: 1px solid var(--me-line) !important;
-  border-radius: 12px !important;
+  border-radius: 10px !important;
 }
 
 #review aside :is(#mainSourceNote, #photoPreparationStatus, #colorChipStatus) {
@@ -1058,8 +1060,8 @@ button.secondary:not(:disabled):hover {
   min-height: 34px !important;
   height: 34px !important;
   margin: 0 !important;
-  padding: 0 10px !important;
-  font-size: 12px !important;
+  padding: 0 6px !important;
+  font-size: 11.5px !important;
   font-weight: 700 !important;
   border-radius: 9px !important;
   border: 1px solid var(--me-line-strong) !important;
@@ -1077,18 +1079,19 @@ button.secondary:not(:disabled):hover {
 
 #review aside #extraImages {
   margin: 0 !important;
-  padding: 12px !important;
+  padding: 8px !important;
   border-radius: 14px !important;
   border: 1px solid var(--me-line) !important;
   background: var(--me-oat) !important;
 }
 
 #review aside #extraImages > h3 {
-  margin: 0 0 6px !important;
+  margin: 0 0 4px !important;
+  padding: 0 2px !important;
 }
 
 #review aside #extraImageStatus {
-  margin: 0 0 8px !important;
+  margin: 0 0 6px !important;
   padding: 0 2px !important;
   border: 0 !important;
   background: transparent !important;
@@ -1100,7 +1103,7 @@ button.secondary:not(:disabled):hover {
 #review aside .extra-previews {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 10px !important;
+  gap: 8px !important;
   align-items: stretch !important;
 }
 
@@ -1108,10 +1111,10 @@ button.secondary:not(:disabled):hover {
   position: relative !important;
   display: flex !important;
   flex-direction: column !important;
-  gap: 8px !important;
-  padding: 8px !important;
+  gap: 6px !important;
+  padding: 5px !important;
   margin: 0 !important;
-  border-radius: 12px !important;
+  border-radius: 11px !important;
   border: 1px solid var(--me-line) !important;
   background: var(--me-canvas) !important;
   box-sizing: border-box !important;
