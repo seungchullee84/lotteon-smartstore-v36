@@ -15,7 +15,19 @@
   status.id='gdriveDeployStatus';
   status.style.marginLeft='8px';
   status.setAttribute('role','status');
-  anchor.after(button,nowButton,status);
+  const statusToggle=document.createElement('button');
+  statusToggle.type='button';
+  statusToggle.id='systemStatusToggle';
+  statusToggle.className='secondary';
+  statusToggle.setAttribute('aria-expanded','false');
+  statusToggle.textContent='⚙️ 상태 ▾';
+  statusToggle.title='Google Drive 배포 · 신상품 자동 조사 상세 상태 펼치기/접기';
+  statusToggle.onclick=()=>{
+    const open=document.body.classList.toggle('system-status-open');
+    statusToggle.setAttribute('aria-expanded',String(open));
+    statusToggle.textContent=open?'⚙️ 상태 ▴':'⚙️ 상태 ▾';
+  };
+  anchor.after(button,nowButton,statusToggle,status);
   let current;
   async function refresh(){
     try{

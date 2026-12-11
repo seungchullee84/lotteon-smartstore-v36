@@ -356,6 +356,33 @@ body > header .release-info #gdriveDeployNow:hover:not(:disabled) {
   border-color: var(--me-ledger) !important;
 }
 
+/* 평소에는 헤더의 긴 배포·신상품 조사 상태 문구 2줄을 접고 버튼으로 펼쳐 확인 (기능·백그라운드 동작은 100% 유지) */
+body:not(.system-status-open) > header .release-info #gdriveDeployStatus,
+body:not(.system-status-open) > header .release-info #benefitResearchStatus {
+  display: none !important;
+}
+
+body > header .release-info #systemStatusToggle {
+  min-height: 26px !important;
+  height: 26px !important;
+  padding: 0 10px !important;
+  margin: 0 !important;
+  border-radius: var(--me-radius-pill) !important;
+  border: 1px solid var(--me-line) !important;
+  background: var(--me-oat) !important;
+  color: var(--me-ink-soft) !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+  white-space: nowrap !important;
+}
+
+body > header .release-info #systemStatusToggle:hover:not(:disabled) {
+  background: var(--me-canvas) !important;
+  border-color: var(--me-ledger) !important;
+  color: var(--me-ink) !important;
+}
+
 /* ── Website Daily Updates Strip ─────────────────────────────────────────── */
 #websiteUpdates.website-updates {
   width: calc(100% - 2 * var(--workspace-gutter, 24px)) !important;
