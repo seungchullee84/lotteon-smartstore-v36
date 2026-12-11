@@ -293,7 +293,7 @@ test('5대 구조 수정 회귀: 티셔츠 오판 방지 · 레깅스 앵커 · 
   const r243801=await optimizeLotteSeo({
     style:'243801',gender:'남성',rawName:'3팩 반팔 티셔츠 패키지 (공용)',name:'남성 3팩 반팔 티셔츠 243801',material:'면 100%',
   });
-  assert.ok(r243801.title.startsWith('남성티셔츠 '),r243801.title);
+  assert.ok(r243801.title.startsWith('남성 티셔츠 '),r243801.title);
   assert.ok(!/남방|남자셔츠/.test(r243801.keywords),r243801.keywords);
 
   // 2) 216710: 레깅스 앵커로 패딩·맨투맨 완전 차단
@@ -329,7 +329,7 @@ test('5대 구조 수정 회귀: 티셔츠 오판 방지 · 레깅스 앵커 · 
   const r116960=await optimizeLotteSeo({
     style:'116960',gender:'',sourceCategory:['신상품','남성'],rawName:'NEW 플리스 스웻 팬츠',name:'플리스 스웻 팬츠 116960',material:'폴리에스터 100%',
   });
-  assert.ok(r116960.title.startsWith('남성바지 '),r116960.title);
+  assert.ok(r116960.title.startsWith('남성 바지 '),r116960.title);
   assert.ok(!/여성|여자|면바지|코튼/.test(r116960.keywords),r116960.keywords);
 
   // 5) 성별군 중복 차단(남성남방 <-> 남자남방, 여자바지 <-> 여성바지)
