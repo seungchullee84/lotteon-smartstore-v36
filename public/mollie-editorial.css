@@ -434,7 +434,7 @@ body > header .release-info #systemStatusToggle:hover:not(:disabled) {
   margin: 0 auto 16px !important;
   padding: 8px 10px !important;
   border-radius: 16px !important;
-  border: 1px solid var(--me-line) !important;
+  border: 1.5px solid var(--me-line-strong) !important;
   background: var(--me-canvas) !important;
   box-shadow: var(--me-shadow-sm) !important;
 }
@@ -442,7 +442,7 @@ body > header .release-info #systemStatusToggle:hover:not(:disabled) {
 .channel-buttons {
   display: flex !important;
   align-items: center !important;
-  gap: 6px !important;
+  gap: 8px !important;
   flex: 1 1 auto;
   flex-wrap: wrap;
 }
@@ -455,29 +455,32 @@ body > header .release-info #systemStatusToggle:hover:not(:disabled) {
   min-height: 40px !important;
   padding: 0 20px !important;
   border-radius: var(--me-radius-pill) !important;
-  border: 1px solid transparent !important;
-  background: transparent !important;
-  color: var(--me-muted) !important;
+  border: 1.5px solid var(--me-line-strong) !important;
+  background: var(--me-oat) !important;
+  color: var(--me-ink-soft) !important;
   font-size: 14px !important;
   font-weight: 700 !important;
   box-shadow: none !important;
   white-space: nowrap !important;
-  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .channel-buttons .channel-button:hover:not([aria-pressed="true"]) {
-  background: var(--me-oat) !important;
+  background: var(--me-oat-deep) !important;
+  border-color: var(--me-ledger) !important;
   color: var(--me-ink) !important;
 }
 
 .channel-buttons .channel-button.channel-lotte[aria-pressed="true"] {
   background: var(--me-lotte) !important;
+  border-color: var(--me-lotte) !important;
   color: #ffffff !important;
   box-shadow: 0 4px 12px rgba(200, 16, 46, 0.24) !important;
 }
 
 .channel-buttons .channel-button.channel-smartstore[aria-pressed="true"] {
   background: var(--me-naver) !important;
+  border-color: var(--me-naver) !important;
   color: #ffffff !important;
   box-shadow: 0 4px 12px rgba(3, 169, 77, 0.24) !important;
 }
