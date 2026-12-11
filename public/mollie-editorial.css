@@ -142,67 +142,6 @@ body[data-channel="smartstore"] > header > .bar .tag::before {
 body > header > .bar #openShortsStudio,
 body > header > .bar #openPriceChanger,
 body > header > .bar #refreshPage,
-body > header > .bar #openShortsStudio {
-  margin-left: 0 !important;
-}
-
-body > header > .bar #openPriceChanger {
-  margin-left: 0 !important;
-}
-
-body > header > .bar #openRemoteBrowserBtn.header-dock-item {
-  margin-left: auto !important;
-}
-
-body > header > .bar .header-dock-item {
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 5px !important;
-  min-height: 32px !important;
-  height: 32px !important;
-  padding: 0 12px !important;
-  margin: 0 !important;
-  border-radius: var(--me-radius-pill) !important;
-  border: 1px solid var(--me-line-strong) !important;
-  background: var(--me-canvas) !important;
-  color: var(--me-ink) !important;
-  font-size: 12px !important;
-  font-weight: 700 !important;
-  box-shadow: none !important;
-  white-space: nowrap !important;
-  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease !important;
-}
-
-body > header > .bar .header-dock-item:hover:not(:disabled) {
-  background: var(--me-oat) !important;
-  border-color: var(--me-ledger) !important;
-  color: var(--me-ink) !important;
-  transform: none !important;
-}
-
-body > header > .bar .header-dock-item .dock-ico {
-  font-size: 13px !important;
-  line-height: 1 !important;
-}
-
-body > header > .bar .header-dock-item.header-ai-item {
-  background: var(--me-oat) !important;
-  border-color: var(--me-line-strong) !important;
-  color: var(--me-ledger) !important;
-}
-
-body > header > .bar .header-dock-item.header-ai-item:hover:not(:disabled) {
-  background: var(--me-oat-deep) !important;
-  border-color: var(--me-ledger) !important;
-  color: var(--me-espresso) !important;
-}
-
-body > header > .bar .header-dock-item .remote-status-dot {
-  width: 7px !important;
-  height: 7px !important;
-}
-
 body > header > .bar #shutdownApp {
   display: inline-flex !important;
   align-items: center !important;
@@ -263,47 +202,46 @@ body > header > .bar #refreshPage:hover:not(:disabled) {
   transform: translateY(-1px);
 }
 
-body > header > .bar #openShortsStudio {
-  margin-left: 0 !important;
-}
-
-body > header > .bar #openPriceChanger {
-  margin-left: 0 !important;
-}
-
+/* PC 상단 헤더로 통합된 전용 크롬·AI 수정요청 버튼 (우측 하단 검정 독 대체) */
 body > header > .bar #openRemoteBrowserBtn.header-dock-item {
   margin-left: auto !important;
+}
+
+body > header > .bar #openRemoteBrowserBtn.header-dock-item ~ #openShortsStudio,
+body > header > .bar #openRemoteBrowserBtn.header-dock-item ~ #openPriceChanger {
+  margin-left: 0 !important;
 }
 
 body > header > .bar .header-dock-item {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  gap: 5px !important;
-  min-height: 32px !important;
-  height: 32px !important;
-  padding: 0 12px !important;
+  gap: 6px !important;
+  min-height: 42px !important;
+  height: 42px !important;
+  padding: 0 14px !important;
   margin: 0 !important;
   border-radius: var(--me-radius-pill) !important;
   border: 1px solid var(--me-line-strong) !important;
   background: var(--me-canvas) !important;
-  color: var(--me-ink) !important;
-  font-size: 12px !important;
+  color: var(--me-ink-soft) !important;
+  font-size: 12.5px !important;
   font-weight: 700 !important;
-  box-shadow: none !important;
+  letter-spacing: -0.01em;
+  box-shadow: var(--me-shadow-xs) !important;
   white-space: nowrap !important;
-  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease !important;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease !important;
 }
 
 body > header > .bar .header-dock-item:hover:not(:disabled) {
   background: var(--me-oat) !important;
   border-color: var(--me-ledger) !important;
   color: var(--me-ink) !important;
-  transform: none !important;
+  transform: translateY(-1px) !important;
 }
 
 body > header > .bar .header-dock-item .dock-ico {
-  font-size: 13px !important;
+  font-size: 14px !important;
   line-height: 1 !important;
 }
 
@@ -1528,68 +1466,7 @@ dialog::backdrop {
   body > header > .bar #openShortsStudio,
   body > header > .bar #openPriceChanger,
   body > header > .bar #refreshPage,
-  body > header > .bar #openShortsStudio {
-  margin-left: 0 !important;
-}
-
-body > header > .bar #openPriceChanger {
-  margin-left: 0 !important;
-}
-
-body > header > .bar #openRemoteBrowserBtn.header-dock-item {
-  margin-left: auto !important;
-}
-
-body > header > .bar .header-dock-item {
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 5px !important;
-  min-height: 32px !important;
-  height: 32px !important;
-  padding: 0 12px !important;
-  margin: 0 !important;
-  border-radius: var(--me-radius-pill) !important;
-  border: 1px solid var(--me-line-strong) !important;
-  background: var(--me-canvas) !important;
-  color: var(--me-ink) !important;
-  font-size: 12px !important;
-  font-weight: 700 !important;
-  box-shadow: none !important;
-  white-space: nowrap !important;
-  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease !important;
-}
-
-body > header > .bar .header-dock-item:hover:not(:disabled) {
-  background: var(--me-oat) !important;
-  border-color: var(--me-ledger) !important;
-  color: var(--me-ink) !important;
-  transform: none !important;
-}
-
-body > header > .bar .header-dock-item .dock-ico {
-  font-size: 13px !important;
-  line-height: 1 !important;
-}
-
-body > header > .bar .header-dock-item.header-ai-item {
-  background: var(--me-oat) !important;
-  border-color: var(--me-line-strong) !important;
-  color: var(--me-ledger) !important;
-}
-
-body > header > .bar .header-dock-item.header-ai-item:hover:not(:disabled) {
-  background: var(--me-oat-deep) !important;
-  border-color: var(--me-ledger) !important;
-  color: var(--me-espresso) !important;
-}
-
-body > header > .bar .header-dock-item .remote-status-dot {
-  width: 7px !important;
-  height: 7px !important;
-}
-
-body > header > .bar #shutdownApp {
+  body > header > .bar #shutdownApp {
     min-height: 42px !important;
     height: 42px !important;
     padding: 0 8px !important;
