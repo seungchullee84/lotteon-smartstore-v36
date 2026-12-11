@@ -889,6 +889,40 @@ button.secondary:not(:disabled):hover {
   border-radius: var(--me-radius-inner) !important;
 }
 
+/* 창 너비 640px 이상(PC 전체창·반창·내장 브라우저)에서는 기본 정보 오른쪽에 공식몰 정보고시 원본을 항상 나란히 유지 */
+@media (min-width: 640px) {
+  #review .columns {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr) !important;
+    gap: 20px !important;
+    align-items: start !important;
+  }
+
+  #review .columns > aside {
+    min-width: 0 !important;
+    padding: 0 0 0 20px !important;
+    border-top: 0 !important;
+    border-left: 1px solid var(--me-line) !important;
+    border-radius: 0 !important;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1100px) {
+  #review .columns > aside .notice-with-text {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+@media (min-width: 1150px) {
+  #review .columns {
+    gap: 28px !important;
+  }
+
+  #review .columns > aside {
+    padding-left: 24px !important;
+  }
+}
+
 /* Main Registration Action CTAs */
 #run,
 #smartstoreStart,
