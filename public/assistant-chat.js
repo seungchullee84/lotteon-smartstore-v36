@@ -14,33 +14,6 @@
   chatBtn.innerHTML='<span class="remote-status-dot" id="acDockDot"></span><span class="dock-ico">🤖</span><span class="dock-txt">AI 수정요청</span>';
   dock.appendChild(chatBtn);
 
-  // PC(>768px)에서는 플로팅 독 대신 상단 헤더 툴바(숏츠등록기 왼쪽)로 자연스럽게 통합, 모바일(<=768px)은 하단 탭바 유지
-  function syncDockPlacement(){
-    const headerBar=document.querySelector('header > .bar');
-    const anchorBtn=document.getElementById('openShortsStudio')||document.getElementById('openPriceChanger')||document.getElementById('refreshPage');
-    const remoteBtn=document.getElementById('openRemoteBrowserBtn');
-    const isDesktop=window.innerWidth>768;
-    if(isDesktop&&headerBar&&anchorBtn){
-      if(remoteBtn){
-        remoteBtn.classList.add('header-dock-item');
-        if(remoteBtn.parentElement!==headerBar)anchorBtn.before(remoteBtn);
-      }
-      chatBtn.classList.add('header-dock-item','header-ai-item');
-      if(chatBtn.parentElement!==headerBar)anchorBtn.before(chatBtn);
-      dock.hidden=true;
-    }else{
-      dock.hidden=false;
-      if(remoteBtn){
-        remoteBtn.classList.remove('header-dock-item');
-        if(remoteBtn.parentElement!==dock)dock.appendChild(remoteBtn);
-      }
-      chatBtn.classList.remove('header-dock-item','header-ai-item');
-      if(chatBtn.parentElement!==dock)dock.appendChild(chatBtn);
-    }
-  }
-  syncDockPlacement();
-  window.addEventListener('resize',syncDockPlacement);
-
   const overlay=document.createElement('div');
   overlay.id='assistantChatOverlay';
   overlay.className='remote-overlay ac-overlay';
