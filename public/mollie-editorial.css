@@ -923,39 +923,125 @@ button.secondary:not(:disabled):hover {
   }
 }
 
-/* 대표이미지 하단 여백 최소화 & 추가이미지 바짝 밀착 (필수 버튼 2개 가로 1줄 유지) */
+/* 대표이미지 하단 여백 최소화 · 정보고시 상단 정렬 · 추가이미지 수평 칼맞춤 · 우측 패널 에디토리얼 통일 */
+#review aside {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+}
+
+#review aside .notice-heading-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  margin: 0 0 6px !important;
+}
+
+#review aside .notice-heading-row h3,
+#review aside .main-image-heading h3,
+#review aside #extraImages > h3 {
+  margin: 0 !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em !important;
+  color: var(--me-ink) !important;
+}
+
+#review aside .notice-heading-row #openNoticeText {
+  min-height: 28px !important;
+  height: 28px !important;
+  padding: 0 11px !important;
+  border-radius: var(--me-radius-pill) !important;
+  border: 1px solid var(--me-line-strong) !important;
+  background: var(--me-canvas) !important;
+  color: var(--me-ink-soft) !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+}
+
+#review aside .notice-with-text {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  width: 100% !important;
+}
+
+#review aside #noticeRegionStatus {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+  padding: 6px 10px !important;
+  border-radius: 9px !important;
+  border: 1px solid var(--me-line) !important;
+  background: var(--me-oat) !important;
+  color: var(--me-ink-soft) !important;
+  font-size: 11.5px !important;
+  line-height: 1.4 !important;
+}
+
+#review aside .notice-original-scroll {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+  border: 1px solid var(--me-line-strong) !important;
+  border-radius: 12px !important;
+  background: #ffffff !important;
+  overflow: auto !important;
+}
+
+#review aside #washingIconPanel {
+  margin: 0 !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--me-line) !important;
+  background: var(--me-oat) !important;
+}
+
 #review aside .image-workbench {
   display: block !important;
-  margin-top: 12px !important;
-  margin-bottom: 0 !important;
+  margin: 0 !important;
+  padding: 12px !important;
+  border-radius: 14px !important;
+  border: 1px solid var(--me-line) !important;
+  background: var(--me-oat) !important;
 }
 
 #review aside .main-preview-column {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 6px 8px !important;
+  gap: 8px !important;
   align-items: center !important;
-  max-width: 420px !important;
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
 }
 
 #review aside .main-preview-column > .main-image-heading,
 #review aside .main-preview-column > #main,
-#review aside .main-preview-column > #backgroundFailureCard {
+#review aside .main-preview-column > #backgroundFailureCard,
+#review aside .main-preview-column > #manualPhotoReviewOpen {
   grid-column: 1 / -1 !important;
 }
 
 #review aside .main-preview-column > .main-image-heading {
-  margin-bottom: 0 !important;
+  margin: 0 !important;
 }
 
 #review aside .main-preview-column > #main {
-  margin: 0 !important;
+  width: 100% !important;
+  max-width: 340px !important;
+  aspect-ratio: 1 / 1 !important;
+  object-fit: contain !important;
+  margin: 0 auto !important;
+  background: #ffffff !important;
+  border: 1px solid var(--me-line) !important;
+  border-radius: 12px !important;
 }
 
-#review aside :is(#mainSourceNote, #colorChipStatus) {
+#review aside :is(#mainSourceNote, #photoPreparationStatus, #colorChipStatus) {
   grid-column: 1 / -1 !important;
   margin: 0 !important;
-  padding: 2px 4px !important;
+  padding: 1px 2px !important;
   border: 0 !important;
   background: transparent !important;
   font-size: 11px !important;
@@ -963,38 +1049,47 @@ button.secondary:not(:disabled):hover {
   color: var(--me-muted) !important;
 }
 
-#review aside :is(#mainSourceNote, #colorChipStatus, #extraImageStatus):empty {
+#review aside :is(#mainSourceNote, #photoPreparationStatus, #colorChipStatus, #extraImageStatus):empty {
   display: none !important;
 }
 
 #review aside :is(#downloadMain1500, #extendBackground) {
   width: 100% !important;
-  min-height: 32px !important;
-  height: 32px !important;
+  min-height: 34px !important;
+  height: 34px !important;
   margin: 0 !important;
-  padding: 0 8px !important;
-  font-size: 11.5px !important;
+  padding: 0 10px !important;
+  font-size: 12px !important;
   font-weight: 700 !important;
   border-radius: 9px !important;
+  border: 1px solid var(--me-line-strong) !important;
+  background: var(--me-canvas) !important;
+  color: var(--me-ink) !important;
   white-space: nowrap !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
 }
 
+#review aside :is(#downloadMain1500, #extendBackground):hover:not(:disabled) {
+  border-color: var(--me-ledger) !important;
+  background: #ffffff !important;
+}
+
 #review aside #extraImages {
-  margin-top: 10px !important;
-  padding-top: 8px !important;
-  border-top: 1px dashed var(--me-line) !important;
+  margin: 0 !important;
+  padding: 12px !important;
+  border-radius: 14px !important;
+  border: 1px solid var(--me-line) !important;
+  background: var(--me-oat) !important;
 }
 
 #review aside #extraImages > h3 {
   margin: 0 0 6px !important;
-  font-size: 13.5px !important;
 }
 
 #review aside #extraImageStatus {
-  margin: 0 0 6px !important;
-  padding: 2px 4px !important;
+  margin: 0 0 8px !important;
+  padding: 0 2px !important;
   border: 0 !important;
   background: transparent !important;
   font-size: 11px !important;
@@ -1003,15 +1098,83 @@ button.secondary:not(:disabled):hover {
 }
 
 #review aside .extra-previews {
-  gap: 8px !important;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  align-items: stretch !important;
 }
 
-#review aside .extra-previews button {
-  margin-top: 6px !important;
-  min-height: 30px !important;
-  height: 30px !important;
+#review aside .extra-previews .extra-image-card {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  padding: 8px !important;
+  margin: 0 !important;
+  border-radius: 12px !important;
+  border: 1px solid var(--me-line) !important;
+  background: var(--me-canvas) !important;
+  box-sizing: border-box !important;
+  height: 100% !important;
+}
+
+#review aside .extra-previews .extra-image-card img {
+  display: block !important;
+  width: 100% !important;
+  aspect-ratio: 4 / 5 !important;
+  height: auto !important;
+  object-fit: contain !important;
+  background: #faf8f5 !important;
+  border: 1px solid var(--me-line) !important;
+  border-radius: 8px !important;
+}
+
+#review aside .extra-previews .extra-image-card .remove-extra {
+  position: absolute !important;
+  top: 14px !important;
+  right: 14px !important;
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  min-height: 24px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--me-line-strong) !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  color: var(--me-ink-soft) !important;
+  font-size: 13px !important;
+  line-height: 1 !important;
+  box-shadow: 0 2px 6px rgba(28, 18, 11, 0.12) !important;
+  z-index: 2 !important;
+}
+
+#review aside .extra-previews .extra-image-card .remove-extra:hover {
+  background: #fdf0ee !important;
+  border-color: #d69d95 !important;
+  color: #8f3528 !important;
+}
+
+#review aside .extra-previews .extra-image-card button:not(.remove-extra) {
+  margin-top: auto !important;
+  width: 100% !important;
+  min-height: 32px !important;
+  height: 32px !important;
   padding: 0 8px !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--me-line-strong) !important;
+  background: var(--me-oat) !important;
+  color: var(--me-ink) !important;
   font-size: 11.5px !important;
+  font-weight: 700 !important;
+}
+
+#review aside .extra-previews .extra-image-card button:not(.remove-extra):hover:not(:disabled) {
+  background: var(--me-oat-deep) !important;
+  border-color: var(--me-ledger) !important;
 }
 
 /* Main Registration Action CTAs */
