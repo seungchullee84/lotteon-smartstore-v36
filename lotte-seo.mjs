@@ -934,9 +934,11 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
   let shoppingExcludedCount=0;
   let shoppingCachedTotal=0;
 
-  // 1) 상품명 앞쪽 조합 키워드 구성: [성별+품목] (예: 여성베스트, 남성패딩, 남성바지, 여성니트)
-  const comboHead=sex&&kind?`${sex}${kind}`:(kind||sex);
-  if(sex&&kind)titleNotes.push(`조합 키워드 전진 배치: ${comboHead}`);
+  // 1) 상품명 앞쪽 [성별 품목] 띄어쓰기 구성 (예: 여성 베스트, 남성 패딩, 남성 바지, 남성 후드티)
+  //    검색광고·쇼핑 인사이트 조회용 힌트(searchComboHead)는 공백 없는 조합 키워드 유지
+  const comboHead=sex&&kind?`${sex} ${kind}`:(kind||sex);
+  const searchComboHead=sex&&kind?`${sex}${kind}`:(kind||sex);
+  if(sex&&kind)titleNotes.push(`핵심 키워드 전진 배치: ${comboHead}`);
 
   // 2) 원본 제목에서 잔여 특징 토큰 추출 (2-B 정책: 영문 시즌 제외, 하이픈·금칙어·괄호·중복 품목어 제거)
   const cleanedRaw=koreanTitle(cleanLotteForbidden(product.rawName||currentTitle||product.name||''),sex,style)
@@ -1003,7 +1005,7 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
   // 4-A) 네이버 검색광고 공식 API (블랙키위 원천 데이터: 실제 월간 검색량 + 경쟁정도 + 연관 조합 키워드)
   if(hasSearchAdCredentials(searchAdCredentials)){
     try{
-      const hints=[comboHead,expansion.nonOverlapping[0],expansion.nonOverlapping[1]].filter(Boolean).slice(0,3);
+      const hints=[searchComboHead,expansion.nonOverlapping[0],expansion.nonOverlapping[1]].filter(Boolean).slice(0,3);
       const related=await searchAdClient.queryRelated(hints,searchAdCredentials);
       if(related.length){
         usedSearchAdApi=true;
@@ -1059,7 +1061,7 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
         .slice(0,6);
       const auditTarget=[...new Set([...topMain,...lowCompExtra,...rankedKeywords.slice(0,12)])].slice(0,12);
       const shopAudit=await activeShoppingClient.auditKeywords(auditTarget,baseProduct,kind,insightCreds,{
-        anchorKeyword:comboHead||auditTarget[0],
+        anchorKeyword:searchComboHead||auditTarget[0],
         maxLiveQueries:12,
       });
       usedShoppingApi=shopAudit.usedLiveApi;

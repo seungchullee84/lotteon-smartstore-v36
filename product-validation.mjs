@@ -10,8 +10,7 @@ export function validateProduct(p,{preserveCategory=false}={}){
   validateStyle(p.style);
   for(const key of ['name','gender','material','country','washing','manufactured','keywords'])if(!p[key]?.trim())throw Error('검토란을 입력해 주세요: '+key);
   if(!['여성','남성'].includes(p.gender))throw Error('성별을 확인해 주세요.');
-  const oppositeGender=p.gender==='남성'?'여성':'남성';
-  if(!new RegExp(`^${p.gender}(?:\\s+|[가-힣]+)`).test(p.name)||p.name.startsWith(p.gender+oppositeGender))throw Error('선택한 성별과 상품명 앞의 남성/여성 표시가 다릅니다.');
+  if(!p.name.startsWith(p.gender+' '))throw Error('선택한 성별과 상품명 앞의 남성/여성 표시가 다릅니다.');
   if(p.gender==='남성'&&Object.values(p.category||{}).some(v=>/여성/.test(v))||p.gender==='여성'&&Object.values(p.category||{}).some(v=>/남성/.test(v)))throw Error('성별과 상품분류가 다릅니다. 분류를 다시 확인해 주세요.');
   if(!Number.isInteger(+p.consumerPrice)||+p.consumerPrice<1000)throw Error('공식몰 소비자가를 확인해 주세요.');
   if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(p.manufactured))throw Error('제조연월은 YYYY-MM 형식입니다.');

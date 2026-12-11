@@ -19,7 +19,7 @@ test('롯데ON SEO 심사기: 금칙어·브랜드 중복·동의어 중복·40�
   assert.ok(bad.warnings.some(m=>m.includes('영문 시즌')));
 
   const good=auditLotteSeo({
-    name:'남성바지 코듀로이 기모 와이드 겨울 416966',
+    name:'남성 바지 코듀로이 기모 와이드 겨울 416966',
     keywords:'지오다노,남자바지,골덴바지,통바지,데일리팬츠',
     product:{style:'416966'},
   });
@@ -68,7 +68,7 @@ test('롯데ON SEO 최적화: 상품명 앞 [성별+품목] 조합 키워드 · 
   assert.equal(result.policy.keepBrandKeyword,true);
   assert.equal(result.policy.includeSeasonInTitle,false);
   assert.equal(result.policy.comboTitleHead,true);
-  assert.ok(result.title.startsWith('남성바지 '),result.title);
+  assert.ok(result.title.startsWith('남성 바지 '),result.title);
   assert.ok(!/26FW|NEW|지오다노/i.test(result.title),result.title);
   assert.ok(result.title.includes('416966'),result.title);
   assert.ok(result.title.length<=40,result.title);
@@ -90,7 +90,7 @@ test('롯데ON SEO 최적화: 검증된 면 100% 고시 근거 자동 보강 및
     sourceCategory:['MEN','TOP','맨투맨/후드'],
   };
   const result=await optimizeLotteSeo(product);
-  assert.ok(result.title.startsWith('남성후드티 '),result.title);
+  assert.ok(result.title.startsWith('남성 후드티 '),result.title);
   assert.ok(!/특가|변우석/.test(result.title),result.title);
   assert.ok(result.title.includes('면100%'),result.title);
   assert.ok(result.keywords.startsWith('지오다노,'),result.keywords);
@@ -108,7 +108,7 @@ test('076910 회귀: 남성패딩 조합 키워드 · 하이픈(-) 0개 · 폴�
     sourceCategory:['MEN','OUTER'],
   };
   const result=await optimizeLotteSeo(product);
-  assert.ok(result.title.startsWith('남성패딩 '),result.title);
+  assert.ok(result.title.startsWith('남성 패딩 '),result.title);
   assert.ok(!/[-–—]/.test(result.title),result.title);
   assert.ok(!/다운|오리털|거위털/.test(result.title),result.title);
   assert.ok(!/다운|오리털|거위털/.test(result.keywords),result.keywords);
@@ -131,7 +131,7 @@ test('375912 회귀: 공식몰 메뉴 경량자켓·코디/부정 문구(코트/
     category:{commonSmall:'조끼/베스트',channelSmall:'조끼/베스트'},
   };
   const result=await optimizeLotteSeo(product);
-  assert.ok(result.title.startsWith('여성베스트 '),result.title);
+  assert.ok(result.title.startsWith('여성 베스트 '),result.title);
   assert.ok(result.title.includes('경량')&&result.title.includes('퀼팅')&&result.title.includes('375912'),result.title);
   assert.ok(!/자켓|재킷|점퍼|코트|다운/.test(result.title),result.title);
   assert.ok(!/자켓|재킷|점퍼|코트|다운|니트|스웨터/.test(result.keywords),result.keywords);
