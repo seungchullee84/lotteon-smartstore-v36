@@ -923,6 +923,93 @@ button.secondary:not(:disabled):hover {
   }
 }
 
+/* 1안 (롯데ON 전용, 640px 이상): 「3. 검토한 내용으로 입력 시작」을 우측 추가이미지 바로 아래(상세이미지 옆)에 배치 */
+@media (min-width: 640px) {
+  body[data-channel="lotte"] #review:not([hidden]) {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    grid-template-rows: auto auto auto auto 1fr !important;
+    column-gap: 16px !important;
+    row-gap: 0 !important;
+    align-items: start !important;
+  }
+
+  body[data-channel="lotte"] #review:not([hidden]) > h2,
+  body[data-channel="lotte"] #review:not([hidden]) > .product-summary,
+  body[data-channel="lotte"] #review:not([hidden]) > #productReviewNotes {
+    grid-column: 1 / -1 !important;
+  }
+
+  body[data-channel="lotte"] #review:not([hidden]) > .columns {
+    display: contents !important;
+  }
+
+  body[data-channel="lotte"] #review:not([hidden]) #form {
+    grid-column: 1 !important;
+    grid-row: 4 / span 2 !important;
+    margin-top: 16px !important;
+    min-width: 0 !important;
+  }
+
+  body[data-channel="lotte"] #review:not([hidden]) aside {
+    grid-column: 2 !important;
+    grid-row: 4 !important;
+    margin-top: 16px !important;
+    min-width: 0 !important;
+    padding: 0 0 0 16px !important;
+    border-top: 0 !important;
+    border-left: 1px solid var(--me-line) !important;
+    border-radius: 0 !important;
+  }
+
+  body[data-channel="lotte"] #review:not([hidden]) > .registration-footer {
+    grid-column: 2 !important;
+    grid-row: 5 !important;
+    align-self: start !important;
+    margin: 12px 0 0 16px !important;
+    padding: 14px !important;
+    border-radius: 14px !important;
+    border: 1.5px solid rgba(200, 16, 46, 0.24) !important;
+    background: var(--me-oat) !important;
+    box-shadow: var(--me-shadow-sm) !important;
+  }
+
+  body[data-channel="lotte"] #review:not([hidden]) > .registration-footer .fixed {
+    margin: 0 0 10px !important;
+    padding: 9px 11px !important;
+    font-size: 11.5px !important;
+    line-height: 1.5 !important;
+  }
+
+  body[data-channel="lotte"] #review:not([hidden]) > .registration-footer .check {
+    margin: 0 0 12px !important;
+    font-size: 12px !important;
+  }
+
+  body[data-channel="lotte"] #review:not([hidden]) > .registration-footer #run {
+    width: 100% !important;
+  }
+}
+
+@media (min-width: 1150px) {
+  body[data-channel="lotte"] #review:not([hidden]) {
+    column-gap: 20px !important;
+  }
+
+  body[data-channel="lotte"] #review:not([hidden]) aside {
+    padding-left: 18px !important;
+  }
+
+  body[data-channel="lotte"] #review:not([hidden]) > .registration-footer {
+    margin-left: 18px !important;
+  }
+
+  body[data-channel="lotte"] #review:not([hidden]) aside .main-preview-column > #main {
+    max-width: 480px !important;
+    margin: 0 auto !important;
+  }
+}
+
 /* 대표이미지 하단 여백 최소화 · 정보고시 상단 정렬 · 추가이미지 수평 칼맞춤 · 사진/정보고시 면적 극대화 */
 #review aside {
   display: flex !important;
