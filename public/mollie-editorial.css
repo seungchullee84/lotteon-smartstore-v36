@@ -142,6 +142,67 @@ body[data-channel="smartstore"] > header > .bar .tag::before {
 body > header > .bar #openShortsStudio,
 body > header > .bar #openPriceChanger,
 body > header > .bar #refreshPage,
+body > header > .bar #openShortsStudio {
+  margin-left: 0 !important;
+}
+
+body > header > .bar #openPriceChanger {
+  margin-left: 0 !important;
+}
+
+body > header > .bar #openRemoteBrowserBtn.header-dock-item {
+  margin-left: auto !important;
+}
+
+body > header > .bar .header-dock-item {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  min-height: 32px !important;
+  height: 32px !important;
+  padding: 0 12px !important;
+  margin: 0 !important;
+  border-radius: var(--me-radius-pill) !important;
+  border: 1px solid var(--me-line-strong) !important;
+  background: var(--me-canvas) !important;
+  color: var(--me-ink) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+  white-space: nowrap !important;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease !important;
+}
+
+body > header > .bar .header-dock-item:hover:not(:disabled) {
+  background: var(--me-oat) !important;
+  border-color: var(--me-ledger) !important;
+  color: var(--me-ink) !important;
+  transform: none !important;
+}
+
+body > header > .bar .header-dock-item .dock-ico {
+  font-size: 13px !important;
+  line-height: 1 !important;
+}
+
+body > header > .bar .header-dock-item.header-ai-item {
+  background: var(--me-oat) !important;
+  border-color: var(--me-line-strong) !important;
+  color: var(--me-ledger) !important;
+}
+
+body > header > .bar .header-dock-item.header-ai-item:hover:not(:disabled) {
+  background: var(--me-oat-deep) !important;
+  border-color: var(--me-ledger) !important;
+  color: var(--me-espresso) !important;
+}
+
+body > header > .bar .header-dock-item .remote-status-dot {
+  width: 7px !important;
+  height: 7px !important;
+}
+
 body > header > .bar #shutdownApp {
   display: inline-flex !important;
   align-items: center !important;
@@ -200,6 +261,67 @@ body > header > .bar #refreshPage:hover:not(:disabled) {
   border-color: var(--me-ledger) !important;
   color: var(--me-ink) !important;
   transform: translateY(-1px);
+}
+
+body > header > .bar #openShortsStudio {
+  margin-left: 0 !important;
+}
+
+body > header > .bar #openPriceChanger {
+  margin-left: 0 !important;
+}
+
+body > header > .bar #openRemoteBrowserBtn.header-dock-item {
+  margin-left: auto !important;
+}
+
+body > header > .bar .header-dock-item {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  min-height: 32px !important;
+  height: 32px !important;
+  padding: 0 12px !important;
+  margin: 0 !important;
+  border-radius: var(--me-radius-pill) !important;
+  border: 1px solid var(--me-line-strong) !important;
+  background: var(--me-canvas) !important;
+  color: var(--me-ink) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+  white-space: nowrap !important;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease !important;
+}
+
+body > header > .bar .header-dock-item:hover:not(:disabled) {
+  background: var(--me-oat) !important;
+  border-color: var(--me-ledger) !important;
+  color: var(--me-ink) !important;
+  transform: none !important;
+}
+
+body > header > .bar .header-dock-item .dock-ico {
+  font-size: 13px !important;
+  line-height: 1 !important;
+}
+
+body > header > .bar .header-dock-item.header-ai-item {
+  background: var(--me-oat) !important;
+  border-color: var(--me-line-strong) !important;
+  color: var(--me-ledger) !important;
+}
+
+body > header > .bar .header-dock-item.header-ai-item:hover:not(:disabled) {
+  background: var(--me-oat-deep) !important;
+  border-color: var(--me-ledger) !important;
+  color: var(--me-espresso) !important;
+}
+
+body > header > .bar .header-dock-item .remote-status-dot {
+  width: 7px !important;
+  height: 7px !important;
 }
 
 body > header > .bar #shutdownApp {
@@ -923,91 +1045,28 @@ button.secondary:not(:disabled):hover {
   }
 }
 
-/* 1안 (롯데ON 전용, 640px 이상): 「3. 검토한 내용으로 입력 시작」을 우측 추가이미지 바로 아래(상세이미지 옆)에 배치 */
-@media (min-width: 640px) {
-  body[data-channel="lotte"] #review:not([hidden]) {
-    display: grid !important;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
-    grid-template-rows: auto auto auto auto 1fr !important;
-    column-gap: 16px !important;
-    row-gap: 0 !important;
-    align-items: start !important;
-  }
-
-  body[data-channel="lotte"] #review:not([hidden]) > h2,
-  body[data-channel="lotte"] #review:not([hidden]) > .product-summary,
-  body[data-channel="lotte"] #review:not([hidden]) > #productReviewNotes {
-    grid-column: 1 / -1 !important;
-  }
-
-  body[data-channel="lotte"] #review:not([hidden]) > .columns {
-    display: contents !important;
-  }
-
-  body[data-channel="lotte"] #review:not([hidden]) #form {
-    grid-column: 1 !important;
-    grid-row: 4 / span 2 !important;
-    margin-top: 16px !important;
-    min-width: 0 !important;
-  }
-
-  body[data-channel="lotte"] #review:not([hidden]) aside {
-    grid-column: 2 !important;
-    grid-row: 4 !important;
-    margin-top: 16px !important;
-    min-width: 0 !important;
-    padding: 0 0 0 16px !important;
-    border-top: 0 !important;
-    border-left: 1px solid var(--me-line) !important;
-    border-radius: 0 !important;
-  }
-
-  body[data-channel="lotte"] #review:not([hidden]) > .registration-footer {
-    grid-column: 2 !important;
-    grid-row: 5 !important;
-    align-self: start !important;
-    margin: 12px 0 0 16px !important;
-    padding: 14px !important;
-    border-radius: 14px !important;
-    border: 1.5px solid rgba(200, 16, 46, 0.24) !important;
-    background: var(--me-oat) !important;
-    box-shadow: var(--me-shadow-sm) !important;
-  }
-
-  body[data-channel="lotte"] #review:not([hidden]) > .registration-footer .fixed {
-    margin: 0 0 10px !important;
-    padding: 9px 11px !important;
-    font-size: 11.5px !important;
-    line-height: 1.5 !important;
-  }
-
-  body[data-channel="lotte"] #review:not([hidden]) > .registration-footer .check {
-    margin: 0 0 12px !important;
-    font-size: 12px !important;
-  }
-
-  body[data-channel="lotte"] #review:not([hidden]) > .registration-footer #run {
-    width: 100% !important;
-  }
+/* A안: 검토 카드 맨 아래 전체 폭 일체형 입력 시작 푸터 */
+body[data-channel="lotte"] #review > .registration-footer {
+  margin: 18px 0 0 !important;
+  padding: 16px 18px !important;
+  border-radius: 14px !important;
+  border: 1px solid var(--me-line) !important;
+  background: var(--me-oat) !important;
+  box-shadow: none !important;
 }
 
-@media (min-width: 1150px) {
-  body[data-channel="lotte"] #review:not([hidden]) {
-    column-gap: 20px !important;
-  }
+body[data-channel="lotte"] #review > .registration-footer .fixed {
+  margin: 0 0 10px !important;
+  padding: 9px 12px !important;
+  font-size: 12px !important;
+}
 
-  body[data-channel="lotte"] #review:not([hidden]) aside {
-    padding-left: 18px !important;
-  }
+body[data-channel="lotte"] #review > .registration-footer .check {
+  margin: 0 0 12px !important;
+}
 
-  body[data-channel="lotte"] #review:not([hidden]) > .registration-footer {
-    margin-left: 18px !important;
-  }
-
-  body[data-channel="lotte"] #review:not([hidden]) aside .main-preview-column > #main {
-    max-width: 480px !important;
-    margin: 0 auto !important;
-  }
+body[data-channel="lotte"] #review > .registration-footer #run {
+  width: 100% !important;
 }
 
 /* 대표이미지 하단 여백 최소화 · 정보고시 상단 정렬 · 추가이미지 수평 칼맞춤 · 사진/정보고시 면적 극대화 */
@@ -1469,7 +1528,68 @@ dialog::backdrop {
   body > header > .bar #openShortsStudio,
   body > header > .bar #openPriceChanger,
   body > header > .bar #refreshPage,
-  body > header > .bar #shutdownApp {
+  body > header > .bar #openShortsStudio {
+  margin-left: 0 !important;
+}
+
+body > header > .bar #openPriceChanger {
+  margin-left: 0 !important;
+}
+
+body > header > .bar #openRemoteBrowserBtn.header-dock-item {
+  margin-left: auto !important;
+}
+
+body > header > .bar .header-dock-item {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  min-height: 32px !important;
+  height: 32px !important;
+  padding: 0 12px !important;
+  margin: 0 !important;
+  border-radius: var(--me-radius-pill) !important;
+  border: 1px solid var(--me-line-strong) !important;
+  background: var(--me-canvas) !important;
+  color: var(--me-ink) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+  white-space: nowrap !important;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease !important;
+}
+
+body > header > .bar .header-dock-item:hover:not(:disabled) {
+  background: var(--me-oat) !important;
+  border-color: var(--me-ledger) !important;
+  color: var(--me-ink) !important;
+  transform: none !important;
+}
+
+body > header > .bar .header-dock-item .dock-ico {
+  font-size: 13px !important;
+  line-height: 1 !important;
+}
+
+body > header > .bar .header-dock-item.header-ai-item {
+  background: var(--me-oat) !important;
+  border-color: var(--me-line-strong) !important;
+  color: var(--me-ledger) !important;
+}
+
+body > header > .bar .header-dock-item.header-ai-item:hover:not(:disabled) {
+  background: var(--me-oat-deep) !important;
+  border-color: var(--me-ledger) !important;
+  color: var(--me-espresso) !important;
+}
+
+body > header > .bar .header-dock-item .remote-status-dot {
+  width: 7px !important;
+  height: 7px !important;
+}
+
+body > header > .bar #shutdownApp {
     min-height: 42px !important;
     height: 42px !important;
     padding: 0 8px !important;
