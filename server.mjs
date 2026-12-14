@@ -6,7 +6,7 @@ import {createRemoteBrowserController} from './remote-browser.mjs';
 import {createAssistantQueueStore} from './assistant-queue.mjs';
 import {auditLotteSeo,optimizeLotteSeo} from './lotte-seo.mjs';
 import {createSearchAdClient,hasSearchAdCredentials,loadSearchAdCredentials,saveSearchAdCredentials,maskCustomerId} from './naver-searchad.mjs';
-import {INSIGHT_CATEGORY_OPTIONS,lookupKeywords,fetchKeywordShoppingInsightDetail,fetchKeywordGenderSummary} from './keyword-finder.mjs';
+import {INSIGHT_CATEGORY_OPTIONS,lookupKeywords,fetchKeywordShoppingInsightDetail,fetchKeywordGenderSummary,resolveKeywordMainCategory} from './keyword-finder.mjs';
 import {createShoppingInsightClient,hasShoppingInsightCredentials} from './naver-shopping.mjs';
 import {createStoreConversionStore} from './store-conversion-learning.mjs';
 import {optimizeSmartstoreTitleSeo,optimizeSmartstoreTagsSeo} from './smartstore-seo.mjs';
@@ -457,7 +457,8 @@ const server=http.createServer(async(req,res)=>{
         category:b.category,
         naverCredentials,
       });
-      return json(res,200,{keyword:b.keyword,gender:result});
+      const mainCategory=resolveKeywordMainCategory(b.keyword,result);
+      return json(res,200,{keyword:b.keyword,gender:result,mainCategory});
     }
     if(req.method==='GET'&&url.pathname==='/api/naver-shopping-status'){
       const stats=await shoppingClient.getStats();

@@ -1,5 +1,115 @@
+import {readFileSync} from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {hasSearchAdCredentials,scoreKeywordOpportunity} from './naver-searchad.mjs';
 import {hasShoppingInsightCredentials} from './naver-shopping.mjs';
+import {detectKind} from './lotte-seo.mjs';
+
+const MODULE_DIR=path.dirname(fileURLToPath(import.meta.url));
+const ITEMSCOUT_DB_PATH=path.join(MODULE_DIR,'data','category-itemscout-verified.json');
+let itemscoutIndexCache=null;
+
+function compactCategoryPath(rawPath){
+  return String(rawPath||'').trim().replace(/^패션의류\s*>\s*/,'');
+}
+
+function loadItemscoutCategoryIndex(){
+  if(itemscoutIndexCache)return itemscoutIndexCache;
+  const map=new Map();
+  try{
+    const parsed=JSON.parse(readFileSync(ITEMSCOUT_DB_PATH,'utf8'));
+    for(const row of (parsed?.rows||[])){
+      const kw=String(row?.keyword||'').replace(/\s+/g,'').toLowerCase();
+      const catPath=compactCategoryPath(row?.category_path);
+      const pct=Number(row?.category_percent);
+      if(!kw||!catPath)continue;
+      if(!map.has(kw))map.set(kw,[]);
+      const list=map.get(kw);
+      if(!list.some(x=>x.path===catPath)){
+        list.push({path:catPath,percent:Number.isFinite(pct)?pct:null});
+      }
+    }
+    for(const list of map.values()){
+      list.sort((a,b)=>(b.percent??-1)-(a.percent??-1));
+    }
+  }catch{}
+  itemscoutIndexCache=map;
+  return map;
+}
+
+const LEAF_BY_KIND={
+  티셔츠:'티셔츠',
+  맨투맨:'티셔츠(맨투맨)',
+  후드티:'티셔츠(후드)',
+  카라티:'티셔츠(카라티)',
+  블라우스:'블라우스/셔츠',
+  니트:'니트/스웨터',
+  가디건:'카디건',
+  베스트:'조끼',
+  패딩:'점퍼/패딩',
+  점퍼:'점퍼',
+  바람막이:'점퍼(바람막이)',
+  자켓:'재킷',
+  코트:'코트',
+  바지:'바지',
+  슬랙스:'바지(슬랙스)',
+  반바지:'바지(반바지)',
+  청바지:'청바지',
+  원피스:'원피스',
+  스커트:'스커트',
+  레깅스:'레깅스/언더웨어',
+};
+
+export function resolveKeywordMainCategory(keyword,genderSummary=null){
+  const clean=String(keyword||'').trim();
+  const key=clean.replace(/\s+/g,'').toLowerCase();
+  if(!key)return {primary:'',percent:null,secondary:'',source:'none',badge:''};
+
+  // 1순위: 내장 ItemScout 실측 검증 DB (실제 카테고리 경로 + 점유율 %)
+  const dbRows=loadItemscoutCategoryIndex().get(key);
+  if(dbRows&&dbRows.length){
+    const top=dbRows[0];
+    const second=dbRows[1];
+    return {
+      primary:top.path,
+      percent:top.percent,
+      secondary:second?`${second.path}${second.percent!==null?` ${second.percent}%`:''}`:'',
+      source:'itemscout',
+      badge:'DB 실측',
+    };
+  }
+
+  // 2순위: 실측 성별 비중 + 의류 품목 판별 결합
+  const kind=detectKind({rawName:clean,name:clean});
+  if(!kind){
+    return {primary:'복합 (품목 미지정)',percent:null,secondary:'',source:'none',badge:''};
+  }
+  if(kind==='벨트')return {primary:'패션잡화 > 벨트',percent:null,secondary:'',source:'inferred',badge:'품목 추정'};
+  if(kind==='머플러')return {primary:'패션잡화 > 목도리/머플러',percent:null,secondary:'',source:'inferred',badge:'품목 추정'};
+
+  let groupLabel='패션의류';
+  if(['원피스','스커트','블라우스'].includes(kind)){
+    groupLabel='여성의류';
+  }else if(genderSummary?.dominant==='female'){
+    groupLabel='여성의류';
+  }else if(genderSummary?.dominant==='male'){
+    groupLabel='남성의류';
+  }else if(genderSummary?.dominant==='unisex'){
+    groupLabel='남녀공용';
+  }
+
+  const leaf=kind==='셔츠'
+    ?(groupLabel==='여성의류'?'블라우스/셔츠':'셔츠/남방')
+    :(LEAF_BY_KIND[kind]||kind);
+
+  return {
+    primary:`${groupLabel} > ${leaf}`,
+    percent:null,
+    secondary:'',
+    source:'inferred',
+    badge:genderSummary?.source==='api'?'성별·품목 추정':'품목 추정',
+  };
+}
 
 export const NAVER_API_HUB_BASE='https://naverapihub.apigw.ntruss.com';
 export const INSIGHT_CATEGORY_OPTIONS=[
@@ -415,10 +525,12 @@ export async function lookupKeywords({
   for(const item of exact){
     const k=item.keyword.replace(/\s+/g,'').toLowerCase();
     item.gender=genderMap.get(k)||inferGenderFromKeywordText(item.keyword);
+    item.mainCategory=resolveKeywordMainCategory(item.keyword,item.gender);
   }
   for(const item of related){
     const k=item.keyword.replace(/\s+/g,'').toLowerCase();
     item.gender=genderMap.get(k)||inferGenderFromKeywordText(item.keyword);
+    item.mainCategory=resolveKeywordMainCategory(item.keyword,item.gender);
   }
 
   return {
