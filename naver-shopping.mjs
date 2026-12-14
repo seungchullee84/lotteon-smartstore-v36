@@ -163,30 +163,73 @@ export function createShoppingInsightClient({
   cacheTtlMs=DEFAULT_CACHE_TTL_MS,
 }={}){
   const cacheFile=dataRoot?path.join(dataRoot,'naver-shopping-insight-cache.json'):'';
+  const peakFile=dataRoot?path.join(dataRoot,'naver-season-peak-db.json'):'';
   const entries=new Map();
+  const peakEntries=new Map();
   let loaded=false;
   let updatedAt='';
+  let peakTotal=0;
   let writeChain=Promise.resolve();
 
   function cacheKeyFor(categoryCode,keyword){
     return `${categoryCode}|${normalizeShoppingKeyword(keyword)}`;
   }
 
+  function isWinterOnlyProduct(product){
+    const text=[product?.rawName,product?.name,product?.material].filter(Boolean).join(' ');
+    return /패딩|푸퍼|다운|기모|브러[시쉬]드|코듀로이|골덴|플리스|후리스|보아|겨울|방한|발열|지워머|울캐시/.test(text);
+  }
+
+  function middleCategoryForProduct(product,categoryCode){
+    if(product?.gender==='여성')return SHOPPING_CATEGORY_CODES.WOMEN;
+    if(product?.gender==='남성')return SHOPPING_CATEGORY_CODES.MEN;
+    return categoryCode;
+  }
+
+  function lookupSeasonPeak(product,categoryCode,kw){
+    if(!peakEntries.size)return null;
+    const nkw=normalizeShoppingKeyword(kw);
+    if(!nkw)return null;
+    const mid=middleCategoryForProduct(product,categoryCode);
+    return peakEntries.get(`${categoryCode}|${nkw}`)||peakEntries.get(`${mid}|${nkw}`)||null;
+  }
+
   async function ensureLoaded(){
     if(loaded)return;
     loaded=true;
-    if(!cacheFile)return;
-    try{
-      const raw=stripBom(await readFile(cacheFile,'utf8'));
-      const parsed=JSON.parse(raw);
-      if(parsed?.entries&&typeof parsed.entries==='object'){
-        for(const [k,v] of Object.entries(parsed.entries)){
-          if(k&&v&&typeof v==='object')entries.set(k,v);
+    if(cacheFile){
+      try{
+        const raw=stripBom(await readFile(cacheFile,'utf8'));
+        const parsed=JSON.parse(raw);
+        if(parsed?.entries&&typeof parsed.entries==='object'){
+          for(const [k,v] of Object.entries(parsed.entries)){
+            if(k&&v&&typeof v==='object')entries.set(k,v);
+          }
+          updatedAt=String(parsed.updatedAt||'');
         }
-        updatedAt=String(parsed.updatedAt||'');
+      }catch(e){
+        if(e.code!=='ENOENT'){ /* ignore corrupt cache */ }
       }
-    }catch(e){
-      if(e.code!=='ENOENT')return;
+    }
+    if(peakFile){
+      try{
+        const raw=stripBom(await readFile(peakFile,'utf8'));
+        const parsed=JSON.parse(raw);
+        if(parsed?.entries&&typeof parsed.entries==='object'){
+          const rankOf=st=>st==='verified'?2:st==='mixed'?1:0;
+          peakTotal=Object.keys(parsed.entries).length;
+          for(const row of Object.values(parsed.entries)){
+            if(!row||typeof row!=='object'||!row.keyword||!row.category)continue;
+            const key=`${row.category}|${normalizeShoppingKeyword(row.keyword)}`;
+            const prev=peakEntries.get(key);
+            if(!prev||rankOf(row.status)>rankOf(prev.status)||(rankOf(row.status)===rankOf(prev.status)&&(row.relativeScore||0)>(prev.relativeScore||0))){
+              peakEntries.set(key,row);
+            }
+          }
+        }
+      }catch(e){
+        if(e.code!=='ENOENT'){ /* ignore missing peak db */ }
+      }
     }
   }
 
@@ -382,6 +425,34 @@ export function createShoppingInsightClient({
       if(dirty)await persist();
     }
 
+    // 비수기 오차단 방지: 봄·여름·가을(비겨울) 상품은 1~2월 한겨울 4주 클릭이 낮아도
+    // 2026년 봄·여름·가을 성수기 학습 DB에서 검증(verified/mixed)된 키워드를 성수기 실측 점수로 복구
+    const winterProduct=isWinterOnlyProduct(product);
+    if(!winterProduct&&peakEntries.size){
+      const rankOf=st=>st==='verified'?2:st==='mixed'?1:0;
+      for(const kw of unique){
+        const peak=lookupSeasonPeak(product,categoryCode,kw);
+        if(!peak||peak.status==='excluded')continue;
+        const cur=results.get(kw);
+        if(!cur||rankOf(peak.status)>rankOf(cur.status)){
+          results.set(kw,{
+            status:peak.status,
+            clickSum:Math.max(cur?.clickSum||0,peak.clickSum||0),
+            relativeScore:Math.max(cur?.relativeScore||0,peak.relativeScore||0),
+            momentum:cur?.momentum??1,
+            isRising:!!cur?.isRising,
+            prevSum:cur?.prevSum??0,
+            recentSum:cur?.recentSum??0,
+            category:categoryCode,
+            categoryLabel,
+            fromSeasonPeak:true,
+            peakSeason:peak.season,
+            peakMonth:peak.peakMonth||'',
+          });
+        }
+      }
+    }
+
     let verifiedCount=0;
     let excludedCount=0;
     for(const ev of results.values()){
@@ -398,6 +469,7 @@ export function createShoppingInsightClient({
       verifiedCount,
       excludedCount,
       cachedTotal:entries.size,
+      seasonPeakTotal:peakTotal,
     };
   }
 
@@ -410,6 +482,7 @@ export function createShoppingInsightClient({
     return {
       cachedCount:entries.size,
       freshCount,
+      seasonPeakTotal:peakTotal,
       updatedAt,
     };
   }
