@@ -420,6 +420,75 @@ test('4.5단계 고도화: 광고밀도(plAvgDepth)·CTR 기회지수 · 실측 
   assert.ok(!cardigan.titleInsights.suggestedModifiers.some(m=>m.modifier==='두꺼운'));
 });
 
+test('전 카테고리 인기 단어 자동 반영: 상세에 글자 없어도 충전재 패딩·카테고리 용도 인기어 보강 + 허위 스펙 100% 차단',async()=>{
+  // 1) 375912: 상세·원본명에 '패딩' 글자가 없어도 충전재 팩트 + 검색광고 1위 '여성패딩조끼'로 상품명 앞단에 '패딩' 반영
+  const vest375912={
+    style:'375912',
+    gender:'여성',
+    rawName:'CLOUD LIGHT 경량 베스트',
+    name:'여성 경량 베스트 375912',
+    material:'겉감: 나일론 100% / 안감: 나일론 100% / 충전재: 폴리에스터 100%',
+    officialDescription:'클래식한 일자 퀼팅의 크루넥 경량 베스트입니다. 충전재로 신클라우드 소로나를 사용했습니다.',
+    category:{commonSmall:'00846 : 여성베스트',channelSmall:'캐쥬얼조끼'},
+  };
+  const resVest=await optimizeLotteSeo(vest375912,{
+    searchAdCredentials:{customerId:'1234567',apiLicense:'0100000000abcdef1234',secretKey:'AQAAAA1234567890secret'},
+    searchAdClient:{queryRelated:async()=>[
+      {keyword:'여성패딩조끼',pc:4780,mobile:16700,total:21480,compIdx:'높음',plAvgDepth:10,aveMobileCtr:2.35,avePcCtr:0.57,aveTotalClicks:388.3},
+      {keyword:'여성경량패딩조끼',pc:830,mobile:5370,total:6200,compIdx:'높음',plAvgDepth:10,aveMobileCtr:1.8,avePcCtr:1.42,aveTotalClicks:102.1},
+      {keyword:'덕다운조끼',pc:1200,mobile:8000,total:9200,compIdx:'높음',plAvgDepth:10,aveMobileCtr:1.5,avePcCtr:0.9,aveTotalClicks:90}, // 허위 다운 차단
+    ]},
+  });
+  assert.ok(resVest.title.startsWith('여성 베스트 '),resVest.title);
+  assert.ok(resVest.title.includes('패딩'),resVest.title);
+  assert.ok(resVest.title.indexOf('패딩')<resVest.title.indexOf('라운드'),resVest.title);
+  assert.ok(!/덕다운|오리털|구스다운/.test(resVest.title),resVest.title);
+  assert.ok(resVest.title.length<=40,resVest.title);
+  assert.equal(resVest.audit.ok,true);
+
+  // 2) 슬랙스: 상세에 '출근룩'/'오피스룩' 문구가 없어도 카테고리 인기 수식어 자동 보강, 허위 '기모'/'울'은 차단
+  const slacks={
+    style:'416888',
+    gender:'여성',
+    rawName:'와이드 슬랙스',
+    name:'여성 와이드 슬랙스 416888',
+    material:'폴리에스터 95%, 폴리우레탄 5%',
+    officialDescription:'깔끔하게 떨어지는 와이드 핏의 팬츠입니다.',
+    category:{commonSmall:'여성슬랙스',channelSmall:'슬랙스'},
+  };
+  const resSlacks=await optimizeLotteSeo(slacks,{
+    searchAdCredentials:{customerId:'1234567',apiLicense:'0100000000abcdef1234',secretKey:'AQAAAA1234567890secret'},
+    searchAdClient:{queryRelated:async()=>[
+      {keyword:'여자출근룩슬랙스',pc:900,mobile:6400,total:7300,compIdx:'중간',plAvgDepth:5,aveMobileCtr:2.1,avePcCtr:1.2,aveTotalClicks:95},
+      {keyword:'여성기모슬랙스',pc:2000,mobile:12000,total:14000,compIdx:'높음',plAvgDepth:10,aveMobileCtr:1.8,avePcCtr:0.9,aveTotalClicks:150}, // 허위 기모 차단
+      {keyword:'여성울슬랙스',pc:1500,mobile:9000,total:10500,compIdx:'높음',plAvgDepth:9,aveMobileCtr:1.5,avePcCtr:0.8,aveTotalClicks:110},     // 허위 울 차단
+    ]},
+  });
+  assert.ok(resSlacks.title.includes('출근룩'),resSlacks.title);
+  assert.ok(!/기모|(?<!겨)울/.test(resSlacks.title),resSlacks.title);
+  assert.equal(resSlacks.audit.ok,true);
+
+  // 3) 니트 조끼 / 플리스 보아 베스트에는 검색광고에 '여성패딩조끼'가 떠도 '패딩' 절대 미혼입
+  const knitVest={
+    style:'356999',
+    gender:'여성',
+    rawName:'울 브이넥 니트 베스트',
+    name:'여성 울 브이넥 니트 베스트 356999',
+    material:'울 100%',
+    officialDescription:'부드러운 울 100% 니트 조끼입니다.',
+  };
+  const resKnit=await optimizeLotteSeo(knitVest,{
+    searchAdCredentials:{customerId:'1234567',apiLicense:'0100000000abcdef1234',secretKey:'AQAAAA1234567890secret'},
+    searchAdClient:{queryRelated:async()=>[
+      {keyword:'여성패딩조끼',pc:4780,mobile:16700,total:21480,compIdx:'높음',plAvgDepth:10,aveMobileCtr:2.35,avePcCtr:0.57,aveTotalClicks:388.3},
+      {keyword:'여자레이어드니트조끼',pc:600,mobile:4200,total:4800,compIdx:'중간',plAvgDepth:5,aveMobileCtr:1.9,avePcCtr:1.1,aveTotalClicks:72},
+    ]},
+  });
+  assert.ok(!resKnit.title.includes('패딩'),resKnit.title);
+  assert.ok(!resKnit.titleInsights.suggestedModifiers.some(m=>m.modifier==='패딩'));
+  assert.ok(resKnit.title.includes('레이어드'),resKnit.title);
+});
+
 test('lotte-seo.js 프론트엔드 스크립트 구문 오류 없음',async()=>{
   const js=await readFile(new URL('../public/lotte-seo.js',import.meta.url),'utf8');
   assert.doesNotThrow(()=>new vm.Script(js));

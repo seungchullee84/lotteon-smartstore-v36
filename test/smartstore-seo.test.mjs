@@ -123,6 +123,47 @@ test('스마트스토어 황금 태그 10개: 네이버 공식 사전 ID 보존 
   assert.ok(!names.includes('남자후디'),names.join(','));
 });
 
+test('스마트스토어 상품명 SEO: 상세에 글자 없어도 충전재 경량 베스트에 실측 인기어 패딩 반영',async()=>{
+  const product={
+    style:'375912',
+    gender:'여성',
+    rawName:'CLOUD LIGHT 경량 베스트',
+    name:'여성 경량 베스트 375912',
+    material:'겉감: 나일론 100% / 안감: 나일론 100% / 충전재: 폴리에스터 100%',
+    officialDescription:'클래식한 일자 퀼팅의 크루넥 경량 베스트입니다.',
+  };
+  const mockSearchAdClient={
+    queryRelated:async()=>[
+      {keyword:'여성패딩조끼',pc:4780,mobile:16700,total:21480,compIdx:'높음',plAvgDepth:10,aveMobileCtr:2.35,avePcCtr:0.57,aveTotalClicks:388.3},
+      {keyword:'여성경량패딩조끼',pc:830,mobile:5370,total:6200,compIdx:'높음',plAvgDepth:10,aveMobileCtr:1.8,avePcCtr:1.42,aveTotalClicks:102.1},
+    ],
+  };
+  const mockShoppingClient={
+    auditKeywords:async()=>({
+      map:new Map([
+        ['여성패딩조끼',{status:'verified',clickSum:367.8,relativeScore:1.0,momentum:1.21,isRising:true}],
+        ['여성경량패딩조끼',{status:'verified',clickSum:399.9,relativeScore:0.8,momentum:1.21,isRising:true}],
+      ]),
+      categoryCode:'50000816',
+      categoryLabel:'여성의류 > 베스트',
+      usedLiveApi:true,
+      usedCacheCount:0,
+      verifiedCount:2,
+      excludedCount:0,
+      cachedTotal:12,
+    }),
+  };
+  const result=await optimizeSmartstoreTitleSeo(product,{
+    naverCredentials:{clientId:'id',clientSecret:'sec'},
+    searchAdCredentials:{customerId:'1234567',apiLicense:'0100000000abcdef1234',secretKey:'AQAAAA1234567890secret'},
+    searchAdClient:mockSearchAdClient,
+    shoppingClient:mockShoppingClient,
+  });
+  assert.ok(result.proposals.length>=1);
+  assert.ok(result.proposals[0].title.includes('패딩'),result.proposals[0].title);
+  assert.ok(result.proposals[0].length>=SMARTSTORE_TITLE_MIN&&result.proposals[0].length<=SMARTSTORE_TITLE_MAX,result.proposals[0].title);
+});
+
 test('public/app.js 프론트엔드 구문 오류 없음',async()=>{
   const js=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
   assert.doesNotThrow(()=>new vm.Script(js));

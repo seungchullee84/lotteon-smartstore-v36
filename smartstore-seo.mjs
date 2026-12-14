@@ -355,7 +355,7 @@ export async function optimizeSmartstoreTitleSeo(product,{
   const rawTokensBase=cleanRawTokens(baseProduct,sex,style,kind,bestPrimaryKind);
   const rankedRaw=rankTitleTokensByMarketData(rawTokensBase,adRelatedFiltered,shopAuditMap);
   const rawTokens=rankedRaw.ordered;
-  const verifiedMarketMods=extractVerifiedMarketModifiers(baseProduct,factProfile,adRelatedFiltered,shopAuditMap);
+  const verifiedMarketMods=extractVerifiedMarketModifiers(baseProduct,factProfile,adRelatedFiltered,shopAuditMap,kind);
   const baseFillers=buildFactualTitleFillers(baseProduct,kind,factProfile);
   // 실측 기회지수가 높은 팩트 일치 수식어를 캐주얼·베이직 등 일반어보다 최우선 배치
   const fillers=[...new Set([...verifiedMarketMods.map(m=>m.modifier),...baseFillers])];
