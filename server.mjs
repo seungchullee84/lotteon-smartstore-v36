@@ -6,7 +6,7 @@ import {createRemoteBrowserController} from './remote-browser.mjs';
 import {createAssistantQueueStore} from './assistant-queue.mjs';
 import {auditLotteSeo,optimizeLotteSeo} from './lotte-seo.mjs';
 import {createSearchAdClient,hasSearchAdCredentials,loadSearchAdCredentials,saveSearchAdCredentials,maskCustomerId} from './naver-searchad.mjs';
-import {hasShopOpenApiCredentials,loadShopOpenApiCredentials,saveShopOpenApiCredentials,verifyShopOpenApiCredentials,maskClientId,lookupKeywords,analyzeNaverShopTop40} from './keyword-finder.mjs';
+import {INSIGHT_CATEGORY_OPTIONS,lookupKeywords,fetchKeywordShoppingInsightDetail} from './keyword-finder.mjs';
 import {createShoppingInsightClient,hasShoppingInsightCredentials} from './naver-shopping.mjs';
 import {createStoreConversionStore} from './store-conversion-learning.mjs';
 import {optimizeSmartstoreTitleSeo,optimizeSmartstoreTagsSeo} from './smartstore-seo.mjs';
@@ -123,7 +123,6 @@ const naverConnectionRetry=setInterval(()=>{if(!naverVerification.verified)void 
 let naverLastAttempt=null;
 let searchAdCredentials=await loadSearchAdCredentials(dataRoot);
 const searchAdClient=createSearchAdClient();
-let shopOpenApiCredentials=await loadShopOpenApiCredentials(dataRoot);
 const shoppingClient=createShoppingInsightClient({dataRoot});
 const storeConversionStore=createStoreConversionStore({dataRoot});
 const desktopSession=process.env.REGISTER_DESKTOP==='1'?JSON.parse(await readFile(path.join(dataRoot,'desktop-session.json'),'utf8')):null;
@@ -145,7 +144,7 @@ const newProductPrequeue=createNewProductPrequeue({
   isBusy:()=>state.busy||state.photoPreparation?.status==='preparing'||newProductResearch.state.status==='running',
   collectProduct:async(style,folder,signal)=>collect(style,folder,()=>{},()=>signal?.aborted,signal,{saveSmartstoreSource:true,noticeCacheRoot:smartstoreCollectionOptions.noticeCacheRoot,recognizeMaterial:readRapidOcrMaterial,allowMissingDetail:false}),
   optimizeLotte:async product=>optimizeLotteSeo(product,{currentTitle:product.name,naverCredentials,searchAdCredentials,searchAdClient,shoppingClient,storeConversionMap:await storeConversionStore.getEntriesMap()}),
-  optimizeSmartstore:async product=>optimizeSmartstoreTitleSeo(product,{naverCredentials,searchAdCredentials,searchAdClient,shoppingClient,storeConversionMap:await storeConversionStore.getEntriesMap(),shopOpenApiCredentials}),
+  optimizeSmartstore:async product=>optimizeSmartstoreTitleSeo(product,{naverCredentials,searchAdCredentials,searchAdClient,shoppingClient,storeConversionMap:await storeConversionStore.getEntriesMap()}),
 });
 const benefitResearch=startNewListingMonitor(root,{onSnapshot:website=>{void newProductResearch.observe(website);void newProductPrequeue.observe(website);}});
 benefitResearch.state.folderResearch=newProductResearch.state;
@@ -429,45 +428,28 @@ const server=http.createServer(async(req,res)=>{
       return json(res,200,{
         searchAdConfigured:hasSearchAdCredentials(searchAdCredentials),
         searchAdCustomerIdMasked:maskCustomerId(searchAdCredentials.customerId),
-        shopOpenApiConfigured:hasShopOpenApiCredentials(shopOpenApiCredentials),
-        shopOpenApiClientIdMasked:maskClientId(shopOpenApiCredentials.clientId),
+        shoppingInsightConfigured:hasShoppingInsightCredentials(naverCredentials),
+        categories:INSIGHT_CATEGORY_OPTIONS,
       });
     }
     if(req.method==='POST'&&url.pathname==='/api/keyword-finder/lookup'){
       const b=await body(req);
       const result=await lookupKeywords({
         keywords:b.keywords,
+        category:b.category,
         searchAdCredentials,
         searchAdClient,
-        shopOpenApiCredentials,
+        naverCredentials,
       });
       return json(res,200,result);
     }
-    if(req.method==='POST'&&url.pathname==='/api/keyword-finder/top40'){
+    if(req.method==='POST'&&url.pathname==='/api/keyword-finder/insight'){
       const b=await body(req);
-      const result=await analyzeNaverShopTop40(b.keyword,shopOpenApiCredentials,{
-        monthlySearch:Number(b.monthlySearch)||0,
+      const result=await fetchKeywordShoppingInsightDetail(b.keyword,{
+        category:b.category,
+        naverCredentials,
       });
       return json(res,200,result);
-    }
-    if(req.method==='POST'&&url.pathname==='/api/naver-shop-openapi-settings'){
-      const b=await body(req);
-      if(b.clear){
-        shopOpenApiCredentials=await saveShopOpenApiCredentials(dataRoot,{clear:true});
-        return json(res,200,{configured:false,clientIdMasked:'',message:'네이버 쇼핑 검색 OpenAPI 키를 삭제했습니다.'});
-      }
-      const candidate={
-        clientId:String(b.clientId||'').trim(),
-        clientSecret:String(b.clientSecret||'').trim(),
-      };
-      const verified=await verifyShopOpenApiCredentials(candidate);
-      shopOpenApiCredentials=await saveShopOpenApiCredentials(dataRoot,candidate);
-      return json(res,200,{
-        configured:true,
-        clientIdMasked:maskClientId(shopOpenApiCredentials.clientId),
-        ...verified,
-        message:`네이버 쇼핑 검색 OpenAPI 연결 확인 완료 (샘플 상품수 ${verified.sampleTotal.toLocaleString()}개)`,
-      });
     }
     if(req.method==='GET'&&url.pathname==='/api/naver-shopping-status'){
       const stats=await shoppingClient.getStats();
@@ -927,7 +909,7 @@ const server=http.createServer(async(req,res)=>{
         const p={...state.product,name:b.product.name,gender:b.product.gender,smartstoreName:b.product.smartstoreName};
         try{
           const storeConversionMap=await storeConversionStore.getEntriesMap();
-          const seo=await optimizeSmartstoreTitleSeo(p,{naverCredentials,searchAdCredentials,searchAdClient,shoppingClient,storeConversionMap,shopOpenApiCredentials});
+          const seo=await optimizeSmartstoreTitleSeo(p,{naverCredentials,searchAdCredentials,searchAdClient,shoppingClient,storeConversionMap});
           return json(res,200,seo);
         }catch{
           return json(res,200,await optimizeNaverTitle(p,naverCredentials));
