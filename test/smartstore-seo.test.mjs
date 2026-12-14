@@ -123,7 +123,7 @@ test('스마트스토어 황금 태그 10개: 네이버 공식 사전 ID 보존 
   assert.ok(!names.includes('남자후디'),names.join(','));
 });
 
-test('스마트스토어 상품명 SEO: 상세에 글자 없어도 충전재 경량 베스트에 실측 인기어 패딩 반영',async()=>{
+test('스마트스토어 상품명 SEO: 상세에 글자 없어도 충전재 경량 베스트에 실측 인기어 패딩을 앞단(모바일 25자 이내) 배치',async()=>{
   const product={
     style:'375912',
     gender:'여성',
@@ -160,8 +160,52 @@ test('스마트스토어 상품명 SEO: 상세에 글자 없어도 충전재 경
     shoppingClient:mockShoppingClient,
   });
   assert.ok(result.proposals.length>=1);
-  assert.ok(result.proposals[0].title.includes('패딩'),result.proposals[0].title);
-  assert.ok(result.proposals[0].length>=SMARTSTORE_TITLE_MIN&&result.proposals[0].length<=SMARTSTORE_TITLE_MAX,result.proposals[0].title);
+  const t1=result.proposals[0].title;
+  assert.ok(t1.includes('패딩'),t1);
+  // 앞단 핵심 자리(20자 이내 · 품목 앞)에 배치 확인
+  assert.ok(t1.indexOf('패딩')<20,t1);
+  const kindPos=Math.min(...['조끼','베스트'].map(k=>t1.indexOf(k)).filter(i=>i>=0));
+  assert.ok(t1.indexOf('패딩')<kindPos,t1);
+  assert.ok(result.proposals[0].length>=SMARTSTORE_TITLE_MIN&&result.proposals[0].length<=SMARTSTORE_TITLE_MAX,t1);
+
+  // 원본명이 길어(33자 이상) fillers가 건너뛰어질 수 있는 상품에서도 실측 핵심 인기어('출근룩')가 앞단에 반영
+  const longSlacks={
+    style:'416888',
+    gender:'여성',
+    rawName:'하이웨이스트 투턱 세미와이드 롱 테일러드 슬랙스',
+    name:'여성 하이웨이스트 투턱 세미와이드 롱 테일러드 슬랙스 416888',
+    material:'폴리에스터 95%, 폴리우레탄 5%',
+    officialDescription:'깔끔한 실루엣의 팬츠입니다.',
+  };
+  const resLong=await optimizeSmartstoreTitleSeo(longSlacks,{
+    naverCredentials:{clientId:'id',clientSecret:'sec'},
+    searchAdCredentials:{customerId:'1234567',apiLicense:'0100000000abcdef1234',secretKey:'AQAAAA1234567890secret'},
+    searchAdClient:{
+      queryRelated:async()=>[
+        {keyword:'여자출근룩슬랙스',pc:900,mobile:6400,total:7300,compIdx:'중간',plAvgDepth:5,aveMobileCtr:2.1,avePcCtr:1.2,aveTotalClicks:95},
+        {keyword:'여성슬랙스',pc:2000,mobile:12000,total:14000,compIdx:'높음',plAvgDepth:9,aveMobileCtr:1.6,avePcCtr:0.9,aveTotalClicks:140},
+      ],
+    },
+    shoppingClient:{
+      auditKeywords:async()=>({
+        map:new Map([
+          ['여자출근룩슬랙스',{status:'verified',clickSum:210,relativeScore:0.85,momentum:1.3,isRising:true}],
+          ['여성슬랙스',{status:'verified',clickSum:350,relativeScore:1.0,momentum:1.0,isRising:false}],
+        ]),
+        categoryCode:'50000810',
+        categoryLabel:'여성의류 > 바지',
+        usedLiveApi:true,
+        usedCacheCount:0,
+        verifiedCount:2,
+        excludedCount:0,
+        cachedTotal:12,
+      }),
+    },
+  });
+  const longTitle=resLong.proposals[0].title;
+  assert.ok(longTitle.includes('출근룩'),longTitle);
+  assert.ok(longTitle.indexOf('출근룩')<longTitle.indexOf('슬랙스'),longTitle);
+  assert.ok(resLong.proposals[0].length>=SMARTSTORE_TITLE_MIN&&resLong.proposals[0].length<=SMARTSTORE_TITLE_MAX,longTitle);
 });
 
 test('public/app.js 프론트엔드 구문 오류 없음',async()=>{
