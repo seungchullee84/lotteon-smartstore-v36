@@ -448,6 +448,7 @@ const server=http.createServer(async(req,res)=>{
       const b=await body(req);
       const result=await fetchKeywordShoppingInsightDetail(b.keyword,{
         category:b.category,
+        monthlySearch:Number(b.monthlySearch)||0,
         naverCredentials,
       });
       return json(res,200,result);

@@ -6,6 +6,8 @@
   const state = {
     lastResult: null,
     activeItem: null,
+    activeDetail: null,
+    chartMode: 'search', // 'search' (월별 추정 검색량) | 'shop' (쇼핑 클릭 추이)
     selectedKeywords: new Set(),
     insightConfigured: false,
     apparelCategories: [],
@@ -13,6 +15,13 @@
     insightRequestSeq: 0,
     toastTimer: null,
   };
+
+  function formatCompactVolume(n) {
+    const v = Math.round(Number(n) || 0);
+    if (v >= 10000) return `${(v / 10000).toFixed(v >= 100000 ? 0 : 1)}만`;
+    if (v >= 1000) return `${(v / 1000).toFixed(1)}천`;
+    return String(v);
+  }
 
   function svgEl(tag, attrs = {}) {
     const el = document.createElementNS(SVG_NS, tag);
@@ -309,44 +318,53 @@
       $('kpiTrend').textContent = '추세 분석 중';
       $('kpiTrend').style.color = '#64748b';
     }
-    $('kpiTrendSub').textContent = detail?.peakMonth
-      ? `성수기 피크: ${detail.peakMonth.period} (지수 ${detail.peakMonth.ratio})`
-      : '최근 12개월 성수기 확인 중…';
+    const peakSearch = detail?.searchPeakMonth;
+    const peakShop = detail?.peakMonth;
+    if (peakSearch && peakSearch.estVolume > 0) {
+      $('kpiTrendSub').textContent = `성수기 피크: ${peakSearch.period} (약 ${peakSearch.estVolume.toLocaleString()}회)`;
+    } else if (peakShop) {
+      $('kpiTrendSub').textContent = `성수기 피크: ${peakShop.period} (지수 ${peakShop.ratio})`;
+    } else {
+      $('kpiTrendSub').textContent = '최근 12개월 성수기 확인 중…';
+    }
   }
 
-  // 3) 순수 SVG 12개월 꺾은선·영역 차트
-  function renderMonthlyAreaChart(container, series, peakMonth) {
+  // 3) 순수 SVG 12개월 꺾은선·영역 차트 (월별 추정 검색량 / 쇼핑 클릭 추이 겸용)
+  function renderMonthlyAreaChart(container, series, peakMonth, mode = 'search') {
     container.textContent = '';
+    const isVol = mode === 'search' && series && series.some((s) => Number.isFinite(s.estVolume) && s.estVolume > 0);
     if (!series || !series.length) {
       const empty = document.createElement('div');
       empty.className = 'is-loading-box';
-      empty.textContent = '해당 분야의 최근 12개월 쇼핑 클릭 데이터가 부족합니다.';
+      empty.textContent = '해당 키워드의 최근 12개월 추이 데이터가 부족합니다.';
       container.appendChild(empty);
       return;
     }
 
     const W = 580;
-    const H = 220;
-    const padL = 34;
-    const padR = 18;
-    const padT = 26;
+    const H = 228;
+    const padL = isVol ? 46 : 34;
+    const padR = 22;
+    const padT = 28;
     const padB = 30;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
-    const maxVal = Math.max(...series.map((s) => s.ratio), 100);
+    const rawVals = series.map((s) => (isVol ? (s.estVolume || 0) : (s.ratio || 0)));
+    const maxVal = isVol ? Math.max(...rawVals, 10) * 1.1 : Math.max(...rawVals, 100);
 
-    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': '최근 12개월 쇼핑 클릭 추이 차트' });
+    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': '최근 12개월 추이 차트' });
     const defs = svgEl('defs');
     const grad = svgEl('linearGradient', { id: 'isAreaGrad', x1: '0', y1: '0', x2: '0', y2: '1' });
+    const strokeColor = isVol ? '#2563eb' : '#10b981';
     grad.append(
-      svgEl('stop', { offset: '0%', 'stop-color': '#2563eb', 'stop-opacity': '0.26' }),
-      svgEl('stop', { offset: '100%', 'stop-color': '#2563eb', 'stop-opacity': '0.01' })
+      svgEl('stop', { offset: '0%', 'stop-color': strokeColor, 'stop-opacity': '0.26' }),
+      svgEl('stop', { offset: '100%', 'stop-color': strokeColor, 'stop-opacity': '0.01' })
     );
     defs.appendChild(grad);
     svg.appendChild(defs);
 
-    // 수평 그리드라인 (0, 50, 100)
-    for (const tick of [0, 50, 100]) {
+    const ticks = isVol ? [0, Math.round(maxVal * 0.5), Math.round(maxVal)] : [0, 50, 100];
+    for (const tick of ticks) {
       const y = padT + plotH - (tick / maxVal) * plotH;
       svg.appendChild(svgEl('line', {
         x1: padL, y1: y, x2: W - padR, y2: y,
@@ -356,18 +374,21 @@
         x: padL - 7, y: y + 4, 'text-anchor': 'end',
         fill: '#94a3b8', 'font-size': 10.5, 'font-weight': 700,
       });
-      lbl.textContent = String(tick);
+      lbl.textContent = isVol ? formatCompactVolume(tick) : String(tick);
       svg.appendChild(lbl);
     }
 
     const stepX = series.length > 1 ? plotW / (series.length - 1) : 0;
-    const pts = series.map((s, i) => ({
-      ...s,
-      x: padL + (series.length > 1 ? i * stepX : plotW / 2),
-      y: padT + plotH - (s.ratio / maxVal) * plotH,
-    }));
+    const pts = series.map((s, i) => {
+      const val = isVol ? (s.estVolume || 0) : (s.ratio || 0);
+      return {
+        ...s,
+        val,
+        x: padL + (series.length > 1 ? i * stepX : plotW / 2),
+        y: padT + plotH - (val / maxVal) * plotH,
+      };
+    });
 
-    // 영역 패스
     const baseY = padT + plotH;
     const areaD = [
       `M ${pts[0].x} ${baseY}`,
@@ -376,44 +397,78 @@
     ].join(' ');
     svg.appendChild(svgEl('path', { d: areaD, fill: 'url(#isAreaGrad)' }));
 
-    // 꺾은선 패스
     const lineD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
     svg.appendChild(svgEl('path', {
-      d: lineD, fill: 'none', stroke: '#2563eb', 'stroke-width': 2.6,
+      d: lineD, fill: 'none', stroke: strokeColor, 'stroke-width': 2.6,
       'stroke-linecap': 'round', 'stroke-linejoin': 'round',
     }));
 
-    // 점 + X축 월 라벨 + 피크 강조
     for (const p of pts) {
       const isPeak = peakMonth && p.period === peakMonth.period;
       const circle = svgEl('circle', {
         cx: p.x, cy: p.y, r: isPeak ? 5.5 : 3.6,
-        fill: isPeak ? '#2563eb' : '#ffffff',
-        stroke: '#2563eb', 'stroke-width': isPeak ? 2.5 : 2,
+        fill: isPeak ? strokeColor : '#ffffff',
+        stroke: strokeColor, 'stroke-width': isPeak ? 2.5 : 2,
       });
       const title = svgEl('title');
-      title.textContent = `${p.period}: 상대지수 ${p.ratio}`;
+      title.textContent = isVol
+        ? `${p.period}: 약 ${p.val.toLocaleString()}회 (상대지수 ${p.ratio})`
+        : `${p.period}: 쇼핑 클릭 상대지수 ${p.ratio}`;
       circle.appendChild(title);
       svg.appendChild(circle);
 
       if (isPeak) {
         const badgeTxt = svgEl('text', {
           x: p.x, y: Math.max(14, p.y - 10), 'text-anchor': 'middle',
-          fill: '#1d4ed8', 'font-size': 11, 'font-weight': 800,
+          fill: isVol ? '#1d4ed8' : '#047857', 'font-size': 11, 'font-weight': 800,
         });
-        badgeTxt.textContent = `피크 ${Math.round(p.ratio)}`;
+        badgeTxt.textContent = isVol ? `피크 ${formatCompactVolume(p.val)}` : `피크 ${Math.round(p.ratio)}`;
         svg.appendChild(badgeTxt);
       }
 
       const xLbl = svgEl('text', {
         x: p.x, y: H - 8, 'text-anchor': 'middle',
-        fill: isPeak ? '#1d4ed8' : '#64748b', 'font-size': 11, 'font-weight': isPeak ? 800 : 600,
+        fill: isPeak ? (isVol ? '#1d4ed8' : '#047857') : '#64748b', 'font-size': 11, 'font-weight': isPeak ? 800 : 600,
       });
       xLbl.textContent = p.label;
       svg.appendChild(xLbl);
     }
 
     container.appendChild(svg);
+  }
+
+  function renderActiveChartMode() {
+    const detail = state.activeDetail;
+    const isSearch = state.chartMode === 'search';
+    $('tabChartSearch').className = 'is-seg-btn' + (isSearch ? ' is-seg-active' : '');
+    $('tabChartSearch').setAttribute('aria-selected', String(isSearch));
+    $('tabChartShop').className = 'is-seg-btn' + (!isSearch ? ' is-seg-active' : '');
+    $('tabChartShop').setAttribute('aria-selected', String(!isSearch));
+    if (!detail) return;
+
+    const hasSearchVol = Array.isArray(detail.searchVolumeSeries) && detail.searchVolumeSeries.some((s) => s.estVolume > 0);
+    if (isSearch && hasSearchVol) {
+      $('monthlyChartTitle').textContent = '최근 12개월 월별 추정 검색량';
+      const anchor = detail.searchAnchorPeriod ? `${detail.searchAnchorPeriod} 기준` : '최근 30일 기준';
+      $('trendPeriodSub').textContent = `실측 월검색량(${detail.currentMonthlySearch.toLocaleString()}회 · ${anchor}) × 통합검색 트렌드 역산 추정치`;
+      if (detail.searchPeakMonth) {
+        $('peakMonthBadge').textContent = `피크 ${detail.searchPeakMonth.period} · 약 ${detail.searchPeakMonth.estVolume.toLocaleString()}회`;
+        $('peakMonthBadge').hidden = false;
+      } else {
+        $('peakMonthBadge').hidden = true;
+      }
+      renderMonthlyAreaChart($('monthlyChartWrap'), detail.searchVolumeSeries, detail.searchPeakMonth, 'search');
+    } else {
+      $('monthlyChartTitle').textContent = '최근 12개월 네이버 쇼핑 클릭 추이';
+      $('trendPeriodSub').textContent = `${detail.category?.label || ''} · 피크 월 = 100 기준 상대지수 (완성월)`;
+      if (detail.peakMonth) {
+        $('peakMonthBadge').textContent = `성수기 피크 ${detail.peakMonth.period}`;
+        $('peakMonthBadge').hidden = false;
+      } else {
+        $('peakMonthBadge').hidden = true;
+      }
+      renderMonthlyAreaChart($('monthlyChartWrap'), detail.monthlySeries, detail.peakMonth, 'shop');
+    }
   }
 
   // 4) 순수 SVG 도넛 차트
@@ -503,15 +558,9 @@
     const cacheKey = `${cat}|${item.keyword}`;
 
     const applyDetail = (detail) => {
+      state.activeDetail = detail;
       renderOverviewKpis(item, detail);
-      $('trendPeriodSub').textContent = `${detail.period?.startDate || ''} ~ ${detail.period?.endDate || ''} · ${detail.category?.label || ''}`;
-      if (detail.peakMonth) {
-        $('peakMonthBadge').textContent = `성수기 피크 ${detail.peakMonth.period}`;
-        $('peakMonthBadge').hidden = false;
-      } else {
-        $('peakMonthBadge').hidden = true;
-      }
-      renderMonthlyAreaChart($('monthlyChartWrap'), detail.monthlySeries, detail.peakMonth);
+      renderActiveChartMode();
 
       // 성별 도넛
       if (detail.gender?.hasData) {
@@ -564,7 +613,7 @@
       const res = await fetch('/api/keyword-finder/insight', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ keyword: item.keyword, category: cat }),
+        body: JSON.stringify({ keyword: item.keyword, category: cat, monthlySearch: item.total || 0 }),
       });
       const detail = await res.json();
       if (!res.ok) throw Error(detail.error || '쇼핑인사이트 조회 실패');
@@ -929,6 +978,14 @@
   });
   $('ovCopyBtn').addEventListener('click', () => {
     if (state.activeItem) copyText(state.activeItem.keyword);
+  });
+  $('tabChartSearch').addEventListener('click', () => {
+    state.chartMode = 'search';
+    renderActiveChartMode();
+  });
+  $('tabChartShop').addEventListener('click', () => {
+    state.chartMode = 'shop';
+    renderActiveChartMode();
   });
 
   $('itemscoutLinkBtn').addEventListener('click', async () => {

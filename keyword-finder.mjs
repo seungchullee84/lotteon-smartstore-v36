@@ -448,14 +448,54 @@ function aggregateGroupShares(dataRows){
   return {pctMap,hasData:total>0};
 }
 
-export async function fetchKeywordShoppingInsightDetail(keyword,{category='50000000',naverCredentials,fetchImpl=fetch,now=new Date()}={}){
+export function buildEstimatedMonthlySearchSeries(rawPoints,currentMonthlySearch,{now=new Date()}={}){
+  const points=(Array.isArray(rawPoints)?rawPoints:[]).map(p=>({
+    period:String(p?.period||'').slice(0,7),
+    label:String(p?.period||'').slice(5,7)?`${Number(String(p.period).slice(5,7))}월`:String(p?.period||''),
+    ratio:Math.round((Number(p?.ratio)||0)*10)/10,
+  })).filter(p=>p.period);
+
+  const curYm=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+  // 진행 중인 이번 달(반쪽 집계로 급락 왜곡 방지)은 제외하고 최근 12개 완성월 사용
+  const completed=points.filter(p=>p.period<curYm);
+  const seriesBase=(completed.length>=6?completed:points).slice(-12);
+  if(!seriesBase.length)return {series:[],peakMonth:null,anchorPeriod:''};
+
+  const mv=Math.max(0,Number(currentMonthlySearch)||0);
+  // 가장 최근 양수 완성월을 최근 30일 실측 검색량의 기준점으로 사용
+  let anchor=null;
+  for(let i=seriesBase.length-1;i>=0;i--){
+    if(seriesBase[i].ratio>0){anchor=seriesBase[i];break;}
+  }
+
+  const series=seriesBase.map(p=>{
+    const estVolume=(mv>0&&anchor&&anchor.ratio>0)
+      ?Math.round((p.ratio/anchor.ratio)*mv)
+      :null;
+    return {...p,estVolume};
+  });
+
+  const peak=series.reduce((best,cur)=>{
+    const bv=best.estVolume??best.ratio;
+    const cv=cur.estVolume??cur.ratio;
+    return cv>bv?cur:best;
+  },series[0]);
+
+  return {
+    series,
+    peakMonth:peak&&(peak.estVolume>0||peak.ratio>0)?peak:null,
+    anchorPeriod:anchor?.period||'',
+  };
+}
+
+export async function fetchKeywordShoppingInsightDetail(keyword,{category='50000000',monthlySearch=0,naverCredentials,fetchImpl=fetch,now=new Date()}={}){
   const q=String(keyword||'').trim();
   if(!q)throw Error('분석할 키워드를 입력해 주세요.');
   const catCode=resolveInsightCategory(category);
   const catInfo=INSIGHT_CATEGORY_OPTIONS.find(c=>c.code===catCode)||INSIGHT_CATEGORY_OPTIONS[0];
 
   const end=new Date(now.getTime()-86400*1000);
-  const yearStart=new Date(end.getFullYear()-1,end.getMonth()+1,1);
+  const yearStart=new Date(end.getFullYear()-1,end.getMonth(),1);
   const recentStart=new Date(end.getTime()-59*86400*1000);
 
   const endStr=formatDateYmd(end);
@@ -463,7 +503,7 @@ export async function fetchKeywordShoppingInsightDetail(keyword,{category='50000
   const recentStartStr=formatDateYmd(recentStart);
 
   const genderCat=catCode==='50000001'?'50000001':'50000000';
-  const [monthlyRes,genderRes,ageRes,deviceRes]=await Promise.all([
+  const [monthlyRes,genderRes,ageRes,deviceRes,searchTrendRes]=await Promise.all([
     postApiHub('/shopping/v1/category/keywords',{
       startDate:yearStartStr,
       endDate:endStr,
@@ -492,17 +532,27 @@ export async function fetchKeywordShoppingInsightDetail(keyword,{category='50000
       category:catCode,
       keyword:q,
     },naverCredentials,{fetchImpl}),
+    postApiHub('/search-trend/v1/search',{
+      startDate:yearStartStr,
+      endDate:endStr,
+      timeUnit:'month',
+      keywordGroups:[{groupName:q,keywords:[q]}],
+    },naverCredentials,{fetchImpl}).catch(()=>null),
   ]);
 
-  const rawMonthly=monthlyRes?.results?.[0]?.data||[];
-  const monthlySeries=rawMonthly.map(p=>({
+  const curYm=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+  const rawMonthly=(monthlyRes?.results?.[0]?.data||[]).map(p=>({
     period:String(p?.period||'').slice(0,7),
     label:String(p?.period||'').slice(5,7)?`${Number(String(p.period).slice(5,7))}월`:String(p?.period||''),
     ratio:Math.round((Number(p?.ratio)||0)*10)/10,
   }));
+  const completedShop=rawMonthly.filter(p=>p.period<curYm);
+  const monthlySeries=(completedShop.length>=6?completedShop:rawMonthly).slice(-12);
   const peakPoint=monthlySeries.length
     ?monthlySeries.reduce((best,cur)=>cur.ratio>best.ratio?cur:best,monthlySeries[0])
     :null;
+
+  const estSearch=buildEstimatedMonthlySearchSeries(searchTrendRes?.results?.[0]?.data||[],monthlySearch,{now});
 
   const genderAgg=aggregateGroupShares(genderRes?.results?.[0]?.data);
   const femalePct=genderAgg.pctMap.get('f')||0;
@@ -539,6 +589,10 @@ export async function fetchKeywordShoppingInsightDetail(keyword,{category='50000
     period:{startDate:yearStartStr,endDate:endStr},
     monthlySeries,
     peakMonth:peakPoint&&peakPoint.ratio>0?peakPoint:null,
+    searchVolumeSeries:estSearch.series,
+    searchPeakMonth:estSearch.peakMonth,
+    searchAnchorPeriod:estSearch.anchorPeriod,
+    currentMonthlySearch:Math.max(0,Number(monthlySearch)||0),
     gender,
     ages,
     topAge:topAge&&topAge.pct>0?topAge:null,

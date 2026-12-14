@@ -128,10 +128,16 @@
         <div class="is-card is-chart-card">
           <div class="is-chart-head">
             <div>
-              <h3>최근 12개월 네이버 쇼핑 클릭 추이</h3>
-              <p id="trendPeriodSub" class="is-chart-sub">피크 월 = 100 기준 상대지수 (NAVER API HUB 실측)</p>
+              <h3 id="monthlyChartTitle">최근 12개월 월별 추정 검색량</h3>
+              <p id="trendPeriodSub" class="is-chart-sub">최근 30일 실측 검색량 기준 통합검색 트렌드 역산 추정치 (완성월 기준)</p>
             </div>
-            <span id="peakMonthBadge" class="is-peak-badge" hidden></span>
+            <div class="is-chart-head-right">
+              <div class="is-seg-tabs" role="tablist" aria-label="12개월 차트 모드 선택">
+                <button id="tabChartSearch" type="button" class="is-seg-btn is-seg-active" role="tab" aria-selected="true">월별 추정 검색량</button>
+                <button id="tabChartShop" type="button" class="is-seg-btn" role="tab" aria-selected="false">쇼핑 클릭 추이</button>
+              </div>
+              <span id="peakMonthBadge" class="is-peak-badge" hidden></span>
+            </div>
           </div>
           <div id="monthlyChartWrap" class="is-svg-chart-wrap">
             <div class="is-loading-box">12개월 추이 데이터를 불러오는 중…</div>
