@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>지오다노 키워드 조회기 · 네이버 실측 검색량</title>
+  <link rel="stylesheet" href="/keyword-finder.css">
+</head>
+<body>
+  <header class="kf-header">
+    <div class="kf-header-inner">
+      <div class="kf-brand">
+        <span class="kf-dot" aria-hidden="true"></span>
+        <div>
+          <p class="kf-eyebrow">GIORDANO · NAVER SEARCH AD REALTIME</p>
+          <h1>키워드 조회량 분석기</h1>
+        </div>
+      </div>
+      <div class="kf-header-actions">
+        <span id="searchAdBadge" class="kf-badge kf-badge-muted">검색광고 API 확인 중…</span>
+        <button id="openShopApiModal" type="button" class="kf-btn kf-btn-ghost">
+          <span id="shopApiBadgeText">쇼핑 상품수 설정</span>
+        </button>
+        <a href="/" class="kf-btn kf-btn-ghost">← 상품등록기</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="kf-main">
+    <section class="kf-card kf-search-card" aria-label="키워드 조회 입력">
+      <form id="lookupForm" class="kf-search-form" autocomplete="off">
+        <label class="kf-sr-only" for="keywordInput">조회할 키워드 (쉼표로 최대 5개 동시 비교)</label>
+        <div class="kf-input-wrap">
+          <svg class="kf-search-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          <input id="keywordInput" type="text" placeholder="키워드를 입력하세요 (쉼표로 최대 5개 동시 비교 — 예: 크루넥니트, 라운드니트)" maxlength="160" required>
+          <button id="clearInputBtn" type="button" class="kf-clear-btn" hidden aria-label="입력 지우기">×</button>
+        </div>
+        <button id="lookupSubmitBtn" type="submit" class="kf-btn kf-btn-primary">조회하기</button>
+      </form>
+
+      <div class="kf-quick-row">
+        <span class="kf-quick-label">빠른 비교</span>
+        <button type="button" class="kf-chip kf-sample-chip" data-q="크루넥니트, 라운드니트">크루넥니트 vs 라운드니트</button>
+        <button type="button" class="kf-chip kf-sample-chip" data-q="하프집업니트, 반집업니트">하프집업니트 vs 반집업니트</button>
+        <button type="button" class="kf-chip kf-sample-chip" data-q="코튼바지, 면바지, 치노팬츠">코튼바지 vs 면바지</button>
+        <button type="button" class="kf-chip kf-sample-chip" data-q="경량패딩, 경량조끼, 패딩조끼">경량패딩 vs 경량조끼</button>
+        <button type="button" class="kf-chip kf-sample-chip" data-q="목넥니트, 모크넥니트, 반목니트">목넥 vs 모크넥</button>
+      </div>
+
+      <div id="recentWrap" class="kf-recent-row" hidden>
+        <span class="kf-quick-label">최근 조회</span>
+        <div id="recentList" class="kf-recent-list"></div>
+        <button id="clearRecentBtn" type="button" class="kf-link-btn">기록 비우기</button>
+      </div>
+
+      <p id="statusMessage" class="kf-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="exactSection" class="kf-section" hidden aria-label="입력 키워드 조회 결과">
+      <div class="kf-section-head">
+        <h2>입력 키워드 실측 조회량</h2>
+        <span id="queriedMeta" class="kf-meta"></span>
+      </div>
+      <div id="exactGrid" class="kf-exact-grid"></div>
+    </section>
+
+    <section id="relatedSection" class="kf-card kf-related-card" hidden aria-label="연관 키워드 목록">
+      <div class="kf-related-head">
+        <div>
+          <h2>연관 키워드 <span id="relatedCountBadge" class="kf-count-pill">0</span></h2>
+          <p class="kf-sub">네이버 검색광고 공식 API 실측 월간 조회수(최근 30일 PC+모바일) 기준 · 키워드 클릭 시 복사</p>
+        </div>
+        <div class="kf-bulk-actions">
+          <button id="copySelectedSpaceBtn" type="button" class="kf-btn kf-btn-ghost" disabled>선택 복사 (띄어쓰기)</button>
+          <button id="copySelectedCommaBtn" type="button" class="kf-btn kf-btn-ghost" disabled>선택 복사 (쉼표)</button>
+          <button id="exportCsvBtn" type="button" class="kf-btn kf-btn-ghost">엑셀 CSV 저장</button>
+        </div>
+      </div>
+
+      <div class="kf-toolbar">
+        <input id="filterText" type="search" class="kf-filter-input" placeholder="연관 키워드 내 검색 (예: 여성, 겨울, 기모)">
+        <select id="filterMinVol" class="kf-select" aria-label="최소 조회수 필터">
+          <option value="0">조회수: 전체</option>
+          <option value="100">월 100 이상</option>
+          <option value="500">월 500 이상</option>
+          <option value="1000">월 1,000 이상</option>
+          <option value="5000">월 5,000 이상</option>
+        </select>
+        <select id="filterTier" class="kf-select" aria-label="등급 필터">
+          <option value="all">등급: 전체</option>
+          <option value="golden">황금·저경쟁</option>
+          <option value="lowComp">광고경쟁 낮음·중간</option>
+          <option value="main">메인 유입</option>
+        </select>
+        <select id="sortBy" class="kf-select" aria-label="정렬 기준">
+          <option value="total">정렬: 월 조회수 높은순</option>
+          <option value="opportunity">정렬: 기회지수 높은순</option>
+          <option value="lowDepth">정렬: 광고밀도 낮은순</option>
+          <option value="ctr">정렬: 클릭률(CTR) 높은순</option>
+          <option value="compRatio">정렬: 경쟁강도 낮은순</option>
+        </select>
+      </div>
+
+      <div class="kf-table-wrap">
+        <table class="kf-table">
+          <thead>
+            <tr>
+              <th class="col-check"><input id="selectAllRows" type="checkbox" aria-label="현재 목록 전체 선택"></th>
+              <th>키워드</th>
+              <th class="num">월간 총 조회수</th>
+              <th class="num hide-sm">PC</th>
+              <th class="num hide-sm">모바일</th>
+              <th class="center">광고경쟁</th>
+              <th class="num hide-sm">광고밀도</th>
+              <th class="num hide-md">클릭률</th>
+              <th class="num shop-col" hidden>쇼핑 상품수</th>
+              <th class="num shop-col" hidden>경쟁강도</th>
+              <th class="center">등급</th>
+              <th class="center">비교</th>
+            </tr>
+          </thead>
+          <tbody id="relatedBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="shopApiModal" class="kf-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="shopApiModalTitle">
+    <div class="kf-modal">
+      <div class="kf-modal-head">
+        <h3 id="shopApiModalTitle">네이버 쇼핑 상품수 OpenAPI 설정 (선택)</h3>
+        <button id="closeShopApiModal" type="button" class="kf-clear-btn" aria-label="닫기">×</button>
+      </div>
+      <p class="kf-modal-desc">
+        네이버 개발자센터(<code>developers.naver.com</code>)에서 무료 애플리케이션 등록 후 <strong>검색(쇼핑)</strong> API의 Client ID와 Client Secret을 입력하면,
+        키워드별 <strong>실제 네이버 쇼핑 등록 상품수</strong>와 <strong>경쟁강도(상품수 ÷ 월조회수)</strong>가 함께 표시됩니다.
+      </p>
+      <p class="kf-modal-note">※ 입력한 키는 이 PC의 <code>data/naver-openapi-shop-settings.json</code>에만 로컬 저장되며 GitHub에는 올라가지 않습니다.</p>
+      <form id="shopApiForm" class="kf-modal-form">
+        <label>
+          <span>Client ID</span>
+          <input id="shopClientId" type="text" placeholder="네이버 개발자센터 Client ID" autocomplete="off">
+        </label>
+        <label>
+          <span>Client Secret</span>
+          <input id="shopClientSecret" type="password" placeholder="네이버 개발자센터 Client Secret" autocomplete="off">
+        </label>
+        <p id="shopApiStatus" class="kf-status"></p>
+        <div class="kf-modal-actions">
+          <button id="clearShopApiBtn" type="button" class="kf-btn kf-btn-danger-ghost">저장 키 삭제</button>
+          <button id="saveShopApiBtn" type="submit" class="kf-btn kf-btn-primary">연결 확인 후 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="kf-toast" role="status" aria-live="polite" hidden></div>
+  <script src="/keyword-finder.js"></script>
+</body>
+</html>
