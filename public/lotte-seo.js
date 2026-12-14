@@ -22,10 +22,7 @@
     <div id="lotteSeoBenchPanel" class="lotte-seo-bench" hidden>
       <div class="lotte-seo-bench-head">
         <strong>실측 검색량 · 광고밀도 · 원클릭 수식어 추천</strong>
-        <div class="lotte-seo-bench-head-right">
-          <span id="lotteSeoBenchNote" class="lotte-seo-bench-note"></span>
-          <button type="button" id="openStoreLearnFromBench" class="lotte-seo-mini-link">📈 매장 엑셀 학습</button>
-        </div>
+        <span id="lotteSeoBenchNote" class="lotte-seo-bench-note"></span>
       </div>
       <div id="lotteSeoModSection" class="lotte-seo-mod-section" hidden>
         <div class="lotte-seo-mod-label">팩트 확인 수식어 (클릭 시 상품명에 추가/제거 · 40자 이내)</div>
@@ -102,36 +99,6 @@
           <p id="shoppingMessage" class="searchad-message" hidden></p>
           <div class="searchad-actions">
             <button type="button" id="verifyShoppingBtn" class="searchad-primary-btn">쇼핑 인사이트 연결 확인</button>
-          </div>
-        </section>
-
-        <section class="searchad-section" id="storeLearningSection">
-          <h4 class="searchad-section-title">3. 우리 매장 실제 유입·판매 엑셀 학습 (5단계 SEO)</h4>
-          <p class="searchad-guide">
-            스마트스토어(마케팅분석)·롯데ON 통계에서 내려받은 <strong>유입 검색어/클릭/결제 엑셀(.xlsx · .xls · .csv)</strong>을 올리면, 실제로 우리 매장에서 클릭·결제가 일어난 소비자 검색어만 누적 학습해 다음 상품명·키워드에 최우선 가중치를 반영합니다.<br>
-            <span class="searchad-guide-sub">이 PC 로컬(app/data)에만 안전 저장되며 외부·GitHub로 업로드되지 않습니다. (홍보어·품번·중복 파일 자동 제외)</span>
-          </p>
-          <div id="storeLearnStatusBox" class="searchad-status-box">학습 현황 확인 중...</div>
-          <div class="store-learn-controls">
-            <select id="storeLearnChannel" aria-label="엑셀 출처 채널">
-              <option value="all">채널 자동 / 전체</option>
-              <option value="smartstore">스마트스토어 통계</option>
-              <option value="lotte">롯데ON 통계</option>
-            </select>
-            <input type="file" id="storeLearnFileInput" accept=".xlsx,.xls,.csv,.tsv" hidden>
-          </div>
-          <div id="storeLearnDropzone" class="store-learn-dropzone" tabindex="0" role="button" aria-label="엑셀 파일 드래그 또는 클릭해 업로드">
-            <strong>📊 여기에 유입·판매 엑셀(.xlsx / .csv / .xls)을 끌어다 놓거나 클릭해 선택하세요</strong>
-            <span>필수 컬럼: 검색어(키워드) + 유입수/클릭수/결제수 (최대 10MB)</span>
-          </div>
-          <p id="storeLearnMessage" class="searchad-message" hidden></p>
-          <div id="storeLearnTopBox" class="store-learn-top-box" hidden>
-            <div class="store-learn-top-title">학습된 우리 매장 상위 전환·유입 키워드</div>
-            <div id="storeLearnTopChips" class="store-learn-top-chips"></div>
-          </div>
-          <div class="searchad-actions">
-            <button type="button" id="storeLearnPickBtn" class="searchad-primary-btn">엑셀 파일 선택·학습</button>
-            <button type="button" id="storeLearnClearBtn" class="searchad-secondary-btn">학습 초기화</button>
             <button type="button" id="cancelSearchAdBtn" class="searchad-secondary-btn">닫기</button>
           </div>
         </section>
@@ -153,18 +120,6 @@
   const shoppingStatusBox=overlay.querySelector('#shoppingStatusBox');
   const shoppingMessageEl=overlay.querySelector('#shoppingMessage');
   const verifyShoppingBtn=overlay.querySelector('#verifyShoppingBtn');
-
-  const storeLearnSection=overlay.querySelector('#storeLearningSection');
-  const storeLearnStatusBox=overlay.querySelector('#storeLearnStatusBox');
-  const storeLearnChannel=overlay.querySelector('#storeLearnChannel');
-  const storeLearnFileInput=overlay.querySelector('#storeLearnFileInput');
-  const storeLearnDropzone=overlay.querySelector('#storeLearnDropzone');
-  const storeLearnMessage=overlay.querySelector('#storeLearnMessage');
-  const storeLearnTopBox=overlay.querySelector('#storeLearnTopBox');
-  const storeLearnTopChips=overlay.querySelector('#storeLearnTopChips');
-  const storeLearnPickBtn=overlay.querySelector('#storeLearnPickBtn');
-  const storeLearnClearBtn=overlay.querySelector('#storeLearnClearBtn');
-  const openStoreLearnFromBench=bar.querySelector('#openStoreLearnFromBench');
 
   let apiFlags={searchAd:false,shopping:false,cachedCount:0};
 
@@ -194,105 +149,6 @@
     shoppingMessageEl.textContent=text||'';
     shoppingMessageEl.dataset.type=type;
     shoppingMessageEl.hidden=!text;
-  }
-
-  function showStoreLearnMessage(text,type='info'){
-    storeLearnMessage.textContent=text||'';
-    storeLearnMessage.dataset.type=type;
-    storeLearnMessage.hidden=!text;
-  }
-
-  function renderStoreLearnSummary(s){
-    if(!s)return;
-    const total=Number(s.totalKeywords)||0;
-    const conv=Number(s.convertedKeywords)||0;
-    const imp=Number(s.importCount)||0;
-    if(total>0){
-      storeLearnStatusBox.textContent=`누적 학습됨: 총 ${total}개 키워드 (🏆 판매검증 ${conv}개 · 엑셀 ${imp}회 반영)`;
-      storeLearnStatusBox.dataset.connected='1';
-      storeLearnClearBtn.hidden=false;
-    }else{
-      storeLearnStatusBox.textContent='아직 업로드된 매장 통계 엑셀이 없습니다. 스마트스토어·롯데ON 유입/결제 엑셀을 올려 학습을 시작하세요.';
-      storeLearnStatusBox.dataset.connected='0';
-      storeLearnClearBtn.hidden=true;
-    }
-    const tops=Array.isArray(s.topKeywords)?s.topKeywords.slice(0,12):[];
-    storeLearnTopChips.innerHTML='';
-    if(tops.length){
-      storeLearnTopBox.hidden=false;
-      for(const item of tops){
-        const chip=document.createElement('span');
-        chip.className='store-learn-chip '+(item.tier==='converted'?'converted':'clicked');
-        const stat=item.orders>0?`결제 ${item.orders} · 클릭 ${item.clicks}`:`클릭 ${item.clicks}`;
-        chip.textContent=`${item.tier==='converted'?'🏆 ':''}${item.display||item.keyword} (${stat})`;
-        storeLearnTopChips.appendChild(chip);
-      }
-    }else{
-      storeLearnTopBox.hidden=true;
-    }
-  }
-
-  async function refreshStoreLearnStatus(){
-    try{
-      const res=await fetch('/api/store-learning/status').catch(()=>null);
-      if(res?.ok)renderStoreLearnSummary(await res.json());
-    }catch{}
-  }
-
-  function readFileAsBase64(file){
-    return new Promise((resolve,reject)=>{
-      const reader=new FileReader();
-      reader.onload=()=>{
-        const dataUrl=String(reader.result||'');
-        const idx=dataUrl.indexOf(',');
-        resolve(idx>=0?dataUrl.slice(idx+1):dataUrl);
-      };
-      reader.onerror=()=>reject(new Error('파일을 읽지 못했습니다.'));
-      reader.readAsDataURL(file);
-    });
-  }
-
-  async function uploadStoreExcelFile(file){
-    if(!file)return;
-    if(file.size>10*1024*1024){
-      showStoreLearnMessage('파일 크기가 10MB를 초과합니다. 기간을 나누어 올려 주세요.','error');
-      return;
-    }
-    storeLearnPickBtn.disabled=true;
-    storeLearnDropzone.classList.add('loading');
-    showStoreLearnMessage(`'${file.name}' 분석 및 학습 중…`,'info');
-    try{
-      const contentBase64=await readFileAsBase64(file);
-      const res=await fetch('/api/store-learning/upload',{
-        method:'POST',
-        headers:{'content-type':'application/json'},
-        body:JSON.stringify({
-          filename:file.name,
-          channel:storeLearnChannel.value||'all',
-          contentBase64,
-        }),
-      });
-      const data=await res.json().catch(()=>({}));
-      if(!res.ok){
-        showStoreLearnMessage(data.error||'엑셀 학습에 실패했습니다.','error');
-        return;
-      }
-      if(data.summary)renderStoreLearnSummary(data.summary);
-      if(data.duplicate){
-        showStoreLearnMessage(data.message||'이미 학습한 동일한 엑셀 파일입니다.','info');
-      }else{
-        showStoreLearnMessage(
-          `학습 완료 (${data.format}) · 신규 ${data.addedKeywords}개 · 누적 갱신 ${data.updatedKeywords}개 (클릭 ${Number(data.importedClicks||0).toLocaleString()} · 결제 ${Number(data.importedOrders||0).toLocaleString()}건 반영)`,
-          'good'
-        );
-      }
-    }catch(err){
-      showStoreLearnMessage(err?.message||'엑셀 업로드 중 통신 오류가 발생했습니다.','error');
-    }finally{
-      storeLearnPickBtn.disabled=false;
-      storeLearnDropzone.classList.remove('loading');
-      storeLearnFileInput.value='';
-    }
   }
 
   async function refreshSearchAdStatus(){
@@ -333,16 +189,11 @@
     }catch{}
   }
 
-  function openModal(focusStoreLearning=false){
+  function openModal(){
     showModalMessage('');
     showShoppingMessage('');
-    showStoreLearnMessage('');
     overlay.hidden=false;
     void refreshSearchAdStatus();
-    void refreshStoreLearnStatus();
-    if(focusStoreLearning&&storeLearnSection){
-      setTimeout(()=>storeLearnSection.scrollIntoView({behavior:'smooth',block:'start'}),60);
-    }
   }
   function closeModal(){
     overlay.hidden=true;
@@ -350,45 +201,7 @@
     secretKeyInput.value='';
   }
 
-  searchAdBtn.addEventListener('click',()=>openModal(false));
-  if(openStoreLearnFromBench)openStoreLearnFromBench.addEventListener('click',()=>openModal(true));
-
-  storeLearnPickBtn.addEventListener('click',()=>storeLearnFileInput.click());
-  storeLearnDropzone.addEventListener('click',()=>storeLearnFileInput.click());
-  storeLearnDropzone.addEventListener('keydown',e=>{
-    if(e.key==='Enter'||e.key===' '){e.preventDefault();storeLearnFileInput.click();}
-  });
-  storeLearnFileInput.addEventListener('change',e=>{
-    const file=e.target.files?.[0];
-    if(file)void uploadStoreExcelFile(file);
-  });
-  storeLearnDropzone.addEventListener('dragover',e=>{
-    e.preventDefault();
-    storeLearnDropzone.classList.add('dragover');
-  });
-  storeLearnDropzone.addEventListener('dragleave',()=>{
-    storeLearnDropzone.classList.remove('dragover');
-  });
-  storeLearnDropzone.addEventListener('drop',e=>{
-    e.preventDefault();
-    storeLearnDropzone.classList.remove('dragover');
-    const file=e.dataTransfer?.files?.[0];
-    if(file)void uploadStoreExcelFile(file);
-  });
-  storeLearnClearBtn.addEventListener('click',async()=>{
-    if(!window.confirm('학습된 우리 매장 유입·판매 키워드 기록을 초기화할까요?'))return;
-    storeLearnClearBtn.disabled=true;
-    try{
-      const res=await fetch('/api/store-learning/clear',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});
-      const data=await res.json().catch(()=>({}));
-      if(res.ok&&data.summary){
-        renderStoreLearnSummary(data.summary);
-        showStoreLearnMessage('매장 학습 기록을 초기화했습니다.','info');
-      }
-    }finally{
-      storeLearnClearBtn.disabled=false;
-    }
-  });
+  searchAdBtn.addEventListener('click',openModal);
   reapplyBtn.addEventListener('click',async()=>{
     const styleEl=document.getElementById('style');
     const style=(styleEl?.value||'').replace(/\D/g,'').slice(0,6);
