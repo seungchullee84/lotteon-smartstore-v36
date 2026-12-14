@@ -12,9 +12,20 @@ import {
   saveUserVerifiedCategory,
   scoreOrganicExposure,
   buildEstimatedMonthlySearchSeries,
+  buildProductCompareKeywords,
   lookupKeywords,
   fetchKeywordShoppingInsightDetail,
 } from '../keyword-finder.mjs';
+
+test('buildProductCompareKeywords: 현재 작업 상품에서 핵심 비교 키워드 3~5개 자동 추출', () => {
+  const knit = buildProductCompareKeywords({ style: '056120', gender: '남성', rawName: '울 크루넥 니트', material: '울 80%' });
+  assert.equal(knit.category, '50000169');
+  assert.ok(knit.keywords.includes('크루넥니트') && knit.keywords.includes('라운드니트'), knit.keywords.join(','));
+
+  const vest = buildProductCompareKeywords({ style: '375912', gender: '여성', rawName: '경량 패딩 베스트', material: '폴리에스터 100%' });
+  assert.equal(vest.category, '50000167');
+  assert.ok(vest.keywords.includes('경량베스트') && vest.keywords.includes('경량조끼'), vest.keywords.join(','));
+});
 
 test('buildEstimatedMonthlySearchSeries: 진행 중 이번 달 제외 · 직전 완성월 기준 12개월 검색량 역산', () => {
   const res = buildEstimatedMonthlySearchSeries([
