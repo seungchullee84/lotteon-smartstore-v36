@@ -13,6 +13,7 @@ import {generateLocalStudioBackground,isStudioBackgroundSource} from './backgrou
 import {createPriceChangerLauncher} from './price-changer-launcher.mjs';
 import {createShortsStudioLauncher} from './shorts-studio-launcher.mjs';
 import {startNewProductResearch} from './new-product-research.mjs';
+import {createNewProductPrequeue} from './new-product-prequeue.mjs';
 import {reusableSmartstoreCollection} from './smartstore-resume-collection.mjs';
 import {smartstorePreparationStatus} from './smartstore-preparation-status.mjs';
 import {pointPicker,savePointSelection} from './smartstore-point-picker.mjs';
@@ -137,7 +138,14 @@ const backgroundWorkflow=createBackgroundWorkflow({getState:()=>({...state,busy:
 backgroundPendingApply=createPendingBackgroundApply({workflow:backgroundWorkflow,onComplete:result=>log(result.message),onFailure:failure=>log(failure.message)});
 backgroundRunner=createBackgroundRunner({root,nodePath:process.execPath,sandboxMode:backgroundRunnerSettings.sandboxMode||'workspace-write',onFailure:failure=>{if(!backgroundPendingApply.has(failure.jobId))backgroundWorkflow.fail(failure);},onExit:({jobId,phase})=>{if(phase==='exited'&&!backgroundPendingApply.has(jobId))backgroundWorkflow.fail({jobId,message:'합성 작업 연결이 완료 전에 종료되었습니다. 현재 대표이미지는 유지했습니다. 다시 시도해 주세요.'});}});
 const newProductResearch=startNewProductResearch(root,{isBusy:()=>state.busy||state.photoPreparation?.status==='preparing'});
-const benefitResearch=startNewListingMonitor(root,{onSnapshot:website=>{void newProductResearch.observe(website);}});
+const newProductPrequeue=createNewProductPrequeue({
+  dataRoot,
+  isBusy:()=>state.busy||state.photoPreparation?.status==='preparing'||newProductResearch.state.status==='running',
+  collectProduct:async(style,folder,signal)=>collect(style,folder,()=>{},()=>signal?.aborted,signal,{allowMissingDetail:false}),
+  optimizeLotte:async product=>optimizeLotteSeo(product,{currentTitle:product.name,naverCredentials,searchAdCredentials,searchAdClient,shoppingClient,storeConversionMap:await storeConversionStore.getEntriesMap()}),
+  optimizeSmartstore:async product=>optimizeSmartstoreTitleSeo(product,{naverCredentials,searchAdCredentials,searchAdClient,shoppingClient,storeConversionMap:await storeConversionStore.getEntriesMap()}),
+});
+const benefitResearch=startNewListingMonitor(root,{onSnapshot:website=>{void newProductResearch.observe(website);void newProductPrequeue.observe(website);}});
 benefitResearch.state.folderResearch=newProductResearch.state;
 if(process.env.REGISTER_RESTORE){const restored=path.resolve(process.env.REGISTER_RESTORE);if(restored.startsWith(dataRoot+path.sep)){state.product=JSON.parse(await readFile(restored,'utf8'));repairCategoryFields(state.product);if(state.product.categoryMatch){state.product.fieldStatus||={};state.product.fieldStatus.category=state.product.categoryMatch.status;}state.product.keywords??=buildKeywords(state.product);state.folder=path.dirname(restored);state.phase='done';state.revision++;}}
 if(state.product){try{assertAdultProduct(state.product);}catch(error){if(error.code!=='JUNIOR_PRODUCT')throw error;state.product=null;state.folder=null;state.phase='error';state.error=error.message;state.revision++;}}
@@ -261,7 +269,7 @@ function startPhotoColorDraft(product,folder){
   state.photoPreparation={style:product.style,status:'selecting',message:state.photoColorDraft.message+' 구도 확인 후 반영하면 템플릿을 만듭니다.'};log(state.photoColorDraft.message);
  }).catch(e=>{if(current()&&!controller.signal.aborted){state.photoColorDraft={style:product.style,status:'needs-review',message:'색상 자동 추정 확인 필요: '+e.message};state.photoPreparation={style:product.style,status:'selecting',message:state.photoColorDraft.message};log(state.photoColorDraft.message);}});
 }
-function job(phase,fn){if(state.busy)throw Error('진행 중인 작업이 있습니다.');newProductResearch.pause();const controller=new AbortController();activeAbort=controller;state.busy=true;state.phase=phase;state.error=null;state.completedJob=null;if(phase==='smartstore-auto'){state.autoStep='collect';state.autoProgress=startSmartstoreProgress();}Promise.resolve().then(fn).then(()=>{state.phase=controller.signal.aborted?'stopped':'done';if(!controller.signal.aborted){state.completedJob=phase;if(phase==='smartstore-detail-only')log('상세설명 교체 완료 · 편집기에서 확인해 주세요. 상품 저장·등록은 하지 않았습니다.');}}).catch(e=>{state.error=controller.signal.aborted?null:e.message;if(state.photoPreparation?.status==='preparing')state.photoPreparation={...state.photoPreparation,status:controller.signal.aborted?'stopped':'needs-review',message:controller.signal.aborted?'사진 준비를 중단했습니다.':e.message};if(['PHOTO_ANALYSIS_REQUIRED','PHOTO_FOLDER_EMPTY'].includes(e.code)&&!controller.signal.aborted)state.photoPreparation={style:state.product?.style,status:e.code==='PHOTO_ANALYSIS_REQUIRED'?'needs-analysis':'missing',photoCount:e.photoCount||0,unknownCount:e.unknownCount||0,message:e.message};if(e.code==='DETAIL_SOURCE_MISSING'&&!controller.signal.aborted)state.detailFallbackRequest={input:state.collectionInput};state.phase=controller.signal.aborted?'stopped':'error';log(controller.signal.aborted?'작업을 중단했습니다.':e.message);}).finally(()=>{if(phase==='smartstore-auto')finishSmartstoreProgress(state.autoProgress,state.phase,state.error);state.busy=false;state.paused=null;activeAbort=null;void Promise.all([bot.releaseConnection?.(),smartBot.releaseConnection?.()]).catch(()=>{});});}
+function job(phase,fn){if(state.busy)throw Error('진행 중인 작업이 있습니다.');newProductResearch.pause();newProductPrequeue.pause();const controller=new AbortController();activeAbort=controller;state.busy=true;state.phase=phase;state.error=null;state.completedJob=null;if(phase==='smartstore-auto'){state.autoStep='collect';state.autoProgress=startSmartstoreProgress();}Promise.resolve().then(fn).then(()=>{state.phase=controller.signal.aborted?'stopped':'done';if(!controller.signal.aborted){state.completedJob=phase;if(phase==='smartstore-detail-only')log('상세설명 교체 완료 · 편집기에서 확인해 주세요. 상품 저장·등록은 하지 않았습니다.');}}).catch(e=>{state.error=controller.signal.aborted?null:e.message;if(state.photoPreparation?.status==='preparing')state.photoPreparation={...state.photoPreparation,status:controller.signal.aborted?'stopped':'needs-review',message:controller.signal.aborted?'사진 준비를 중단했습니다.':e.message};if(['PHOTO_ANALYSIS_REQUIRED','PHOTO_FOLDER_EMPTY'].includes(e.code)&&!controller.signal.aborted)state.photoPreparation={style:state.product?.style,status:e.code==='PHOTO_ANALYSIS_REQUIRED'?'needs-analysis':'missing',photoCount:e.photoCount||0,unknownCount:e.unknownCount||0,message:e.message};if(e.code==='DETAIL_SOURCE_MISSING'&&!controller.signal.aborted)state.detailFallbackRequest={input:state.collectionInput};state.phase=controller.signal.aborted?'stopped':'error';log(controller.signal.aborted?'작업을 중단했습니다.':e.message);}).finally(()=>{if(phase==='smartstore-auto')finishSmartstoreProgress(state.autoProgress,state.phase,state.error);state.busy=false;state.paused=null;activeAbort=null;void Promise.all([bot.releaseConnection?.(),smartBot.releaseConnection?.()]).catch(()=>{});});}
 const server=http.createServer(async(req,res)=>{
   let backgroundMutation=false,backgroundSourceChange=false;
   try{
@@ -433,6 +441,50 @@ const server=http.createServer(async(req,res)=>{
         message:'기존 NAVER API HUB 키로 쇼핑 인사이트 연동이 정상 확인되었습니다.',
       });
     }
+    if(req.method==='GET'&&url.pathname==='/api/prequeue/status'){
+      await newProductPrequeue.ready;
+      return json(res,200,newProductPrequeue.state);
+    }
+    if(req.method==='POST'&&url.pathname==='/api/prequeue/toggle'){
+      const b=await body(req);
+      return json(res,200,await newProductPrequeue.setEnabled(b.enabled!==false));
+    }
+    if(req.method==='POST'&&url.pathname==='/api/prequeue/enqueue'){
+      const b=await body(req);
+      const resEnq=await newProductPrequeue.enqueueOne({style:b.style,rawName:b.rawName||'',sourceUrl:b.sourceUrl||''});
+      return json(res,200,{...resEnq,state:newProductPrequeue.state});
+    }
+    if(req.method==='POST'&&url.pathname==='/api/prequeue/dismiss'){
+      const b=await body(req);
+      const resDis=await newProductPrequeue.dismiss(b.style);
+      return json(res,200,{...resDis,state:newProductPrequeue.state});
+    }
+    if(req.method==='POST'&&url.pathname==='/api/prequeue/load'){
+      if(state.busy)return json(res,409,{error:'현재 진행 중인 작업이 끝난 뒤 불러와 주세요.'});
+      const b=await body(req);
+      const {folder,payload}=await newProductPrequeue.loadReady(b.style);
+      let loadedProduct=await productEdits.apply({...payload.product});
+      assertAdultProduct(loadedProduct);
+      await applyExtraExclusions(folder,loadedProduct);
+      state.product=loadedProduct;
+      state.folder=folder;
+      state.photoPreparation=null;
+      state.error=null;
+      state.phase='done';
+      state.lotteSeoInsights=payload.lotteSeo?{
+        style:loadedProduct.style,
+        titleInsights:payload.lotteSeo.titleInsights,
+        searchAdTop:payload.lotteSeo.searchAdTop,
+        notes:payload.lotteSeo.notes,
+        usedSearchAdApi:payload.lotteSeo.usedSearchAdApi,
+        usedShoppingApi:payload.lotteSeo.usedShoppingApi,
+        storeMatchedCount:payload.lotteSeo.storeMatchedCount||0,
+        updatedAt:Date.now(),
+      }:null;
+      state.revision++;
+      log(`신상품 사전 준비 불러오기 완료 · ${loadedProduct.style} (${loadedProduct.name})`);
+      return json(res,200,{ok:true,style:loadedProduct.style,name:loadedProduct.name,smartstoreSeo:payload.smartstoreSeo||null,state:newProductPrequeue.state});
+    }
     if(req.method==='GET'&&url.pathname==='/api/store-learning/status'){
       return json(res,200,await storeConversionStore.getSummary());
     }
@@ -486,7 +538,7 @@ const server=http.createServer(async(req,res)=>{
       if(state.busy)return json(res,409,{error:'작업 중에는 재시작할 수 없습니다. 작업 완료 후 눌러 주세요.'});
       myboxDeploy.stop();
       githubSync.stop?.();
-      uploadWarmup?.controller.abort();colorDraftAbort?.abort();noticeReviewAbort?.abort();stopOpenMausReview();newProductResearch.stop();benefitResearch.stop();
+      uploadWarmup?.controller.abort();colorDraftAbort?.abort();noticeReviewAbort?.abort();stopOpenMausReview();newProductResearch.stop();newProductPrequeue.stop();benefitResearch.stop();
       void remoteBrowser.close().catch(()=>{});
       res.once('finish',()=>{
         const launchNext=()=>{
@@ -1143,7 +1195,7 @@ const server=http.createServer(async(req,res)=>{
           for(const key of ['colors','sizes'])if(Array.isArray(b.product[key])&&b.product[key].length<=100&&b.product[key].every(v=>typeof v==='string'&&v.length<100))edits[key]=b.product[key];
           const p={...current,...edits,detailTemplate:resolveDetailTemplate(b.product.detailTemplate??current.detailTemplate)};const saveFolder=await imageDownloadFolder({manual:true});
           const savedPath=path.join(saveFolder,p.style+'_템플릿'+p.detailTemplate+'_스마트스토어상세_'+Date.now()+'.png');
-          newProductResearch.pause();const controller=new AbortController();activeAbort=controller;state.busy=true;state.phase='smartstore-detail';state.error=null;
+          newProductResearch.pause();newProductPrequeue.pause();const controller=new AbortController();activeAbort=controller;state.busy=true;state.phase='smartstore-detail';state.error=null;
           try{
             const dimensions=await saveSmartstoreDetail(p,state.folder,savedPath,{signal:controller.signal});
             state.phase='done';log('스마트스토어 확정 템플릿 상세페이지 저장 완료 · 품번 '+p.style);
@@ -1184,7 +1236,7 @@ const server=http.createServer(async(req,res)=>{
         if(state.busy)return json(res,409,{error:'작업 중에는 종료할 수 없습니다. 중단 후 작업이 멈추면 다시 눌러 주세요.'});
         if(state.folder&&state.product)await writeFile(path.join(state.folder,'shutdown-draft.json'),JSON.stringify({product:state.product,form:b.form||null,savedAt:new Date().toISOString()},null,2));
         myboxDeploy.stop();
-        uploadWarmup?.controller.abort();colorDraftAbort?.abort();noticeReviewAbort?.abort();stopOpenMausReview();newProductResearch.stop();benefitResearch.stop();
+        uploadWarmup?.controller.abort();colorDraftAbort?.abort();noticeReviewAbort?.abort();stopOpenMausReview();newProductResearch.stop();newProductPrequeue.stop();benefitResearch.stop();
         res.once('finish',()=>{server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),1500).unref();});
         return json(res,200,{ok:true});
       }
