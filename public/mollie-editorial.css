@@ -1641,6 +1641,117 @@ dialog::backdrop {
   color: var(--me-espresso);
 }
 
+.lotte-seo-bench-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lotte-seo-mini-link {
+  min-height: 26px !important;
+  height: 26px !important;
+  padding: 0 9px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--me-line-strong) !important;
+  background: var(--me-canvas) !important;
+  color: var(--me-ledger) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+}
+
+.lotte-seo-mini-link:hover {
+  border-color: var(--me-ledger) !important;
+  background: #fff !important;
+}
+
+.store-learn-controls {
+  margin: 8px 0;
+}
+
+.store-learn-controls select {
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--me-line-strong);
+  background: var(--me-canvas);
+  color: var(--me-ink);
+  font-size: 12.5px;
+}
+
+.store-learn-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 16px 14px;
+  margin: 8px 0;
+  border-radius: 12px;
+  border: 1.5px dashed var(--me-line-strong);
+  background: var(--me-oat);
+  color: var(--me-ink);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.store-learn-dropzone:hover,
+.store-learn-dropzone.dragover {
+  border-color: var(--me-ledger);
+  background: #f5eee6;
+}
+
+.store-learn-dropzone strong {
+  font-size: 12.5px;
+  color: var(--me-espresso);
+}
+
+.store-learn-dropzone span {
+  font-size: 11.5px;
+  color: var(--me-muted);
+}
+
+.store-learn-top-box {
+  margin: 10px 0 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--me-canvas);
+  border: 1px solid var(--me-line);
+}
+
+.store-learn-top-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--me-ink-soft);
+  margin-bottom: 6px;
+}
+
+.store-learn-top-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.store-learn-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #f3efe9;
+  color: var(--me-ink);
+  border: 1px solid var(--me-line);
+}
+
+.store-learn-chip.converted {
+  background: #e9f7ef;
+  color: #166534;
+  border-color: #bbf7d0;
+}
+
 .lotte-seo-bench-note {
   font-size: 11.5px;
   color: var(--me-muted);
