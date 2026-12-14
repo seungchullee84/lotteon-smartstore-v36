@@ -254,7 +254,7 @@ test('375908 회귀: 역순 중복(패딩점퍼 점퍼패딩) · 미싱바늘 �
   assert.ok(result.proposals.some(p=>p.id==='expanded'),JSON.stringify(result.proposals));
   for(const p of result.proposals){
     assert.ok(!p.title.includes('점퍼패딩'),p.title);
-    assert.ok(!/두꺼운|얇은|도톰한/.test(p.title),p.title);
+    assert.ok(!/두꺼운|얇은|도톰한|가벼운|따뜻한|편한|시원한/.test(p.title),p.title);
     assert.ok(p.length>=SMARTSTORE_TITLE_MIN&&p.length<=SMARTSTORE_TITLE_MAX,p.title);
   }
 
