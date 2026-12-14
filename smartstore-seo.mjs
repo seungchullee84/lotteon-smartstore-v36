@@ -91,7 +91,6 @@ function buildFactualTitleFillers(product,kind,profile){
   if(profile.hasPique)push('피케');
   if(profile.hasChino)push('치노');
   if(profile.hasBermuda)push(/버뮤다/.test(profile.fullText)?'버뮤다':'5부');
-  if(profile.hasThin)push('얇은');
   if(profile.hasLeather)push('레더');
   if(profile.hasWool)push('울혼방');
   if(profile.hasCotton&&/^(?:면|코튼)\s*100\s*%$/i.test(String(product?.material||'').trim()))push('면100%');
@@ -199,6 +198,8 @@ function assembleSmartstoreTitle({
   const hasAlready=(candidate)=>{
     const nc=normalizeToken(candidate);
     if(!nc)return true;
+    // 사용자 불변 규칙: 상품명에 '두꺼운'·'얇은'·'도톰한' 영구 금지
+    if(/두꺼운|얇은|도톰한/.test(nc))return true;
     const joined=normalizeToken(tokens.join(''));
     if(joined.includes(nc))return true;
     const ncBag=canonicalBag(nc);
@@ -426,6 +427,7 @@ export async function optimizeSmartstoreTitleSeo(product,{
       const stripped=rawKw.replace(/^(?:남성용|여성용|남성|여성|남자|여자)/,'');
       const ns=normalizeToken(stripped);
       if(!ns||ns.length<2||ns.length>7)continue;
+      if(/두꺼운|얇은|도톰한/.test(ns))continue;
       if(ns===pNorm||ns.includes(pNorm)||pNorm.includes(ns))continue;
       if(ns.length>=4&&pNorm.length===ns.length&&canonicalBag(ns)===pBag)continue;
       if(exNorms.some(ex=>ex===ns||(ns.length>=4&&ex.length===ns.length&&canonicalBag(ex)===canonicalBag(ns))))continue;
