@@ -254,7 +254,7 @@ function extractVerifiedMaterialToken(product){
   if(/포플린/.test(titleText))return '포플린';
   if(/데님|청바지/.test(titleText))return '데님';
   if(/(?<!겨)울\s*\d|모직|울\s*블렌|울\s*혼방/.test(text))return '울';
-  if(verified&&/^(?:면|코튼|cotton)\s*100\s*%$/i.test(material))return '면100%';
+  if(/^(?:면|코튼|cotton)\s*100\s*%$/i.test(material))return '면100%';
   if(/가죽|레더|소\s*가죽/.test(text)){
     return /합성\s*가죽|인조\s*가죽|신세틱|폴리우레탄|\bPU\b/i.test(text)?'레더':'가죽';
   }
@@ -286,6 +286,10 @@ function extractOfficialFeatureTokens(product,kind){
   if(/버뮤다|5부/.test(titleText)&&kind==='반바지')push(/버뮤다/.test(titleText)?'버뮤다':'5부');
   if(/반팔/.test(titleText)&&['티셔츠','카라티','셔츠','니트','가디건','블라우스','원피스'].includes(kind))push('반팔');
   else if(/민소매|나시|슬리브리스/.test(titleText)&&['티셔츠','원피스'].includes(kind))push('민소매');
+  else if(['티셔츠','셔츠','니트','가디건','블라우스'].includes(kind)&&!/반팔|민소매|나시|슬리브리스|숏\s*슬리브/.test(combined))push('긴팔');
+  if(/롱/.test(titleText)&&['코트','패딩','원피스','스커트','가디건'].includes(kind))push('롱');
+  else if(/숏/.test(titleText)&&['패딩','점퍼','자켓','코트','가디건'].includes(kind))push('숏');
+  else if(/미디/.test(titleText)&&['원피스','스커트'].includes(kind))push('미디');
   if(kind==='베스트'&&/충전재|패딩|푸퍼|덕\s*다운|오리털|구스\s*다운|거위털/.test([titleText,product?.material].filter(Boolean).join(' '))&&!/니트|스웨터|플리스|후리스|보아|코듀로이|골덴|데님|린넨/.test(combined))push('패딩');
   if(kind==='패딩'&&/심리스/.test(combined))push('심리스');
   if(/퀼팅|누빔/.test(combined))push('퀼팅');
@@ -313,12 +317,15 @@ function extractOfficialFeatureTokens(product,kind){
   if(/후드/.test(titleText)&&kind!=='후드티')push('후드');
 
   // 용도·계절 (실제 긍정 근거 확인 시만 — '버튼다운'은 다운 패딩이 아니므로 제외)
+  const matText=String(product?.material||'');
   const seasonCheckText=(titleText+' '+safeDesc).replace(/버튼\s*다운/g,'버튼').replace(/비\s*기모|노\s*기모|무\s*기모|안\s*기모|기모\s*없/g,' ');
+  const isWoolMat=/(?<!겨)울\s*\d|울\s*(?:블렌|혼방)|메리노울|캐시미어|모직/.test(titleText+' '+matText);
   if(/이너(?:로|\s*활용|\s*착용)/.test(safeDesc)&&['베스트','티셔츠','니트'].includes(kind))push('이너');
-  if(/겨울|보온|방한|기모|패딩|다운|플리스|코듀로이/.test(seasonCheckText))push('겨울');
+  if(/겨울|보온|방한|기모|패딩|다운|플리스|코듀로이/.test(seasonCheckText)||isWoolMat)push('겨울');
   else if(/여름|린넨|리넨|반팔|민소매|나시|반바지|버뮤다|냉감|쿨링|쿨맥스|시어서커|아이스/.test(seasonCheckText))push('여름');
   else if(/가을|플란넬/.test(titleText))push('가을');
   else if(/봄|트렌치|바람막이|간절기/.test(seasonCheckText))push('봄');
+  else if(['자켓','점퍼','바람막이','가디건','셔츠','블라우스','맨투맨','후드티','바지','슬랙스','청바지'].includes(kind))push('간절기');
 
   return features;
 }
@@ -828,6 +835,14 @@ function buildLotteExpansionCandidates(product,finalTitle,kind,profile=null){
     [/지워머|발열|히트/,['발열내의','보온내의','겨울내복']],
     [/케이블|꽈배기/,['꽈배기니트','겨울스웨터']],
     [/스누피|피너츠/,['스누피','캐릭터맨투맨','스누피후드']],
+    [/크루\s*넥|라운드/,['크루넥니트','크루넥맨투맨','라운드니트']],
+    [/하프\s*집|반집업/,['하프집업니트','반집업니트','하프집업맨투맨']],
+    [/목\s*넥|모크\s*넥/,['모크넥니트','반목니트','하이넥패딩']],
+    [/발마칸/,['발마칸코트','울코트','겨울코트']],
+    [/스웨이드/,['스웨이드자켓','가을자켓']],
+    [/레더|가죽/,['가죽자켓','레더자켓']],
+    [/배럴/,['배럴팬츠','와이드팬츠']],
+    [/푸퍼/,['숏패딩','푸퍼패딩','겨울패딩']],
   ];
   for(const [re,terms] of featureExpansions){
     if(re.test(titleMatSource)){
@@ -1047,6 +1062,38 @@ export function buildKeywordPortfolio({candidates=[],searchAdMap=new Map(),shopA
     excluded,
     roleByKeyword,
   };
+}
+
+// 롯데ON 백화점 표준 어순 슬롯 분류 (0: 핵심 소재·기능 -> 1: 실루엣·핏·디자인·넥 -> 2: 소매·계절·용도 -> 3: 보조어)
+const LOTTE_SLOT_0_MATERIAL_FUNC=new Set([
+  '패딩','기모','경량','초경량','구스다운','덕다운','오리털','다운','푸퍼','캐시미어','울캐시미어','메리노울','울','울혼방',
+  '코듀로이','골덴','플리스','후리스','보아','린넨','리넨','냉감','쿨','시어서커','옥스포드','포플린','피케','치노','데님',
+  '스웨이드','레더','가죽','면100%','면','코튼','쭈리','발열','스판','스누피',
+]);
+const LOTTE_SLOT_1_FIT_DESIGN=new Set([
+  '발마칸','블루종','테일러드','트렌치','와이드','세미와이드','일자','스트레이트','테이퍼드','배럴','오버핏','루즈핏','슬림핏',
+  '조거','밴딩','퀼팅','누빔','케이블','피셔맨','아가일','골지','체크','스트라이프','무지','반집업','집업','라운드','브이넥',
+  '모크넥','하이넥','반목','터틀넥','헨리넥','카라','심리스','후드','버뮤다','5부','7부','미디','롱','숏','크롭','스웻',
+]);
+const LOTTE_SLOT_2_SEASON_SLEEVE=new Set([
+  '긴팔','반팔','민소매','겨울','초겨울','봄','가을','간절기','여름','출근룩','오피스룩','이너','레이어드',
+]);
+const LOTTE_EXCLUDED_GENERIC_MODS=new Set(['데일리','캐주얼','베이직','기본']);
+
+function lotteDepartmentSlot(word){
+  const nw=normalizeToken(word);
+  if(LOTTE_SLOT_0_MATERIAL_FUNC.has(word)||LOTTE_SLOT_0_MATERIAL_FUNC.has(nw))return 0;
+  if(LOTTE_SLOT_1_FIT_DESIGN.has(word)||LOTTE_SLOT_1_FIT_DESIGN.has(nw))return 1;
+  if(LOTTE_SLOT_2_SEASON_SLEEVE.has(word)||LOTTE_SLOT_2_SEASON_SLEEVE.has(nw))return 2;
+  if(LOW_SEARCH_INTERNAL_TOKENS.has(word)||LOW_SEARCH_INTERNAL_TOKENS.has(nw))return 3;
+  return 1;
+}
+
+function sortLotteDepartmentTokens(tokens){
+  return tokens
+    .map((word,index)=>({word,index,slot:lotteDepartmentSlot(word)}))
+    .sort((a,b)=>a.slot-b.slot||a.index-b.index)
+    .map(x=>x.word);
 }
 
 // 상품명 어순 고도화용: 브랜드 내부 원단/디자인 보조어(뒤쪽 배치) vs 핵심 구매 검색 특징어(앞단 배치)
@@ -1326,6 +1373,8 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
     const nw=normalizeToken(w);
     if(DROP_ZERO_EFFICIENCY_TOKENS.has(nw)||DROP_ZERO_EFFICIENCY_TOKENS.has(w))return false;
     if(kindAliases.has(nw))return false;
+    // 단독 '면'과 '면100%' 동시 중복 차단
+    if((nw==='면100%'&&currentTokens.some(t=>normalizeToken(t)==='면'))||(nw==='면'&&currentTokens.some(t=>normalizeToken(t)==='면100%')))return false;
     if(currentTokens.some(t=>normalizeToken(t)===nw||normalizeToken(t).includes(nw)||nw.includes(normalizeToken(t))))return false;
     // 앞 조합 키워드에 이미 포함된 단어 중복 차단
     if(comboHead&&normalizeToken(comboHead).includes(nw)&&nw.length>=2)return false;
@@ -1520,18 +1569,16 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
     titleNotes.push(`실측 어순 최적화: ${rankedTitle.promoted.join('·')} 전진 배치`);
   }
 
-  // 카테고리·팩트 검증을 통과한 고효율 실측 인기 수식어를 40자 한도 내에서 최대 2개까지 적극 보강
-  // (상세내용에 글자가 없어도 카테고리·소재 팩트와 모순되지 않는 인기 단어는 자동 반영)
+  // 카테고리·팩트 검증을 통과한 고효율 실측 인기 수식어를 롯데ON 권장 길이(최대 36자) 내에서 최대 2개까지 보강
+  // (롯데ON 백화점몰 표준: '데일리·캐주얼·베이직·기본' 등 막연한 홍보어는 제외하고 스펙·계절·확실한 용도만 반영)
+  const LOTTE_ENRICH_TARGET_MAX=36;
   let addedMarketMods=0;
-  let addedGenericMods=0;
   for(const mod of verifiedMarketModifiers){
     if(addedMarketMods>=2)break;
     const isStrongMarket=mod.opportunityScore>=55||(mod.total>=3000&&mod.opportunityScore>=42);
     if(!isStrongMarket)continue;
     const nm=normalizeToken(mod.modifier);
-    const isGenericStyle=LOW_SEARCH_INTERNAL_TOKENS.has(mod.modifier)||LOW_SEARCH_INTERNAL_TOKENS.has(nm);
-    const currentLen=[comboHead,...finalBodyTokens,...(style?[style]:[])].filter(Boolean).join(' ').length;
-    if(isGenericStyle&&(addedGenericMods>=1||currentLen>33))continue;
+    if(LOTTE_EXCLUDED_GENERIC_MODS.has(mod.modifier)||LOTTE_EXCLUDED_GENERIC_MODS.has(nm))continue;
     const currentNormText=normalizeToken([comboHead,...finalBodyTokens].join(' '));
     if(currentNormText.includes(nm))continue;
     if(!canAddTitleToken(mod.modifier,finalBodyTokens))continue;
@@ -1540,19 +1587,17 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
       ?[...finalBodyTokens.slice(0,insertAt),mod.modifier,...finalBodyTokens.slice(insertAt)]
       :[...finalBodyTokens,mod.modifier];
     const preview=[comboHead,...candidateBody,...(style?[style]:[])].filter(Boolean).join(' ');
-    if(preview.length<=LOTTE_TITLE_RECOMMENDED_MAX){
+    if(preview.length<=LOTTE_ENRICH_TARGET_MAX){
       finalBodyTokens=candidateBody;
       addedMarketMods++;
-      if(isGenericStyle)addedGenericMods++;
-      const trackNote=mod.track==='category'?'카테고리 인기 수식어 보강':'실측 고효율 수식어 보강';
+      const trackNote=mod.track==='category'?'롯데ON 카테고리 스펙 보강':'롯데ON 실측 고효율 보강';
       titleNotes.push(`${trackNote}: ${mod.modifier} (${mod.tierLabel})`);
     }
   }
 
-  // 보강된 인기 수식어도 실측 기회지수 기준으로 핵심어 앞단에 자동 재정렬
-  if(addedMarketMods>0&&finalBodyTokens.length>1){
-    const reranked=rankTitleTokensByMarketData(finalBodyTokens,enrichedAdRows,shopAuditMap);
-    finalBodyTokens=[...reranked.ordered];
+  // 롯데ON 백화점 표준 어순 최종 정렬: [소재·기능] -> [실루엣·핏·넥] -> [소매·계절·용도] -> [보조어]
+  if(finalBodyTokens.length>1){
+    finalBodyTokens=sortLotteDepartmentTokens(finalBodyTokens);
   }
 
   optimizedTitle=[comboHead,...finalBodyTokens,...(style?[style]:[])].filter(Boolean).join(' ').trim();
