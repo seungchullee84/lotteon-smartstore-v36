@@ -109,6 +109,9 @@
     - **실측 고검색 보석 원본어 승격/복구 (`HIGH_INTENT_TITLE_TOKENS`)**: `발마칸(27,030)·스웨이드(18,320)·아가일(11,150)·레더(7,930)·푸퍼(5,070, 기존 skip 해제)·스웻팬츠(4,750)·헨리넥(4,010)·모크넥(3,720)·배럴(2,780)·메리노울(2,620)·하이넥(2,470)·테일러드(1,180)·피셔맨(1,100)` 보존 및 앞단 배치.
     - **중복 차단 보강**: `크루넥↔라운드↔라운드넥`, `하프집업↔반집업`, `목넥↔모크넥↔하이넥↔반목`, `히든밴딩↔밴딩`, `쿨링↔냉감`, `솔리드↔무지`, `레더↔가죽`, 단독 `면↔면100%` 중복 차단.
   - **검증**: 25종 실상품 롯데ON/스마트스토어 시뮬레이션 육안 검수 + `lotte-seo`·`smartstore-seo`·`store-conversion-learning`·`new-product-prequeue` **28/28 테스트 통과**.
+- **2026-12-14 밤 (상품등록기 내 전용 키워드 조회기 `/keyword-finder` 추가 완료)**:
+  - **백엔드 (`keyword-finder.mjs`, `server.mjs`)**: 네이버 검색광고 공식 API 기반 `POST /api/keyword-finder/lookup` (최대 5개 동시 비교 + 승자 판정 + 연관 키워드 최대 150개 + 기회지수·등급) + 선택형 네이버 개발자센터 쇼핑 검색 OpenAPI(`data/naver-openapi-shop-settings.json`, GitHub 제외) 연결 시 등록 상품수·경쟁강도(`상품수 ÷ 월조회수`) 자동 표시.
+  - **프론트엔드 (`public/keyword-finder.{html,css,js}`, `public/index.html`, `public/app.js`, `public/mollie-editorial.css`)**: 상단 바 `[🔍 키워드조회]` 서포터 버튼 추가(모바일 `390px` 2+3 깔끔 정렬, `price-changer-ui` 테스트 통과), 비교 카드(PC/모바일 비율 바), 연관어 필터·정렬·원클릭 복사·다중 복사·CSV 엑셀 저장·최근 조회 이력 지원.
 
 
 
