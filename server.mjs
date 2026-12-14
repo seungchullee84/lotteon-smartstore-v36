@@ -141,7 +141,7 @@ const newProductResearch=startNewProductResearch(root,{isBusy:()=>state.busy||st
 const newProductPrequeue=createNewProductPrequeue({
   dataRoot,
   isBusy:()=>state.busy||state.photoPreparation?.status==='preparing'||newProductResearch.state.status==='running',
-  collectProduct:async(style,folder,signal)=>collect(style,folder,()=>{},()=>signal?.aborted,signal,{allowMissingDetail:false}),
+  collectProduct:async(style,folder,signal)=>collect(style,folder,()=>{},()=>signal?.aborted,signal,{saveSmartstoreSource:true,noticeCacheRoot:smartstoreCollectionOptions.noticeCacheRoot,recognizeMaterial:readRapidOcrMaterial,allowMissingDetail:false}),
   optimizeLotte:async product=>optimizeLotteSeo(product,{currentTitle:product.name,naverCredentials,searchAdCredentials,searchAdClient,shoppingClient,storeConversionMap:await storeConversionStore.getEntriesMap()}),
   optimizeSmartstore:async product=>optimizeSmartstoreTitleSeo(product,{naverCredentials,searchAdCredentials,searchAdClient,shoppingClient,storeConversionMap:await storeConversionStore.getEntriesMap()}),
 });
@@ -462,7 +462,11 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==='POST'&&url.pathname==='/api/prequeue/load'){
       if(state.busy)return json(res,409,{error:'현재 진행 중인 작업이 끝난 뒤 불러와 주세요.'});
       const b=await body(req);
-      const {folder,payload}=await newProductPrequeue.loadReady(b.style);
+      const cleanStyle=String(b.style||'').replace(/\D/g,'').slice(0,6);
+      const folder=path.join(dataRoot,`${cleanStyle||'archive'}-${new Date().toISOString().replace(/[:.]/g,'-')}`);
+      const loaded=await newProductPrequeue.loadFromArchive(cleanStyle,folder);
+      if(!loaded)return json(res,404,{error:'드라이브 보관함에 해당 품번의 준비본이 없습니다.'});
+      const {payload}=loaded;
       let loadedProduct=await productEdits.apply({...payload.product});
       assertAdultProduct(loadedProduct);
       await applyExtraExclusions(folder,loadedProduct);
@@ -482,8 +486,8 @@ const server=http.createServer(async(req,res)=>{
         updatedAt:Date.now(),
       }:null;
       state.revision++;
-      log(`신상품 사전 준비 불러오기 완료 · ${loadedProduct.style} (${loadedProduct.name})`);
-      return json(res,200,{ok:true,style:loadedProduct.style,name:loadedProduct.name,smartstoreSeo:payload.smartstoreSeo||null,state:newProductPrequeue.state});
+      log(`드라이브 보관본 불러오기 완료 · ${loadedProduct.style} (${loadedProduct.name})`);
+      return json(res,200,{ok:true,style:loadedProduct.style,name:loadedProduct.name,archive:loaded.archive,smartstoreSeo:payload.smartstoreSeo||null,state:newProductPrequeue.state});
     }
     if(req.method==='GET'&&url.pathname==='/api/store-learning/status'){
       return json(res,200,await storeConversionStore.getSummary());
@@ -1263,33 +1267,81 @@ const server=http.createServer(async(req,res)=>{
         job('collect',async()=>{
           const folder=path.join(dataRoot,style+'-'+new Date().toISOString().replace(/[:.]/g,'-'));
           const options=b.channel==='smartstore'?smartstoreCollectionOptions:{};
-          let product=await collect(b.style,folder,log,()=>bot.stopped,activeAbort.signal,{...options,allowMissingDetail:b.allowMissingDetail===true});
-          if(b.channel!=='smartstore'){
-            const storeConversionMap=await storeConversionStore.getEntriesMap();
-            const seo=await optimizeLotteSeo(product,{currentTitle:product.name,naverCredentials,searchAdCredentials,searchAdClient,shoppingClient,storeConversionMap});
-            product.name=seo.title;
-            product.keywords=seo.keywords;
-            state.lotteSeoInsights={
-              style:product.style,
-              titleInsights:seo.titleInsights,
-              searchAdTop:seo.searchAdTop,
-              notes:seo.notes,
-              usedSearchAdApi:seo.usedSearchAdApi,
-              usedShoppingApi:seo.usedShoppingApi,
-              storeMatchedCount:seo.storeMatchedCount||0,
-              updatedAt:Date.now(),
-            };
-            const adTag=seo.usedSearchAdApi?' · 검색광고 월간검색량 연동':'';
-            const storeTag=seo.storeMatchedCount?` · 매장판매학습 ${seo.storeMatchedCount}건`:'';
-            const roles=seo.portfolio?.pickedRoles;
-            const roleTag=roles&&(roles.rising||roles.niche)?` [메인${roles.main}·상승${roles.rising}·선점${roles.niche}]`:'';
-            const shopTag=seo.usedShoppingApi
-              ?` · 쇼핑인사이트 검증(통과 ${seo.shoppingVerifiedCount}·차단 ${seo.shoppingExcludedCount}·누적 ${seo.shoppingCachedTotal})${roleTag}`
-              :(seo.shoppingVerifiedCount>0?` · 누적 쇼핑인사이트 검증(${seo.shoppingVerifiedCount})${roleTag}`:roleTag);
-            log(`롯데ON SEO 자동 적용 · 상품명 ${seo.title.length}자 · 키워드 ${seo.keywords.length}/40자 (${seo.audit.score}점${adTag}${storeTag}${shopTag})`);
+          const canUseArchive=b.forceRefresh!==true&&b.allowMissingDetail!==true&&/^\d{6}$/.test(style);
+          let archived=null;
+          if(canUseArchive){
+            archived=await newProductPrequeue.loadFromArchive(style,folder).catch(()=>null);
+          }
+          let product;
+          let latestLotteSeo=null;
+          if(archived?.payload?.product){
+            product=archived.payload.product;
+            assertAdultProduct(product);
+            const savedLabel=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(archived.archive.preparedAt));
+            const storageLabel=archived.archive.storage==='google-drive'?'Google Drive 신상품 보관함':'신상품 보관함';
+            log('공식몰 품번 검색');
+            log(`${storageLabel}에서 즉시 불러옴 · ${product.style} (${savedLabel} 저장${archived.archive.stale?' · 48시간 경과, 가격·품절 변동 확인 권장':''})`);
+            if(b.channel!=='smartstore'){
+              const savedSeo=archived.payload.lotteSeo;
+              if(savedSeo?.title){
+                product.name=savedSeo.title;
+                product.keywords=savedSeo.keywords||product.keywords;
+                state.lotteSeoInsights={
+                  style:product.style,
+                  titleInsights:savedSeo.titleInsights,
+                  searchAdTop:savedSeo.searchAdTop,
+                  notes:savedSeo.notes,
+                  usedSearchAdApi:savedSeo.usedSearchAdApi,
+                  usedShoppingApi:savedSeo.usedShoppingApi,
+                  storeMatchedCount:savedSeo.storeMatchedCount||0,
+                  updatedAt:Date.now(),
+                };
+                log(`롯데ON SEO 보관본 적용 · 상품명 ${savedSeo.title.length}자 · 키워드 ${(product.keywords||'').length}/40자 (${savedSeo.audit?.score??'-'}점)`);
+              }else{
+                const storeConversionMap=await storeConversionStore.getEntriesMap();
+                const seo=await optimizeLotteSeo(product,{currentTitle:product.name,naverCredentials,searchAdCredentials,searchAdClient,shoppingClient,storeConversionMap});
+                latestLotteSeo=seo;
+                product.name=seo.title;
+                product.keywords=seo.keywords;
+                state.lotteSeoInsights={style:product.style,titleInsights:seo.titleInsights,searchAdTop:seo.searchAdTop,notes:seo.notes,usedSearchAdApi:seo.usedSearchAdApi,usedShoppingApi:seo.usedShoppingApi,storeMatchedCount:seo.storeMatchedCount||0,updatedAt:Date.now()};
+              }
+            }else{
+              state.lotteSeoInsights=null;
+              product.keywords=buildKeywords(product);
+            }
           }else{
-            state.lotteSeoInsights=null;
-            product.keywords=buildKeywords(product);
+            product=await collect(b.style,folder,log,()=>bot.stopped,activeAbort.signal,{...options,allowMissingDetail:b.allowMissingDetail===true});
+            if(b.channel!=='smartstore'){
+              const storeConversionMap=await storeConversionStore.getEntriesMap();
+              const seo=await optimizeLotteSeo(product,{currentTitle:product.name,naverCredentials,searchAdCredentials,searchAdClient,shoppingClient,storeConversionMap});
+              latestLotteSeo=seo;
+              product.name=seo.title;
+              product.keywords=seo.keywords;
+              state.lotteSeoInsights={
+                style:product.style,
+                titleInsights:seo.titleInsights,
+                searchAdTop:seo.searchAdTop,
+                notes:seo.notes,
+                usedSearchAdApi:seo.usedSearchAdApi,
+                usedShoppingApi:seo.usedShoppingApi,
+                storeMatchedCount:seo.storeMatchedCount||0,
+                updatedAt:Date.now(),
+              };
+              const adTag=seo.usedSearchAdApi?' · 검색광고 월간검색량 연동':'';
+              const storeTag=seo.storeMatchedCount?` · 매장판매학습 ${seo.storeMatchedCount}건`:'';
+              const roles=seo.portfolio?.pickedRoles;
+              const roleTag=roles&&(roles.rising||roles.niche)?` [메인${roles.main}·상승${roles.rising}·선점${roles.niche}]`:'';
+              const shopTag=seo.usedShoppingApi
+                ?` · 쇼핑인사이트 검증(통과 ${seo.shoppingVerifiedCount}·차단 ${seo.shoppingExcludedCount}·누적 ${seo.shoppingCachedTotal})${roleTag}`
+                :(seo.shoppingVerifiedCount>0?` · 누적 쇼핑인사이트 검증(${seo.shoppingVerifiedCount})${roleTag}`:roleTag);
+              log(`롯데ON SEO 자동 적용 · 상품명 ${seo.title.length}자 · 키워드 ${seo.keywords.length}/40자 (${seo.audit.score}점${adTag}${storeTag}${shopTag})`);
+            }else{
+              state.lotteSeoInsights=null;
+              product.keywords=buildKeywords(product);
+            }
+            if(b.forceRefresh===true&&/^\d{6}$/.test(product.style||'')){
+              void newProductPrequeue.refreshArchiveFromCollect({style:product.style,sourceFolder:folder,product,lotteSeo:latestLotteSeo}).catch(()=>{});
+            }
           }
           product=await productEdits.apply(product);
           state.product=product;state.folder=folder;state.photoPreparation=null;state.revision++;
@@ -1353,9 +1405,9 @@ const server=http.createServer(async(req,res)=>{
       res.writeHead(200,{'Content-Type':'font/woff2','Cache-Control':'public, max-age=86400'});
       return res.end(font);
     }
-    if(req.method==='GET'&&['/','/app.js','/mybox-deploy.js','/remote-browser.js','/assistant-chat.js','/lotte-seo.js','/prequeue-bar.js','/smartstore-progress.js','/smartstore-template-headline.js','/website-daily.js','/detail-preview.js','/two-choice.js','/smartstore-photo-review.js','/smartstore-photo-review.css','/lotte-category-picker.js','/style.css','/mobile-remote.css','/mollie-editorial.css'].includes(url.pathname)){
+    if(req.method==='GET'&&['/','/app.js','/mybox-deploy.js','/remote-browser.js','/assistant-chat.js','/lotte-seo.js','/smartstore-progress.js','/smartstore-template-headline.js','/website-daily.js','/detail-preview.js','/two-choice.js','/smartstore-photo-review.js','/smartstore-photo-review.css','/lotte-category-picker.js','/style.css','/mobile-remote.css','/mollie-editorial.css'].includes(url.pathname)){
       const name=url.pathname==='/'?'index.html':url.pathname.slice(1);
-      const types={'index.html':'text/html','app.js':'text/javascript','mybox-deploy.js':'text/javascript','remote-browser.js':'text/javascript','assistant-chat.js':'text/javascript','lotte-seo.js':'text/javascript','prequeue-bar.js':'text/javascript','smartstore-progress.js':'text/javascript','smartstore-template-headline.js':'text/javascript','website-daily.js':'text/javascript','detail-preview.js':'text/javascript','two-choice.js':'text/javascript','smartstore-photo-review.js':'text/javascript','smartstore-photo-review.css':'text/css','lotte-category-picker.js':'text/javascript','style.css':'text/css','mobile-remote.css':'text/css','mollie-editorial.css':'text/css'};
+      const types={'index.html':'text/html','app.js':'text/javascript','mybox-deploy.js':'text/javascript','remote-browser.js':'text/javascript','assistant-chat.js':'text/javascript','lotte-seo.js':'text/javascript','smartstore-progress.js':'text/javascript','smartstore-template-headline.js':'text/javascript','website-daily.js':'text/javascript','detail-preview.js':'text/javascript','two-choice.js':'text/javascript','smartstore-photo-review.js':'text/javascript','smartstore-photo-review.css':'text/css','lotte-category-picker.js':'text/javascript','style.css':'text/css','mobile-remote.css':'text/css','mollie-editorial.css':'text/css'};
       res.writeHead(200,{'Content-Type':types[name]+'; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'"});return res.end(await readFile(path.join(root,'public',name)));
     }
     json(res,404,{error:'없는 경로'});
