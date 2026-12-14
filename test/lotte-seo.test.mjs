@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
-import {auditLotteSeo,optimizeLotteSeo,packDistinctKeywords,buildKeywordPortfolio} from '../lotte-seo.mjs';
+import {auditLotteSeo,optimizeLotteSeo,packDistinctKeywords,buildKeywordPortfolio,rankTitleTokensByMarketData,extractVerifiedMarketModifiers} from '../lotte-seo.mjs';
+import {scoreKeywordOpportunity} from '../naver-searchad.mjs';
 
 test('롯데ON SEO 심사기: 금칙어·브랜드 중복·동의어 중복·40자 초과 정확히 감지',()=>{
   const bad=auditLotteSeo({
@@ -351,6 +352,54 @@ test('5대 구조 수정 회귀: 티셔츠 오판 방지 · 레깅스 앵커 · 
   });
   assert.equal((r026989.title.match(/후드티/g)||[]).length,1,r026989.title);
   assert.ok(!/무지|얇은/.test(r026989.keywords),r026989.keywords);
+});
+
+test('4.5단계 고도화: 광고밀도(plAvgDepth)·CTR 기회지수 · 실측 어순(기모/겨울 앞, 테리/패치 뒤) · 팩트 수식어 보강',async()=>{
+  // 1) scoreKeywordOpportunity: 저밀도 고효율(황금) vs 고밀도 치열 구분
+  const golden=scoreKeywordOpportunity(
+    {keyword:'기모후드티',total:2400,compIdx:'중간',plAvgDepth:4,aveMobileCtr:2.4,avePcCtr:1.6,aveTotalClicks:48},
+    {status:'verified',relativeScore:0.65,momentum:1.05,isRising:false}
+  );
+  const crowded=scoreKeywordOpportunity(
+    {keyword:'남자상의',total:900,compIdx:'높음',plAvgDepth:14,aveMobileCtr:0.3,avePcCtr:0.2,aveTotalClicks:2},
+    {status:'unverified',relativeScore:0.01,momentum:1.0,isRising:false}
+  );
+  assert.equal(golden.tier,'golden');
+  assert.equal(crowded.tier,'crowded');
+  assert.ok(golden.opportunityScore>crowded.opportunityScore+25,`${golden.opportunityScore} vs ${crowded.opportunityScore}`);
+
+  // 2) 상품명 어순 최적화: 테리·패치 같은 내부 보조어는 뒤로, 기모·겨울·두꺼운 같은 구매 검색어는 앞으로
+  const ranked=rankTitleTokensByMarketData(['테리','패치','기모','겨울'],[
+    {keyword:'기모후드티',total:15000,compIdx:'높음',plAvgDepth:8,aveMobileCtr:1.8},
+    {keyword:'겨울후드티',total:8000,compIdx:'중간',plAvgDepth:5,aveMobileCtr:1.5},
+  ]);
+  assert.equal(ranked.reordered,true);
+  assert.ok(ranked.ordered.indexOf('기모')<ranked.ordered.indexOf('테리'),ranked.ordered.join(' '));
+  assert.ok(ranked.ordered.indexOf('겨울')<ranked.ordered.indexOf('패치'),ranked.ordered.join(' '));
+
+  // 3) 통합 실행: 026982 기모 테리 패치 후드티에서 titleInsights + 실측 어순 + 팩트 수식어 검증
+  const res=await optimizeLotteSeo({
+    style:'026982',
+    gender:'남성',
+    rawName:'테리 패치 기모 후드티',
+    name:'남성 테리 패치 기모 후드티 026982',
+    material:'면 60%, 폴리에스터 40%',
+    sourceCategory:['MEN','TOP','맨투맨/후드'],
+  },{
+    searchAdCredentials:{customerId:'1234567',apiLicense:'0100000000abcdef1234',secretKey:'AQAAAA1234567890secret'},
+    searchAdClient:{queryRelated:async()=>[
+      {keyword:'남자후드티',pc:4280,mobile:12900,total:17180,compIdx:'높음',plAvgDepth:10,aveMobileCtr:1.07,avePcCtr:0.34,aveTotalClicks:141.8},
+      {keyword:'두꺼운후드티',pc:600,mobile:3200,total:3800,compIdx:'중간',plAvgDepth:4,aveMobileCtr:2.1,avePcCtr:1.4,aveTotalClicks:65},
+      {keyword:'오버핏후드티',pc:500,mobile:4500,total:5000,compIdx:'중간',plAvgDepth:5,aveMobileCtr:1.9,avePcCtr:1.2,aveTotalClicks:80},
+    ]},
+  });
+  assert.ok(res.title.startsWith('남성 후드티 '),res.title);
+  assert.ok(res.title.indexOf('기모')<res.title.indexOf('테리'),res.title);
+  // 팩트 근거 없는 '오버핏'은 절대 수식어 추천·상품명에 혼입되지 않음, 기모/겨울 근거 있는 '두꺼운'만 통과
+  assert.ok(!res.title.includes('오버핏'),res.title);
+  assert.ok(res.titleInsights.suggestedModifiers.some(m=>m.modifier==='두꺼운'));
+  assert.ok(!res.titleInsights.suggestedModifiers.some(m=>m.modifier==='오버핏'));
+  assert.ok(res.searchAdTop.every(r=>typeof r.opportunityScore==='number'&&r.tierLabel));
 });
 
 test('lotte-seo.js 프론트엔드 스크립트 구문 오류 없음',async()=>{
