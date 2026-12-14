@@ -29,6 +29,7 @@ const DUPLICATE_SYNONYM_GROUPS=[
   ['구스다운','거위털'],
   ['패딩조끼','패딩베스트'],
   ['니트조끼','니트베스트'],
+  ['크루넥','라운드','라운드넥'],
 ];
 
 const SEASON_ENGLISH_RE=/\b(?:2[0-9]\s*(?:SS|FW|S\/S|F\/W)|NEW|BEST|HOT|SALE)\b/i;

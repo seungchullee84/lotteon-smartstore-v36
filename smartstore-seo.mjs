@@ -59,7 +59,7 @@ const KIND_PRIMARY_VARIANTS={
   베스트:{primary:['베스트','조끼'],expand:['패딩조끼','후리스조끼','니트조끼','이너조끼','경량조끼','겨울조끼']},
   니트:{primary:['니트','스웨터'],expand:['봄니트','가을니트','여름니트','반팔니트','면니트','스웨터','울니트','꽈배기니트','레이어드니트']},
   가디건:{primary:['가디건','카디건'],expand:['봄가디건','가을가디건','여름가디건','얇은가디건','반팔가디건','니트가디건','카디건','집업가디건','울가디건']},
-  맨투맨:{primary:['맨투맨','스웨트셔츠'],expand:['봄맨투맨','가을맨투맨','쭈리맨투맨','스웨트셔츠','기모맨투맨','맨투맨티셔츠','크루넥맨투맨','반집업맨투맨']},
+  맨투맨:{primary:['맨투맨','스웨트셔츠'],expand:['봄맨투맨','가을맨투맨','쭈리맨투맨','스웨트셔츠','기모맨투맨','맨투맨티셔츠','라운드맨투맨','반집업맨투맨']},
   후드티:{primary:['후드티','후드집업'],expand:['봄후드티','가을후드티','후드집업','후드티셔츠','기모후드','후드후리스','후디']},
   카라티:{primary:['카라티','폴로티'],expand:['반팔카라티','피케티','피케폴로티','폴로티','여름카라티','쿨카라티','냉감카라티']},
   티셔츠:{primary:['티셔츠','긴팔티'],expand:['반팔티셔츠','긴팔티셔츠','면반팔티','무지반팔티','쿨반팔티','냉감반팔티','이너티셔츠','라운드티','기본티']},
@@ -145,9 +145,14 @@ function buildFactualTitleFillers(product,kind,profile){
 }
 
 function cleanRawTokens(product,sex,style,kind,primaryKind=''){
-  const raw=cleanLotteForbidden(product?.rawName||product?.name||'')
+  const keepCrewneck=normalizeToken(primaryKind)==='베스트';
+  const rawBase=cleanLotteForbidden(product?.rawName||product?.name||'')
     .replace(/[()]/g,' ')
-    .replace(/지오다노|giordano|cloud\s*light|cloud\s*puff|g[\s-]*motion/gi,' ')
+    .replace(/지오다노|giordano|cloud\s*light|cloud\s*puff|g[\s-]*motion/gi,' ');
+  const raw=(keepCrewneck
+    ?rawBase
+    :rawBase.replace(/크루\s*넥(?=(?:\s|$|니트|스웨터|맨투맨|티셔츠|긴팔|반팔|가디건|조끼|베스트|풀오버))/g,'라운드 ')
+  )
     .replace(/\s+/g,' ')
     .trim();
   const synByKind={
@@ -183,6 +188,10 @@ function cleanRawTokens(product,sex,style,kind,primaryKind=''){
   return out;
 }
 
+const SMARTSTORE_TITLE_SYNONYM_GROUPS=[
+  ['크루넥','라운드','라운드넥'],
+];
+
 function assembleSmartstoreTitle({
   sexWord,
   primaryKind,
@@ -203,6 +212,10 @@ function assembleSmartstoreTitle({
     if(FORBIDDEN_TITLE_ADJECTIVES_RE.test(nc))return true;
     const joined=normalizeToken(tokens.join(''));
     if(joined.includes(nc))return true;
+    for(const grp of SMARTSTORE_TITLE_SYNONYM_GROUPS){
+      const hitSelf=grp.some(v=>nc===v||nc.includes(v));
+      if(hitSelf&&grp.some(v=>joined.includes(v)))return true;
+    }
     const ncBag=canonicalBag(nc);
     // 동일 단어 반복 및 어순 역순 중복(예: 패딩점퍼 <-> 점퍼패딩, 패딩조끼 <-> 조끼패딩) 차단
     for(const t of tokens){

@@ -293,6 +293,40 @@ test('375908 회귀: 역순 중복(패딩점퍼 점퍼패딩) · 미싱바늘 �
   }
 });
 
+test('A안: 원본 크루넥 상품명 자동 라운드 치환 (베스트 대표품목 예외 유지 + 크루넥·라운드 중복 차단)',async()=>{
+  const knitRes=await optimizeSmartstoreTitleSeo({
+    style:'056120',
+    gender:'남성',
+    rawName:'울 크루넥 니트',
+    name:'남성 울 크루넥 니트 056120',
+    material:'울 80%, 나일론 20%',
+    officialDescription:'베이직한 크루넥 디자인의 가을 겨울 울 니트입니다.',
+  },{
+    searchAdCredentials:{customerId:'',apiLicense:'',secretKey:''},
+    shoppingClient:{auditKeywords:async()=>({map:new Map(),categoryCode:'50000831',categoryLabel:'남성의류 > 니트/스웨터',usedLiveApi:false,usedCacheCount:0,verifiedCount:0,excludedCount:0,cachedTotal:0})},
+  });
+  for(const p of knitRes.proposals){
+    assert.ok(p.title.includes('라운드'),p.title);
+    assert.ok(!p.title.includes('크루넥'),p.title);
+  }
+
+  const vestRes=await optimizeSmartstoreTitleSeo({
+    style:'375912',
+    gender:'여성',
+    rawName:'경량 크루넥 베스트',
+    name:'여성 경량 크루넥 베스트 375912',
+    material:'겉감: 나일론 100% / 충전재: 폴리에스터 100%',
+    officialDescription:'클래식한 일자 퀼팅의 크루넥 경량 베스트입니다.',
+  },{
+    searchAdCredentials:{customerId:'',apiLicense:'',secretKey:''},
+    shoppingClient:{auditKeywords:async()=>({map:new Map(),categoryCode:'50000816',categoryLabel:'여성의류 > 조끼',usedLiveApi:false,usedCacheCount:0,verifiedCount:0,excludedCount:0,cachedTotal:0})},
+  });
+  for(const p of vestRes.proposals){
+    // 베스트 대표품목은 크루넥 유지, 동시에 라운드 중복 삽입 차단
+    assert.ok(!(p.title.includes('크루넥')&&p.title.includes('라운드')),p.title);
+  }
+});
+
 test('public/app.js 프론트엔드 구문 오류 없음',async()=>{
   const js=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
   assert.doesNotThrow(()=>new vm.Script(js));
