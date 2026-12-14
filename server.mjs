@@ -6,7 +6,7 @@ import {createRemoteBrowserController} from './remote-browser.mjs';
 import {createAssistantQueueStore} from './assistant-queue.mjs';
 import {auditLotteSeo,optimizeLotteSeo} from './lotte-seo.mjs';
 import {createSearchAdClient,hasSearchAdCredentials,loadSearchAdCredentials,saveSearchAdCredentials,maskCustomerId} from './naver-searchad.mjs';
-import {INSIGHT_CATEGORY_OPTIONS,lookupKeywords,fetchKeywordShoppingInsightDetail,fetchKeywordGenderSummary,resolveKeywordMainCategory} from './keyword-finder.mjs';
+import {INSIGHT_CATEGORY_OPTIONS,COMMON_APPAREL_CATEGORIES,lookupKeywords,fetchKeywordShoppingInsightDetail,fetchKeywordGenderSummary,resolveKeywordMainCategory,saveUserVerifiedCategory} from './keyword-finder.mjs';
 import {createShoppingInsightClient,hasShoppingInsightCredentials} from './naver-shopping.mjs';
 import {createStoreConversionStore} from './store-conversion-learning.mjs';
 import {optimizeSmartstoreTitleSeo,optimizeSmartstoreTagsSeo} from './smartstore-seo.mjs';
@@ -430,6 +430,7 @@ const server=http.createServer(async(req,res)=>{
         searchAdCustomerIdMasked:maskCustomerId(searchAdCredentials.customerId),
         shoppingInsightConfigured:hasShoppingInsightCredentials(naverCredentials),
         categories:INSIGHT_CATEGORY_OPTIONS,
+        apparelCategories:COMMON_APPAREL_CATEGORIES,
       });
     }
     if(req.method==='POST'&&url.pathname==='/api/keyword-finder/lookup'){
@@ -459,6 +460,22 @@ const server=http.createServer(async(req,res)=>{
       });
       const mainCategory=resolveKeywordMainCategory(b.keyword,result);
       return json(res,200,{keyword:b.keyword,gender:result,mainCategory});
+    }
+    if(req.method==='POST'&&url.pathname==='/api/keyword-finder/category'){
+      const b=await body(req);
+      await saveUserVerifiedCategory({
+        keyword:b.keyword,
+        primary:b.primary,
+        percent:b.percent,
+        secondary:b.secondary,
+        clear:Boolean(b.clear),
+      });
+      const genderSummary=b.gender||await fetchKeywordGenderSummary(b.keyword,{
+        category:b.category,
+        naverCredentials,
+      });
+      const mainCategory=resolveKeywordMainCategory(b.keyword,genderSummary);
+      return json(res,200,{ok:true,keyword:b.keyword,mainCategory});
     }
     if(req.method==='GET'&&url.pathname==='/api/naver-shopping-status'){
       const stats=await shoppingClient.getStats();

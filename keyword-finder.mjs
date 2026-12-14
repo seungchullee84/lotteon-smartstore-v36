@@ -1,4 +1,5 @@
 import {readFileSync} from 'node:fs';
+import {writeFile,mkdir} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {hasSearchAdCredentials,scoreKeywordOpportunity} from './naver-searchad.mjs';
@@ -7,10 +8,85 @@ import {detectKind} from './lotte-seo.mjs';
 
 const MODULE_DIR=path.dirname(fileURLToPath(import.meta.url));
 const ITEMSCOUT_DB_PATH=path.join(MODULE_DIR,'data','category-itemscout-verified.json');
+const USER_CATEGORY_DB_PATH=path.join(MODULE_DIR,'data','category-user-verified.json');
+export const CATEGORY_FRESH_DAYS=90;
 let itemscoutIndexCache=null;
+let userCategoryCache=null;
+
+export const COMMON_APPAREL_CATEGORIES=[
+  '여성의류 > 니트/스웨터','여성의류 > 티셔츠','여성의류 > 카디건','여성의류 > 블라우스/셔츠',
+  '여성의류 > 바지','여성의류 > 청바지','여성의류 > 점퍼','여성의류 > 재킷','여성의류 > 코트',
+  '여성의류 > 조끼','여성의류 > 원피스','여성의류 > 스커트','여성의류 > 트레이닝복',
+  '남성의류 > 니트/스웨터','남성의류 > 티셔츠','남성의류 > 카디건','남성의류 > 셔츠/남방',
+  '남성의류 > 바지','남성의류 > 청바지','남성의류 > 점퍼','남성의류 > 재킷','남성의류 > 코트',
+  '남성의류 > 조끼','남성의류 > 트레이닝복','남성의류 > 언더웨어/잠옷',
+  '스포츠/레저 > 등산 > 등산의류 > 점퍼','패션잡화 > 벨트','패션잡화 > 목도리/머플러',
+];
 
 function compactCategoryPath(rawPath){
   return String(rawPath||'').trim().replace(/^패션의류\s*>\s*/,'');
+}
+
+function isCategoryStale(dateStr,now=new Date()){
+  const clean=String(dateStr||'').trim();
+  if(!clean)return true;
+  const parsed=Date.parse(clean);
+  if(!Number.isFinite(parsed))return true;
+  return (now.getTime()-parsed)>CATEGORY_FRESH_DAYS*86400*1000;
+}
+
+function loadUserCategoryMap(filePath=USER_CATEGORY_DB_PATH){
+  if(filePath===USER_CATEGORY_DB_PATH&&userCategoryCache)return userCategoryCache;
+  const map=new Map();
+  try{
+    const parsed=JSON.parse(readFileSync(filePath,'utf8'));
+    for(const [k,v] of Object.entries(parsed?.entries||{})){
+      if(k&&v?.primary)map.set(k,v);
+    }
+  }catch{}
+  if(filePath===USER_CATEGORY_DB_PATH)userCategoryCache=map;
+  return map;
+}
+
+export async function saveUserVerifiedCategory({
+  keyword,
+  primary='',
+  percent=null,
+  secondary='',
+  clear=false,
+  filePath=USER_CATEGORY_DB_PATH,
+  now=new Date(),
+}={}){
+  const cleanKw=String(keyword||'').trim();
+  const key=cleanKw.replace(/\s+/g,'').toLowerCase();
+  if(!key)throw Error('키워드를 확인해 주세요.');
+  const map=new Map(loadUserCategoryMap(filePath));
+  if(clear){
+    map.delete(key);
+  }else{
+    const cleanPrimary=compactCategoryPath(primary);
+    if(!cleanPrimary||cleanPrimary.length>80){
+      throw Error('대표 카테고리를 입력하거나 선택해 주세요.');
+    }
+    const pctNum=percent===''||percent===null||percent===undefined?null:Number(percent);
+    const validPct=Number.isFinite(pctNum)&&pctNum>=1&&pctNum<=100?Math.round(pctNum):null;
+    map.set(key,{
+      keyword:cleanKw,
+      primary:cleanPrimary,
+      percent:validPct,
+      secondary:compactCategoryPath(secondary).slice(0,80),
+      updatedAt:formatDateYmd(now),
+    });
+  }
+  const payload={
+    schema:'giordano-category-user-verified/1',
+    updatedAt:now.toISOString(),
+    entries:Object.fromEntries(map.entries()),
+  };
+  await mkdir(path.dirname(filePath),{recursive:true});
+  await writeFile(filePath,JSON.stringify(payload,null,2),'utf8');
+  if(filePath===USER_CATEGORY_DB_PATH)userCategoryCache=map;
+  return map.get(key)||null;
 }
 
 function loadItemscoutCategoryIndex(){
@@ -62,45 +138,70 @@ const LEAF_BY_KIND={
   레깅스:'레깅스/언더웨어',
 };
 
-export function resolveKeywordMainCategory(keyword,genderSummary=null){
+export function resolveKeywordMainCategory(keyword,genderSummary=null,{now=new Date(),userMap=null}={}){
   const clean=String(keyword||'').trim();
   const key=clean.replace(/\s+/g,'').toLowerCase();
-  if(!key)return {primary:'',percent:null,secondary:'',source:'none',badge:'',mismatchWarning:''};
+  if(!key)return {primary:'',percent:null,secondary:'',source:'none',badge:'',stale:false,tooltip:'',mismatchWarning:''};
 
-  // 1순위: 내장 ItemScout 실측 검증 DB (분할 점유율이 있을 때만 % 표기, 단일 100% 대표는 '대표'로 오해 방지)
+  const buildMismatch=(catPath)=>{
+    const hasSexPrefix=/^(?:남자|남성|여자|여성)/.test(clean);
+    if(hasSexPrefix||genderSummary?.source!=='api')return '';
+    if(genderSummary.dominant==='male'&&/^여성의류/.test(catPath)){
+      return `클릭은 남성 ${Math.round(genderSummary.malePct)}%인데 대표카테고리는 여성의류 → '남자 ${clean}' 조합 권장`;
+    }
+    if(genderSummary.dominant==='female'&&/^남성의류/.test(catPath)){
+      return `클릭은 여성 ${Math.round(genderSummary.femalePct)}%인데 대표카테고리는 남성의류 → '여자 ${clean}' 조합 권장`;
+    }
+    return '';
+  };
+
+  // 1순위: 사용자가 대시보드에서 직접 검증·갱신한 카테고리 DB (90일 이내 '검증', 초과 시 '재확인')
+  const activeUserMap=userMap||loadUserCategoryMap();
+  const userHit=activeUserMap.get(key);
+  if(userHit&&userHit.primary){
+    const stale=isCategoryStale(userHit.updatedAt,now);
+    const displayPercent=(userHit.secondary||userHit.percent!==100)?userHit.percent:null;
+    return {
+      primary:userHit.primary,
+      percent:displayPercent,
+      secondary:userHit.secondary||'',
+      source:'user',
+      badge:stale?'재확인':'검증',
+      stale,
+      queriedOn:userHit.updatedAt||'',
+      tooltip:`직접 확인 (${userHit.updatedAt||'날짜 미상'})${stale?' · 90일 경과(시즌 변동 재확인 권장)':''}`,
+      mismatchWarning:buildMismatch(userHit.primary),
+    };
+  }
+
+  // 2순위: 내장 ItemScout 검증 DB (분할 점유율이 있을 때만 % 표기, 90일 경과 시 자동 '재확인')
   const dbRows=loadItemscoutCategoryIndex().get(key);
   if(dbRows&&dbRows.length){
     const top=dbRows[0];
     const second=dbRows[1];
     const hasSplit=dbRows.length>=2||(top.percent!==null&&top.percent<100);
     const displayPercent=hasSplit?top.percent:null;
-    const hasSexPrefix=/^(?:남자|남성|여자|여성)/.test(clean);
-    let mismatchWarning='';
-    if(!hasSexPrefix&&genderSummary?.source==='api'){
-      if(genderSummary.dominant==='male'&&/^여성의류/.test(top.path)){
-        mismatchWarning=`클릭은 남성 ${Math.round(genderSummary.malePct)}%인데 대표카테고리는 여성의류 → '남자 ${clean}' 조합 권장`;
-      }else if(genderSummary.dominant==='female'&&/^남성의류/.test(top.path)){
-        mismatchWarning=`클릭은 여성 ${Math.round(genderSummary.femalePct)}%인데 대표카테고리는 남성의류 → '여자 ${clean}' 조합 권장`;
-      }
-    }
+    const stale=isCategoryStale(top.queriedOn,now);
     return {
       primary:top.path,
       percent:displayPercent,
       secondary:second?`${second.path}${second.percent!==null?` ${second.percent}%`:''}`:'',
       source:'itemscout',
-      badge:hasSplit?'DB 실측':'ItemScout 대표',
+      badge:stale?'재확인':'검증',
+      stale,
       queriedOn:top.queriedOn||'',
-      mismatchWarning,
+      tooltip:`내장 검증 DB (${top.queriedOn||'날짜 미상'})${stale?' · 90일 경과(시즌 변동 재확인 권장)':''}`,
+      mismatchWarning:buildMismatch(top.path),
     };
   }
 
-  // 2순위: 실측 성별 비중 + 의류 품목 판별 결합
+  // 3순위: 실측 성별 비중 + 의류 품목 판별 결합
   const kind=detectKind({rawName:clean,name:clean});
   if(!kind){
-    return {primary:'복합 (품목 미지정)',percent:null,secondary:'',source:'none',badge:'',mismatchWarning:''};
+    return {primary:'복합 (품목 미지정)',percent:null,secondary:'',source:'none',badge:'',stale:false,tooltip:'',mismatchWarning:''};
   }
-  if(kind==='벨트')return {primary:'패션잡화 > 벨트',percent:null,secondary:'',source:'inferred',badge:'품목 추정',mismatchWarning:''};
-  if(kind==='머플러')return {primary:'패션잡화 > 목도리/머플러',percent:null,secondary:'',source:'inferred',badge:'품목 추정',mismatchWarning:''};
+  if(kind==='벨트')return {primary:'패션잡화 > 벨트',percent:null,secondary:'',source:'inferred',badge:'추정',stale:false,tooltip:'품목 기준 자동 추정',mismatchWarning:''};
+  if(kind==='머플러')return {primary:'패션잡화 > 목도리/머플러',percent:null,secondary:'',source:'inferred',badge:'추정',stale:false,tooltip:'품목 기준 자동 추정',mismatchWarning:''};
 
   let groupLabel='패션의류';
   if(['원피스','스커트','블라우스'].includes(kind)){
@@ -122,7 +223,9 @@ export function resolveKeywordMainCategory(keyword,genderSummary=null){
     percent:null,
     secondary:'',
     source:'inferred',
-    badge:genderSummary?.source==='api'?'성별·품목 추정':'품목 추정',
+    badge:'추정',
+    stale:false,
+    tooltip:genderSummary?.source==='api'?'최근 60일 실측 성별 + 품목 기준 자동 추정':'품목 기준 자동 추정',
     mismatchWarning:'',
   };
 }
