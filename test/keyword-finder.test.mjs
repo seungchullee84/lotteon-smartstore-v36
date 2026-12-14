@@ -17,16 +17,24 @@ import {
   fetchKeywordShoppingInsightDetail,
 } from '../keyword-finder.mjs';
 
-test('buildProductCompareSets: 품번 상품 정보에서 유사 단어 vs 비교 세트 2~4개 자동 생성', () => {
-  const knit = buildProductCompareSets({ style: '056120', gender: '남성', rawName: '울 블렌드 크루넥 니트', material: '울 80%' });
+test('buildProductCompareSets: 품번 상품 정보에서 유사 단어 vs 비교 세트 6~8개 축 자동 생성 (셀럽명 제외)', () => {
+  const knit = buildProductCompareSets({ style: '056120', gender: '남성', rawName: '[변우석] 울 블렌드 크루넥 니트', material: '울 80%' });
   assert.equal(knit.category, '50000169');
-  assert.ok(knit.sets.length >= 2 && knit.sets.length <= 4, JSON.stringify(knit.sets));
+  assert.ok(knit.sets.length >= 6 && knit.sets.length <= 8, JSON.stringify(knit.sets));
   assert.ok(knit.sets.some((s) => s.keywords.includes('크루넥니트') && s.keywords.includes('라운드니트')), JSON.stringify(knit.sets));
   assert.ok(knit.sets.some((s) => s.keywords.includes('울니트')), JSON.stringify(knit.sets));
+  assert.ok(knit.sets.every((s) => s.keywords.every((k) => !/변우석|한소희/.test(k))), '셀럽명이 비교 키워드에 포함되면 안 됨');
 
-  const vest = buildProductCompareSets({ style: '375912', gender: '여성', rawName: '경량 크루넥 패딩 베스트', material: '폴리에스터 100%' });
+  const vest = buildProductCompareSets({ style: '375912', gender: '여성', rawName: '[한소희] 경량 크루넥 패딩 베스트', material: '폴리에스터 100%' });
   assert.equal(vest.category, '50000167');
+  assert.ok(vest.sets.length >= 6 && vest.sets.length <= 8, JSON.stringify(vest.sets));
   assert.ok(vest.sets.some((s) => s.keywords.includes('경량베스트') && s.keywords.includes('경량조끼')), JSON.stringify(vest.sets));
+  assert.ok(vest.sets.every((s) => s.keywords.every((k) => !/변우석|한소희/.test(k))), '셀럽명이 비교 키워드에 포함되면 안 됨');
+
+  const mtm = buildProductCompareSets({ style: '026980', gender: '남성', rawName: '[변우석] 기모 테리 맨투맨', material: '면 65% 폴리에스터 35%' });
+  assert.ok(mtm.sets.length >= 6 && mtm.sets.length <= 8, JSON.stringify(mtm.sets));
+  assert.ok(mtm.sets.some((s) => s.topic === '핏·실루엣' && s.keywords.length === 5), JSON.stringify(mtm.sets));
+  assert.ok(mtm.sets.some((s) => s.topic === '실전 롱테일'), JSON.stringify(mtm.sets));
 });
 
 test('buildEstimatedMonthlySearchSeries: 진행 중 이번 달 제외 · 직전 완성월 기준 12개월 검색량 역산', () => {
