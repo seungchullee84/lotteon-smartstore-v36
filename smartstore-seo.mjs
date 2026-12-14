@@ -31,6 +31,18 @@ function normalizeToken(value){
   return String(value||'').replace(/\s+/g,'').toLowerCase();
 }
 
+function canonicalBag(value){
+  return [...normalizeToken(value)].sort().join('');
+}
+
+// headWords(품목 앞)에 들어가면 안 되는 타 품목 보조어 (품목 뒤로 배치: 예) 경량 패딩 자켓)
+const SECONDARY_KIND_WORDS=new Set([
+  '자켓','재킷','점퍼','아우터','코트','조끼','베스트','팬츠','바지','슬랙스','셔츠','남방','티셔츠','스웨터','풀오버','후디','가디건','카디건',
+]);
+
+// 계절 수식어는 본질 핵심어(경량·기모·와이드 등)보다 앞단에 강제 삽입하지 않고 뒤쪽 보강어로 유지
+const SEASON_ONLY_MODIFIERS=new Set(['겨울','초겨울','한겨울','간절기','봄','가을','봄가을','여름','썸머']);
+
 // 품목별 소분류 승자 판별용 대표 표기 후보 + 실전 확장 보조 조합어(A안 2안용)
 const KIND_PRIMARY_VARIANTS={
   청바지:{primary:['청바지','데님팬츠'],expand:['데님팬츠','청바지','와이드데님','스트레이트청바지','여름청바지','진팬츠']},
@@ -189,40 +201,54 @@ function assembleSmartstoreTitle({
     if(!nc)return true;
     const joined=normalizeToken(tokens.join(''));
     if(joined.includes(nc))return true;
-    // 동일 단어 반복 차단 (예: 바지+바지, 패딩+패딩)
+    const ncBag=canonicalBag(nc);
+    // 동일 단어 반복 및 어순 역순 중복(예: 패딩점퍼 <-> 점퍼패딩, 패딩조끼 <-> 조끼패딩) 차단
     for(const t of tokens){
       const nt=normalizeToken(t);
       if(nt===nc)return true;
+      if(nc.length>=4&&nt.length===nc.length&&canonicalBag(nt)===ncBag)return true;
       if(!allowSynonyms&&nt.length>=2&&nc.length>=2&&(nt.includes(nc)||nc.includes(nt)))return true;
     }
     return false;
   };
 
   // 앞단 핵심어 배치 (모바일 첫 25자 노출 구간):
-  // 실측 고효율 인기 수식어(최대 1개)를 우선 확보하고, 원본 핵심어와 함께 품목 바로 앞에 배치
+  // 1) 원본 본질 핵심어(타 품목 보조어 제외)를 먼저 두고,
+  // 2) 실측 고효율 본질 인기 수식어(최대 1개, 계절어 제외)를 바로 옆 핵심 자리에 배치
+  //    (예: 경량 + 패딩 + 베스트 / 와이드 + 출근룩 + 슬랙스)
   const headWords=[];
   const primaryNorm=normalizeToken(primaryKind);
   const canPlaceInHead=(w)=>{
     const nw=normalizeToken(w);
     if(!nw||hasAlready(w))return false;
+    if(SECONDARY_KIND_WORDS.has(w)||SECONDARY_KIND_WORDS.has(nw))return false;
     if(headWords.some(h=>{
       const nh=normalizeToken(h);
-      return nh===nw||nh.includes(nw)||nw.includes(nh);
+      return nh===nw||nh.includes(nw)||nw.includes(nh)||(nw.length>=4&&nh.length===nw.length&&canonicalBag(nh)===canonicalBag(nw));
     }))return false;
     if(primaryNorm&&(primaryNorm===nw||primaryNorm.includes(nw)||nw.includes(primaryNorm)))return false;
     return true;
   };
 
   const extraNorm=normalizeToken(extraComboWord);
+  const extraBag=extraNorm?canonicalBag(extraNorm):'';
+  const pickedPriority=[];
   for(const mod of priorityModifiers){
-    if(headWords.length>=1)break;
+    if(pickedPriority.length>=1)break;
     const nm=normalizeToken(mod);
-    if(extraNorm&&(extraNorm.includes(nm)||nm.includes(extraNorm)))continue;
-    if(canPlaceInHead(mod))headWords.push(mod);
+    if(extraNorm&&(extraNorm.includes(nm)||nm.includes(extraNorm)||(nm.length>=4&&extraNorm.length===nm.length&&extraBag===canonicalBag(nm))))continue;
+    if(canPlaceInHead(mod))pickedPriority.push(mod);
   }
+
+  // 원본 핵심어를 먼저 두고 실측 핵심 수식어를 바로 뒤에 결합
+  // -> 375912: '경량' + '패딩' + '베스트' (자연스러운 한국어 어순 + 경량패딩 인접 매칭)
+  const maxRawHead=pickedPriority.length?1:2;
   for(const w of rawTokens){
-    if(headWords.length>=2)break;
+    if(headWords.length>=maxRawHead)break;
     if(canPlaceInHead(w))headWords.push(w);
+  }
+  for(const mod of pickedPriority){
+    if(canPlaceInHead(mod))headWords.push(mod);
   }
   for(const w of headWords)tokens.push(w);
   if(primaryKind&&!hasAlready(primaryKind))tokens.push(primaryKind);
@@ -357,9 +383,10 @@ export async function optimizeSmartstoreTitleSeo(product,{
     const ad=searchAdMap.get(nk);
     const stEntry=storeConversionMap?.get(normalizeStoreKeyword(kw))||null;
     const stBoost=stEntry?computeStoreKeywordBoost(stEntry).boost*15:0;
-    // 실제 쇼핑 소분류 클릭 비중(relativeScore) + 우리 매장 판매검증 최우선 + 검색광고 월간검색량 보조
-    const shopScore=sh?(sh.status==='excluded'?-1:sh.relativeScore*1000):0;
-    const adScore=ad?Math.log10(ad.total+10)*20:0;
+    if(sh?.status==='excluded')return -1000+stBoost;
+    // 소분류 클릭비율(포화 로그) + 월간 검색량(로그) 균형 반영 + 우리 매장 판매검증 가중치
+    const shopScore=sh?Math.log1p(Math.max(0,sh.relativeScore||0))*120:0;
+    const adScore=ad&&ad.total>0?Math.log10(ad.total+10)*65:0;
     return shopScore+stBoost+adScore;
   };
 
@@ -390,14 +417,18 @@ export async function optimizeSmartstoreTitleSeo(product,{
     storeConversionMap,
   });
 
-  // 2안(실전 확장 조합안)용 소분류 일치 보조 조합어 선택 (동일 단어 반복 회피)
-  const pickExtraCombo=(pool)=>{
+  // 2안(실전 확장 조합안)용 소분류 일치 보조 조합어 선택 (동일 단어·어순 역순 중복 회피)
+  const pickExtraCombo=(pool,excludeWords=[])=>{
     const pNorm=normalizeToken(bestPrimaryKind);
+    const pBag=canonicalBag(pNorm);
+    const exNorms=excludeWords.map(normalizeToken).filter(Boolean);
     for(const rawKw of pool){
       const stripped=rawKw.replace(/^(?:남성용|여성용|남성|여성|남자|여자)/,'');
       const ns=normalizeToken(stripped);
       if(!ns||ns.length<2||ns.length>7)continue;
       if(ns===pNorm||ns.includes(pNorm)||pNorm.includes(ns))continue;
+      if(ns.length>=4&&pNorm.length===ns.length&&canonicalBag(ns)===pBag)continue;
+      if(exNorms.some(ex=>ex===ns||(ns.length>=4&&ex.length===ns.length&&canonicalBag(ex)===canonicalBag(ns))))continue;
       const sh=shopAuditMap.get(normalizeShoppingKeyword(rawKw));
       if(sh?.status==='excluded')continue;
       return stripped;
@@ -406,7 +437,7 @@ export async function optimizeSmartstoreTitleSeo(product,{
   };
 
   const expandWord=pickExtraCombo([...portfolio.main,...factualExpand]);
-  const nicheOrRisingWord=pickExtraCombo([...portfolio.rising,...portfolio.niche]);
+  const nicheOrRisingWord=pickExtraCombo([...portfolio.rising,...portfolio.niche],expandWord?[expandWord]:[]);
 
   const rawTokensBase=cleanRawTokens(baseProduct,sex,style,kind,bestPrimaryKind);
   const rankedRaw=rankTitleTokensByMarketData(rawTokensBase,adRelatedFiltered,shopAuditMap);
@@ -418,6 +449,7 @@ export async function optimizeSmartstoreTitleSeo(product,{
     .filter(m=>{
       const nm=normalizeToken(m.modifier);
       if(!nm||genericStyleMods.has(m.modifier)||genericStyleMods.has(nm))return false;
+      if(SEASON_ONLY_MODIFIERS.has(m.modifier)||SEASON_ONLY_MODIFIERS.has(nm))return false;
       if(rawTokenNorms.has(nm))return false;
       return m.opportunityScore>=55||(m.total>=3000&&m.opportunityScore>=42);
     })
