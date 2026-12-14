@@ -327,6 +327,49 @@ test('A안: 원본 크루넥 상품명 자동 라운드 치환 (베스트 대표
   }
 });
 
+test('전 카테고리 실측 치환·무효 내부어 차단·고검색 보석어 보존 통합 회귀 (스마트스토어 + 롯데ON 공용)',async()=>{
+  const {optimizeLotteSeo}=await import('../lotte-seo.mjs');
+  const emptyShop={auditKeywords:async()=>({map:new Map(),categoryCode:'50000831',categoryLabel:'의류',usedLiveApi:false,usedCacheCount:0,verifiedCount:0,excludedCount:0,cachedTotal:0})};
+  const noAd={customerId:'',apiLicense:'',secretKey:''};
+
+  // 1) 목넥: 아우터(패딩) -> 하이넥, 상의(니트) -> 모크넥
+  const padLotte=await optimizeLotteSeo({style:'076910',gender:'남성',rawName:'CLOUD LIGHT G-MOTION 목넥 심리스 경량 패딩',material:'겉감 나일론 100%, 충전재 폴리에스터 100%'},{searchAdCredentials:noAd});
+  const padNaver=await optimizeSmartstoreTitleSeo({style:'076910',gender:'남성',rawName:'CLOUD LIGHT G-MOTION 목넥 심리스 경량 패딩',material:'겉감 나일론 100%, 충전재 폴리에스터 100%'},{searchAdCredentials:noAd,shoppingClient:emptyShop});
+  assert.ok(padLotte.title.includes('하이넥')&&!padLotte.title.includes('목넥'),padLotte.title);
+  assert.ok(padNaver.proposals[0].title.includes('하이넥')&&!padNaver.proposals[0].title.includes('목넥'),padNaver.proposals[0].title);
+
+  const mockLotte=await optimizeLotteSeo({style:'056210',gender:'남성',rawName:'메리노울 목넥 스웨터',material:'울 100%'},{searchAdCredentials:noAd});
+  const mockNaver=await optimizeSmartstoreTitleSeo({style:'056210',gender:'남성',rawName:'메리노울 목넥 스웨터',material:'울 100%'},{searchAdCredentials:noAd,shoppingClient:emptyShop});
+  assert.ok(mockLotte.title.includes('모크넥')&&mockLotte.title.includes('메리노울'),mockLotte.title);
+  assert.ok(mockNaver.proposals[0].title.includes('모크넥')&&mockNaver.proposals[0].title.includes('메리노울'),mockNaver.proposals[0].title);
+
+  // 2) 하프집 -> 반집업, 코튼(바지/반바지/니트) -> 면 + 면/면100% 중복 차단, 코튼(티셔츠) -> 코튼 유지
+  const halfNaver=await optimizeSmartstoreTitleSeo({style:'056330',gender:'남성',rawName:'코튼 하프집 니트',material:'면 100%'},{searchAdCredentials:noAd,shoppingClient:emptyShop});
+  assert.ok(halfNaver.proposals[0].title.includes('반집업')&&!halfNaver.proposals[0].title.includes('하프집'),halfNaver.proposals[0].title);
+  assert.ok(!(halfNaver.proposals[0].title.includes(' 면 ')&&halfNaver.proposals[0].title.includes('면100%')),halfNaver.proposals[0].title);
+
+  const teeNaver=await optimizeSmartstoreTitleSeo({style:'026111',gender:'남성',rawName:'퍼펙트 에센셜 솔리드 코튼 반팔 티셔츠',material:'면 100%'},{searchAdCredentials:noAd,shoppingClient:emptyShop});
+  assert.ok(teeNaver.proposals[0].title.includes('무지')&&teeNaver.proposals[0].title.includes('코튼'),teeNaver.proposals[0].title);
+  assert.ok(!/퍼펙트|에센셜|솔리드/.test(teeNaver.proposals[0].title),teeNaver.proposals[0].title);
+
+  // 3) 신세틱 제거 + 레더 유지(가죽 중복 차단), 푸퍼 보존, 발마칸·스웨이드·아가일·배럴·스웻(바지) 보존
+  const leatherLotte=await optimizeLotteSeo({style:'376105',gender:'여성',rawName:'신세틱 레더 블루종 자켓',material:'합성가죽 100%'},{searchAdCredentials:noAd});
+  assert.ok(leatherLotte.title.includes('레더')&&!leatherLotte.title.includes('신세틱')&&!leatherLotte.title.includes('가죽'),leatherLotte.title);
+
+  const pufferLotte=await optimizeLotteSeo({style:'076890',gender:'남성',rawName:'CLOUD PUFF 20D 푸퍼 다운 점퍼',material:'덕다운 80%'},{searchAdCredentials:noAd});
+  const pufferNaver=await optimizeSmartstoreTitleSeo({style:'076890',gender:'남성',rawName:'CLOUD PUFF 20D 푸퍼 다운 점퍼',material:'덕다운 80%'},{searchAdCredentials:noAd,shoppingClient:emptyShop});
+  assert.ok(pufferLotte.title.includes('푸퍼')&&!pufferLotte.title.includes('20D'),pufferLotte.title);
+  assert.ok(pufferNaver.proposals[0].title.includes('푸퍼')&&!pufferNaver.proposals[0].title.includes('20D'),pufferNaver.proposals[0].title);
+
+  const sweatPantsNaver=await optimizeSmartstoreTitleSeo({style:'316902',gender:'여성',rawName:'배럴 스웻 팬츠',material:'면 80%, 폴리에스터 20%'},{searchAdCredentials:noAd,shoppingClient:emptyShop});
+  assert.ok(sweatPantsNaver.proposals[0].title.includes('배럴')&&sweatPantsNaver.proposals[0].title.includes('스웻'),sweatPantsNaver.proposals[0].title);
+
+  // 4) 프렌치 테리: 비기모 맨투맨 -> 쭈리, 기모 후드티 -> 테리/러버/패치 삭제
+  const jjuriNaver=await optimizeSmartstoreTitleSeo({style:'025108',gender:'남성',rawName:'프렌치 테리 크루넥 풀오버 맨투맨',material:'면 100%',officialDescription:'비기모 봄 가을 맨투맨'},{searchAdCredentials:noAd,shoppingClient:emptyShop});
+  assert.ok(jjuriNaver.proposals[0].title.includes('쭈리')&&jjuriNaver.proposals[0].title.includes('라운드'),jjuriNaver.proposals[0].title);
+  assert.ok(!/프렌치|테리|풀오버|크루넥/.test(jjuriNaver.proposals[0].title),jjuriNaver.proposals[0].title);
+});
+
 test('public/app.js 프론트엔드 구문 오류 없음',async()=>{
   const js=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
   assert.doesNotThrow(()=>new vm.Script(js));

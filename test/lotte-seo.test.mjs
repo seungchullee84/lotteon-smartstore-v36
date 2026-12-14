@@ -394,7 +394,8 @@ test('4.5단계 고도화: 광고밀도(plAvgDepth)·CTR 기회지수 · 실측 
     ]},
   });
   assert.ok(res.title.startsWith('남성 후드티 '),res.title);
-  assert.ok(res.title.indexOf('기모')<res.title.indexOf('테리'),res.title);
+  assert.ok(res.title.includes('기모'),res.title);
+  assert.ok(!/테리|패치/.test(res.title),res.title);
   // 팩트 근거 없는 '오버핏'과 사용자 금지 두께 형용사('두꺼운'·'얇은')는 상품명·수식어 추천에서 모두 차단
   assert.ok(!res.title.includes('오버핏'),res.title);
   assert.ok(!/두꺼운|얇은|도톰한/.test(res.title),res.title);
