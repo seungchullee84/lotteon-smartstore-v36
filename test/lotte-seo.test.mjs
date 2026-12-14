@@ -420,6 +420,48 @@ test('4.5단계 고도화: 광고밀도(plAvgDepth)·CTR 기회지수 · 실측 
   assert.ok(!cardigan.titleInsights.suggestedModifiers.some(m=>m.modifier==='두꺼운'));
 });
 
+test('1~9월 봄·여름·가을(SS/간절기) 회귀: 카라티·린넨·냉감·비기모 쭈리·버뮤다·성수기 DB 비수기 오차단 방지',async()=>{
+  // 1) 남성 피케 반팔 카라티
+  const polo=await optimizeLotteSeo({
+    style:'015201',gender:'남성',rawName:'쿨 피케 반팔 카라티',name:'남성 쿨 피케 반팔 카라티 015201',material:'면 65%, 폴리에스터 35%',
+  });
+  assert.ok(polo.title.startsWith('남성 카라티 '),polo.title);
+  assert.ok(!/겨울|기모/.test(polo.title+polo.keywords),polo.title+' | '+polo.keywords);
+  assert.ok(/카라티|피케|폴로/.test(polo.keywords),polo.keywords);
+
+  // 2) 남성 린넨 반팔 셔츠
+  const linen=await optimizeLotteSeo({
+    style:'045310',gender:'남성',rawName:'린넨 반팔 오픈카라 셔츠',name:'남성 린넨 반팔 오픈카라 셔츠 045310',material:'린넨 55%, 면 45%',
+  });
+  assert.ok(linen.title.startsWith('남성 셔츠 '),linen.title);
+  assert.ok(linen.title.includes('린넨')&&linen.title.includes('반팔'),linen.title);
+  assert.ok(!/겨울|기모/.test(linen.title+linen.keywords),linen.title+' | '+linen.keywords);
+
+  // 3) 여성 냉감 와이드 슬랙스
+  const coolSlacks=await optimizeLotteSeo({
+    style:'415412',gender:'여성',rawName:'쿨링 냉감 와이드 밴딩 슬랙스',name:'여성 쿨링 냉감 와이드 밴딩 슬랙스 415412',material:'폴리에스터 92%, 폴리우레탄 8%',
+  });
+  assert.ok(coolSlacks.title.startsWith('여성 슬랙스 '),coolSlacks.title);
+  assert.ok(coolSlacks.title.includes('냉감')&&coolSlacks.title.includes('와이드'),coolSlacks.title);
+  assert.ok(!/겨울|기모/.test(coolSlacks.title+coolSlacks.keywords),coolSlacks.title+' | '+coolSlacks.keywords);
+
+  // 4) 남성 비기모 프렌치테리 봄 맨투맨 (기모·겨울 0건, 봄/쭈리 반영)
+  const springMtm=await optimizeLotteSeo({
+    style:'025108',gender:'남성',rawName:'프렌치 테리 크루넥 맨투맨',name:'남성 프렌치 테리 크루넥 맨투맨 025108',material:'면 100%',
+  });
+  assert.ok(springMtm.title.startsWith('남성 맨투맨 '),springMtm.title);
+  assert.ok(!/기모|겨울/.test(springMtm.title+springMtm.keywords),springMtm.title+' | '+springMtm.keywords);
+  assert.ok(/봄맨투맨|가을맨투맨|쭈리맨투맨/.test(springMtm.keywords),springMtm.keywords);
+
+  // 5) 여성 5부 버뮤다 반바지
+  const shorts=await optimizeLotteSeo({
+    style:'415620',gender:'여성',rawName:'린넨 혼방 5부 버뮤다 밴딩 반바지',name:'여성 린넨 혼방 5부 버뮤다 밴딩 반바지 415620',material:'린넨 55%, 면 45%',
+  });
+  assert.ok(shorts.title.startsWith('여성 반바지 '),shorts.title);
+  assert.ok(/5부반바지|버뮤다팬츠|린넨반바지|여름반바지/.test(shorts.keywords),shorts.keywords);
+  assert.ok(!/겨울|기모/.test(shorts.title+shorts.keywords));
+});
+
 test('전 카테고리 인기 단어 자동 반영: 상세에 글자 없어도 충전재 패딩·카테고리 용도 인기어 보강 + 허위 스펙 100% 차단',async()=>{
   // 1) 375912: 상세·원본명에 '패딩' 글자가 없어도 충전재 팩트 + 검색광고 1위 '여성패딩조끼'로 상품명 앞단에 '패딩' 반영
   const vest375912={
