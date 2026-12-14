@@ -1329,9 +1329,10 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
     if(currentTokens.some(t=>normalizeToken(t)===nw||normalizeToken(t).includes(nw)||nw.includes(normalizeToken(t))))return false;
     // 앞 조합 키워드에 이미 포함된 단어 중복 차단
     if(comboHead&&normalizeToken(comboHead).includes(nw)&&nw.length>=2)return false;
-    // 동의어 그룹 중복 차단
+    // 동의어 그룹 중복 차단 (실측 고검색 실루엣 특징어 '푸퍼'는 패딩 상품명 내 병기 허용)
     const currentText=[comboHead,...currentTokens].join(' ');
     for(const grp of DUPLICATE_SYNONYM_GROUPS){
+      if(nw==='푸퍼'&&kind==='패딩')continue;
       if(grp.some(v=>normalizeToken(v)===nw)&&grp.some(v=>normalizeToken(currentText).includes(normalizeToken(v))))return false;
     }
     return true;
