@@ -254,8 +254,42 @@ test('375908 회귀: 역순 중복(패딩점퍼 점퍼패딩) · 미싱바늘 �
   assert.ok(result.proposals.some(p=>p.id==='expanded'),JSON.stringify(result.proposals));
   for(const p of result.proposals){
     assert.ok(!p.title.includes('점퍼패딩'),p.title);
-    assert.ok(!p.title.includes('얇은'),p.title);
+    assert.ok(!/두꺼운|얇은|도톰한/.test(p.title),p.title);
     assert.ok(p.length>=SMARTSTORE_TITLE_MIN&&p.length<=SMARTSTORE_TITLE_MAX,p.title);
+  }
+
+  // 여름 린넨 가디건에 검색광고 '얇은가디건'이 1위로 들어와도 상품명에는 '얇은'·'두꺼운' 절대 미사용
+  const summerCardigan=await optimizeSmartstoreTitleSeo({
+    style:'356701',
+    gender:'여성',
+    rawName:'린넨 브이넥 여름 가디건',
+    name:'여성 린넨 브이넥 여름 가디건 356701',
+    material:'린넨 100%',
+    officialDescription:'시원하고 얇은 통기성 좋은 여름 린넨 가디건입니다.',
+  },{
+    naverCredentials:{clientId:'id',clientSecret:'sec'},
+    searchAdCredentials:{customerId:'1234567',apiLicense:'0100000000abcdef1234',secretKey:'AQAAAA1234567890secret'},
+    searchAdClient:{queryRelated:async()=>[
+      {keyword:'얇은가디건',pc:3000,mobile:20000,total:23000,compIdx:'높음',plAvgDepth:8,aveMobileCtr:2.2,avePcCtr:1.1,aveTotalClicks:220},
+      {keyword:'여름가디건',pc:2000,mobile:15000,total:17000,compIdx:'높음',plAvgDepth:8,aveMobileCtr:2.0,avePcCtr:1.0,aveTotalClicks:180},
+    ]},
+    shoppingClient:{auditKeywords:async()=>({
+      map:new Map([
+        ['얇은가디건',{status:'verified',clickSum:320,relativeScore:1.0,momentum:1.2,isRising:true}],
+        ['여름가디건',{status:'verified',clickSum:300,relativeScore:0.9,momentum:1.1,isRising:false}],
+      ]),
+      categoryCode:'50000806',
+      categoryLabel:'여성의류 > 카디건',
+      usedLiveApi:true,
+      usedCacheCount:0,
+      verifiedCount:2,
+      excludedCount:0,
+      cachedTotal:10,
+    })},
+  });
+  assert.ok(summerCardigan.proposals.length>=1);
+  for(const p of summerCardigan.proposals){
+    assert.ok(!/두꺼운|얇은|도톰한/.test(p.title),p.title);
   }
 });
 

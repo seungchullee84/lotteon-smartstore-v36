@@ -395,13 +395,14 @@ test('4.5단계 고도화: 광고밀도(plAvgDepth)·CTR 기회지수 · 실측 
   });
   assert.ok(res.title.startsWith('남성 후드티 '),res.title);
   assert.ok(res.title.indexOf('기모')<res.title.indexOf('테리'),res.title);
-  // 팩트 근거 없는 '오버핏'은 절대 수식어 추천·상품명에 혼입되지 않음, 기모/겨울 근거 있는 '두꺼운'만 통과
+  // 팩트 근거 없는 '오버핏'과 사용자 금지 두께 형용사('두꺼운'·'얇은')는 상품명·수식어 추천에서 모두 차단
   assert.ok(!res.title.includes('오버핏'),res.title);
-  assert.ok(res.titleInsights.suggestedModifiers.some(m=>m.modifier==='두꺼운'));
+  assert.ok(!/두꺼운|얇은|도톰한/.test(res.title),res.title);
+  assert.ok(!res.titleInsights.suggestedModifiers.some(m=>/두꺼운|얇은|도톰한/.test(m.modifier)));
   assert.ok(!res.titleInsights.suggestedModifiers.some(m=>m.modifier==='오버핏'));
   assert.ok(res.searchAdTop.every(r=>typeof r.opportunityScore==='number'&&r.tierLabel));
 
-  // 4) 울/캐시미어 가디건 등 비기모 겨울 의류에 '두꺼운' 수식어 오탐 차단
+  // 4) 울/캐시미어 가디건·여름 린넨 가디건에도 '두꺼운'·'얇은' 수식어 상품명 영구 차단
   const cardigan=await optimizeLotteSeo({
     style:'356956',
     gender:'여성',
@@ -413,11 +414,12 @@ test('4.5단계 고도화: 광고밀도(plAvgDepth)·CTR 기회지수 · 실측 
     searchAdCredentials:{customerId:'1234567',apiLicense:'0100000000abcdef1234',secretKey:'AQAAAA1234567890secret'},
     searchAdClient:{queryRelated:async()=>[
       {keyword:'두꺼운가디건',pc:400,mobile:2600,total:3000,compIdx:'중간',plAvgDepth:4,aveMobileCtr:1.8},
+      {keyword:'얇은가디건',pc:500,mobile:3200,total:3700,compIdx:'중간',plAvgDepth:4,aveMobileCtr:1.9},
       {keyword:'겨울가디건',pc:800,mobile:4200,total:5000,compIdx:'중간',plAvgDepth:5,aveMobileCtr:1.6},
     ]},
   });
-  assert.ok(!cardigan.title.includes('두꺼운'),cardigan.title);
-  assert.ok(!cardigan.titleInsights.suggestedModifiers.some(m=>m.modifier==='두꺼운'));
+  assert.ok(!/두꺼운|얇은|도톰한/.test(cardigan.title),cardigan.title);
+  assert.ok(!cardigan.titleInsights.suggestedModifiers.some(m=>/두꺼운|얇은|도톰한/.test(m.modifier)));
 });
 
 test('1~9월 봄·여름·가을(SS/간절기) 회귀: 카라티·린넨·냉감·비기모 쭈리·버뮤다·성수기 DB 비수기 오차단 방지',async()=>{
