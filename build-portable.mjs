@@ -14,7 +14,7 @@ const priceSource=process.env.PRICE_CHANGER_BUILD_ROOT&&path.resolve(process.env
 const pythonSource=process.env.PORTABLE_PYTHON_HOME&&path.resolve(process.env.PORTABLE_PYTHON_HOME);
 if(priceSource&&!pythonSource)throw Error('가격변경기 엑셀 기능에 사용할 PORTABLE_PYTHON_HOME을 지정하세요.');
 const files=execFileSync('git',['ls-files','-z'],{cwd:root,encoding:'utf8',windowsHide:true}).split('\0').filter(Boolean);
-const publicData=['category-catalog-common.json','category-catalog-standard.json','category-crosswalk.json','category-matches.json','category-itemscout-verified.json','washing-icon-library.json'].map(f=>'data/'+f);
+const publicData=['category-catalog-common.json','category-catalog-standard.json','category-crosswalk.json','category-matches.json','category-itemscout-verified.json','washing-icon-library.json','naver-season-peak-db.json'].map(f=>'data/'+f);
 const safe=files.filter(f=>publicData.includes(f)||f.startsWith('public/')||
  /^(?:research\/apparel-tags\/index\.json|research\/official-benefits\/(?:manifest|shard-[0-9a-f])\.json)$/.test(f)||
  (!f.includes('/')&&/\.(mjs|json|md|traineddata|ico|png)$/.test(f)&&!f.startsWith('.'))||f==='.app-release.json'||f==='tools-setup.ps1');
