@@ -14,10 +14,23 @@
     <div class="lotte-seo-inline-row">
       <span id="lotteSeoBadge" class="lotte-seo-badge">SEO 자동 적용</span>
       <span id="lotteSeoSummary" class="lotte-seo-inline-meta">품번 수집 시 롯데ON SEO 기준 자동 적용</span>
-      <button type="button" id="reapplyLotteSeoBtn" class="lotte-seo-searchad-btn" style="margin-left:auto">🔄 최신 SEO 다시 적용</button>
+      <button type="button" id="toggleLotteBenchBtn" class="lotte-seo-searchad-btn" aria-expanded="false" style="margin-left:auto">📊 실측 분석 ▾</button>
+      <button type="button" id="reapplyLotteSeoBtn" class="lotte-seo-searchad-btn" style="margin-left:0">🔄 최신 SEO 다시 적용</button>
       <button type="button" id="openSearchAdModal" class="lotte-seo-searchad-btn" style="margin-left:0">SEO API 설정</button>
     </div>
     <ul id="lotteSeoList" class="lotte-seo-list" hidden></ul>
+    <div id="lotteSeoBenchPanel" class="lotte-seo-bench" hidden>
+      <div class="lotte-seo-bench-head">
+        <strong>실측 검색량 · 광고밀도 · 원클릭 수식어 추천</strong>
+        <span id="lotteSeoBenchNote" class="lotte-seo-bench-note"></span>
+      </div>
+      <div id="lotteSeoModSection" class="lotte-seo-mod-section" hidden>
+        <div class="lotte-seo-mod-label">팩트 확인 수식어 (클릭 시 상품명에 추가/제거 · 40자 이내)</div>
+        <div id="lotteSeoModChips" class="lotte-seo-mod-chips"></div>
+        <div id="lotteSeoModFeedback" class="lotte-seo-mod-feedback" hidden></div>
+      </div>
+      <div id="lotteSeoBenchTableWrap" class="lotte-seo-bench-table-wrap"></div>
+    </div>
   `;
 
   const nameLabel=nameInput.closest('label');
@@ -26,6 +39,13 @@
   const badge=bar.querySelector('#lotteSeoBadge');
   const summary=bar.querySelector('#lotteSeoSummary');
   const list=bar.querySelector('#lotteSeoList');
+  const benchToggleBtn=bar.querySelector('#toggleLotteBenchBtn');
+  const benchPanel=bar.querySelector('#lotteSeoBenchPanel');
+  const benchNote=bar.querySelector('#lotteSeoBenchNote');
+  const modSection=bar.querySelector('#lotteSeoModSection');
+  const modChips=bar.querySelector('#lotteSeoModChips');
+  const modFeedback=bar.querySelector('#lotteSeoModFeedback');
+  const benchTableWrap=bar.querySelector('#lotteSeoBenchTableWrap');
   const reapplyBtn=bar.querySelector('#reapplyLotteSeoBtn');
   const searchAdBtn=bar.querySelector('#openSearchAdModal');
 
@@ -214,6 +234,12 @@
       }
       if(data.title)nameInput.value=data.title;
       if(data.keywords)kwInput.value=data.keywords;
+      renderBenchmarkInsights({
+        style:style.length===6?style:'',
+        titleInsights:data.titleInsights,
+        searchAdTop:data.searchAdTop,
+        notes:data.notes,
+      });
       document.dispatchEvent(new CustomEvent('lotte-seo-reapplied',{
         detail:{style:style.length===6?style:'',title:data.title,keywords:data.keywords},
       }));
@@ -313,6 +339,174 @@
     }
   });
 
+  let currentInsights=null;
+  let benchLoading=false;
+
+  function showModFeedback(msg){
+    modFeedback.textContent=msg||'';
+    modFeedback.hidden=!msg;
+  }
+
+  function toggleModifierInTitle(modifier){
+    const cur=nameInput.value.trim();
+    if(!cur)return;
+    const words=cur.split(/\s+/).filter(Boolean);
+    const modNorm=modifier.replace(/\s+/g,'').toLowerCase();
+    const existingIdx=words.findIndex(w=>w.replace(/\s+/g,'').toLowerCase()===modNorm);
+    let nextWords;
+    if(existingIdx>=0){
+      nextWords=words.filter((_,i)=>i!==existingIdx);
+      showModFeedback(`'${modifier}' 수식어를 상품명에서 제외했습니다.`);
+    }else{
+      const last=words[words.length-1]||'';
+      const hasStyleTail=/^\d{6}$/.test(last);
+      const insertPos=hasStyleTail?words.length-1:words.length;
+      nextWords=[...words.slice(0,insertPos),modifier,...words.slice(insertPos)];
+      const candidate=nextWords.join(' ');
+      if(candidate.length>40){
+        showModFeedback(`40자를 초과(${candidate.length}자)하여 '${modifier}'를 추가할 수 없습니다. 뒤쪽 보조 단어를 먼저 줄여 주세요.`);
+        return;
+      }
+      showModFeedback(`'${modifier}' 수식어를 상품명에 추가했습니다 (${candidate.length}자).`);
+    }
+    nameInput.value=nextWords.join(' ');
+    nameInput.dispatchEvent(new Event('input',{bubbles:true}));
+    refreshModifierChipStates();
+  }
+
+  function refreshModifierChipStates(){
+    const normTitle=nameInput.value.replace(/\s+/g,'').toLowerCase();
+    for(const chip of modChips.querySelectorAll('.lotte-seo-mod-chip')){
+      const mod=chip.dataset.modifier||'';
+      const active=!!mod&&normTitle.includes(mod.replace(/\s+/g,'').toLowerCase());
+      chip.classList.toggle('active',active);
+      chip.setAttribute('aria-pressed',active?'true':'false');
+    }
+  }
+
+  function renderBenchmarkInsights(insights){
+    currentInsights=insights||null;
+    showModFeedback('');
+    const ti=insights?.titleInsights;
+    const rows=ti?.benchmarkKeywords||insights?.searchAdTop||[];
+    const mods=ti?.suggestedModifiers||[];
+    const noteParts=[];
+    if(ti?.reordered&&ti.promoted?.length)noteParts.push(`실측 어순: ${ti.promoted.join('·')} 앞단 배치`);
+    if(rows.length)noteParts.push(`상위 ${rows.length}개 실측 검증`);
+    benchNote.textContent=noteParts.join(' · ')||'검색광고 + 쇼핑인사이트 실측 데이터';
+
+    modChips.innerHTML='';
+    if(mods.length){
+      modSection.hidden=false;
+      for(const m of mods){
+        const btn=document.createElement('button');
+        btn.type='button';
+        btn.className='lotte-seo-mod-chip tier-'+(m.tier||'main');
+        btn.dataset.modifier=m.modifier;
+        const vol=m.total?`월 ${Number(m.total).toLocaleString()}`:'';
+        const depth=Number.isFinite(m.plAvgDepth)?`광고 ${m.plAvgDepth}/15`:'';
+        const meta=[m.tierLabel,vol,depth].filter(Boolean).join(' · ');
+        btn.innerHTML=`<span class="mod-word">${m.modifier}</span><span class="mod-meta">${meta}</span>`;
+        btn.addEventListener('click',()=>toggleModifierInTitle(m.modifier));
+        modChips.appendChild(btn);
+      }
+      refreshModifierChipStates();
+    }else{
+      modSection.hidden=true;
+    }
+
+    benchTableWrap.innerHTML='';
+    if(!rows.length){
+      const empty=document.createElement('p');
+      empty.className='lotte-seo-bench-empty';
+      empty.textContent='아직 실측 검색광고 데이터가 없습니다. 품번을 수집하거나 [🔄 최신 SEO 다시 적용]을 눌러 조회해 주세요.';
+      benchTableWrap.appendChild(empty);
+      return;
+    }
+
+    const table=document.createElement('table');
+    table.className='lotte-seo-bench-table';
+    table.innerHTML=`
+      <thead>
+        <tr>
+          <th>키워드</th>
+          <th>월간검색량</th>
+          <th>광고밀도</th>
+          <th>CTR</th>
+          <th>기회등급</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    `;
+    const tbody=table.querySelector('tbody');
+    for(const r of rows){
+      const tr=document.createElement('tr');
+      const depthText=Number.isFinite(r.plAvgDepth)?`${r.plAvgDepth}/15`:(r.compIdx||'-');
+      const ctrText=r.aveCtr?`${r.aveCtr}%`:'-';
+      const tier=r.tier||'main';
+      const tierLabel=r.tierLabel||'메인 유입';
+      const oppText=Number.isFinite(r.opportunityScore)?`${tierLabel} ${r.opportunityScore}점`:tierLabel;
+      const risingTag=r.shoppingRising?` 🔥x${r.shoppingMomentum||''}`:'';
+      tr.innerHTML=`
+        <td class="kw-cell">${r.keyword||''}${risingTag}</td>
+        <td class="num-cell">${Number(r.total||0).toLocaleString()}</td>
+        <td class="num-cell">${depthText}</td>
+        <td class="num-cell">${ctrText}</td>
+        <td><span class="seo-tier-pill tier-${tier}">${oppText}</span></td>
+      `;
+      tbody.appendChild(tr);
+    }
+    benchTableWrap.appendChild(table);
+  }
+
+  async function ensureBenchmarkInsights(){
+    if(benchLoading)return;
+    const styleEl=document.getElementById('style');
+    const style=(styleEl?.value||'').replace(/\D/g,'').slice(0,6);
+    if(currentInsights&&currentInsights.style===style&&(currentInsights.searchAdTop?.length||currentInsights.titleInsights?.benchmarkKeywords?.length)){
+      refreshModifierChipStates();
+      return;
+    }
+    benchLoading=true;
+    benchTableWrap.innerHTML='<p class="lotte-seo-bench-empty">실측 검색량 · 광고밀도 데이터를 불러오는 중…</p>';
+    try{
+      const r1=await fetch('/api/lotte-seo-insights').catch(()=>null);
+      if(r1?.ok){
+        const d1=await r1.json().catch(()=>({}));
+        if(d1?.insights&&(d1.insights.searchAdTop?.length||d1.insights.titleInsights?.benchmarkKeywords?.length)){
+          renderBenchmarkInsights(d1.insights);
+          return;
+        }
+      }
+      const r2=await fetch('/api/lotte-seo-optimize',{
+        method:'POST',
+        headers:{'content-type':'application/json'},
+        body:JSON.stringify({style:style.length===6?style:undefined,apply:false}),
+      }).catch(()=>null);
+      if(r2?.ok){
+        const d2=await r2.json().catch(()=>({}));
+        renderBenchmarkInsights({
+          style:style.length===6?style:'',
+          titleInsights:d2.titleInsights,
+          searchAdTop:d2.searchAdTop,
+          notes:d2.notes,
+        });
+      }else{
+        renderBenchmarkInsights(null);
+      }
+    }finally{
+      benchLoading=false;
+    }
+  }
+
+  benchToggleBtn.addEventListener('click',()=>{
+    const willOpen=benchPanel.hidden;
+    benchPanel.hidden=!willOpen;
+    benchToggleBtn.setAttribute('aria-expanded',willOpen?'true':'false');
+    benchToggleBtn.textContent=willOpen?'📊 실측 분석 ▴':'📊 실측 분석 ▾';
+    if(willOpen)void ensureBenchmarkInsights();
+  });
+
   let auditTimer=null;
 
   function renderAudit(audit){
@@ -363,7 +557,7 @@
     auditTimer=setTimeout(()=>{void runAudit();},260);
   }
 
-  nameInput.addEventListener('input',scheduleAudit);
+  nameInput.addEventListener('input',()=>{scheduleAudit();refreshModifierChipStates();});
   kwInput.addEventListener('input',scheduleAudit);
   void refreshSearchAdStatus();
 
