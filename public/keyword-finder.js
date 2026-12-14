@@ -200,8 +200,152 @@
         addMetric('경쟁강도', item.competitionRatio !== null ? String(item.competitionRatio) : '-');
       }
 
-      card.append(top, totalEl, bar, legend, metrics);
+      const foot = document.createElement('div');
+      foot.className = 'kf-exact-card-foot';
+      const topBtn = document.createElement('button');
+      topBtn.type = 'button';
+      topBtn.className = 'kf-top40-btn';
+      topBtn.textContent = '1페이지 상위 40개 분석';
+      topBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        runTop40Analysis(item.keyword, item.total);
+      });
+      foot.appendChild(topBtn);
+
+      card.append(top, totalEl, bar, legend, metrics, foot);
       grid.appendChild(card);
+    }
+  }
+
+  async function runTop40Analysis(keyword, monthlySearch = 0) {
+    if (!state.shopApiConfigured) {
+      showToast('상위 40개 분석을 위해 무료 네이버 쇼핑 OpenAPI 키를 먼저 입력해 주세요.');
+      openModal();
+      return;
+    }
+    const section = $('top40Section');
+    section.hidden = false;
+    $('top40KeywordPill').textContent = keyword;
+    $('top40Sub').textContent = `"${keyword}" 네이버 쇼핑 랭킹순 1~40위 상품을 분석하고 있습니다…`;
+    $('top40Summary').textContent = '';
+    $('top40Categories').textContent = '';
+    $('top40Keywords').textContent = '';
+    $('top40ItemsBody').textContent = '';
+    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    try {
+      const res = await fetch('/api/keyword-finder/top40', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ keyword, monthlySearch }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw Error(data.error || '상위 40개 분석에 실패했습니다.');
+      renderTop40Result(data);
+    } catch (err) {
+      $('top40Sub').textContent = err.message;
+      showToast(err.message);
+    }
+  }
+
+  function renderTop40Result(data) {
+    $('top40KeywordPill').textContent = data.keyword;
+    $('top40Sub').textContent = `실측 상위 ${data.sampleCount}개 분석 완료 · 1순위 카테고리 일치 여부와 상위 셀러 핵심어를 확인하세요.`;
+
+    const sum = $('top40Summary');
+    sum.textContent = '';
+    const addStat = (label, val) => {
+      const box = document.createElement('div');
+      box.className = 'kf-stat-box';
+      const sp = document.createElement('span');
+      sp.textContent = label;
+      const st = document.createElement('strong');
+      st.textContent = val;
+      box.append(sp, st);
+      sum.appendChild(box);
+    };
+    addStat('네이버 쇼핑 등록 상품수', `${(data.totalProducts || 0).toLocaleString()}개`);
+    addStat(
+      '실측 경쟁강도 (상품수÷조회수)',
+      data.competitionRatio !== null ? `${data.competitionRatio} (${data.competitionGrade})` : '월조회수 기준 없음'
+    );
+    addStat(
+      '1순위 노출 카테고리',
+      data.primaryCategory ? `${data.primaryCategory.path} (${data.primaryCategory.ratioPct}%)` : '-'
+    );
+    addStat(
+      '상위 40개 가격대 (중앙값/평균)',
+      data.priceStats ? `${data.priceStats.median.toLocaleString()}원 / ${data.priceStats.avg.toLocaleString()}원` : '-'
+    );
+
+    const catBox = $('top40Categories');
+    catBox.textContent = '';
+    for (const c of (data.categories || [])) {
+      const row = document.createElement('div');
+      row.className = 'kf-cat-row';
+      const head = document.createElement('div');
+      head.className = 'kf-cat-row-head';
+      const p = document.createElement('span');
+      p.textContent = c.path;
+      const r = document.createElement('span');
+      r.textContent = `${c.count}개 (${c.ratioPct}%)`;
+      head.append(p, r);
+      const bar = document.createElement('div');
+      bar.className = 'kf-cat-bar';
+      const fill = document.createElement('div');
+      fill.className = 'kf-cat-bar-fill';
+      fill.style.width = `${c.ratioPct}%`;
+      bar.appendChild(fill);
+      row.append(head, bar);
+      catBox.appendChild(row);
+    }
+
+    const kwBox = $('top40Keywords');
+    kwBox.textContent = '';
+    for (const k of (data.topKeywords || [])) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'kf-chip';
+      chip.textContent = `${k.word} (${k.count}건 · ${k.ratioPct}%)`;
+      chip.addEventListener('click', () => copyText(k.word));
+      kwBox.appendChild(chip);
+    }
+
+    const tbody = $('top40ItemsBody');
+    tbody.textContent = '';
+    for (const it of (data.topItems || [])) {
+      const tr = document.createElement('tr');
+      const tdRank = document.createElement('td');
+      tdRank.className = 'center kf-vol-strong';
+      tdRank.textContent = String(it.rank);
+
+      const tdTitle = document.createElement('td');
+      if (it.link) {
+        const a = document.createElement('a');
+        a.className = 'kf-item-link';
+        a.href = it.link;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = it.title;
+        tdTitle.appendChild(a);
+      } else {
+        tdTitle.textContent = it.title;
+      }
+
+      const tdPrice = document.createElement('td');
+      tdPrice.className = 'num';
+      tdPrice.textContent = it.lprice ? `${it.lprice.toLocaleString()}원` : '-';
+
+      const tdMall = document.createElement('td');
+      tdMall.className = 'hide-sm';
+      tdMall.textContent = it.mallName || it.brand || '-';
+
+      const tdCat = document.createElement('td');
+      tdCat.className = 'hide-md';
+      tdCat.textContent = it.category || '-';
+
+      tr.append(tdRank, tdTitle, tdPrice, tdMall, tdCat);
+      tbody.appendChild(tr);
     }
   }
 
@@ -350,6 +494,8 @@
 
       const tdAdd = document.createElement('td');
       tdAdd.className = 'center';
+      const pair = document.createElement('div');
+      pair.className = 'kf-action-pair';
       const addBtn = document.createElement('button');
       addBtn.type = 'button';
       addBtn.className = 'kf-mini-btn';
@@ -369,7 +515,13 @@
         updateClearBtn();
         runLookup(next);
       });
-      tdAdd.appendChild(addBtn);
+      const top40Mini = document.createElement('button');
+      top40Mini.type = 'button';
+      top40Mini.className = 'kf-mini-btn';
+      top40Mini.textContent = '상위40';
+      top40Mini.addEventListener('click', () => runTop40Analysis(item.keyword, item.total));
+      pair.append(addBtn, top40Mini);
+      tdAdd.appendChild(pair);
 
       tr.append(tdCheck, tdKw, tdTotal, tdPc, tdMo, tdComp, tdDepth, tdCtr, tdShop, tdRatio, tdTier, tdAdd);
       tbody.appendChild(tr);
@@ -495,6 +647,7 @@
     if (text) copyText(text, `선택 ${state.selectedKeywords.size}개 복사 완료 (쉼표)`);
   });
   $('exportCsvBtn').addEventListener('click', exportCsv);
+  $('closeTop40Btn').addEventListener('click', () => { $('top40Section').hidden = true; });
 
   // 쇼핑 OpenAPI 모달
   const openModal = () => {

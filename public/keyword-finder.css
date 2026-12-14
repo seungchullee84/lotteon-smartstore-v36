@@ -548,6 +548,70 @@ body {
   margin-top: 6px;
 }
 
+.kf-exact-card-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 6px;
+  border-top: 1px dashed #ede5dc;
+}
+.kf-top40-btn {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid #d5c9be;
+  background: #faf7f4;
+  color: var(--kf-ledger);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.kf-top40-btn:hover { background: var(--kf-oat-hover); }
+
+.kf-top40-card h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--kf-ledger);
+}
+.kf-top40-card h3 small { font-weight: 600; color: var(--kf-muted); }
+.kf-top40-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.kf-stat-box {
+  background: #faf7f3;
+  border: 1px solid var(--kf-border);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.kf-stat-box span { display: block; font-size: 11.5px; font-weight: 700; color: var(--kf-muted); }
+.kf-stat-box strong { display: block; margin-top: 4px; font-size: 17px; font-weight: 800; color: var(--kf-ink); word-break: keep-all; }
+.kf-top40-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.kf-top40-box {
+  border: 1px solid var(--kf-border);
+  border-radius: 12px;
+  padding: 14px;
+  background: #fdfcfb;
+}
+.kf-cat-list { display: flex; flex-direction: column; gap: 8px; }
+.kf-cat-row { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.kf-cat-row-head { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; }
+.kf-cat-bar { height: 7px; border-radius: 999px; background: #ede5dc; overflow: hidden; }
+.kf-cat-bar-fill { height: 100%; background: var(--kf-naver); border-radius: 999px; }
+.kf-top40-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.kf-top40-items-wrap { margin-top: 4px; }
+.kf-item-link { color: var(--kf-ink); text-decoration: none; font-weight: 600; }
+.kf-item-link:hover { color: var(--kf-naver); text-decoration: underline; }
+.kf-action-pair { display: inline-flex; gap: 4px; }
+
 .kf-toast {
   position: fixed;
   bottom: 24px;
