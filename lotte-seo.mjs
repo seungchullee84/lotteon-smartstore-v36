@@ -30,6 +30,12 @@ const DUPLICATE_SYNONYM_GROUPS=[
   ['패딩조끼','패딩베스트'],
   ['니트조끼','니트베스트'],
   ['크루넥','라운드','라운드넥'],
+  ['하프집업','반집업','하프집'],
+  ['목넥','모크넥','하이넥','반목'],
+  ['히든밴딩','밴딩'],
+  ['쿨링','냉감'],
+  ['솔리드','무지'],
+  ['울혼방','울블렌드'],
 ];
 
 const SEASON_ENGLISH_RE=/\b(?:2[0-9]\s*(?:SS|FW|S\/S|F\/W)|NEW|BEST|HOT|SALE)\b/i;
@@ -278,7 +284,7 @@ function extractOfficialFeatureTokens(product,kind){
   if(/반팔/.test(titleText)&&['티셔츠','카라티','셔츠','니트','가디건','블라우스','원피스'].includes(kind))push('반팔');
   else if(/민소매|나시|슬리브리스/.test(titleText)&&['티셔츠','원피스'].includes(kind))push('민소매');
   if(kind==='베스트'&&/충전재|패딩|푸퍼|덕\s*다운|오리털|구스\s*다운|거위털/.test([titleText,product?.material].filter(Boolean).join(' '))&&!/니트|스웨터|플리스|후리스|보아|코듀로이|골덴|데님|린넨/.test(combined))push('패딩');
-  if(/심리스/.test(combined))push('심리스');
+  if(kind==='패딩'&&/심리스/.test(combined))push('심리스');
   if(/퀼팅|누빔/.test(combined))push('퀼팅');
   if(/케이블|꽈배기/.test(combined))push('케이블');
   if(/골지/.test(combined))push('골지');
@@ -293,12 +299,13 @@ function extractOfficialFeatureTokens(product,kind){
   else if(/슬림\s*핏/.test(combined))push('슬림핏');
   else if(/크롭/.test(titleText))push('크롭');
 
-  // 넥/디테일 (상품명 기준 우선, 상세 코디 문구 오탐 방지)
-  if(/목넥/.test(titleText))push('목넥');
+  // 넥/디테일 (상품명 기준 우선, 상세 코디 문구 오탐 방지 — 실측: 아우터 하이넥 2,470 vs 목넥 10 / 상의 모크넥 3,720 vs 목넥 60)
+  const isOuterNeck=['패딩','점퍼','자켓','베스트','바람막이','코트'].includes(kind);
+  if(/목\s*넥|모크\s*넥|하이\s*넥/.test(titleText))push(isOuterNeck?'하이넥':'모크넥');
   else if(/터틀넥|목폴라/.test(titleText))push('터틀넥');
   else if(/브이넥|v\s*넥/i.test(titleText))push('브이넥');
-  else if(/크루\s*넥|라운드/.test(combined)&&!['바지','슬랙스','청바지','반바지','벨트','머플러','셔츠','블라우스'].includes(kind)&&!/브이넥|v\s*넥|터틀넥|목폴라|목넥|하이넥|하프넥/i.test(titleText))push('라운드');
-  if(/반집업|하프\s*집업/i.test(titleText))push('반집업');
+  else if(/크루\s*넥|라운드/.test(combined)&&!['바지','슬랙스','청바지','반바지','벨트','머플러','셔츠','블라우스'].includes(kind)&&!/브이넥|v\s*넥|터틀넥|목폴라|목\s*넥|모크\s*넥|하이\s*넥|하프넥/i.test(titleText))push('라운드');
+  if(/반집업|하프\s*집업|하프\s*집(?:\s|$|니트|맨투맨|후드|티셔츠|가디건|플리스|스웨터)/i.test(titleText))push('반집업');
   else if(/집업/.test(titleText)&&!/풀\s*집/.test(titleText))push('집업');
   if(/후드/.test(titleText)&&kind!=='후드티')push('후드');
 
@@ -472,12 +479,13 @@ export function extractProductFactProfile(product,kind=''){
     hasBanding:/밴딩|허리\s*밴드/.test(fullText),
     hasSlacks:/슬랙스|정장|포멀|수트|슈트/.test(fullText)||kind==='슬랙스',
     // 넥·여밈·디테일 (상세 코디 문구 오탐 방지를 위해 핵심 넥·집업은 상품명 기준 우선)
-    hasHalfZip:/반집업|하프\s*집업/i.test(titleText),
-    hasZip:/반집업|하프\s*집업|집업|풀\s*집|지퍼/i.test(titleText),
+    hasHalfZip:/반집업|하프\s*집업|하프\s*집(?:\s|$|니트|맨투맨|후드|티셔츠|가디건|플리스|스웨터)/i.test(titleText),
+    hasZip:/반집업|하프\s*집업|하프\s*집(?:\s|$|니트|맨투맨|후드|티셔츠|가디건|플리스|스웨터)|집업|풀\s*집|지퍼/i.test(titleText),
     hasCollar:/카라|칼라|폴로|피케/.test(titleText)||['셔츠','블라우스'].includes(kind),
     hasVneck:/브이넥|v\s*넥/i.test(titleText),
     hasTurtleneck:/터틀\s*넥|목폴라/.test(titleText),
-    hasCrewneck:/크루\s*넥|라운드/.test(fullText)&&!/브이넥|v\s*넥|터틀\s*넥|목폴라/i.test(titleText),
+    hasMockNeck:/목\s*넥|모크\s*넥|하이\s*넥/.test(titleText),
+    hasCrewneck:/크루\s*넥|라운드/.test(fullText)&&!/브이넥|v\s*넥|터틀\s*넥|목폴라|목\s*넥|모크\s*넥|하이\s*넥/i.test(titleText),
     hasHood:/후드|후디/.test(matText)||kind==='후드티',
     hasButton:/단추|버튼/.test(fullText)||['셔츠','가디건','블라우스'].includes(kind),
     // 패턴·캐릭터·그래픽
@@ -1041,8 +1049,85 @@ export function buildKeywordPortfolio({candidates=[],searchAdMap=new Map(),shopA
 // 상품명 어순 고도화용: 브랜드 내부 원단/디자인 보조어(뒤쪽 배치) vs 핵심 구매 검색 특징어(앞단 배치)
 const LOW_SEARCH_INTERNAL_TOKENS=new Set([
   '테리','프렌치','패치','심리스','에센셜','컨템포러리','솔리드','베이직','캐주얼','데일리',
-  '프린트','로고','포켓','디테일','포인트','라인','컬렉션','클래식','모던','시그니처','풀오버','공용',
+  '프린트','로고','포켓','디테일','포인트','라인','컬렉션','클래식','모던','시그니처','풀오버','공용','지워머','3팩',
 ]);
+
+// 실측 검증(네이버 검색광고 API 120종 전수 조회): 검색 효율 0~90건 이하로 상품명 글자 수만 낭비하는 내부 원단·라인명 차단
+export const DROP_ZERO_EFFICIENCY_TOKENS=new Set([
+  '브러시드','브러쉬드','신세틱','러버','패치','퍼펙트','에센셜','컨템포러리','클래식','시그니처',
+  '모던','디테일','포인트','라인','컬렉션','트윌','저지','블렌드','풀오버','패키지','프렌치','테리',
+  '레귤러','레귤러핏','공용',
+]);
+
+// 실측 기반 저효율 원본 외래어·내부어 -> 한국인 실검색 고효율 키워드 공용 치환 엔진 (스마트스토어 + 롯데ON 공용)
+export function rewriteLowEfficiencyTitleText(text,{kind='',primaryKind='',factProfile=null}={}){
+  let out=String(text||'')
+    .replace(/\b(?:CLOUD\s*LIGHT|CLOUD\s*PUFF|G[\s-]*MOTION|20D|NEW|ALL)\b/gi,' ')
+    .replace(/지오다노|giordano/gi,' ');
+
+  const effectivePrimary=normalizeToken(primaryKind||kind);
+  const isOuter=['패딩','점퍼','자켓','베스트','바람막이','코트'].includes(kind);
+
+  // 1) 크루넥 -> 라운드 (단, 대표품목이 '베스트'일 때만 크루넥베스트 265 > 라운드베스트 55로 유지)
+  if(effectivePrimary!=='베스트'){
+    out=out.replace(/크루\s*넥(?=(?:\s|$|니트|스웨터|맨투맨|티셔츠|긴팔|반팔|가디건|조끼|베스트|풀오버))/g,'라운드 ');
+  }
+  // 2) 목넥 -> 아우터 하이넥(2,470 vs 10, 247배), 상의 모크넥(3,720 vs 60, 62배)
+  out=out.replace(/목\s*넥/g,isOuter?'하이넥':'모크넥');
+  // 3) 하프집/하프집업 -> 반집업 (니트 5,540 vs 25~3,350 / 맨투맨 3,850 vs 15~1,700)
+  out=out.replace(/하프\s*집업|하프\s*집(?=(?:\s|$|니트|맨투맨|후드|티셔츠|가디건|플리스|스웨터))/gi,'반집업 ');
+  // 4) 히든밴딩 -> 밴딩 (슬랙스 1,600 vs 210 / 바지 890 vs 80)
+  out=out.replace(/히든\s*밴딩/g,'밴딩');
+  // 5) 프렌치 테리 / 테리 -> 비기모 맨투맨·후드티는 쭈리(170 vs 40, 6자->2자), 기모 등 그 외는 삭제
+  if(['맨투맨','후드티'].includes(kind)&&!factProfile?.hasGimo&&!/기모/.test(out)){
+    out=out.replace(/프렌치\s*테리|(?<![가-힣])테리(?=\s|$|맨투맨|후드)/g,'쭈리 ');
+  }else{
+    out=out.replace(/프렌치\s*테리|프렌치|(?<![가-힣])테리(?=\s|$|맨투맨|후드|풀오버|팬츠|바지)/g,' ');
+  }
+  // 6) 코튼 -> 바지·반바지·니트·가디건은 면(면바지 8,310 vs 코튼바지 210, 39.6배), 티셔츠는 코튼 유지(5,640 vs 610)
+  if(['바지','반바지','니트','가디건'].includes(kind)){
+    out=out.replace(/코튼(?=(?:\s|$|바지|팬츠|반바지|니트|가디건|치노|트윌))/g,'면 ');
+  }
+  // 7) 울 블렌드 / 울혼방 -> 울 (울니트 4,440 vs 울블렌드니트 65, 68배 / 블렌드 단독어 제거)
+  if(factProfile?.hasWool||/울\s*(?:블렌드|혼방)/.test(out)){
+    out=out.replace(/울\s*(?:블렌드|혼방)/g,'울 ');
+  }
+  out=out.replace(/블렌드/g,' ');
+  // 8) 솔리드 -> 상의 무지(무지티셔츠 1,220 vs 솔리드티셔츠 35, 35배), 그 외 삭제
+  if(['티셔츠','셔츠','니트','맨투맨','가디건'].includes(kind)){
+    out=out.replace(/솔리드/g,'무지');
+  }else{
+    out=out.replace(/솔리드/g,' ');
+  }
+  // 9) 셔츠형 -> 셔츠 (셔츠원피스 3,470 vs 셔츠형원피스 200, 17.4배)
+  out=out.replace(/셔츠형/g,'셔츠');
+  // 10) 쿨링 -> 냉감 (냉감티셔츠 160 vs 90, 냉감바지 100 vs 45)
+  out=out.replace(/쿨링/g,'냉감');
+  // 11) 신세틱 제거 -> 레더 단독 유지 (레더자켓 7,930 vs 신세틱레더자켓 15, 528배 / 허위 가죽 리스크 0%)
+  out=out.replace(/신세틱/g,' ');
+  // 12) 레귤러핏/레귤러 -> 바지·청바지·슬랙스(타 핏 미지정 시)는 일자(600 vs 70, 8.6배), 그 외 삭제
+  if(['청바지','바지','슬랙스'].includes(kind)&&!/와이드|스트레이트|테이퍼드|배럴|조거|슬림|부츠컷/.test(out)){
+    out=out.replace(/레귤러\s*핏|레귤러/g,'일자');
+  }else{
+    out=out.replace(/레귤러\s*핏|레귤러/g,' ');
+  }
+  // 13) 폴로(타 브랜드 혼동 리스크) -> 카라(카라티 4,660 / 카라니트 6,320)
+  if(['카라티','니트','티셔츠','원피스'].includes(kind)){
+    out=out.replace(/폴로(?=(?:\s|$|티|니트|셔츠|원피스|스웨터))/g,'카라 ');
+  }
+  // 14) 스웻 -> 바지/반바지는 유지(스웻팬츠 4,750), 후드/맨투맨은 삭제(스웻후드 10)
+  if(['후드티','맨투맨'].includes(kind)){
+    out=out.replace(/스웻(?=(?:\s|$|후드|맨투맨|셔츠|풀오버))/g,' ');
+  }
+  // 15) 심리스 -> 패딩(530)만 유지, 비패딩(티셔츠 40 등) 삭제
+  if(kind!=='패딩'){
+    out=out.replace(/심리스/g,' ');
+  }
+  // 16) 저효율 외래 품목 표기 정규화 (카디건->가디건 5.6배, 재킷->자켓 4.8배, 트라우저->슬랙스 24배)
+  out=out.replace(/카디건/g,'가디건').replace(/재킷/g,'자켓').replace(/트라우저/g,'슬랙스');
+
+  return out.replace(/\s+/g,' ').trim();
+}
 
 // 사용자 불변 규칙: 상품명에 주관적·구어체 형용사 영구 금지 (명사·스펙·카테고리/용도어만 허용)
 export const FORBIDDEN_TITLE_ADJECTIVES_RE=/두꺼운|얇은|도톰한|가벼운|따뜻한|편한|편안한|시원한|부드러운|포근한|예쁜|이쁜|멋진|좋은/;
@@ -1050,9 +1135,10 @@ export const FORBIDDEN_TITLE_ADJECTIVES_RE=/두꺼운|얇은|도톰한|가벼운
 const HIGH_INTENT_TITLE_TOKENS=new Set([
   '패딩','기모','경량','초경량','구스다운','덕다운','오리털','캐시미어','코듀로이','골덴','플리스','후리스','보아',
   '린넨','리넨','냉감','쿨','시어서커','옥스포드','포플린','피케','치노','버뮤다','5부','7부','트렌치','블루종',
-  '면100%','울','울혼방','와이드','오버핏','루즈핏','스트레이트','테이퍼드','슬림핏','세미와이드',
-  '조거','밴딩','스판','발열','퀼팅','누빔','케이블','골지','반집업','집업','후드','브이넥','라운드',
-  '터틀넥','목넥','카라','체크','스트라이프','반팔','긴팔','민소매','숏','롱','미디','크롭',
+  '면100%','울','울혼방','울캐시미어','메리노울','와이드','오버핏','루즈핏','스트레이트','테이퍼드','슬림핏','세미와이드','배럴','일자',
+  '조거','밴딩','스판','발열','퀼팅','누빔','케이블','골지','반집업','집업','후드','브이넥','라운드','모크넥','하이넥','반목','헨리넥',
+  '터틀넥','카라','체크','스트라이프','아가일','무지','반팔','긴팔','민소매','숏','롱','미디','크롭',
+  '발마칸','스웨이드','레더','푸퍼','스웻','테일러드','피셔맨',
   '봄','여름','가을','겨울','초겨울','간절기','쭈리','출근룩','오피스룩','레이어드','이너',
 ]);
 
@@ -1204,10 +1290,13 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
   const searchComboHead=sex&&kind?`${sex}${kind}`:(kind||sex);
   if(sex&&kind)titleNotes.push(`핵심 키워드 전진 배치: ${comboHead}`);
 
-  // 2) 원본 제목에서 잔여 특징 토큰 추출 (2-B 정책: 영문 시즌 제외, 하이픈·금칙어·괄호·중복 품목어 제거)
+  const factProfile=extractProductFactProfile(baseProduct,kind);
+
+  // 2) 원본 제목에서 잔여 특징 토큰 추출 (2-B 정책 + 실측 기반 저효율 외래어/내부어 자동 치환·차단)
   const rawPreCleaned=cleanLotteForbidden(product.rawName||currentTitle||product.name||'')
     .replace(/UV\s*차단|자외선\s*차단|흡한\s*속건|구김\s*(?:방지|없는)|논\s*아이론/gi,' ');
-  const cleanedRaw=koreanTitle(rawPreCleaned,sex,style)
+  const rewrittenRaw=rewriteLowEfficiencyTitleText(rawPreCleaned,{kind,primaryKind:kind,factProfile});
+  const cleanedRaw=koreanTitle(rewrittenRaw,sex,style)
     .replace(/[()]/g,' ')
     .replace(/\s+/g,' ')
     .trim();
@@ -1227,6 +1316,7 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
     // 사용자 불변 규칙: 상품명에 주관적·구어체 형용사 영구 금지
     if(FORBIDDEN_TITLE_ADJECTIVES_RE.test(w))return false;
     const nw=normalizeToken(w);
+    if(DROP_ZERO_EFFICIENCY_TOKENS.has(nw)||DROP_ZERO_EFFICIENCY_TOKENS.has(w))return false;
     if(kindAliases.has(nw))return false;
     if(currentTokens.some(t=>normalizeToken(t)===nw||normalizeToken(t).includes(nw)||nw.includes(normalizeToken(t))))return false;
     // 앞 조합 키워드에 이미 포함된 단어 중복 차단
@@ -1264,7 +1354,6 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
   }
 
   // 4) 40자 검색키워드: 상세페이지 팩트 프로필 + ItemScout 411건 DB + 네이버 검색광고 API + 쇼핑 인사이트 + 3단 균형 포트폴리오!
-  const factProfile=extractProductFactProfile(baseProduct,kind);
   const expansion=buildLotteExpansionCandidates({...baseProduct,name:optimizedTitle},optimizedTitle,kind,factProfile);
   let rankedKeywords=[...expansion.nonOverlapping,...expansion.overlapping];
   const searchAdRanking=[];
