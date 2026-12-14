@@ -64,6 +64,44 @@
       <div id="exactGrid" class="kf-exact-grid"></div>
     </section>
 
+    <section id="top40Section" class="kf-card kf-top40-card" hidden aria-label="네이버 쇼핑 1페이지 상위 40개 실전 분석">
+      <div class="kf-related-head">
+        <div>
+          <h2>네이버 쇼핑 1페이지 상위 40개 실전 분석 <span id="top40KeywordPill" class="kf-count-pill"></span></h2>
+          <p id="top40Sub" class="kf-sub">랭킹순 상위 40개 상품의 실제 노출 카테고리·빈출 키워드·가격대·상품명을 역분석합니다.</p>
+        </div>
+        <button id="closeTop40Btn" type="button" class="kf-btn kf-btn-ghost">접기</button>
+      </div>
+      <div id="top40Summary" class="kf-top40-summary"></div>
+      <div class="kf-top40-grid">
+        <div class="kf-top40-box">
+          <h3>1순위 노출 카테고리 점유율</h3>
+          <div id="top40Categories" class="kf-cat-list"></div>
+        </div>
+        <div class="kf-top40-box">
+          <h3>상위 40개 빈출 핵심 키워드 <small>(클릭 시 복사)</small></h3>
+          <div id="top40Keywords" class="kf-top40-chips"></div>
+        </div>
+      </div>
+      <div class="kf-top40-items-wrap">
+        <h3>상위 노출 실제 상품명 (1~12위)</h3>
+        <div class="kf-table-wrap">
+          <table class="kf-table kf-top40-table">
+            <thead>
+              <tr>
+                <th class="center">순위</th>
+                <th>실제 노출 상품명</th>
+                <th class="num">최저가</th>
+                <th class="hide-sm">판매처</th>
+                <th class="hide-md">카테고리</th>
+              </tr>
+            </thead>
+            <tbody id="top40ItemsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
     <section id="relatedSection" class="kf-card kf-related-card" hidden aria-label="연관 키워드 목록">
       <div class="kf-related-head">
         <div>
@@ -132,8 +170,10 @@
         <button id="closeShopApiModal" type="button" class="kf-clear-btn" aria-label="닫기">×</button>
       </div>
       <p class="kf-modal-desc">
-        네이버 개발자센터(<code>developers.naver.com</code>)에서 무료 애플리케이션 등록 후 <strong>검색(쇼핑)</strong> API의 Client ID와 Client Secret을 입력하면,
-        키워드별 <strong>실제 네이버 쇼핑 등록 상품수</strong>와 <strong>경쟁강도(상품수 ÷ 월조회수)</strong>가 함께 표시됩니다.
+        <strong>무료 1분 발급 방법</strong> (일 25,000건 무료):<br>
+        1) <code>developers.naver.com</code> 로그인 → <strong>Application &gt; 애플리케이션 등록</strong><br>
+        2) 사용 API에서 <strong>검색</strong> 선택 · 환경 <strong>WEB 설정</strong>에 <code>http://localhost</code> 입력<br>
+        3) 발급된 <strong>Client ID / Client Secret</strong>을 아래에 입력하면 <strong>등록 상품수 · 경쟁강도 · 1페이지 상위 40개 역분석 · 스마트스토어 3안 선점어</strong>가 즉시 활성화됩니다.
       </p>
       <p class="kf-modal-note">※ 입력한 키는 이 PC의 <code>data/naver-openapi-shop-settings.json</code>에만 로컬 저장되며 GitHub에는 올라가지 않습니다.</p>
       <form id="shopApiForm" class="kf-modal-form">
