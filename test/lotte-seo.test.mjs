@@ -459,7 +459,14 @@ test('1~9월 봄·여름·가을(SS/간절기) 회귀: 카라티·린넨·냉감
   });
   assert.ok(shorts.title.startsWith('여성 반바지 '),shorts.title);
   assert.ok(/5부반바지|버뮤다팬츠|린넨반바지|여름반바지/.test(shorts.keywords),shorts.keywords);
-  assert.ok(!/겨울|기모/.test(shorts.title+shorts.keywords));
+  assert.ok(!/겨울|기모|7부/.test(shorts.title+shorts.keywords));
+
+  // 6) 옥스포드 버튼다운 셔츠: '버튼다운'을 겨울 다운으로 오판하지 않아야 함
+  const oxford=await optimizeLotteSeo({
+    style:'045201',gender:'남성',rawName:'옥스포드 버튼다운 긴팔 셔츠',name:'남성 옥스포드 버튼다운 긴팔 셔츠 045201',material:'면 100%',
+  });
+  assert.ok(oxford.title.startsWith('남성 셔츠 '),oxford.title);
+  assert.ok(!/겨울|다운패딩|오리털/.test(oxford.title+oxford.keywords),oxford.title+' | '+oxford.keywords);
 });
 
 test('전 카테고리 인기 단어 자동 반영: 상세에 글자 없어도 충전재 패딩·카테고리 용도 인기어 보강 + 허위 스펙 100% 차단',async()=>{

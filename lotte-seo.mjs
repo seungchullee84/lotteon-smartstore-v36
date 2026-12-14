@@ -268,7 +268,7 @@ function extractOfficialFeatureTokens(product,kind){
   if(/기모|브러[시쉬]드|brushed/i.test(combined))push('기모');
   if(/냉감|쿨링|쿨맥스|쿨\s*터치|아이스/.test(combined))push('냉감');
   if(/경량/.test(combined))push('경량');
-  if(/uv\s*차단|자외선\s*차단/i.test(combined))push('UV차단');
+  if(/uv\s*차단|자외선\s*차단/i.test(combined))push('자외선차단');
   if(/피케|폴로/.test(titleText)&&kind==='카라티')push('피케');
   if(/치노/.test(titleText)&&kind==='바지')push('치노');
   if(/버뮤다|5부/.test(titleText)&&kind==='반바지')push(/버뮤다/.test(titleText)?'버뮤다':'5부');
@@ -299,12 +299,13 @@ function extractOfficialFeatureTokens(product,kind){
   else if(/집업/.test(titleText)&&!/풀\s*집/.test(titleText))push('집업');
   if(/후드/.test(titleText)&&kind!=='후드티')push('후드');
 
-  // 용도·계절 (실제 긍정 근거 확인 시만)
+  // 용도·계절 (실제 긍정 근거 확인 시만 — '버튼다운'은 다운 패딩이 아니므로 제외)
+  const seasonCheckText=(titleText+' '+safeDesc).replace(/버튼\s*다운/g,'버튼');
   if(/이너(?:로|\s*활용|\s*착용)/.test(safeDesc)&&['베스트','티셔츠','니트'].includes(kind))push('이너');
-  if(/겨울|보온|방한|기모|패딩|다운|플리스|코듀로이/.test(titleText+' '+safeDesc))push('겨울');
-  else if(/여름|린넨|리넨|반팔|민소매|나시|반바지|버뮤다|냉감|쿨링|쿨맥스|시어서커|아이스/.test(titleText+' '+safeDesc))push('여름');
+  if(/겨울|보온|방한|기모|패딩|다운|플리스|코듀로이/.test(seasonCheckText))push('겨울');
+  else if(/여름|린넨|리넨|반팔|민소매|나시|반바지|버뮤다|냉감|쿨링|쿨맥스|시어서커|아이스/.test(seasonCheckText))push('여름');
   else if(/가을|플란넬/.test(titleText))push('가을');
-  else if(/봄|트렌치|바람막이|간절기/.test(titleText+' '+safeDesc))push('봄');
+  else if(/봄|트렌치|바람막이|간절기/.test(seasonCheckText))push('봄');
 
   return features;
 }
@@ -486,8 +487,8 @@ export function extractProductFactProfile(product,kind=''){
     hasLong:/롱/.test(matText),
     hasShort:/숏|크롭/.test(matText),
     hasHalf:/하프|미디|5부|7부/.test(matText),
-    isWinter:/패딩|푸퍼|다운|기모|브러[시쉬]드|코듀로이|골덴|플리스|후리스|보아|겨울|방한|퀼팅|누빔|부클|울캐시|발열|지워머/.test(fullText)||hasWool,
-    isSummer:/여름|썸머|반팔|민소매|나시|슬리브리스|반바지|버뮤다|린넨|리넨|냉감|쿨링|쿨맥스|시어서커|아이스/.test(fullText)&&!(/패딩|푸퍼|다운|기모|브러[시쉬]드|코듀로이|골덴|플리스|후리스|보아|겨울|방한|발열|지워머/.test(fullText)||hasWool),
+    isWinter:/패딩|푸퍼|다운|기모|브러[시쉬]드|코듀로이|골덴|플리스|후리스|보아|겨울|방한|퀼팅|누빔|부클|울캐시|발열|지워머/.test(fullText.replace(/버튼\s*다운/g,'버튼'))||hasWool,
+    isSummer:/여름|썸머|반팔|민소매|나시|슬리브리스|반바지|버뮤다|린넨|리넨|냉감|쿨링|쿨맥스|시어서커|아이스/.test(fullText)&&!(/패딩|푸퍼|다운|기모|브러[시쉬]드|코듀로이|골덴|플리스|후리스|보아|겨울|방한|발열|지워머/.test(fullText.replace(/버튼\s*다운/g,'버튼'))||hasWool),
     hasThin:/얇은|시스루|메쉬|통기|시원|린넨|리넨|시어서커|냉감|쿨링|여름/.test(fullText)&&!hasGimo&&!isHeavyPuffer,
     hasSpringSummer:/봄|여름|썸머|반팔|민소매|나시|반바지|버뮤다|린넨|리넨|냉감|쿨링|쿨맥스|시어서커|아이스|간절기|트렌치|바람막이/.test(fullText),
   };
@@ -616,11 +617,13 @@ export function isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown,pr
 
   // 5) 소매·기장·계절
   if(!f.hasSleeveless&&/민소매|나시|슬리브리스|브라탑/.test(k))return false;
+  if(f.hasSleeveless&&/반팔/.test(k))return false;
   if(!f.hasShortSleeve&&/반팔|민소매/.test(k))return false;
   if(f.hasShortSleeve&&/긴팔|겨울|방한/.test(k))return false;
   if(!f.hasLong&&/롱/.test(k))return false;
   if(!f.hasShort&&/숏|크롭/.test(k))return false;
   if(!f.hasHalf&&/하프|미디|5부|7부/.test(k))return false;
+  if(!/7부/.test(f.matText)&&/7부/.test(k))return false;
   if(!f.hasSpringSummer&&!f.hasLinen&&!f.hasCool&&!f.isSummer&&/여름|썸머/.test(k))return false;
   if(f.isWinter&&!f.hasSpringSummer&&/(?:^|남성|여성|남자|여자)(?:봄|여름|썸머)|봄조끼|봄패딩|봄바지|봄맨투맨|여름바지/.test(k))return false;
   if((f.hasGimo||f.hasDown||f.hasFleece||kind==='패딩')&&!/가을/.test(f.matText)&&/가을/.test(k))return false;
@@ -1189,7 +1192,9 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
   if(sex&&kind)titleNotes.push(`핵심 키워드 전진 배치: ${comboHead}`);
 
   // 2) 원본 제목에서 잔여 특징 토큰 추출 (2-B 정책: 영문 시즌 제외, 하이픈·금칙어·괄호·중복 품목어 제거)
-  const cleanedRaw=koreanTitle(cleanLotteForbidden(product.rawName||currentTitle||product.name||''),sex,style)
+  const rawPreCleaned=cleanLotteForbidden(product.rawName||currentTitle||product.name||'')
+    .replace(/UV\s*차단/gi,'자외선차단');
+  const cleanedRaw=koreanTitle(rawPreCleaned,sex,style)
     .replace(/[()]/g,' ')
     .replace(/\s+/g,' ')
     .trim();
