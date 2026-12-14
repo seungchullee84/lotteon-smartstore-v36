@@ -1,5 +1,4 @@
 (() => {
-  const RECENT_KEY = 'giordano_keyword_finder_recent_v1';
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const $ = (id) => document.getElementById(id);
 
@@ -57,48 +56,6 @@
       document.execCommand('copy');
       ta.remove();
       showToast(label || `복사 완료: ${text}`);
-    }
-  }
-
-  function loadRecent() {
-    try {
-      const parsed = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
-      return Array.isArray(parsed) ? parsed.slice(0, 12) : [];
-    } catch {
-      return [];
-    }
-  }
-
-  function saveRecent(query) {
-    const clean = String(query || '').trim();
-    if (!clean) return;
-    const prev = loadRecent().filter((q) => q !== clean);
-    const next = [clean, ...prev].slice(0, 12);
-    try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch {}
-    renderRecent();
-  }
-
-  function renderRecent() {
-    const list = loadRecent();
-    const wrap = $('recentWrap');
-    const container = $('recentList');
-    container.textContent = '';
-    if (!list.length) {
-      wrap.hidden = true;
-      return;
-    }
-    wrap.hidden = false;
-    for (const q of list) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'is-chip';
-      btn.textContent = q;
-      btn.addEventListener('click', () => {
-        $('keywordInput').value = q;
-        updateClearBtn();
-        runLookup(q);
-      });
-      container.appendChild(btn);
     }
   }
 
@@ -1031,7 +988,6 @@
       if (!res.ok) throw Error(data.error || '키워드 분석에 실패했습니다.');
       state.lastResult = data;
       state.selectedKeywords.clear();
-      saveRecent(data.inputs.join(', '));
 
       const defaultActive = data.exact.find((x) => x.isTopVolume) || data.exact[0] || null;
       if (defaultActive) {
@@ -1226,11 +1182,6 @@
     }
   });
 
-  $('clearRecentBtn').addEventListener('click', () => {
-    try { localStorage.removeItem(RECENT_KEY); } catch {}
-    renderRecent();
-  });
-
   for (const id of ['filterText', 'filterGender', 'filterMinVol', 'filterTier', 'sortBy']) {
     $(id).addEventListener('input', renderRelatedTable);
     $(id).addEventListener('change', renderRelatedTable);
@@ -1257,7 +1208,6 @@
 
   // 초기 실행 및 URL ?q= / ?from=active 지원
   refreshStatus();
-  renderRecent();
   const params = new URLSearchParams(window.location.search);
   const initialQ = params.get('q');
   const fromActive = params.get('from') === 'active';

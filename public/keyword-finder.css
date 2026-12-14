@@ -240,7 +240,6 @@ body {
 .is-sub-rows { margin-top: 11px; display: flex; flex-direction: column; gap: 7px; }
 .is-chip-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .is-row-label { font-size: 11.5px; font-weight: 700; color: var(--is-muted); margin-right: 4px; }
-.is-recent-list { display: flex; gap: 6px; flex-wrap: wrap; }
 .is-chip {
   height: 28px; padding: 0 10px; border-radius: 999px;
   border: 1px solid var(--is-border); background: #f8fafc; color: var(--is-ink-soft);
