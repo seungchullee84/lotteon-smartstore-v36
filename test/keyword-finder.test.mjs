@@ -11,9 +11,29 @@ import {
   resolveKeywordMainCategory,
   saveUserVerifiedCategory,
   scoreOrganicExposure,
+  buildEstimatedMonthlySearchSeries,
   lookupKeywords,
   fetchKeywordShoppingInsightDetail,
 } from '../keyword-finder.mjs';
+
+test('buildEstimatedMonthlySearchSeries: 진행 중 이번 달 제외 · 직전 완성월 기준 12개월 검색량 역산', () => {
+  const res = buildEstimatedMonthlySearchSeries([
+    { period: '2026-04-01', ratio: 100 },
+    { period: '2026-05-01', ratio: 80 },
+    { period: '2026-06-01', ratio: 60 },
+    { period: '2026-07-01', ratio: 50 },
+    { period: '2026-08-01', ratio: 55 },
+    { period: '2026-09-01', ratio: 70 },
+    { period: '2026-10-01', ratio: 90 },
+    { period: '2026-11-01', ratio: 50 },
+    { period: '2026-12-01', ratio: 20 }, // 진행 중 월 -> 제외
+  ], 8000, { now: new Date('2026-12-15T00:00:00Z') });
+
+  assert.equal(res.anchorPeriod, '2026-11');
+  assert.ok(!res.series.some((p) => p.period === '2026-12'));
+  assert.equal(res.peakMonth.period, '2026-04');
+  assert.equal(res.peakMonth.estVolume, 16000);
+});
 
 test('scoreOrganicExposure: 무광고 100점 환산 및 빈집 여유도 판정', () => {
   const niche = scoreOrganicExposure({ total: 1200, compIdx: '낮음', plAvgDepth: 2, aveCtr: 2.4 }, { hasClicks: true, changePct: 25 });
