@@ -112,7 +112,7 @@
 - **2026-12-14 밤 (상품등록기 내 전용 키워드 조회기 `/keyword-finder` — 검색광고 + NAVER API HUB 쇼핑인사이트 4종 통합 완료)**:
   - **폐지 API 정리**: 2026-07-31 공식 종료된 `openapi.naver.com/v1/search/shop.json` 설정·코드를 제거하고, 기존 연결된 **NAVER API HUB 쇼핑인사이트 4종**(`/shopping/v1/category/keywords`, `/gender`, `/age`, `/device`)을 전면 연동.
   - **백엔드 (`keyword-finder.mjs`, `server.mjs`)**: `POST /api/keyword-finder/lookup`(최대 5개 동시 조회수·광고밀도·CTR + 쇼핑인사이트 2주 클릭 상승률) + `POST /api/keyword-finder/insight`(최근 12개월 성수기 피크 월 · 성별 · 연령대 · 기기 클릭 비중).
-  - **프론트엔드 (`public/keyword-finder.{html,css,js}`, `public/index.html`, `public/app.js`, `public/mollie-editorial.css`)**: 상단 바 `[🔍 키워드조회]` 서포터 버튼 추가 + **아이템스카우트 스타일 프로 대시보드 UI 전면 개편**(블루·민트 애널리틱스 톤, 검색 즉시 자동 펼쳐지는 4칸 KPI 카드 + 12개월 순수 SVG 꺾은선/영역 차트 + 성별·기기 SVG 도넛 차트 + 연령대 컬럼 차트 + 다중 키워드 1클릭 비교 전환 바 + 대표카테고리/불일치 경고 + 연관어 성별·카테고리 필터·복사·CSV 저장).
+  - **프론트엔드 (`public/keyword-finder.{html,css,js}`, `public/index.html`, `public/app.js`, `public/mollie-editorial.css`)**: 상단 바 `[🔍 키워드조회]` 서포터 버튼 추가 + **아이템스카우트 스타일 프로 대시보드 UI 전면 개편**(블루·민트 애널리틱스 톤, 검색 즉시 자동 펼쳐지는 4칸 KPI 카드 + 12개월 순수 SVG 꺾은선/영역 차트 + 성별·기기 SVG 도넛 차트 + 연령대 컬럼 차트 + 다중 키워드 1클릭 비교 전환 바 + 대표카테고리 3단계 깔끔 배지 `[검증]`/`[재확인]`/`[추정]`·90일 시즌 만료·`[네이버 쇼핑 ↗]`/`[아이템스카우트 ↗]` 바로가기·대시보드 직접 수정 저장 `data/category-user-verified.json` + 연관어 성별·카테고리 필터·복사·CSV 저장).
 - **2026-12-15 새벽 (롯데ON 전용 백화점 SEO 차별화 고도화 완료)**:
   - **롯데ON 전용 스펙·어순·톤 분리 (`lotte-seo.mjs`)**: 네이버 스마트스토어(27~39자 확장·선점형)와 차별화해 롯데ON은 백화점 표준 어순(`sortLotteDepartmentTokens`: `[성별 품목]` → 소재·기능 → 실루엣·핏·넥 → 소매·계절·용도 → 품번), `데일리·캐주얼·베이직·기본` 막연한 용도어 제외, `긴팔·기장(롱/숏/미디)·겨울(울 포함)·간절기` 공식 스펙 보강, `울` 1글자 토큰이 `겨울`을 오차단하던 버그 및 `메리노울+울`/`면100%+코튼` 중복 해결, 40자 비중복 검색키워드 역할 분담 확장(`크루넥니트·하프집업니트·반목니트·발마칸코트·스웨이드자켓·가죽자켓·배럴팬츠·숏패딩`). 30/30 테스트 통과.
 

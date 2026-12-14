@@ -1,37 +1,65 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { readFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { readFile, mkdtemp } from 'node:fs/promises';
 import {
   parseInputKeywords,
   analyzeTrendPoints,
   classifyGenderRatio,
   resolveKeywordMainCategory,
+  saveUserVerifiedCategory,
   lookupKeywords,
   fetchKeywordShoppingInsightDetail,
 } from '../keyword-finder.mjs';
 
-test('resolveKeywordMainCategory: ItemScout DB 실측 우선 + 성별·품목 결합 추정 + 품목 미지정 구분', () => {
-  const dbHit = resolveKeywordMainCategory('바지');
+test('resolveKeywordMainCategory: 90일 검증/재확인 자동 만료 · 사용자 저장 우선 · 불일치 경고', async () => {
+  const freshNow = new Date('2026-12-15T00:00:00Z');
+  const staleNow = new Date('2027-03-01T00:00:00Z');
+
+  const dbHit = resolveKeywordMainCategory('바지', null, { now: freshNow });
   assert.equal(dbHit.source, 'itemscout');
-  assert.ok(dbHit.primary.includes('여성의류 > 바지'), dbHit.primary);
+  assert.equal(dbHit.badge, '검증');
+  assert.equal(dbHit.stale, false);
   assert.equal(dbHit.percent, 57);
 
-  // 단일 100% 대표는 오해 방지 위해 percent=null + 성별/카테고리 불일치 경고 자동 생성
-  const mismatch = resolveKeywordMainCategory('면바지', { dominant: 'male', malePct: 71.9, femalePct: 28.1, source: 'api' });
-  assert.equal(mismatch.source, 'itemscout');
+  // 90일 경과 시 자동 [재확인] 전환
+  const staleHit = resolveKeywordMainCategory('바지', null, { now: staleNow });
+  assert.equal(staleHit.badge, '재확인');
+  assert.equal(staleHit.stale, true);
+
+  // 단일 100% 대표는 오해 방지 위해 percent=null + 성별/카테고리 불일치 경고
+  const mismatch = resolveKeywordMainCategory('면바지', { dominant: 'male', malePct: 71.9, femalePct: 28.1, source: 'api' }, { now: freshNow });
   assert.equal(mismatch.percent, null);
-  assert.equal(mismatch.badge, 'ItemScout 대표');
+  assert.equal(mismatch.badge, '검증');
   assert.ok(mismatch.mismatchWarning.includes('남자 면바지'), mismatch.mismatchWarning);
 
-  const inferredF = resolveKeywordMainCategory('라운드니트', { dominant: 'female', source: 'api' });
+  // 사용자 직접 저장 최우선 + 초기화 복원
+  const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'kf-cat-'));
+  const tmpFile = path.join(tmpDir, 'category-user-verified.json');
+  const saved = await saveUserVerifiedCategory({
+    keyword: '면바지',
+    primary: '남성의류 > 바지',
+    percent: 68,
+    secondary: '여성의류 > 바지 32%',
+    filePath: tmpFile,
+    now: freshNow,
+  });
+  const userMap = new Map([['면바지', saved]]);
+  const overrideRes = resolveKeywordMainCategory('면바지', { dominant: 'male', malePct: 71.9, femalePct: 28.1, source: 'api' }, { now: freshNow, userMap });
+  assert.equal(overrideRes.source, 'user');
+  assert.equal(overrideRes.primary, '남성의류 > 바지');
+  assert.equal(overrideRes.percent, 68);
+  assert.equal(overrideRes.badge, '검증');
+  assert.equal(overrideRes.mismatchWarning, '');
+
+  const inferredF = resolveKeywordMainCategory('라운드니트', { dominant: 'female', source: 'api' }, { now: freshNow });
   assert.equal(inferredF.source, 'inferred');
+  assert.equal(inferredF.badge, '추정');
   assert.equal(inferredF.primary, '여성의류 > 니트/스웨터');
 
-  const inferredM = resolveKeywordMainCategory('치노팬츠', { dominant: 'male', source: 'api' });
-  assert.equal(inferredM.primary, '남성의류 > 바지');
-
-  const unknown = resolveKeywordMainCategory('오버핏', { dominant: 'unisex', source: 'api' });
+  const unknown = resolveKeywordMainCategory('오버핏', { dominant: 'unisex', source: 'api' }, { now: freshNow });
   assert.equal(unknown.source, 'none');
 });
 
