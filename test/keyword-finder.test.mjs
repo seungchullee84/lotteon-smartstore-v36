@@ -10,9 +10,23 @@ import {
   classifyGenderRatio,
   resolveKeywordMainCategory,
   saveUserVerifiedCategory,
+  scoreOrganicExposure,
   lookupKeywords,
   fetchKeywordShoppingInsightDetail,
 } from '../keyword-finder.mjs';
+
+test('scoreOrganicExposure: 무광고 100점 환산 및 빈집 여유도 판정', () => {
+  const niche = scoreOrganicExposure({ total: 1200, compIdx: '낮음', plAvgDepth: 2, aveCtr: 2.4 }, { hasClicks: true, changePct: 25 });
+  assert.equal(niche.spaceLevel, 'open');
+  assert.equal(niche.tier, 'golden');
+  assert.equal(niche.tierLabel, '무광고 추천');
+  assert.ok(niche.organicScore >= 70 && niche.organicScore <= 100, niche.breakdown);
+
+  const crowded = scoreOrganicExposure({ total: 8310, compIdx: '높음', plAvgDepth: 10, aveCtr: 0.84 }, { hasClicks: true, changePct: 7 });
+  assert.equal(crowded.spaceLevel, 'tight');
+  assert.equal(crowded.tierLabel, '필수 메인어');
+  assert.ok(crowded.organicScore >= 50 && crowded.organicScore < niche.organicScore, crowded.breakdown);
+});
 
 test('resolveKeywordMainCategory: 90일 검증/재확인 자동 만료 · 사용자 저장 우선 · 불일치 경고', async () => {
   const freshNow = new Date('2026-12-15T00:00:00Z');
