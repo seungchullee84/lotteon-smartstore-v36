@@ -1,10 +1,13 @@
 import {readFileSync} from 'node:fs';
-import {writeFile,mkdir} from 'node:fs/promises';
+import {writeFile,mkdir,readdir,readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import * as cheerio from 'cheerio';
 import {hasSearchAdCredentials,scoreKeywordOpportunity} from './naver-searchad.mjs';
 import {hasShoppingInsightCredentials} from './naver-shopping.mjs';
 import {detectKind} from './lotte-seo.mjs';
+import {parseProduct,findAdultProductUrl,styleFromDetail} from './product.mjs';
+import {launchHeadlessChromium} from './browser-connection.mjs';
 
 const MODULE_DIR=path.dirname(fileURLToPath(import.meta.url));
 const ITEMSCOUT_DB_PATH=path.join(MODULE_DIR,'data','category-itemscout-verified.json');
@@ -795,100 +798,229 @@ export async function lookupKeywords({
   };
 }
 
-// 현재 상품등록기에서 작업 중인 상품의 핵심 비교 키워드 3~5개 자동 생성
-export function buildProductCompareKeywords(product){
-  if(!product||(!product.rawName&&!product.name))return {keywords:[],category:'50000000',label:''};
-  const rawText=[product.rawName,product.name,product.material,product.officialDescription].filter(Boolean).join(' ');
+const OFFICIAL_GIORDANO='https://www.giordano.co.kr';
+const styleProductCache=new Map();
+
+// 로컬 data/<style>-*/product.json 중 최신본 탐색 (0.01초)
+async function loadCachedProductByStyle(style,dataRoot){
+  if(!dataRoot||!/^\d{6}$/.test(style))return null;
+  try{
+    const dirs=(await readdir(dataRoot,{withFileTypes:true}))
+      .filter(d=>d.isDirectory()&&d.name.startsWith(`${style}-`))
+      .map(d=>d.name)
+      .sort()
+      .reverse();
+    for(const dirName of dirs.slice(0,5)){
+      try{
+        const raw=await readFile(path.join(dataRoot,dirName,'product.json'),'utf8');
+        const parsed=JSON.parse(raw);
+        if(parsed&&(parsed.rawName||parsed.name))return parsed;
+      }catch{}
+    }
+  }catch{}
+  return null;
+}
+
+// 공식몰에서 6자리 품번 텍스트 정보만 초고속 조회 (이미지/OCR 생략)
+async function fetchOfficialProductByStyle(style,{fetchImpl=fetch}={}){
+  const searchUrl=`${OFFICIAL_GIORDANO}/shop/search_result.php?search_str=${style}`;
+  const getText=async(url)=>{
+    const res=await fetchImpl(url,{
+      headers:{'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36'},
+      signal:AbortSignal.timeout(10000),
+    });
+    return res.ok?await res.text():null;
+  };
+
+  let links=[];
+  try{
+    const searchHtml=await getText(searchUrl);
+    if(searchHtml){
+      const $=cheerio.load(searchHtml);
+      links=[...new Set($('a[href*="detail.php?pno="]').map((_,el)=>new URL($(el).attr('href'),searchUrl).href).get())];
+    }
+  }catch{}
+
+  if(links.length){
+    try{
+      const url=await findAdultProductUrl(links,style,getText);
+      const detailHtml=await getText(url);
+      if(detailHtml&&styleFromDetail(detailHtml)===style){
+        return parseProduct(detailHtml,url,style);
+      }
+    }catch{}
+  }
+
+  // 정적 HTML에 링크가 안 뜨는 경우에만 헤드리스 경량 폴백
+  const browser=await launchHeadlessChromium();
+  try{
+    const context=await browser.newContext();
+    await context.route('**/*',route=>['image','media','font','stylesheet'].includes(route.request().resourceType())?route.abort():route.continue());
+    const page=await context.newPage();
+    await page.goto(searchUrl,{waitUntil:'domcontentloaded',timeout:12000});
+    await page.locator('a[href*="detail.php?pno="]').first().waitFor({timeout:8000}).catch(()=>{});
+    const $=cheerio.load(await page.content());
+    const dynLinks=[...new Set($('a[href*="detail.php?pno="]').map((_,el)=>new URL($(el).attr('href'),searchUrl).href).get())];
+    if(!dynLinks.length)throw Error(`공식몰에서 품번 ${style} 상품을 찾지 못했습니다.`);
+    const url=await findAdultProductUrl(dynLinks,style,async candidate=>{
+      const res=await context.request.get(candidate,{timeout:10000});
+      return res.ok()?await res.text():null;
+    });
+    const detailRes=await context.request.get(url,{timeout:10000});
+    if(!detailRes.ok())throw Error(`공식몰 상품 상세 페이지 조회 실패 (${style})`);
+    return parseProduct(await detailRes.text(),url,style);
+  }finally{
+    await browser.close().catch(()=>{});
+  }
+}
+
+export async function resolveProductByStyle(style,{activeProduct=null,dataRoot='',fetchImpl=fetch}={}){
+  const clean=String(style||'').trim();
+  if(!/^\d{6}$/.test(clean))throw Error('6자리 숫자 품번을 입력해 주세요. (예: 375912)');
+  if(activeProduct&&String(activeProduct.style||'').trim()===clean)return activeProduct;
+  const cachedMem=styleProductCache.get(clean);
+  if(cachedMem&&Date.now()-cachedMem.at<6*60*60*1000)return cachedMem.product;
+
+  const local=await loadCachedProductByStyle(clean,dataRoot);
+  if(local){
+    styleProductCache.set(clean,{product:local,at:Date.now()});
+    return local;
+  }
+  const fetched=await fetchOfficialProductByStyle(clean,{fetchImpl});
+  styleProductCache.set(clean,{product:fetched,at:Date.now()});
+  return fetched;
+}
+
+// 품번 상품 정보에서 실제 상품명 선택 시 고민되는 "유사 단어 vs 비교 세트" 2~4개 자동 생성
+export function buildProductCompareSets(product){
+  if(!product||(!product.rawName&&!product.name)){
+    return {sets:[],keywords:[],category:'50000000',label:'',kind:''};
+  }
   const titleText=[product.rawName,product.name].filter(Boolean).join(' ');
+  const fullText=[product.rawName,product.name,product.material,product.officialDescription].filter(Boolean).join(' ');
   const kind=detectKind(product);
   const sex=String(product.gender||'').trim();
   const sexShort=sex==='남성'?'남자':sex==='여성'?'여자':'';
+  const sexFormal=sex==='남성'?'남성':sex==='여성'?'여성':'';
   const category=sex==='남성'?'50000169':sex==='여성'?'50000167':'50000000';
 
-  const out=[];
-  const push=(kw)=>{
-    const clean=String(kw||'').replace(/\s+/g,'').trim();
-    if(!clean||clean.length<2||clean.length>20)return;
-    if(!out.includes(clean)&&out.length<5)out.push(clean);
+  const sets=[];
+  const addSet=(topic,rawList)=>{
+    const uniq=[];
+    for(const raw of rawList){
+      const clean=String(raw||'').replace(/\s+/g,'').trim();
+      if(!clean||clean.length<2||clean.length>20)continue;
+      if(!uniq.includes(clean))uniq.push(clean);
+      if(uniq.length>=5)break;
+    }
+    if(uniq.length<2)return;
+    const sig=uniq.join(',');
+    if(sets.some(s=>s.query===sig))return;
+    sets.push({
+      topic,
+      label:uniq.slice(0,3).join(' vs '),
+      keywords:uniq,
+      query:uniq.join(', '),
+    });
   };
 
-  // 1) 원본에 대립/치환 비교 가치가 높은 쌍이 있으면 최우선 배치
-  if(/크루\s*넥|라운드/.test(titleText)&&kind){
-    push(`크루넥${kind}`);
-    push(`라운드${kind}`);
-  }
-  if(/목\s*넥|모크\s*넥|하이\s*넥/.test(titleText)&&kind){
-    if(['패딩','점퍼','자켓','베스트','바람막이'].includes(kind)){
-      push(`목넥${kind}`);
-      push(`하이넥${kind}`);
-    }else{
-      push(`목넥${kind}`);
-      push(`모크넥${kind}`);
-      push(`반목${kind}`);
-    }
-  }
-  if(/하프\s*집|반집업/.test(titleText)&&kind){
-    push(`하프집업${kind}`);
-    push(`반집업${kind}`);
-  }
-  if(/코튼/.test(titleText)&&['바지','반바지','니트','가디건','티셔츠'].includes(kind)){
-    push(`코튼${kind}`);
-    push(`면${kind}`);
-  }
-  if(/케이블|꽈배기/.test(rawText)&&kind==='니트'){
-    push('케이블니트');
-    push('꽈배기니트');
-  }
-
-  // 2) 품목별 실전 대표 비교 조합 보강
   if(kind==='베스트'){
-    if(/경량/.test(rawText)){push('경량베스트');push('경량조끼');}
-    if(/패딩|충전재|다운|푸퍼/.test(rawText)){push('패딩조끼');push('패딩베스트');}
-    if(sexShort)push(`${sexShort}경량조끼`);
-    push('조끼');
+    if(/경량/.test(fullText))addSet('품목 비교',['경량베스트','경량조끼','패딩조끼','패딩베스트']);
+    else if(/패딩|충전재|다운|푸퍼/.test(fullText))addSet('품목 비교',['패딩조끼','패딩베스트','겨울조끼','경량조끼']);
+    else if(/니트/.test(fullText))addSet('품목 비교',['니트조끼','니트베스트','조끼니트']);
+    else addSet('품목 비교',['베스트','조끼',sexShort?`${sexShort}조끼`:'',sexShort?`${sexShort}베스트`:'']);
+    if(/크루\s*넥|라운드/.test(fullText))addSet('넥·디테일',['크루넥베스트','라운드조끼','퀼팅조끼','이너조끼']);
+    if(sexShort)addSet('성별 표기',[`${sexShort}경량조끼`,`${sexFormal}경량조끼`,`${sexShort}패딩조끼`,`${sexFormal}패딩조끼`]);
   }else if(kind==='패딩'){
-    if(/경량/.test(rawText))push('경량패딩');
-    if(/푸퍼/.test(rawText)){push('푸퍼패딩');push('숏패딩');}
-    if(sexShort)push(`${sexShort}패딩`);
-    push('패딩점퍼');
+    if(/목\s*넥|모크\s*넥|하이\s*넥/.test(titleText))addSet('넥라인 비교',['목넥패딩','하이넥패딩','스탠드넥패딩','경량패딩']);
+    if(/경량/.test(fullText))addSet('품목 비교',['경량패딩','경량패딩점퍼','경량자켓','초경량패딩']);
+    else if(/푸퍼/.test(fullText))addSet('품목 비교',['푸퍼패딩','숏패딩','덕다운패딩','겨울패딩']);
+    else addSet('품목 비교',['패딩','패딩점퍼','숏패딩','겨울아우터']);
+    if(sexShort)addSet('성별 표기',[`${sexShort}패딩`,`${sexFormal}패딩`,`${sexShort}경량패딩`,`${sexFormal}경량패딩`]);
   }else if(kind==='니트'){
-    if(/울|캐시미어|메리노/.test(rawText))push('울니트');
-    if(/브이넥/.test(rawText))push('브이넥니트');
-    if(sexShort)push(`${sexShort}니트`);
-    push('라운드니트');
-    push('스웨터');
-  }else if(kind==='바지'||kind==='슬랙스'){
-    if(/치노/.test(rawText))push('치노팬츠');
-    if(/밴딩/.test(rawText))push(kind==='슬랙스'?'밴딩슬랙스':'밴딩바지');
-    if(/와이드/.test(rawText))push(kind==='슬랙스'?'와이드슬랙스':'와이드팬츠');
-    if(/기모/.test(rawText))push('기모바지');
-    if(sexShort)push(`${sexShort}${kind}`);
-    push(kind==='슬랙스'?'슬랙스':'면바지');
-  }else if(kind==='청바지'){
-    if(/와이드/.test(rawText))push('와이드청바지');
-    if(/배럴/.test(rawText))push('배럴진');
-    if(/스트레이트|레귤러/.test(rawText)){push('일자청바지');push('스트레이트청바지');}
-    if(sexShort)push(`${sexShort}청바지`);
-    push('데님팬츠');
+    if(/크루\s*넥|라운드/.test(fullText))addSet('넥라인 비교',['크루넥니트','라운드니트',sexShort?`${sexShort}라운드니트`:'','라운드스웨터']);
+    if(/목\s*넥|모크\s*넥|반목/.test(fullText))addSet('넥라인 비교',['목넥니트','모크넥니트','반목니트','터틀넥니트']);
+    if(/하프\s*집|반집업/.test(fullText))addSet('여밈 비교',['하프집업니트','반집업니트','집업니트']);
+    if(/브이\s*넥|v\s*넥/i.test(fullText))addSet('넥라인 비교',['브이넥니트','V넥니트','울브이넥니트']);
+    if(/케이블|꽈배기/.test(fullText))addSet('짜임 비교',['케이블니트','꽈배기니트','피셔맨니트']);
+    if(/울|메리노|캐시미어/.test(fullText))addSet('소재 비교',['울블렌드니트','울혼방니트','울니트','메리노울니트']);
+    else if(/코튼|면/.test(fullText))addSet('소재 비교',['코튼니트','면니트','봄니트','간절기니트']);
+    if(sexShort)addSet('성별·품목',[`${sexShort}니트`,`${sexFormal}니트`,`${sexShort}스웨터`,`${sexFormal}스웨터`]);
   }else if(kind==='맨투맨'||kind==='후드티'){
-    if(/기모/.test(rawText))push(`기모${kind}`);
-    else push(kind==='맨투맨'?'쭈리맨투맨':`봄${kind}`);
-    if(sexShort)push(`${sexShort}${kind}`);
-    push(kind);
+    const isGimo=/기모|브러[시쉬]드/.test(fullText.replace(/비\s*기모|노\s*기모|무\s*기모/g,' '));
+    if(isGimo)addSet('원단·가공',[`기모${kind}`,`브러시드${kind}`,`겨울${kind}`,`오버핏${kind}`]);
+    else if(/테리|쭈리/.test(fullText))addSet('원단 비교',['프렌치테리맨투맨','테리맨투맨','쭈리맨투맨','봄맨투맨']);
+    if(/크루\s*넥|라운드/.test(fullText)&&kind==='맨투맨')addSet('넥라인 비교',['크루넥맨투맨','라운드맨투맨','스웨트셔츠']);
+    if(/하프\s*집|반집업/.test(fullText))addSet('여밈 비교',[`하프집업${kind}`,`반집업${kind}`]);
+    if(sexShort)addSet('성별·품목',[`${sexShort}${kind}`,`${sexFormal}${kind}`,kind==='맨투맨'?'스웨트셔츠':'후드집업']);
+  }else if(kind==='바지'||kind==='슬랙스'){
+    if(/코튼|치노|면/.test(fullText))addSet('소재·품목',['코튼바지','면바지','치노팬츠','코튼팬츠']);
+    if(/히든\s*밴딩|밴딩/.test(fullText))addSet('허리 디테일',[kind==='슬랙스'?'히든밴딩슬랙스':'히든밴딩바지',kind==='슬랙스'?'밴딩슬랙스':'밴딩바지','밴딩팬츠']);
+    if(/와이드|레귤러|테이퍼드|스트레이트|배럴/.test(fullText)){
+      addSet('핏 비교',kind==='슬랙스'
+        ?['와이드슬랙스','일자슬랙스','테이퍼드슬랙스','레귤러핏슬랙스']
+        :['와이드팬츠','배럴팬츠','일자바지','조거팬츠']);
+    }
+    if(/기모|코듀로이/.test(fullText))addSet('겨울 원단',['기모바지','기모팬츠','코듀로이바지','골덴바지']);
+    if(/냉감|쿨링|린넨/.test(fullText))addSet('여름 원단',['냉감바지','쿨링바지','린넨바지','여름슬랙스']);
+    if(sexShort)addSet('성별 표기',[`${sexShort}${kind}`,`${sexFormal}${kind}`,`${sexShort}팬츠`]);
+  }else if(kind==='청바지'){
+    addSet('핏 비교',['레귤러핏청바지','일자청바지','스트레이트청바지','와이드청바지']);
+    if(/배럴/.test(fullText))addSet('트렌드 핏',['배럴진','배럴팬츠','와이드데님']);
+    if(sexShort)addSet('성별·품목',[`${sexShort}청바지`,`${sexFormal}청바지`,`${sexShort}데님팬츠`]);
+  }else if(kind==='반바지'){
+    addSet('품목·소재',['코튼반바지','면반바지','버뮤다팬츠','5부반바지']);
+    if(sexShort)addSet('성별 표기',[`${sexShort}반바지`,`${sexFormal}반바지`,`${sexShort}쇼츠`]);
+  }else if(kind==='티셔츠'||kind==='카라티'){
+    if(kind==='카라티')addSet('품목 비교',['카라티','폴로티','피케티','반팔카라티']);
+    else{
+      if(/코튼|면/.test(fullText))addSet('소재 비교',['코튼티셔츠','면티셔츠','무지반팔티','솔리드티셔츠']);
+      if(/크루\s*넥|라운드/.test(fullText))addSet('넥라인 비교',['크루넥티셔츠','라운드티셔츠','라운드긴팔티','라운드반팔티']);
+      if(/냉감|쿨링/.test(fullText))addSet('기능성 비교',['냉감티셔츠','쿨링티셔츠','쿨반팔티']);
+      if(/헨리넥/.test(fullText))addSet('넥라인 비교',['헨리넥티셔츠','헨리넥긴팔','긴팔티셔츠']);
+    }
+    if(sexShort)addSet('성별 표기',[`${sexShort}${kind}`,`${sexFormal}${kind}`,`${sexShort}반팔티`,`${sexShort}긴팔티`]);
+  }else if(kind==='가디건'){
+    if(/크루\s*넥|라운드/.test(fullText))addSet('넥라인 비교',['크루넥가디건','라운드가디건','브이넥가디건']);
+    if(/코튼|울|캐시미어/.test(fullText))addSet('소재 비교',['코튼가디건','면가디건','울가디건','니트가디건']);
+    addSet('표기 비교',['가디건','카디건',sexShort?`${sexShort}가디건`:'',sexFormal?`${sexFormal}가디건`:'']);
+  }else if(kind==='자켓'||kind==='코트'||kind==='점퍼'||kind==='바람막이'){
+    if(/레더|가죽|신세틱/.test(fullText))addSet('소재 비교',['신세틱레더자켓','레더자켓','가죽자켓','블루종자켓']);
+    if(/스웨이드/.test(fullText))addSet('소재·디자인',['스웨이드자켓','테일러드자켓','블루종자켓']);
+    if(/발마칸|트렌치|맥코트/.test(fullText))addSet('디자인 비교',['발마칸코트','맥코트','트렌치코트','울코트']);
+    if(kind==='바람막이')addSet('품목 비교',['바람막이','윈드브레이커','경량바람막이','바람막이점퍼']);
+    if(sexShort)addSet('성별·표기',[`${sexShort}${kind}`,`${sexFormal}${kind}`,kind==='자켓'?`${sexShort}재킷`:'']);
+  }else if(kind==='셔츠'||kind==='블라우스'){
+    if(/린넨|옥스포드|포플린/.test(fullText))addSet('소재 비교',['린넨셔츠','옥스포드셔츠','포플린셔츠','면셔츠']);
+    if(/솔리드|무지/.test(fullText))addSet('패턴 비교',['솔리드셔츠','무지셔츠','기본셔츠']);
+    if(sexShort)addSet('성별·품목',[`${sexShort}셔츠`,`${sexFormal}셔츠`,`${sexShort}남방`]);
+  }else if(kind==='원피스'||kind==='스커트'){
+    if(/셔츠/.test(fullText)&&kind==='원피스')addSet('표기 비교',['셔츠형원피스','셔츠원피스','미디원피스','롱원피스']);
+    addSet('품목 비교',kind==='스커트'?['스커트','치마','미디스커트','롱스커트']:['원피스','미디원피스','롱원피스','데일리원피스']);
+  }else if(kind==='레깅스'){
+    addSet('품목 비교',['지워머','발열내의','발열레깅스','겨울내복']);
   }else if(kind){
-    if(/린넨|리넨/.test(rawText))push(`린넨${kind}`);
-    if(/냉감|쿨링/.test(rawText))push(`냉감${kind}`);
-    if(/반팔/.test(rawText))push(`반팔${kind}`);
-    if(/발마칸/.test(rawText))push('발마칸코트');
-    if(/스웨이드/.test(rawText))push('스웨이드자켓');
-    if(/레더|가죽/.test(rawText)){push('레더자켓');push('가죽자켓');}
-    if(sexShort)push(`${sexShort}${kind}`);
-    push(kind);
+    if(sexShort)addSet('성별 표기',[`${sexShort}${kind}`,`${sexFormal}${kind}`,kind]);
   }
 
+  // 세트가 너무 적으면 기본 성별/품목 세트 보강
+  if(!sets.length&&kind){
+    addSet('기본 비교',[sexShort?`${sexShort}${kind}`:'',sexFormal?`${sexFormal}${kind}`:'',kind].filter(Boolean));
+  }
+
+  const trimmedSets=sets.slice(0,4);
   return {
-    keywords:out.slice(0,5),
+    sets:trimmedSets,
+    keywords:trimmedSets[0]?.keywords||[],
     category,
+    kind,
+    style:String(product.style||'').trim(),
+    gender:sex,
     label:`${product.style||''} ${product.rawName||product.name||''}`.trim(),
   };
+}
+
+// 기존 호환 유지
+export function buildProductCompareKeywords(product){
+  return buildProductCompareSets(product);
 }

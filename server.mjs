@@ -6,7 +6,7 @@ import {createRemoteBrowserController} from './remote-browser.mjs';
 import {createAssistantQueueStore} from './assistant-queue.mjs';
 import {auditLotteSeo,optimizeLotteSeo} from './lotte-seo.mjs';
 import {createSearchAdClient,hasSearchAdCredentials,loadSearchAdCredentials,saveSearchAdCredentials,maskCustomerId} from './naver-searchad.mjs';
-import {INSIGHT_CATEGORY_OPTIONS,COMMON_APPAREL_CATEGORIES,lookupKeywords,fetchKeywordShoppingInsightDetail,fetchKeywordGenderSummary,resolveKeywordMainCategory,saveUserVerifiedCategory,buildProductCompareKeywords} from './keyword-finder.mjs';
+import {INSIGHT_CATEGORY_OPTIONS,COMMON_APPAREL_CATEGORIES,lookupKeywords,fetchKeywordShoppingInsightDetail,fetchKeywordGenderSummary,resolveKeywordMainCategory,saveUserVerifiedCategory,buildProductCompareSets,resolveProductByStyle} from './keyword-finder.mjs';
 import {createShoppingInsightClient,hasShoppingInsightCredentials} from './naver-shopping.mjs';
 import {createStoreConversionStore} from './store-conversion-learning.mjs';
 import {optimizeSmartstoreTitleSeo,optimizeSmartstoreTagsSeo} from './smartstore-seo.mjs';
@@ -435,12 +435,19 @@ const server=http.createServer(async(req,res)=>{
     }
     if(req.method==='GET'&&url.pathname==='/api/keyword-finder/active-product'){
       const p=state.product;
-      if(!p)return json(res,200,{hasProduct:false,keywords:[],category:'50000000',label:''});
-      const built=buildProductCompareKeywords(p);
+      if(!p)return json(res,200,{hasProduct:false,sets:[],keywords:[],category:'50000000',label:''});
+      const built=buildProductCompareSets(p);
       return json(res,200,{
-        hasProduct:built.keywords.length>0,
-        style:p.style||'',
-        gender:p.gender||'',
+        hasProduct:built.sets.length>0,
+        ...built,
+      });
+    }
+    if(req.method==='POST'&&url.pathname==='/api/keyword-finder/style'){
+      const b=await body(req);
+      const product=await resolveProductByStyle(b.style,{activeProduct:state.product,dataRoot});
+      const built=buildProductCompareSets(product);
+      return json(res,200,{
+        hasProduct:built.sets.length>0,
         ...built,
       });
     }
