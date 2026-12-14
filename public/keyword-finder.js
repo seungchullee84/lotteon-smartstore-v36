@@ -199,9 +199,9 @@
       const gTitle = document.createElement('span');
       gTitle.className = g.dominant === 'female' ? 'kf-gender-title-f'
         : g.dominant === 'male' ? 'kf-gender-title-m' : 'kf-gender-title-u';
-      gTitle.textContent = g.dominant === 'female' ? `● ${g.label}`
-        : g.dominant === 'male' ? `● ${g.label}`
-          : g.dominant === 'unisex' ? `● ${g.label}` : '성별 데이터 부족';
+      gTitle.textContent = g.dominant === 'female' ? `클릭 성별 · ${g.label}`
+        : g.dominant === 'male' ? `클릭 성별 · ${g.label}`
+          : g.dominant === 'unisex' ? `클릭 성별 · ${g.label}` : '클릭 성별 데이터 부족';
       gHead.appendChild(gTitle);
 
       if (g.femalePct !== null && g.malePct !== null) {
@@ -224,10 +224,14 @@
         gBox.appendChild(gHead);
       }
 
-      // 주 카테고리 표시 (1순위: ItemScout DB 실측 %, 2순위: 실측 성별+품목 결합)
-      const mc = item.mainCategory || { primary: '복합 (품목 미지정)', percent: null, secondary: '', source: 'none', badge: '' };
+      // 대표 카테고리 표시 (1순위: ItemScout 실측 분할%/대표, 2순위: 실측 성별+품목 결합)
+      const mc = item.mainCategory || { primary: '복합 (품목 미지정)', percent: null, secondary: '', source: 'none', badge: '', mismatchWarning: '' };
       const catRow = document.createElement('div');
       catRow.className = 'kf-cat-card-row';
+      const catLabel = document.createElement('div');
+      catLabel.className = 'kf-cat-card-label';
+      catLabel.textContent = mc.queriedOn ? `대표 카테고리 (${mc.queriedOn.slice(2, 7)})` : '대표 카테고리';
+      catRow.appendChild(catLabel);
       const catTop = document.createElement('div');
       catTop.className = 'kf-cat-card-top';
       const catPath = document.createElement('span');
@@ -246,6 +250,12 @@
         catSub.className = 'kf-cat-card-sub';
         catSub.textContent = `2순위: ${mc.secondary}`;
         catRow.appendChild(catSub);
+      }
+      if (mc.mismatchWarning) {
+        const warnEl = document.createElement('div');
+        warnEl.className = 'kf-cat-warn';
+        warnEl.textContent = `⚠ ${mc.mismatchWarning}`;
+        catRow.appendChild(warnEl);
       }
 
       const metrics = document.createElement('div');
@@ -513,11 +523,11 @@
       sp.className = 'kf-cat-cell';
       sp.textContent = mc.percent !== null ? `${mc.primary} ${mc.percent}%` : mc.primary;
       if (mc.source === 'itemscout') {
-        sp.title = `ItemScout 실측${mc.secondary ? ` (2순위: ${mc.secondary})` : ''}`;
+        sp.title = mc.mismatchWarning || `ItemScout ${mc.badge}${mc.secondary ? ` (2순위: ${mc.secondary})` : ''}`;
         const tag = document.createElement('span');
-        tag.className = 'kf-cat-src kf-cat-src-db';
+        tag.className = 'kf-cat-src ' + (mc.mismatchWarning ? 'kf-pill-golden' : 'kf-cat-src-db');
         tag.style.marginLeft = '5px';
-        tag.textContent = '실측';
+        tag.textContent = mc.mismatchWarning ? '⚠ 불일치' : (mc.percent !== null ? '실측' : '대표');
         td.append(sp, tag);
       } else {
         sp.title = mc.badge || '추정';

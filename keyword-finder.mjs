@@ -22,11 +22,13 @@ function loadItemscoutCategoryIndex(){
       const kw=String(row?.keyword||'').replace(/\s+/g,'').toLowerCase();
       const catPath=compactCategoryPath(row?.category_path);
       const pct=Number(row?.category_percent);
+      const queriedOn=String(row?.queried_on||'').trim();
+      const note=String(row?.note||'').trim();
       if(!kw||!catPath)continue;
       if(!map.has(kw))map.set(kw,[]);
       const list=map.get(kw);
       if(!list.some(x=>x.path===catPath)){
-        list.push({path:catPath,percent:Number.isFinite(pct)?pct:null});
+        list.push({path:catPath,percent:Number.isFinite(pct)?pct:null,queriedOn,note});
       }
     }
     for(const list of map.values()){
@@ -63,29 +65,42 @@ const LEAF_BY_KIND={
 export function resolveKeywordMainCategory(keyword,genderSummary=null){
   const clean=String(keyword||'').trim();
   const key=clean.replace(/\s+/g,'').toLowerCase();
-  if(!key)return {primary:'',percent:null,secondary:'',source:'none',badge:''};
+  if(!key)return {primary:'',percent:null,secondary:'',source:'none',badge:'',mismatchWarning:''};
 
-  // 1순위: 내장 ItemScout 실측 검증 DB (실제 카테고리 경로 + 점유율 %)
+  // 1순위: 내장 ItemScout 실측 검증 DB (분할 점유율이 있을 때만 % 표기, 단일 100% 대표는 '대표'로 오해 방지)
   const dbRows=loadItemscoutCategoryIndex().get(key);
   if(dbRows&&dbRows.length){
     const top=dbRows[0];
     const second=dbRows[1];
+    const hasSplit=dbRows.length>=2||(top.percent!==null&&top.percent<100);
+    const displayPercent=hasSplit?top.percent:null;
+    const hasSexPrefix=/^(?:남자|남성|여자|여성)/.test(clean);
+    let mismatchWarning='';
+    if(!hasSexPrefix&&genderSummary?.source==='api'){
+      if(genderSummary.dominant==='male'&&/^여성의류/.test(top.path)){
+        mismatchWarning=`클릭은 남성 ${Math.round(genderSummary.malePct)}%인데 대표카테고리는 여성의류 → '남자 ${clean}' 조합 권장`;
+      }else if(genderSummary.dominant==='female'&&/^남성의류/.test(top.path)){
+        mismatchWarning=`클릭은 여성 ${Math.round(genderSummary.femalePct)}%인데 대표카테고리는 남성의류 → '여자 ${clean}' 조합 권장`;
+      }
+    }
     return {
       primary:top.path,
-      percent:top.percent,
+      percent:displayPercent,
       secondary:second?`${second.path}${second.percent!==null?` ${second.percent}%`:''}`:'',
       source:'itemscout',
-      badge:'DB 실측',
+      badge:hasSplit?'DB 실측':'ItemScout 대표',
+      queriedOn:top.queriedOn||'',
+      mismatchWarning,
     };
   }
 
   // 2순위: 실측 성별 비중 + 의류 품목 판별 결합
   const kind=detectKind({rawName:clean,name:clean});
   if(!kind){
-    return {primary:'복합 (품목 미지정)',percent:null,secondary:'',source:'none',badge:''};
+    return {primary:'복합 (품목 미지정)',percent:null,secondary:'',source:'none',badge:'',mismatchWarning:''};
   }
-  if(kind==='벨트')return {primary:'패션잡화 > 벨트',percent:null,secondary:'',source:'inferred',badge:'품목 추정'};
-  if(kind==='머플러')return {primary:'패션잡화 > 목도리/머플러',percent:null,secondary:'',source:'inferred',badge:'품목 추정'};
+  if(kind==='벨트')return {primary:'패션잡화 > 벨트',percent:null,secondary:'',source:'inferred',badge:'품목 추정',mismatchWarning:''};
+  if(kind==='머플러')return {primary:'패션잡화 > 목도리/머플러',percent:null,secondary:'',source:'inferred',badge:'품목 추정',mismatchWarning:''};
 
   let groupLabel='패션의류';
   if(['원피스','스커트','블라우스'].includes(kind)){
@@ -108,6 +123,7 @@ export function resolveKeywordMainCategory(keyword,genderSummary=null){
     secondary:'',
     source:'inferred',
     badge:genderSummary?.source==='api'?'성별·품목 추정':'품목 추정',
+    mismatchWarning:'',
   };
 }
 
