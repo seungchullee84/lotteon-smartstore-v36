@@ -11,6 +11,89 @@ export const INSIGHT_CATEGORY_OPTIONS=[
 
 const VALID_CATEGORY_CODES=new Set(INSIGHT_CATEGORY_OPTIONS.map(c=>c.code));
 const AGE_LABELS={'10':'10대','20':'20대','30':'30대','40':'40대','50':'50대','60':'60대+'};
+const GENDER_CACHE_TTL_MS=6*60*60*1000;
+const genderCache=new Map();
+
+function inferGenderFromKeywordText(keyword){
+  const k=String(keyword||'');
+  const hasM=/남자|남성|맨즈/.test(k);
+  const hasF=/여자|여성|우먼/.test(k);
+  if(hasM&&!hasF)return {dominant:'male',label:'남성 (표기)',shortLabel:'남성',femalePct:null,malePct:null,source:'keyword'};
+  if(hasF&&!hasM)return {dominant:'female',label:'여성 (표기)',shortLabel:'여성',femalePct:null,malePct:null,source:'keyword'};
+  return {dominant:'unknown',label:'미확인',shortLabel:'확인',femalePct:null,malePct:null,source:'none'};
+}
+
+export function classifyGenderRatio(femalePct,malePct,keyword=''){
+  const f=Math.round((Number(femalePct)||0)*10)/10;
+  const m=Math.round((Number(malePct)||0)*10)/10;
+  if(f+m<=0)return inferGenderFromKeywordText(keyword);
+  if(f>=65)return {dominant:'female',label:`여성 중심 ${Math.round(f)}%`,shortLabel:`여성 ${Math.round(f)}%`,femalePct:f,malePct:m,source:'api'};
+  if(m>=65)return {dominant:'male',label:`남성 중심 ${Math.round(m)}%`,shortLabel:`남성 ${Math.round(m)}%`,femalePct:f,malePct:m,source:'api'};
+  return {dominant:'unisex',label:`남녀공용 (여 ${Math.round(f)}·남 ${Math.round(m)})`,shortLabel:`공용 ${Math.round(f)}:${Math.round(m)}`,femalePct:f,malePct:m,source:'api'};
+}
+
+export async function fetchKeywordGenderSummary(keyword,{category='50000000',naverCredentials,fetchImpl=fetch,now=new Date(),useCache=true}={}){
+  const q=String(keyword||'').trim();
+  if(!q)return inferGenderFromKeywordText('');
+  if(!hasShoppingInsightCredentials(naverCredentials))return inferGenderFromKeywordText(q);
+  // 성별 왜곡 방지: 남성의류/여성의류로 좁히지 않고 패션의류 전체(50000000) 또는 패션잡화(50000001) 기준으로 조회
+  const genderCat=resolveInsightCategory(category)==='50000001'?'50000001':'50000000';
+  const cacheKey=`${genderCat}|${q.replace(/\s+/g,'').toLowerCase()}`;
+  if(useCache&&fetchImpl===fetch){
+    const hit=genderCache.get(cacheKey);
+    if(hit&&Date.now()-hit.at<GENDER_CACHE_TTL_MS)return hit.value;
+  }
+  const end=new Date(now.getTime()-86400*1000);
+  const start=new Date(end.getTime()-59*86400*1000);
+  try{
+    const res=await postApiHub('/shopping/v1/category/keyword/gender',{
+      startDate:formatDateYmd(start),
+      endDate:formatDateYmd(end),
+      timeUnit:'month',
+      category:genderCat,
+      keyword:q,
+    },naverCredentials,{fetchImpl});
+    const agg=aggregateGroupShares(res?.results?.[0]?.data);
+    const value=agg.hasData
+      ?classifyGenderRatio(agg.pctMap.get('f')||0,agg.pctMap.get('m')||0,q)
+      :inferGenderFromKeywordText(q);
+    if(fetchImpl===fetch){
+      genderCache.set(cacheKey,{value,at:Date.now()});
+      if(genderCache.size>2000){
+        const first=genderCache.keys().next().value;
+        genderCache.delete(first);
+      }
+    }
+    return value;
+  }catch{
+    return inferGenderFromKeywordText(q);
+  }
+}
+
+export async function fetchBatchKeywordGenders(keywords,{category='50000000',naverCredentials,fetchImpl=fetch,concurrency=5,maxCount=15}={}){
+  const out=new Map();
+  if(!hasShoppingInsightCredentials(naverCredentials)||!Array.isArray(keywords)||!keywords.length)return out;
+  const targets=[];
+  const seen=new Set();
+  for(const raw of keywords){
+    const clean=String(raw||'').trim();
+    const key=clean.replace(/\s+/g,'').toLowerCase();
+    if(!key||seen.has(key))continue;
+    seen.add(key);
+    targets.push({clean,key});
+    if(targets.length>=maxCount)break;
+  }
+  let idx=0;
+  const worker=async()=>{
+    while(idx<targets.length){
+      const cur=targets[idx++];
+      const summary=await fetchKeywordGenderSummary(cur.clean,{category,naverCredentials,fetchImpl});
+      out.set(cur.key,summary);
+    }
+  };
+  await Promise.all(Array.from({length:Math.min(concurrency,targets.length)},()=>worker()));
+  return out;
+}
 
 function formatDateYmd(date){
   const y=date.getFullYear();
@@ -150,6 +233,7 @@ export async function fetchKeywordShoppingInsightDetail(keyword,{category='50000
   const yearStartStr=formatDateYmd(yearStart);
   const recentStartStr=formatDateYmd(recentStart);
 
+  const genderCat=catCode==='50000001'?'50000001':'50000000';
   const [monthlyRes,genderRes,ageRes,deviceRes]=await Promise.all([
     postApiHub('/shopping/v1/category/keywords',{
       startDate:yearStartStr,
@@ -162,7 +246,7 @@ export async function fetchKeywordShoppingInsightDetail(keyword,{category='50000
       startDate:recentStartStr,
       endDate:endStr,
       timeUnit:'month',
-      category:catCode,
+      category:genderCat,
       keyword:q,
     },naverCredentials,{fetchImpl}),
     postApiHub('/shopping/v1/category/keyword/age',{
@@ -320,6 +404,23 @@ export async function lookupKeywords({
     .sort((a,b)=>b.total-a.total||b.opportunityScore-a.opportunityScore)
     .slice(0,Math.max(10,Math.min(300,maxRelated)));
 
+  // 입력 키워드 전체(최대 5개) + 조회수 상위 연관어 10개 실측 성별 비중 병렬 조회 (6시간 캐시)
+  const genderMap=hasShoppingInsightCredentials(naverCredentials)
+    ?await fetchBatchKeywordGenders(
+      [...parsed,...related.slice(0,10).map(r=>r.keyword)],
+      {category:catCode,naverCredentials,fetchImpl,concurrency:5,maxCount:15}
+    ).catch(()=>new Map())
+    :new Map();
+
+  for(const item of exact){
+    const k=item.keyword.replace(/\s+/g,'').toLowerCase();
+    item.gender=genderMap.get(k)||inferGenderFromKeywordText(item.keyword);
+  }
+  for(const item of related){
+    const k=item.keyword.replace(/\s+/g,'').toLowerCase();
+    item.gender=genderMap.get(k)||inferGenderFromKeywordText(item.keyword);
+  }
+
   return {
     queriedAt:new Date().toISOString(),
     category:INSIGHT_CATEGORY_OPTIONS.find(c=>c.code===catCode)||INSIGHT_CATEGORY_OPTIONS[0],
@@ -327,6 +428,6 @@ export async function lookupKeywords({
     exact,
     related,
     totalRelated:related.length,
-    usedShoppingInsight:trendMap.size>0,
+    usedShoppingInsight:trendMap.size>0||genderMap.size>0,
   };
 }
