@@ -400,6 +400,24 @@ test('4.5단계 고도화: 광고밀도(plAvgDepth)·CTR 기회지수 · 실측 
   assert.ok(res.titleInsights.suggestedModifiers.some(m=>m.modifier==='두꺼운'));
   assert.ok(!res.titleInsights.suggestedModifiers.some(m=>m.modifier==='오버핏'));
   assert.ok(res.searchAdTop.every(r=>typeof r.opportunityScore==='number'&&r.tierLabel));
+
+  // 4) 울/캐시미어 가디건 등 비기모 겨울 의류에 '두꺼운' 수식어 오탐 차단
+  const cardigan=await optimizeLotteSeo({
+    style:'356956',
+    gender:'여성',
+    rawName:'울 캐시미어 브이넥 가디건',
+    name:'여성 울 캐시미어 브이넥 가디건 356956',
+    material:'울 90%, 캐시미어 10%',
+    sourceCategory:['WOMEN','TOP','니트/가디건'],
+  },{
+    searchAdCredentials:{customerId:'1234567',apiLicense:'0100000000abcdef1234',secretKey:'AQAAAA1234567890secret'},
+    searchAdClient:{queryRelated:async()=>[
+      {keyword:'두꺼운가디건',pc:400,mobile:2600,total:3000,compIdx:'중간',plAvgDepth:4,aveMobileCtr:1.8},
+      {keyword:'겨울가디건',pc:800,mobile:4200,total:5000,compIdx:'중간',plAvgDepth:5,aveMobileCtr:1.6},
+    ]},
+  });
+  assert.ok(!cardigan.title.includes('두꺼운'),cardigan.title);
+  assert.ok(!cardigan.titleInsights.suggestedModifiers.some(m=>m.modifier==='두꺼운'));
 });
 
 test('lotte-seo.js 프론트엔드 스크립트 구문 오류 없음',async()=>{

@@ -941,7 +941,7 @@ const HIGH_INTENT_TITLE_TOKENS=new Set([
 
 // 검색광고 연관어에서 품목어를 뗀 수식어를 팩트 근거와 1:1 교차 검증하는 안전 규칙
 const VERIFIED_MARKET_MODIFIER_RULES=[
-  {modifier:'두꺼운',pattern:/두꺼운|헤비/,check:(p,f)=>f.hasGimo||f.isWinter||/헤비|두꺼|도톰/.test(f.fullText)},
+  {modifier:'두꺼운',pattern:/두꺼운|헤비/,check:(p,f)=>(f.hasGimo&&!f.hasLight)||/헤비|두꺼|도톰/.test(f.fullText)},
   {modifier:'기모',pattern:/기모/,check:(p,f)=>f.hasGimo},
   {modifier:'겨울',pattern:/겨울/,check:(p,f)=>f.isWinter},
   {modifier:'경량',pattern:/경량/,check:(p,f)=>f.hasLight},
