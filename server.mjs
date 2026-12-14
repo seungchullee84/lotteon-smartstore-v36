@@ -431,6 +431,11 @@ const server=http.createServer(async(req,res)=>{
         message:'기존 NAVER API HUB 키로 쇼핑 인사이트 연동이 정상 확인되었습니다.',
       });
     }
+    if(req.method==='GET'&&url.pathname==='/api/lotte-seo-insights'){
+      const curStyle=state.product?.style||'';
+      const ins=state.lotteSeoInsights&&state.lotteSeoInsights.style===curStyle?state.lotteSeoInsights:null;
+      return json(res,200,{style:curStyle,insights:ins});
+    }
     if(req.method==='POST'&&url.pathname==='/api/lotte-seo-audit'){
       const b=await body(req);
       return json(res,200,auditLotteSeo({name:b.name,keywords:b.keywords,product:state.product}));
@@ -440,6 +445,15 @@ const server=http.createServer(async(req,res)=>{
       const b=await body(req);
       if(b.style&&b.style!==state.product.style)return json(res,409,{error:'현재 수집한 상품의 품번을 확인해 주세요.'});
       const result=await optimizeLotteSeo(state.product,{currentTitle:b.name,naverCredentials,searchAdCredentials,searchAdClient,shoppingClient});
+      state.lotteSeoInsights={
+        style:state.product.style,
+        titleInsights:result.titleInsights,
+        searchAdTop:result.searchAdTop,
+        notes:result.notes,
+        usedSearchAdApi:result.usedSearchAdApi,
+        usedShoppingApi:result.usedShoppingApi,
+        updatedAt:Date.now(),
+      };
       if(b.apply===true){
         await productEdits.clearFields(state.product.style,['name','keywords']);
         state.product.name=result.title;
@@ -1184,6 +1198,15 @@ const server=http.createServer(async(req,res)=>{
             const seo=await optimizeLotteSeo(product,{currentTitle:product.name,naverCredentials,searchAdCredentials,searchAdClient,shoppingClient});
             product.name=seo.title;
             product.keywords=seo.keywords;
+            state.lotteSeoInsights={
+              style:product.style,
+              titleInsights:seo.titleInsights,
+              searchAdTop:seo.searchAdTop,
+              notes:seo.notes,
+              usedSearchAdApi:seo.usedSearchAdApi,
+              usedShoppingApi:seo.usedShoppingApi,
+              updatedAt:Date.now(),
+            };
             const adTag=seo.usedSearchAdApi?' · 검색광고 월간검색량 연동':'';
             const roles=seo.portfolio?.pickedRoles;
             const roleTag=roles&&(roles.rising||roles.niche)?` [메인${roles.main}·상승${roles.rising}·선점${roles.niche}]`:'';
@@ -1192,6 +1215,7 @@ const server=http.createServer(async(req,res)=>{
               :(seo.shoppingVerifiedCount>0?` · 누적 쇼핑인사이트 검증(${seo.shoppingVerifiedCount})${roleTag}`:roleTag);
             log(`롯데ON SEO 자동 적용 · 상품명 ${seo.title.length}자 · 키워드 ${seo.keywords.length}/40자 (${seo.audit.score}점${adTag}${shopTag})`);
           }else{
+            state.lotteSeoInsights=null;
             product.keywords=buildKeywords(product);
           }
           product=await productEdits.apply(product);
