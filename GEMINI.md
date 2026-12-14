@@ -112,7 +112,7 @@
 - **2026-12-14 밤 (상품등록기 내 전용 키워드 조회기 `/keyword-finder` — 검색광고 + NAVER API HUB 쇼핑인사이트 4종 통합 완료)**:
   - **폐지 API 정리**: 2026-07-31 공식 종료된 `openapi.naver.com/v1/search/shop.json` 설정·코드를 제거하고, 기존 연결된 **NAVER API HUB 쇼핑인사이트 4종**(`/shopping/v1/category/keywords`, `/gender`, `/age`, `/device`)을 전면 연동.
   - **백엔드 (`keyword-finder.mjs`, `server.mjs`)**: `POST /api/keyword-finder/lookup`(최대 5개 동시 조회수·광고밀도·CTR + 쇼핑인사이트 2주 클릭 상승률) + `POST /api/keyword-finder/insight`(최근 12개월 성수기 피크 월 · 성별 · 연령대 · 기기 클릭 비중).
-  - **프론트엔드 (`public/keyword-finder.{html,css,js}`, `public/index.html`, `public/app.js`, `public/mollie-editorial.css`)**: 상단 바 `[🔍 키워드조회]` 서포터 버튼 추가, 분야 선택(`패션의류 전체/남성의류/여성의류/패션잡화`), 비교 카드 2주 추세 배지, 12개월 성수기 세로 막대 차트, 성별·기기·연령대 분포 차트, 연관어 150개 필터·복사·CSV 저장 구현.
+  - **프론트엔드 (`public/keyword-finder.{html,css,js}`, `public/index.html`, `public/app.js`, `public/mollie-editorial.css`)**: 상단 바 `[🔍 키워드조회]` 서포터 버튼 추가, 분야 선택(`패션의류 전체/남성의류/여성의류/패션잡화`), 기간 기준 안내 바, 비교 카드 **직관적 성별 판정 배지 + 여/남 비율 바**(전체 의류 기준 실측, 왜곡 방지)·2주 추세 배지, 12개월 성수기 세로 막대 차트, 성별·기기·연령대 분포 차트, 연관어 성별 컬럼(상위 10개 자동 실측 + 원클릭 단건 확인)·성별 필터·복사·CSV 저장 구현.
 
 
 

@@ -5,9 +5,17 @@ import { readFile } from 'node:fs/promises';
 import {
   parseInputKeywords,
   analyzeTrendPoints,
+  classifyGenderRatio,
   lookupKeywords,
   fetchKeywordShoppingInsightDetail,
 } from '../keyword-finder.mjs';
+
+test('classifyGenderRatio: 여성 중심(>=65%) · 남성 중심(>=65%) · 남녀공용 판정', () => {
+  assert.equal(classifyGenderRatio(86.3, 13.7).dominant, 'female');
+  assert.equal(classifyGenderRatio(18.2, 81.8).dominant, 'male');
+  assert.equal(classifyGenderRatio(52, 48).dominant, 'unisex');
+  assert.equal(classifyGenderRatio(0, 0, '남자맨투맨').dominant, 'male');
+});
 
 test('parseInputKeywords: 쉼표·줄바꿈·중복 제거 및 최대 5개 제한', () => {
   const parsed = parseInputKeywords('크루넥 니트, 라운드니트\n크루넥니트 / 반집업니트, 가디건, 패딩, 코트');
