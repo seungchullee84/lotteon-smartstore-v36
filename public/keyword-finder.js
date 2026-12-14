@@ -8,6 +8,7 @@
     activeItem: null,
     selectedKeywords: new Set(),
     insightConfigured: false,
+    apparelCategories: [],
     insightCache: new Map(),
     insightRequestSeq: 0,
     toastTimer: null,
@@ -134,6 +135,19 @@
         adBadge.textContent = '검색광고 미설정';
       }
       state.insightConfigured = !!data.shoppingInsightConfigured;
+      state.apparelCategories = Array.isArray(data.apparelCategories) ? data.apparelCategories : [];
+      const qSel = $('catQuickSelect');
+      qSel.textContent = '';
+      const defOpt = document.createElement('option');
+      defOpt.value = '';
+      defOpt.textContent = '— 카테고리 선택 —';
+      qSel.appendChild(defOpt);
+      for (const cat of state.apparelCategories) {
+        const opt = document.createElement('option');
+        opt.value = cat;
+        opt.textContent = cat;
+        qSel.appendChild(opt);
+      }
       const inBadge = $('insightBadge');
       if (state.insightConfigured) {
         inBadge.className = 'is-badge is-badge-ok';
@@ -221,18 +235,20 @@
     $('overviewSection').hidden = false;
     $('ovKeywordTitle').textContent = item.keyword;
 
-    // 대표 카테고리
+    // 대표 카테고리 (깔끔한 3단계 배지: 검증 / 재확인 / 추정, 출처·날짜는 호버 툴팁으로)
     const catWrap = $('ovCategoryWrap');
     catWrap.textContent = '';
     const mc = item.mainCategory;
     if (mc && mc.primary) {
       const lbl = document.createElement('span');
       lbl.textContent = mc.percent !== null ? `${mc.primary} ${mc.percent}%` : mc.primary;
+      if (mc.tooltip) lbl.title = mc.tooltip;
       catWrap.appendChild(lbl);
       if (mc.badge) {
         const pill = document.createElement('span');
-        pill.className = 'is-pill ' + (mc.source === 'itemscout' ? 'is-pill-db' : 'is-pill-est');
-        pill.textContent = mc.queriedOn ? `${mc.badge} (${mc.queriedOn.slice(2, 7)})` : mc.badge;
+        pill.className = 'is-pill ' + (mc.stale ? 'is-pill-stale' : mc.source === 'inferred' ? 'is-pill-est' : 'is-pill-db');
+        pill.textContent = mc.badge;
+        if (mc.tooltip) pill.title = mc.tooltip;
         catWrap.appendChild(pill);
       }
       if (mc.secondary) {
@@ -243,6 +259,9 @@
         catWrap.appendChild(sub);
       }
     }
+
+    // 1클릭 네이버 쇼핑 바로가기 링크 갱신
+    $('naverShopLink').href = `https://search.shopping.naver.com/search/all?query=${encodeURIComponent(item.keyword)}`;
 
     const warnBanner = $('ovMismatchBanner');
     if (mc?.mismatchWarning) {
@@ -645,15 +664,15 @@
       const sp = document.createElement('span');
       sp.className = 'is-cat-cell';
       sp.textContent = mc.percent !== null ? `${mc.primary} ${mc.percent}%` : mc.primary;
-      if (mc.source === 'itemscout') {
-        sp.title = mc.mismatchWarning || `ItemScout ${mc.badge}${mc.secondary ? ` (2순위: ${mc.secondary})` : ''}`;
+      sp.title = mc.mismatchWarning || mc.tooltip || mc.badge || '';
+      if (mc.source === 'itemscout' || mc.source === 'user') {
         const tag = document.createElement('span');
-        tag.className = 'is-pill ' + (mc.mismatchWarning ? 'is-pill-golden' : 'is-pill-db');
+        tag.className = 'is-pill ' + (mc.mismatchWarning ? 'is-pill-golden' : mc.stale ? 'is-pill-stale' : 'is-pill-db');
         tag.style.marginLeft = '5px';
-        tag.textContent = mc.mismatchWarning ? '⚠ 불일치' : (mc.percent !== null ? '실측' : '대표');
+        tag.textContent = mc.mismatchWarning ? '⚠ 불일치' : mc.badge;
+        if (mc.tooltip) tag.title = mc.tooltip;
         td.append(sp, tag);
       } else {
-        sp.title = mc.badge || '추정';
         td.appendChild(sp);
       }
     };
@@ -903,6 +922,103 @@
   });
   $('ovCopyBtn').addEventListener('click', () => {
     if (state.activeItem) copyText(state.activeItem.keyword);
+  });
+
+  $('itemscoutLinkBtn').addEventListener('click', async () => {
+    if (!state.activeItem) return;
+    await copyText(state.activeItem.keyword, `아이템스카우트 열림 — "${state.activeItem.keyword}" 복사됨 (Ctrl+V)`);
+    window.open('https://itemscout.io/keyword', '_blank', 'noopener,noreferrer');
+  });
+
+  const openCatModal = () => {
+    if (!state.activeItem) return;
+    const mc = state.activeItem.mainCategory || {};
+    $('catEditKeywordLabel').textContent = `"${state.activeItem.keyword}"`;
+    $('catQuickSelect').value = state.apparelCategories.includes(mc.primary) ? mc.primary : '';
+    $('catPrimaryInput').value = mc.source !== 'none' ? (mc.primary || '') : '';
+    $('catPercentInput').value = mc.percent !== null && mc.percent !== undefined ? String(mc.percent) : '';
+    $('catSecondaryInput').value = mc.secondary || '';
+    $('catEditStatus').textContent = '';
+    $('catEditModal').hidden = false;
+    $('catPrimaryInput').focus();
+  };
+  const closeCatModal = () => { $('catEditModal').hidden = true; };
+
+  $('editCategoryBtn').addEventListener('click', openCatModal);
+  $('closeCatEditModal').addEventListener('click', closeCatModal);
+  $('catEditModal').addEventListener('click', (e) => { if (e.target === $('catEditModal')) closeCatModal(); });
+  $('catQuickSelect').addEventListener('change', () => {
+    if ($('catQuickSelect').value) $('catPrimaryInput').value = $('catQuickSelect').value;
+  });
+
+  const applySavedCategory = (kw, mainCategory) => {
+    const syncList = (arr) => {
+      for (const it of (arr || [])) {
+        if (it.keyword === kw) it.mainCategory = mainCategory;
+      }
+    };
+    syncList(state.lastResult?.exact);
+    syncList(state.lastResult?.related);
+    if (state.activeItem && state.activeItem.keyword === kw) {
+      state.activeItem.mainCategory = mainCategory;
+      renderOverviewKpis(state.activeItem, state.insightCache.get(`${$('categorySelect').value}|${kw}`) || null);
+    }
+    if (state.lastResult) renderCompareBar(state.lastResult);
+    renderRelatedTable();
+  };
+
+  $('catEditForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!state.activeItem) return;
+    const btn = $('saveCatOverrideBtn');
+    btn.disabled = true;
+    $('catEditStatus').textContent = '';
+    try {
+      const res = await fetch('/api/keyword-finder/category', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          keyword: state.activeItem.keyword,
+          primary: $('catPrimaryInput').value.trim(),
+          percent: $('catPercentInput').value.trim(),
+          secondary: $('catSecondaryInput').value.trim(),
+          gender: state.activeItem.gender,
+          category: $('categorySelect').value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw Error(data.error || '저장에 실패했습니다.');
+      applySavedCategory(state.activeItem.keyword, data.mainCategory);
+      closeCatModal();
+      showToast(`"${state.activeItem.keyword}" 대표 카테고리 저장 완료 (90일간 검증)`);
+    } catch (err) {
+      $('catEditStatus').textContent = err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('clearCatOverrideBtn').addEventListener('click', async () => {
+    if (!state.activeItem) return;
+    try {
+      const res = await fetch('/api/keyword-finder/category', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          keyword: state.activeItem.keyword,
+          clear: true,
+          gender: state.activeItem.gender,
+          category: $('categorySelect').value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw Error(data.error || '초기화에 실패했습니다.');
+      applySavedCategory(state.activeItem.keyword, data.mainCategory);
+      closeCatModal();
+      showToast('직접 저장 기록을 초기화했습니다.');
+    } catch (err) {
+      $('catEditStatus').textContent = err.message;
+    }
   });
 
   for (const chip of document.querySelectorAll('.is-sample-chip')) {

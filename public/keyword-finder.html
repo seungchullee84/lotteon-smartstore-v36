@@ -86,7 +86,14 @@
             <h2 id="ovKeywordTitle">-</h2>
             <button id="ovCopyBtn" type="button" class="is-mini-btn">복사</button>
           </div>
-          <div id="ovCategoryWrap" class="is-ov-category"></div>
+          <div class="is-ov-right">
+            <div id="ovCategoryWrap" class="is-ov-category"></div>
+            <div class="is-ov-links">
+              <button id="editCategoryBtn" type="button" class="is-mini-btn">수정</button>
+              <a id="naverShopLink" href="https://search.shopping.naver.com/" target="_blank" rel="noopener noreferrer" class="is-mini-btn is-link-pill">네이버 쇼핑 ↗</a>
+              <button id="itemscoutLinkBtn" type="button" class="is-mini-btn is-link-pill">아이템스카우트 ↗</button>
+            </div>
+          </div>
         </div>
         <div id="ovMismatchBanner" class="is-warn-banner" hidden></div>
 
@@ -226,6 +233,44 @@
       </div>
     </section>
   </main>
+
+  <div id="catEditModal" class="is-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="catEditTitle">
+    <div class="is-modal">
+      <div class="is-modal-head">
+        <h3 id="catEditTitle">대표 카테고리 직접 확인·저장</h3>
+        <button id="closeCatEditModal" type="button" class="is-modal-close" aria-label="닫기">×</button>
+      </div>
+      <p class="is-modal-desc">
+        <strong id="catEditKeywordLabel"></strong> 키워드의 확인된 대표 카테고리를 저장합니다.
+        오늘 날짜로 <strong>90일간 [검증]</strong> 유지되며, 90일 경과 시 시즌 변동 확인을 위해 자동 <strong>[재확인]</strong>으로 바뀝니다.
+      </p>
+      <form id="catEditForm" class="is-modal-form">
+        <label>
+          <span>빠른 선택 (자주 쓰는 지오다노 카테고리)</span>
+          <select id="catQuickSelect" class="is-select"></select>
+        </label>
+        <label>
+          <span>대표 카테고리 (직접 입력 가능)</span>
+          <input id="catPrimaryInput" type="text" placeholder="예: 남성의류 > 바지" maxlength="80" required>
+        </label>
+        <div class="is-modal-row2">
+          <label>
+            <span>점유율 % (선택)</span>
+            <input id="catPercentInput" type="number" min="1" max="100" placeholder="예: 62">
+          </label>
+          <label>
+            <span>2순위 카테고리 (선택)</span>
+            <input id="catSecondaryInput" type="text" placeholder="예: 여성의류 > 바지 35%" maxlength="80">
+          </label>
+        </div>
+        <p id="catEditStatus" class="is-modal-status"></p>
+        <div class="is-modal-actions">
+          <button id="clearCatOverrideBtn" type="button" class="is-btn is-btn-outline">직접 저장 초기화</button>
+          <button id="saveCatOverrideBtn" type="submit" class="is-btn is-btn-primary">검증 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <div id="toast" class="is-toast" role="status" aria-live="polite" hidden></div>
   <script src="/keyword-finder.js"></script>

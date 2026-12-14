@@ -234,7 +234,39 @@ body {
   background: var(--is-blue-soft); color: var(--is-blue-dark);
 }
 .is-ov-title-left h2 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: var(--is-ink); }
-.is-ov-category { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; font-weight: 700; color: var(--is-ink-soft); }
+.is-ov-category { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; font-weight: 700; color: var(--is-ink-soft); }
+.is-ov-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.is-ov-links { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.is-link-pill { text-decoration: none; display: inline-flex; align-items: center; color: var(--is-blue-dark); background: var(--is-blue-soft); border-color: #bfdbfe; }
+.is-link-pill:hover { background: #dbeafe; color: #1e40af; }
+.is-pill-stale { background: var(--is-amber-soft); color: #b45309; border: 1px solid #fde68a; }
+
+/* 카테고리 수정 모달 */
+.is-modal-backdrop {
+  position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+  display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+}
+.is-modal-backdrop[hidden] { display: none; }
+.is-modal {
+  width: 100%; max-width: 460px; background: var(--is-surface);
+  border-radius: 14px; padding: 20px; box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22);
+}
+.is-modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.is-modal-head h3 { margin: 0; font-size: 15.5px; font-weight: 800; color: var(--is-ink); }
+.is-modal-close {
+  width: 28px; height: 28px; border: none; border-radius: 50%;
+  background: #f1f5f9; color: var(--is-ink-soft); font-size: 17px; font-weight: 700; cursor: pointer;
+}
+.is-modal-desc { margin: 0 0 12px; font-size: 12.5px; color: var(--is-ink-soft); line-height: 1.5; }
+.is-modal-form { display: flex; flex-direction: column; gap: 10px; }
+.is-modal-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: var(--is-ink-soft); }
+.is-modal-form input, .is-modal-form select {
+  height: 38px; padding: 0 11px; border: 1px solid var(--is-border-strong);
+  border-radius: 9px; font-family: inherit; font-size: 13px; color: var(--is-ink);
+}
+.is-modal-row2 { display: grid; grid-template-columns: 120px 1fr; gap: 8px; }
+.is-modal-status { margin: 0; font-size: 12px; font-weight: 700; color: #be123c; min-height: 16px; }
+.is-modal-actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; }
 
 .is-warn-banner {
   margin-bottom: 14px; padding: 9px 13px; border-radius: 9px;
