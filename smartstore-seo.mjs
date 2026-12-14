@@ -7,8 +7,10 @@ import {
   isSearchAdRelatedStrict,
   cleanLotteForbidden,
   buildKeywordPortfolio,
+  rankTitleTokensByMarketData,
+  extractVerifiedMarketModifiers,
 } from './lotte-seo.mjs';
-import {createSearchAdClient,hasSearchAdCredentials} from './naver-searchad.mjs';
+import {createSearchAdClient,hasSearchAdCredentials,scoreKeywordOpportunity} from './naver-searchad.mjs';
 import {
   createShoppingInsightClient,
   hasShoppingInsightCredentials,
@@ -350,8 +352,13 @@ export async function optimizeSmartstoreTitleSeo(product,{
   const expandWord=pickExtraCombo([...portfolio.main,...factualExpand]);
   const nicheOrRisingWord=pickExtraCombo([...portfolio.rising,...portfolio.niche]);
 
-  const rawTokens=cleanRawTokens(baseProduct,sex,style,kind,bestPrimaryKind);
-  const fillers=buildFactualTitleFillers(baseProduct,kind,factProfile);
+  const rawTokensBase=cleanRawTokens(baseProduct,sex,style,kind,bestPrimaryKind);
+  const rankedRaw=rankTitleTokensByMarketData(rawTokensBase,adRelatedFiltered,shopAuditMap);
+  const rawTokens=rankedRaw.ordered;
+  const verifiedMarketMods=extractVerifiedMarketModifiers(baseProduct,factProfile,adRelatedFiltered,shopAuditMap);
+  const baseFillers=buildFactualTitleFillers(baseProduct,kind,factProfile);
+  // 실측 기회지수가 높은 팩트 일치 수식어를 캐주얼·베이직 등 일반어보다 최우선 배치
+  const fillers=[...new Set([...verifiedMarketMods.map(m=>m.modifier),...baseFillers])];
 
   // 1안: 정석 · 소분류 클릭 최대안 (동의어 중복 0개)
   const title1=assembleSmartstoreTitle({
@@ -420,24 +427,30 @@ export async function optimizeSmartstoreTitleSeo(product,{
     );
   }
 
-  // 기존 UI 호환용 후보 랭킹 리스트
+  // 기존 UI 호환용 후보 랭킹 리스트 + 실측 경쟁밀도(plAvgDepth)·CTR·기회지수
   const candidates=probeList
     .map(kw=>{
       const nk=normalizeShoppingKeyword(kw);
       const sh=shopAuditMap.get(nk);
       const ad=searchAdMap.get(nk);
+      const opp=ad?scoreKeywordOpportunity(ad,sh):null;
       return {
         keyword:kw,
         score:sh?sh.relativeScore:(ad?Math.min(1,ad.total/20000):0),
         monthlySearch:ad?.total||0,
         compIdx:ad?.compIdx||'',
+        plAvgDepth:opp?.plAvgDepth??null,
+        aveCtr:opp?.aveCtr||0,
+        opportunityScore:opp?.opportunityScore||0,
+        tier:opp?.tier||'main',
+        tierLabel:opp?.tierLabel||'메인 유입',
         shopStatus:sh?.status||'unverified',
         momentum:sh?.momentum||1,
         isRising:!!sh?.isRising,
       };
     })
     .filter(c=>c.shopStatus!=='excluded')
-    .sort((a,b)=>b.score-a.score||b.monthlySearch-a.monthlySearch)
+    .sort((a,b)=>b.score-a.score||b.opportunityScore-a.opportunityScore||b.monthlySearch-a.monthlySearch)
     .slice(0,12);
 
   const period=insightPeriod();
