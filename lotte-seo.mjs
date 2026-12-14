@@ -36,6 +36,7 @@ const DUPLICATE_SYNONYM_GROUPS=[
   ['쿨링','냉감'],
   ['솔리드','무지'],
   ['울혼방','울블렌드'],
+  ['레더','가죽'],
 ];
 
 const SEASON_ENGLISH_RE=/\b(?:2[0-9]\s*(?:SS|FW|S\/S|F\/W)|NEW|BEST|HOT|SALE)\b/i;
@@ -254,7 +255,9 @@ function extractVerifiedMaterialToken(product){
   if(/데님|청바지/.test(titleText))return '데님';
   if(/(?<!겨)울\s*\d|모직|울\s*블렌|울\s*혼방/.test(text))return '울';
   if(verified&&/^(?:면|코튼|cotton)\s*100\s*%$/i.test(material))return '면100%';
-  if(/가죽|레더|소\s*가죽/.test(text))return '가죽';
+  if(/가죽|레더|소\s*가죽/.test(text)){
+    return /합성\s*가죽|인조\s*가죽|신세틱|폴리우레탄|\bPU\b/i.test(text)?'레더':'가죽';
+  }
   return '';
 }
 
@@ -1123,8 +1126,11 @@ export function rewriteLowEfficiencyTitleText(text,{kind='',primaryKind='',factP
   if(kind!=='패딩'){
     out=out.replace(/심리스/g,' ');
   }
-  // 16) 저효율 외래 품목 표기 정규화 (카디건->가디건 5.6배, 재킷->자켓 4.8배, 트라우저->슬랙스 24배)
-  out=out.replace(/카디건/g,'가디건').replace(/재킷/g,'자켓').replace(/트라우저/g,'슬랙스');
+  // 16) 저효율 외래 품목 표기 정규화 (카디건->가디건 5.6배, 재킷->자켓 4.8배, 트라우저->슬랙스/바지)
+  out=out
+    .replace(/카디건/g,'가디건')
+    .replace(/재킷/g,'자켓')
+    .replace(/트라우저/g,kind==='슬랙스'?'슬랙스':'바지');
 
   return out.replace(/\s+/g,' ').trim();
 }
@@ -1308,6 +1314,8 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
     ...(kind==='청바지'?['청바지','데님팬츠','데님바지','바지','팬츠']:[]),
     ...(kind==='슬랙스'?['슬랙스','바지','팬츠']:[]),
   ].filter(Boolean).map(normalizeToken));
+  // 실측 고검색 특징어 '푸퍼'(월 5,070건)는 패딩 상품명에서 보존
+  if(kind==='패딩')kindAliases.delete('푸퍼');
 
   const bodyTokens=[];
   const canAddTitleToken=(word,currentTokens=bodyTokens)=>{

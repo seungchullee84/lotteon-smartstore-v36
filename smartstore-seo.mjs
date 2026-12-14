@@ -213,6 +213,8 @@ function assembleSmartstoreTitle({
     if(FORBIDDEN_TITLE_ADJECTIVES_RE.test(nc))return true;
     const joined=normalizeToken(tokens.join(''));
     if(joined.includes(nc))return true;
+    // 단독 '면'과 '면100%' 중복 방지 (예: '면 반바지 면100%' 차단)
+    if((nc==='면100%'&&tokens.some(t=>normalizeToken(t)==='면'))||(nc==='면'&&tokens.some(t=>normalizeToken(t)==='면100%')))return true;
     for(const grp of SMARTSTORE_TITLE_SYNONYM_GROUPS){
       const hitSelf=grp.some(v=>nc===v||nc.includes(v));
       if(hitSelf&&grp.some(v=>joined.includes(v)))return true;
