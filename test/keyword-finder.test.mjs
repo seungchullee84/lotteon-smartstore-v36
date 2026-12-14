@@ -6,9 +6,27 @@ import {
   parseInputKeywords,
   analyzeTrendPoints,
   classifyGenderRatio,
+  resolveKeywordMainCategory,
   lookupKeywords,
   fetchKeywordShoppingInsightDetail,
 } from '../keyword-finder.mjs';
+
+test('resolveKeywordMainCategory: ItemScout DB 실측 우선 + 성별·품목 결합 추정 + 품목 미지정 구분', () => {
+  const dbHit = resolveKeywordMainCategory('바지');
+  assert.equal(dbHit.source, 'itemscout');
+  assert.ok(dbHit.primary.includes('여성의류 > 바지'), dbHit.primary);
+  assert.equal(dbHit.percent, 57);
+
+  const inferredF = resolveKeywordMainCategory('라운드니트', { dominant: 'female', source: 'api' });
+  assert.equal(inferredF.source, 'inferred');
+  assert.equal(inferredF.primary, '여성의류 > 니트/스웨터');
+
+  const inferredM = resolveKeywordMainCategory('치노팬츠', { dominant: 'male', source: 'api' });
+  assert.equal(inferredM.primary, '남성의류 > 바지');
+
+  const unknown = resolveKeywordMainCategory('오버핏', { dominant: 'unisex', source: 'api' });
+  assert.equal(unknown.source, 'none');
+});
 
 test('classifyGenderRatio: 여성 중심(>=65%) · 남성 중심(>=65%) · 남녀공용 판정', () => {
   assert.equal(classifyGenderRatio(86.3, 13.7).dominant, 'female');
