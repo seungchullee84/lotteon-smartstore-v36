@@ -1,12 +1,47 @@
 (() => {
   const RECENT_KEY = 'giordano_keyword_finder_recent_v1';
+  const FAV_KEY = 'giordano_keyword_finder_favs_v1';
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const $ = (id) => document.getElementById(id);
+
+  const PRESET_GROUPS = {
+    top: [
+      { label: '크루넥 vs 라운드니트', q: '크루넥니트, 라운드니트' },
+      { label: '하프집업 vs 반집업', q: '하프집업니트, 반집업니트' },
+      { label: '목넥 vs 모크넥 vs 반목', q: '목넥니트, 모크넥니트, 반목니트' },
+      { label: '케이블 vs 꽈배기니트', q: '케이블니트, 꽈배기니트' },
+      { label: '쭈리 vs 기모맨투맨', q: '프렌치테리, 쭈리맨투맨, 기모맨투맨' },
+    ],
+    outer: [
+      { label: '경량패딩 vs 경량조끼', q: '경량패딩, 경량조끼, 패딩조끼' },
+      { label: '숏패딩 vs 푸퍼패딩', q: '숏패딩, 푸퍼패딩, 덕다운패딩' },
+      { label: '발마칸 vs 맥코트 vs 울코트', q: '발마칸코트, 맥코트, 울코트' },
+      { label: '레더 vs 가죽 vs 스웨이드', q: '레더자켓, 가죽자켓, 스웨이드자켓' },
+      { label: '후리스 vs 플리스집업', q: '후리스집업, 플리스집업' },
+    ],
+    bottom: [
+      { label: '코튼바지 vs 면바지 vs 치노', q: '코튼바지, 면바지, 치노팬츠' },
+      { label: '와이드 vs 일자 vs 밴딩슬랙스', q: '와이드슬랙스, 일자슬랙스, 밴딩슬랙스' },
+      { label: '일자 vs 스트레이트청바지', q: '레귤러핏청바지, 일자청바지, 스트레이트청바지' },
+      { label: '배럴 vs 와이드 vs 조거팬츠', q: '배럴팬츠, 와이드팬츠, 조거팬츠' },
+      { label: '스웻팬츠 vs 트레이닝바지', q: '스웻팬츠, 트레이닝바지' },
+    ],
+    ss: [
+      { label: '린넨 vs 옥스포드 vs 반팔셔츠', q: '린넨셔츠, 옥스포드셔츠, 반팔셔츠' },
+      { label: '카라티 vs 폴로티 vs 피케티', q: '카라티, 폴로티, 피케티' },
+      { label: '냉감 vs 쿨링 vs 린넨바지', q: '냉감바지, 쿨링바지, 린넨바지' },
+      { label: '버뮤다 vs 5부 vs 면반바지', q: '버뮤다팬츠, 5부반바지, 면반바지' },
+      { label: '코튼 vs 면 vs 무지반팔티', q: '코튼티셔츠, 면티셔츠, 무지반팔티' },
+    ],
+  };
 
   const state = {
     lastResult: null,
     activeItem: null,
     activeDetail: null,
+    activeProduct: null,
+    activePresetGroup: 'top',
+    builderWords: [],
     chartMode: 'search', // 'search' (월별 추정 검색량) | 'shop' (쇼핑 클릭 추이)
     selectedKeywords: new Set(),
     insightConfigured: false,
@@ -96,6 +131,195 @@
       });
       container.appendChild(btn);
     }
+  }
+
+  // 즐겨찾기 비교 조합 로드/저장/렌더링
+  function loadFavorites() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
+      return Array.isArray(parsed) ? parsed.slice(0, 20) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveFavorites(list) {
+    try { localStorage.setItem(FAV_KEY, JSON.stringify(list.slice(0, 20))); } catch {}
+    $('favCountBadge').textContent = String(list.length);
+  }
+
+  function addFavoriteQuery(rawQuery) {
+    const clean = String(rawQuery || '').trim();
+    if (!clean) {
+      showToast('저장할 비교 키워드를 먼저 입력해 주세요.');
+      return;
+    }
+    const list = loadFavorites();
+    if (list.includes(clean)) {
+      showToast('이미 즐겨찾기에 저장된 조합입니다.');
+      return;
+    }
+    const next = [clean, ...list].slice(0, 20);
+    saveFavorites(next);
+    state.activePresetGroup = 'fav';
+    renderPresetChips();
+    showToast(`즐겨찾기 저장 완료: ${clean}`);
+  }
+
+  function renderPresetChips() {
+    const favs = loadFavorites();
+    $('favCountBadge').textContent = String(favs.length);
+    for (const tab of document.querySelectorAll('.is-ptab')) {
+      tab.classList.toggle('is-ptab-active', tab.dataset.group === state.activePresetGroup);
+    }
+    const wrap = $('presetChipList');
+    wrap.textContent = '';
+
+    if (state.activePresetGroup === 'fav') {
+      if (!favs.length) {
+        const empty = document.createElement('span');
+        empty.style.fontSize = '12px';
+        empty.style.color = '#64748b';
+        empty.textContent = '저장된 비교 조합이 없습니다. 키워드 입력 후 우측 [★ 저장]을 눌러 추가하세요.';
+        wrap.appendChild(empty);
+        return;
+      }
+      for (const q of favs) {
+        const chip = document.createElement('span');
+        chip.className = 'is-chip is-fav-chip';
+        const txt = document.createElement('span');
+        txt.textContent = q;
+        txt.addEventListener('click', () => {
+          $('keywordInput').value = q;
+          updateClearBtn();
+          runLookup(q);
+        });
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'is-fav-del';
+        del.textContent = '×';
+        del.title = '즐겨찾기 삭제';
+        del.addEventListener('click', (e) => {
+          e.stopPropagation();
+          saveFavorites(loadFavorites().filter((x) => x !== q));
+          renderPresetChips();
+        });
+        chip.append(txt, del);
+        wrap.appendChild(chip);
+      }
+      return;
+    }
+
+    const items = PRESET_GROUPS[state.activePresetGroup] || [];
+    for (const item of items) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'is-chip';
+      btn.textContent = item.label;
+      btn.title = item.q;
+      btn.addEventListener('click', () => {
+        $('keywordInput').value = item.q;
+        updateClearBtn();
+        runLookup(item.q);
+      });
+      wrap.appendChild(btn);
+    }
+  }
+
+  // 하단 상품명 조합 바
+  function addBuilderWord(word) {
+    const clean = String(word || '').trim();
+    if (!clean) return;
+    if (state.builderWords.includes(clean)) {
+      showToast(`이미 조합장에 담겨 있습니다: ${clean}`);
+      return;
+    }
+    if (state.builderWords.length >= 8) {
+      showToast('조합장에는 최대 8개까지 담을 수 있습니다.');
+      return;
+    }
+    state.builderWords.push(clean);
+    renderBuilderDock();
+    showToast(`상품명 조합장에 담음: ${clean}`);
+  }
+
+  function buildComposedTitle() {
+    const parts = [];
+    if ($('builderBrandChk').checked) parts.push('지오다노');
+    const sex = $('builderSexSel').value;
+    if (sex) parts.push(sex);
+    for (const w of state.builderWords) {
+      if (!parts.includes(w)) parts.push(w);
+    }
+    const style = state.activeProduct?.style || '';
+    if (style && $('builderStyleChk').checked) parts.push(style);
+    return parts.join(' ').trim();
+  }
+
+  function renderBuilderDock() {
+    const dock = $('builderDock');
+    const hasWords = state.builderWords.length > 0;
+    dock.hidden = !hasWords;
+    document.body.classList.toggle('has-builder-dock', hasWords);
+    if (!hasWords) return;
+
+    const chips = $('builderChips');
+    chips.textContent = '';
+    for (const w of state.builderWords) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'is-bchip';
+      btn.textContent = `${w} ×`;
+      btn.title = '클릭하면 제거';
+      btn.addEventListener('click', () => {
+        state.builderWords = state.builderWords.filter((x) => x !== w);
+        renderBuilderDock();
+      });
+      chips.appendChild(btn);
+    }
+
+    const preview = buildComposedTitle();
+    const len = [...preview].length;
+    $('builderPreview').textContent = preview;
+    const pill = $('builderLenPill');
+    if (len >= 27 && len <= 39) {
+      pill.className = 'is-pill is-pill-low';
+      pill.textContent = `${len}자 · 적정(27~39자)`;
+    } else if (len > 39) {
+      pill.className = 'is-pill is-pill-crowded';
+      pill.textContent = `${len}자 · 39자 초과`;
+    } else {
+      pill.className = 'is-pill is-pill-main';
+      pill.textContent = `${len}자`;
+    }
+  }
+
+  async function refreshActiveProduct({ autoLookup = false } = {}) {
+    try {
+      const res = await fetch('/api/keyword-finder/active-product');
+      const data = await res.json();
+      if (!data.hasProduct) {
+        $('activeProductBar').hidden = true;
+        return;
+      }
+      state.activeProduct = data;
+      $('activeProductName').textContent = data.label || data.style || '작업 중 상품';
+      $('activeProductBar').hidden = false;
+      if (data.style) {
+        $('builderStyleTxt').textContent = data.style;
+        $('builderStyleWrap').hidden = false;
+      }
+      if (data.gender === '남성') $('builderSexSel').value = '남자';
+      else if (data.gender === '여성') $('builderSexSel').value = '여자';
+
+      if (autoLookup && data.keywords?.length) {
+        $('categorySelect').value = data.category || '50000000';
+        const q = data.keywords.join(', ');
+        $('keywordInput').value = q;
+        updateClearBtn();
+        runLookup(q);
+      }
+    } catch {}
   }
 
   function updateClearBtn() {
@@ -234,7 +458,20 @@
         tags.appendChild(w);
       }
 
-      card.append(top, vol, tags);
+      const foot = document.createElement('div');
+      foot.className = 'is-cmp-foot';
+      foot.appendChild(tags);
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'is-mini-btn';
+      addBtn.textContent = '+담기';
+      addBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        addBuilderWord(item.keyword);
+      });
+      foot.appendChild(addBtn);
+
+      card.append(top, vol, foot);
       grid.appendChild(card);
     }
   }
@@ -858,8 +1095,14 @@
       const addBtn = document.createElement('button');
       addBtn.type = 'button';
       addBtn.className = 'is-mini-btn';
-      addBtn.textContent = '+비교';
-      addBtn.addEventListener('click', () => {
+      addBtn.textContent = '+담기';
+      addBtn.addEventListener('click', () => addBuilderWord(item.keyword));
+
+      const cmpBtn = document.createElement('button');
+      cmpBtn.type = 'button';
+      cmpBtn.className = 'is-mini-btn';
+      cmpBtn.textContent = '+비교';
+      cmpBtn.addEventListener('click', () => {
         const cur = $('keywordInput').value.split(/[,\n/]+/).map((s) => s.trim()).filter(Boolean);
         if (cur.includes(item.keyword)) {
           showToast(`이미 입력란에 포함됨: ${item.keyword}`);
@@ -874,7 +1117,7 @@
         updateClearBtn();
         runLookup(next);
       });
-      pair.append(viewBtn, addBtn);
+      pair.append(viewBtn, addBtn, cmpBtn);
       tdTools.appendChild(pair);
 
       tr.append(tdCheck, tdKw, tdGender, tdCat, tdTotal, tdPc, tdMo, tdComp, tdDepth, tdCtr, tdTier, tdTools);
@@ -978,6 +1221,35 @@
   });
   $('ovCopyBtn').addEventListener('click', () => {
     if (state.activeItem) copyText(state.activeItem.keyword);
+  });
+  $('ovAddBuilderBtn').addEventListener('click', () => {
+    if (state.activeItem) addBuilderWord(state.activeItem.keyword);
+  });
+  $('saveFavBtn').addEventListener('click', () => addFavoriteQuery($('keywordInput').value));
+  $('loadActiveProductBtn').addEventListener('click', () => {
+    if (!state.activeProduct?.keywords?.length) return;
+    $('categorySelect').value = state.activeProduct.category || '50000000';
+    const q = state.activeProduct.keywords.join(', ');
+    $('keywordInput').value = q;
+    updateClearBtn();
+    runLookup(q);
+  });
+  for (const tab of document.querySelectorAll('.is-ptab')) {
+    tab.addEventListener('click', () => {
+      state.activePresetGroup = tab.dataset.group || 'top';
+      renderPresetChips();
+    });
+  }
+  for (const id of ['builderBrandChk', 'builderSexSel', 'builderStyleChk']) {
+    $(id).addEventListener('change', renderBuilderDock);
+  }
+  $('builderCopyBtn').addEventListener('click', () => {
+    const t = buildComposedTitle();
+    if (t) copyText(t, `상품명 복사 완료 (${[...t].length}자)`);
+  });
+  $('builderClearBtn').addEventListener('click', () => {
+    state.builderWords = [];
+    renderBuilderDock();
   });
   $('tabChartSearch').addEventListener('click', () => {
     state.chartMode = 'search';
@@ -1085,53 +1357,20 @@
     }
   });
 
-  for (const chip of document.querySelectorAll('.is-sample-chip')) {
-    chip.addEventListener('click', () => {
-      const q = chip.dataset.q || '';
-      $('keywordInput').value = q;
-      updateClearBtn();
-      runLookup(q);
-    });
-  }
-
-  $('clearRecentBtn').addEventListener('click', () => {
-    try { localStorage.removeItem(RECENT_KEY); } catch {}
-    renderRecent();
-  });
-
-  for (const id of ['filterText', 'filterGender', 'filterMinVol', 'filterTier', 'sortBy']) {
-    $(id).addEventListener('input', renderRelatedTable);
-    $(id).addEventListener('change', renderRelatedTable);
-  }
-
-  $('selectAllRows').addEventListener('change', (e) => {
-    const rows = getFilteredRelated();
-    for (const r of rows) {
-      if (e.target.checked) state.selectedKeywords.add(r.keyword);
-      else state.selectedKeywords.delete(r.keyword);
-    }
-    renderRelatedTable();
-  });
-
-  $('copySelectedSpaceBtn').addEventListener('click', () => {
-    const text = [...state.selectedKeywords].join(' ');
-    if (text) copyText(text, `선택 ${state.selectedKeywords.size}개 복사 완료 (띄어쓰기)`);
-  });
-  $('copySelectedCommaBtn').addEventListener('click', () => {
-    const text = [...state.selectedKeywords].join(', ');
-    if (text) copyText(text, `선택 ${state.selectedKeywords.size}개 복사 완료 (쉼표)`);
-  });
-  $('exportCsvBtn').addEventListener('click', exportCsv);
-
-  // 초기 실행 및 URL ?q= 지원
+  // 초기 실행 및 URL ?q= / ?from=active 지원
   refreshStatus();
+  renderPresetChips();
   renderRecent();
-  const initialQ = new URLSearchParams(window.location.search).get('q');
+  const params = new URLSearchParams(window.location.search);
+  const initialQ = params.get('q');
+  const fromActive = params.get('from') === 'active';
   if (initialQ && initialQ.trim()) {
     $('keywordInput').value = initialQ.trim();
     updateClearBtn();
     runLookup(initialQ.trim());
+    refreshActiveProduct({ autoLookup: false });
   } else {
-    $('keywordInput').focus();
+    refreshActiveProduct({ autoLookup: fromActive });
+    if (!fromActive) $('keywordInput').focus();
   }
 })();

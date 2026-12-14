@@ -41,16 +41,25 @@
           <button id="clearInputBtn" type="button" class="is-clear-btn" hidden aria-label="입력 지우기">×</button>
         </div>
         <button id="lookupSubmitBtn" type="submit" class="is-btn is-btn-primary">키워드 분석</button>
+        <button id="saveFavBtn" type="button" class="is-btn is-btn-outline" title="현재 입력된 비교 조합을 즐겨찾기에 저장">★ 저장</button>
       </form>
 
+      <div id="activeProductBar" class="is-active-prod-bar" hidden>
+        <span class="is-active-prod-label">작업 중 상품: <strong id="activeProductName"></strong></span>
+        <button id="loadActiveProductBtn" type="button" class="is-mini-btn is-mini-btn-primary">이 상품 핵심어 자동 비교</button>
+      </div>
+
       <div class="is-sub-rows">
-        <div class="is-chip-row">
-          <span class="is-row-label">빠른 비교</span>
-          <button type="button" class="is-chip is-sample-chip" data-q="크루넥니트, 라운드니트">크루넥니트 vs 라운드니트</button>
-          <button type="button" class="is-chip is-sample-chip" data-q="코튼바지, 면바지, 치노팬츠">코튼바지 vs 면바지</button>
-          <button type="button" class="is-chip is-sample-chip" data-q="하프집업니트, 반집업니트">하프집업 vs 반집업</button>
-          <button type="button" class="is-chip is-sample-chip" data-q="경량패딩, 경량조끼, 패딩조끼">경량패딩 vs 경량조끼</button>
-          <button type="button" class="is-chip is-sample-chip" data-q="목넥니트, 모크넥니트, 반목니트">목넥 vs 모크넥</button>
+        <div class="is-preset-wrap">
+          <div class="is-preset-tabs" role="tablist" aria-label="품목별 빠른 비교 프리셋">
+            <span class="is-row-label">빠른 비교</span>
+            <button type="button" class="is-ptab is-ptab-active" data-group="top">상의·니트</button>
+            <button type="button" class="is-ptab" data-group="outer">아우터</button>
+            <button type="button" class="is-ptab" data-group="bottom">하의</button>
+            <button type="button" class="is-ptab" data-group="ss">봄·여름</button>
+            <button type="button" class="is-ptab" data-group="fav">★ 내 즐겨찾기 <span id="favCountBadge">0</span></button>
+          </div>
+          <div id="presetChipList" class="is-chip-row"></div>
         </div>
         <div id="recentWrap" class="is-chip-row" hidden>
           <span class="is-row-label">최근 조회</span>
@@ -85,6 +94,7 @@
             <span class="is-ov-tag">키워드 리포트</span>
             <h2 id="ovKeywordTitle">-</h2>
             <button id="ovCopyBtn" type="button" class="is-mini-btn">복사</button>
+            <button id="ovAddBuilderBtn" type="button" class="is-mini-btn is-mini-btn-primary">+ 상품명 담기</button>
           </div>
           <div class="is-ov-right">
             <div id="ovCategoryWrap" class="is-ov-category"></div>
@@ -277,6 +287,33 @@
       </form>
     </div>
   </div>
+
+  <!-- 하단 고정 상품명 조합 바 (단어 1개 이상 담기면 자동 표시) -->
+  <section id="builderDock" class="is-builder-dock" hidden aria-label="상품명 조합 바">
+    <div class="is-builder-inner">
+      <div class="is-builder-top">
+        <div class="is-builder-controls">
+          <span class="is-builder-badge">상품명 조합장</span>
+          <label class="is-builder-check"><input id="builderBrandChk" type="checkbox" checked> 지오다노</label>
+          <select id="builderSexSel" class="is-builder-sel" aria-label="성별 접두어">
+            <option value="">성별 없음</option>
+            <option value="남자">남자</option>
+            <option value="남성">남성</option>
+            <option value="여자">여자</option>
+            <option value="여성">여성</option>
+          </select>
+          <label id="builderStyleWrap" class="is-builder-check" hidden><input id="builderStyleChk" type="checkbox" checked> <span id="builderStyleTxt"></span></label>
+        </div>
+        <div id="builderChips" class="is-builder-chips"></div>
+      </div>
+      <div class="is-builder-bottom">
+        <div id="builderPreview" class="is-builder-preview"></div>
+        <span id="builderLenPill" class="is-pill is-pill-main">0자</span>
+        <button id="builderCopyBtn" type="button" class="is-btn is-btn-primary">상품명 복사</button>
+        <button id="builderClearBtn" type="button" class="is-btn is-btn-outline">비우기</button>
+      </div>
+    </div>
+  </section>
 
   <div id="toast" class="is-toast" role="status" aria-live="polite" hidden></div>
   <script src="/keyword-finder.js"></script>
