@@ -6,7 +6,7 @@ import {createRemoteBrowserController} from './remote-browser.mjs';
 import {createAssistantQueueStore} from './assistant-queue.mjs';
 import {auditLotteSeo,optimizeLotteSeo} from './lotte-seo.mjs';
 import {createSearchAdClient,hasSearchAdCredentials,loadSearchAdCredentials,saveSearchAdCredentials,maskCustomerId} from './naver-searchad.mjs';
-import {hasShopOpenApiCredentials,loadShopOpenApiCredentials,saveShopOpenApiCredentials,verifyShopOpenApiCredentials,maskClientId,lookupKeywords} from './keyword-finder.mjs';
+import {hasShopOpenApiCredentials,loadShopOpenApiCredentials,saveShopOpenApiCredentials,verifyShopOpenApiCredentials,maskClientId,lookupKeywords,analyzeNaverShopTop40} from './keyword-finder.mjs';
 import {createShoppingInsightClient,hasShoppingInsightCredentials} from './naver-shopping.mjs';
 import {createStoreConversionStore} from './store-conversion-learning.mjs';
 import {optimizeSmartstoreTitleSeo,optimizeSmartstoreTagsSeo} from './smartstore-seo.mjs';
@@ -145,7 +145,7 @@ const newProductPrequeue=createNewProductPrequeue({
   isBusy:()=>state.busy||state.photoPreparation?.status==='preparing'||newProductResearch.state.status==='running',
   collectProduct:async(style,folder,signal)=>collect(style,folder,()=>{},()=>signal?.aborted,signal,{saveSmartstoreSource:true,noticeCacheRoot:smartstoreCollectionOptions.noticeCacheRoot,recognizeMaterial:readRapidOcrMaterial,allowMissingDetail:false}),
   optimizeLotte:async product=>optimizeLotteSeo(product,{currentTitle:product.name,naverCredentials,searchAdCredentials,searchAdClient,shoppingClient,storeConversionMap:await storeConversionStore.getEntriesMap()}),
-  optimizeSmartstore:async product=>optimizeSmartstoreTitleSeo(product,{naverCredentials,searchAdCredentials,searchAdClient,shoppingClient,storeConversionMap:await storeConversionStore.getEntriesMap()}),
+  optimizeSmartstore:async product=>optimizeSmartstoreTitleSeo(product,{naverCredentials,searchAdCredentials,searchAdClient,shoppingClient,storeConversionMap:await storeConversionStore.getEntriesMap(),shopOpenApiCredentials}),
 });
 const benefitResearch=startNewListingMonitor(root,{onSnapshot:website=>{void newProductResearch.observe(website);void newProductPrequeue.observe(website);}});
 benefitResearch.state.folderResearch=newProductResearch.state;
@@ -440,6 +440,13 @@ const server=http.createServer(async(req,res)=>{
         searchAdCredentials,
         searchAdClient,
         shopOpenApiCredentials,
+      });
+      return json(res,200,result);
+    }
+    if(req.method==='POST'&&url.pathname==='/api/keyword-finder/top40'){
+      const b=await body(req);
+      const result=await analyzeNaverShopTop40(b.keyword,shopOpenApiCredentials,{
+        monthlySearch:Number(b.monthlySearch)||0,
       });
       return json(res,200,result);
     }
@@ -920,7 +927,7 @@ const server=http.createServer(async(req,res)=>{
         const p={...state.product,name:b.product.name,gender:b.product.gender,smartstoreName:b.product.smartstoreName};
         try{
           const storeConversionMap=await storeConversionStore.getEntriesMap();
-          const seo=await optimizeSmartstoreTitleSeo(p,{naverCredentials,searchAdCredentials,searchAdClient,shoppingClient,storeConversionMap});
+          const seo=await optimizeSmartstoreTitleSeo(p,{naverCredentials,searchAdCredentials,searchAdClient,shoppingClient,storeConversionMap,shopOpenApiCredentials});
           return json(res,200,seo);
         }catch{
           return json(res,200,await optimizeNaverTitle(p,naverCredentials));
