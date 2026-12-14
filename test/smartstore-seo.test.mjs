@@ -211,6 +211,54 @@ test('스마트스토어 상품명 SEO: 상세에 글자 없어도 충전재 경
   assert.ok(resLong.proposals[0].length>=SMARTSTORE_TITLE_MIN&&resLong.proposals[0].length<=SMARTSTORE_TITLE_MAX,longTitle);
 });
 
+test('375908 회귀: 역순 중복(패딩점퍼 점퍼패딩) · 미싱바늘 얇은 오탐 · 겨울 앞단 침투 차단 및 대세 품목어(패딩) 선정',async()=>{
+  const product={
+    style:'375908',
+    gender:'여성',
+    rawName:'[문가영] CLOUD LIGHT 경량 패딩 자켓',
+    name:'여성 경량 패딩 자켓 375908',
+    material:'겉감: 나일론 100% / 안감: 나일론 100% / 충전재: 폴리에스터 100%',
+    officialDescription:'어니언 퀼팅의 크루넥 경량 자켓입니다. 얇은 7호 미싱 바늘을 2시간마다 교체하며 생산했습니다. (얇은 원단일 경우 11호 바늘 사용) 늦가을부터 겨울까지 보온성이 뛰어납니다.',
+  };
+  const result=await optimizeSmartstoreTitleSeo(product,{
+    naverCredentials:{clientId:'id',clientSecret:'sec'},
+    searchAdCredentials:{customerId:'1234567',apiLicense:'0100000000abcdef1234',secretKey:'AQAAAA1234567890secret'},
+    searchAdClient:{queryRelated:async()=>[
+      {keyword:'여성패딩점퍼',pc:800,mobile:3460,total:4260,compIdx:'높음',plAvgDepth:10,aveMobileCtr:3.06,avePcCtr:1.2,aveTotalClicks:80},
+      {keyword:'여성패딩',pc:12000,mobile:72000,total:84000,compIdx:'높음',plAvgDepth:10,aveMobileCtr:1.94,avePcCtr:1.1,aveTotalClicks:900},
+      {keyword:'경량패딩',pc:40000,mobile:210700,total:250700,compIdx:'중간',plAvgDepth:8,aveMobileCtr:2.22,avePcCtr:1.4,aveTotalClicks:2200},
+      {keyword:'점퍼패딩',pc:300,mobile:1200,total:1500,compIdx:'낮음',plAvgDepth:4,aveMobileCtr:1.8,avePcCtr:1.0,aveTotalClicks:25},
+      {keyword:'겨울아우터',pc:900,mobile:3560,total:4460,compIdx:'높음',plAvgDepth:10,aveMobileCtr:1.24,avePcCtr:0.7,aveTotalClicks:50},
+    ]},
+    shoppingClient:{auditKeywords:async()=>({
+      map:new Map([
+        ['여성패딩점퍼',{status:'verified',clickSum:500,relativeScore:5.692,momentum:1.18,isRising:false}],
+        ['여성패딩',{status:'verified',clickSum:480,relativeScore:4.891,momentum:1.51,isRising:true}],
+        ['경량패딩',{status:'verified',clickSum:350,relativeScore:3.319,momentum:1.12,isRising:false}],
+        ['점퍼패딩',{status:'verified',clickSum:80,relativeScore:0.5,momentum:1.6,isRising:true}],
+        ['겨울아우터',{status:'verified',clickSum:60,relativeScore:0.354,momentum:0.66,isRising:false}],
+      ]),
+      categoryCode:'50000814',
+      categoryLabel:'여성의류 > 점퍼',
+      usedLiveApi:true,
+      usedCacheCount:0,
+      verifiedCount:5,
+      excludedCount:0,
+      cachedTotal:20,
+    })},
+  });
+  const t1=result.proposals[0].title;
+  assert.ok(t1.startsWith('지오다노 여성 경량 패딩 '),t1);
+  assert.ok(!t1.includes('얇은'),t1);
+  assert.ok(t1.indexOf('경량')<t1.indexOf('겨울'),t1);
+  assert.ok(result.proposals.some(p=>p.id==='expanded'),JSON.stringify(result.proposals));
+  for(const p of result.proposals){
+    assert.ok(!p.title.includes('점퍼패딩'),p.title);
+    assert.ok(!p.title.includes('얇은'),p.title);
+    assert.ok(p.length>=SMARTSTORE_TITLE_MIN&&p.length<=SMARTSTORE_TITLE_MAX,p.title);
+  }
+});
+
 test('public/app.js 프론트엔드 구문 오류 없음',async()=>{
   const js=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
   assert.doesNotThrow(()=>new vm.Script(js));
