@@ -453,8 +453,13 @@ export async function optimizeSmartstoreTitleSeo(product,{
     .map(normalizeToken);
 
   // 2안(실전 확장) · 3안(메인 + 서브 1등 선점)용 소분류 일치 보조 조합어 선택
-  // (동일 단어·어순 역순 중복 회피 + 앞단 핵심어와 겹치지 않는 비중복 조합 우선)
-  const pickExtraComboInfo=(pool,excludeWords=[])=>{
+  // (중간 성별 중복·~코디 블로그어·동일 단어·어순 역순·복합 품목 조각 중복 차단)
+  const primaryParts=(()=>{
+    const p=normalizeToken(bestPrimaryKind);
+    const known=['패딩','점퍼','자켓','재킷','코트','조끼','베스트','후드','집업','니트','스웨터','가디건','카디건','바지','팬츠','슬랙스','청바지','반바지','셔츠','남방','티셔츠','맨투맨','원피스','스커트','치마'];
+    return known.filter(k=>k.length>=2&&p.includes(k));
+  })();
+  const pickExtraComboInfo=(pool,excludeWords=[],{allowHeadOverlap=true}={})=>{
     const pNorm=normalizeToken(bestPrimaryKind);
     const pBag=canonicalBag(pNorm);
     const exNorms=excludeWords.map(normalizeToken).filter(Boolean);
@@ -465,7 +470,12 @@ export async function optimizeSmartstoreTitleSeo(product,{
       const ns=normalizeToken(stripped);
       if(!ns||ns.length<2||ns.length>7)continue;
       if(FORBIDDEN_TITLE_ADJECTIVES_RE.test(ns))continue;
+      // 중간 성별어('겨울여성팬츠' 등) 및 블로그성 '~코디' 표현 상품명 서브어 차단
+      if(/남성|여성|남자|여자|남녀/.test(ns))continue;
+      if(/코디$/.test(ns))continue;
       if(ns===pNorm||ns.includes(pNorm)||pNorm.includes(ns))continue;
+      // 복합 대표품목(예: '패딩점퍼')의 구성 품목('패딩','점퍼')이 서브어에 중복되는 경우 차단
+      if(primaryParts.length>=2&&primaryParts.some(part=>ns.includes(part)))continue;
       if(ns.length>=4&&pNorm.length===ns.length&&canonicalBag(ns)===pBag)continue;
       if(exNorms.some(ex=>ex===ns||(ns.length>=4&&ex.length===ns.length&&canonicalBag(ex)===canonicalBag(ns))))continue;
       const nk=normalizeShoppingKeyword(rawKw);
@@ -475,7 +485,7 @@ export async function optimizeSmartstoreTitleSeo(product,{
       const info={word:stripped,rawKeyword:rawKw,ad,shop:sh||null};
       const overlapsRawHead=rawHeadNorms.some(rn=>rn.length>=2&&(ns.includes(rn)||rn.includes(ns)));
       if(!overlapsRawHead)cleanMatches.push(info);
-      else fallbackMatches.push(info);
+      else if(allowHeadOverlap)fallbackMatches.push(info);
     }
     return cleanMatches[0]||fallbackMatches[0]||null;
   };
@@ -491,11 +501,12 @@ export async function optimizeSmartstoreTitleSeo(product,{
     .sort((a,b)=>scoreKeywordOpportunity(b,shopAuditMap.get(normalizeShoppingKeyword(b.keyword))).opportunityScore-scoreKeywordOpportunity(a,shopAuditMap.get(normalizeShoppingKeyword(a.keyword))).opportunityScore||b.total-a.total)
     .map(r=>r.keyword);
 
-  const expandInfo=pickExtraComboInfo([...portfolio.main,...factualExpand]);
+  const expandInfo=pickExtraComboInfo([...portfolio.main,...factualExpand],[],{allowHeadOverlap:true});
   const expandWord=expandInfo?.word||'';
   const nicheOrRisingInfo=pickExtraComboInfo(
     [...portfolio.niche,...portfolio.rising,...extraNicheCandidates],
-    expandWord?[expandWord]:[]
+    expandWord?[expandWord]:[],
+    {allowHeadOverlap:false}
   );
   const nicheOrRisingWord=nicheOrRisingInfo?.word||'';
 
