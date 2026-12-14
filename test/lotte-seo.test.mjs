@@ -563,6 +563,21 @@ test('전 카테고리 인기 단어 자동 반영: 상세에 글자 없어도 �
   assert.ok(!poplinShirt.title.includes('옥스포드'),poplinShirt.title);
 });
 
+test('롯데ON 전용 백화점 SEO: 표준 어순(소재·기능->핏·넥->소매·계절)·데일리/캐주얼 제외·울+겨울 결합·메리노울+울 중복 차단',async()=>{
+  const woolKnit=await optimizeLotteSeo({
+    style:'056120',gender:'남성',rawName:'울 블렌드 크루넥 니트',material:'울 60%, 나일론 40%',
+    officialDescription:'베이직한 크루넥 디자인의 가을 겨울 울 혼방 니트입니다.',
+  },{searchAdCredentials:{customerId:'',apiLicense:'',secretKey:''}});
+  assert.equal(woolKnit.title,'남성 니트 울 라운드 긴팔 겨울 056120');
+  assert.ok(!/데일리|캐주얼|베이직/.test(woolKnit.title),woolKnit.title);
+
+  const merino=await optimizeLotteSeo({
+    style:'056210',gender:'남성',rawName:'메리노울 목넥 스웨터',material:'울 100%',
+    officialDescription:'부드러운 메리노울 목넥 스웨터입니다.',
+  },{searchAdCredentials:{customerId:'',apiLicense:'',secretKey:''}});
+  assert.equal(merino.title,'남성 니트 메리노울 모크넥 긴팔 겨울 056210');
+});
+
 test('lotte-seo.js 프론트엔드 스크립트 구문 오류 없음',async()=>{
   const js=await readFile(new URL('../public/lotte-seo.js',import.meta.url),'utf8');
   assert.doesNotThrow(()=>new vm.Script(js));
