@@ -298,6 +298,44 @@ body {
 .kf-gpill-soft-female { background: #fff8fa; color: #b5345a; border: 1px solid #f0c2d0; }
 .kf-gpill-soft-male { background: #f6faff; color: #264c7d; border: 1px solid #c3d7ef; }
 
+.kf-cat-card-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fdfcfb;
+  border: 1px solid #ebe3da;
+  font-size: 12px;
+}
+.kf-cat-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.kf-cat-card-path {
+  font-weight: 800;
+  color: var(--kf-ink);
+  word-break: keep-all;
+}
+.kf-cat-card-sub {
+  font-size: 11px;
+  color: var(--kf-muted);
+  font-weight: 600;
+}
+.kf-cat-src {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.kf-cat-src-db { background: var(--kf-naver-soft); color: #027a37; }
+.kf-cat-src-est { background: var(--kf-oat); color: var(--kf-muted); }
+.kf-cat-cell { font-size: 12.5px; font-weight: 700; color: var(--kf-ledger); white-space: nowrap; }
+.kf-cat-cell-muted { font-size: 12px; color: var(--kf-muted); }
+
 .kf-status { margin: 10px 0 0; font-size: 13px; font-weight: 600; color: var(--kf-muted); min-height: 18px; }
 .kf-status.error { color: var(--kf-danger); }
 .kf-status.ok { color: #027a37; }

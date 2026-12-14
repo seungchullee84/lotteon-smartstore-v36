@@ -224,6 +224,30 @@
         gBox.appendChild(gHead);
       }
 
+      // 주 카테고리 표시 (1순위: ItemScout DB 실측 %, 2순위: 실측 성별+품목 결합)
+      const mc = item.mainCategory || { primary: '복합 (품목 미지정)', percent: null, secondary: '', source: 'none', badge: '' };
+      const catRow = document.createElement('div');
+      catRow.className = 'kf-cat-card-row';
+      const catTop = document.createElement('div');
+      catTop.className = 'kf-cat-card-top';
+      const catPath = document.createElement('span');
+      catPath.className = 'kf-cat-card-path';
+      catPath.textContent = mc.percent !== null ? `${mc.primary} ${mc.percent}%` : mc.primary;
+      catTop.appendChild(catPath);
+      if (mc.badge) {
+        const srcPill = document.createElement('span');
+        srcPill.className = 'kf-cat-src ' + (mc.source === 'itemscout' ? 'kf-cat-src-db' : 'kf-cat-src-est');
+        srcPill.textContent = mc.badge;
+        catTop.appendChild(srcPill);
+      }
+      catRow.appendChild(catTop);
+      if (mc.secondary) {
+        const catSub = document.createElement('div');
+        catSub.className = 'kf-cat-card-sub';
+        catSub.textContent = `2순위: ${mc.secondary}`;
+        catRow.appendChild(catSub);
+      }
+
       const metrics = document.createElement('div');
       metrics.className = 'kf-exact-metrics';
       const addMetric = (label, val) => {
@@ -258,7 +282,7 @@
       });
       foot.append(trendEl, detailBtn);
 
-      card.append(top, totalEl, devLine, gBox, metrics, foot);
+      card.append(top, totalEl, devLine, gBox, catRow, metrics, foot);
       grid.appendChild(card);
     }
   }
@@ -463,7 +487,7 @@
     if (!rows.length) {
       const tr = document.createElement('tr');
       const td = document.createElement('td');
-      td.colSpan = 11;
+      td.colSpan = 12;
       td.className = 'center';
       td.style.padding = '28px';
       td.style.color = '#76685e';
@@ -475,7 +499,33 @@
       return;
     }
 
-    const renderGenderCell = (td, item) => {
+    const renderCategoryCell = (td, item) => {
+      td.textContent = '';
+      const mc = item.mainCategory;
+      if (!mc || mc.source === 'none') {
+        const sp = document.createElement('span');
+        sp.className = 'kf-cat-cell-muted';
+        sp.textContent = '-';
+        td.appendChild(sp);
+        return;
+      }
+      const sp = document.createElement('span');
+      sp.className = 'kf-cat-cell';
+      sp.textContent = mc.percent !== null ? `${mc.primary} ${mc.percent}%` : mc.primary;
+      if (mc.source === 'itemscout') {
+        sp.title = `ItemScout 실측${mc.secondary ? ` (2순위: ${mc.secondary})` : ''}`;
+        const tag = document.createElement('span');
+        tag.className = 'kf-cat-src kf-cat-src-db';
+        tag.style.marginLeft = '5px';
+        tag.textContent = '실측';
+        td.append(sp, tag);
+      } else {
+        sp.title = mc.badge || '추정';
+        td.appendChild(sp);
+      }
+    };
+
+    const renderGenderCell = (td, item, catTd) => {
       td.textContent = '';
       const g = item.gender || { dominant: 'unknown', source: 'none' };
       if (g.source === 'api') {
@@ -493,7 +543,7 @@
         pill.textContent = g.shortLabel;
         pill.title = '키워드 표기 기준 (클릭 시 실측 조회)';
         pill.style.cursor = 'pointer';
-        pill.addEventListener('click', () => loadSingleGender(item, td));
+        pill.addEventListener('click', () => loadSingleGender(item, td, catTd));
         td.appendChild(pill);
         return;
       }
@@ -502,11 +552,11 @@
       btn.className = 'kf-mini-btn';
       btn.textContent = '확인';
       btn.title = 'NAVER API HUB 실측 성별 비중 조회';
-      btn.addEventListener('click', () => loadSingleGender(item, td));
+      btn.addEventListener('click', () => loadSingleGender(item, td, catTd));
       td.appendChild(btn);
     };
 
-    const loadSingleGender = async (item, td) => {
+    const loadSingleGender = async (item, td, catTd) => {
       td.textContent = '…';
       try {
         const res = await fetch('/api/keyword-finder/gender', {
@@ -517,11 +567,13 @@
         const data = await res.json();
         if (res.ok && data.gender) {
           item.gender = data.gender;
-          renderGenderCell(td, item);
+          if (data.mainCategory) item.mainCategory = data.mainCategory;
+          renderGenderCell(td, item, catTd);
+          if (catTd) renderCategoryCell(catTd, item);
           return;
         }
       } catch {}
-      renderGenderCell(td, item);
+      renderGenderCell(td, item, catTd);
     };
 
     for (const item of rows) {
@@ -548,9 +600,13 @@
       kwBtn.addEventListener('click', () => copyText(item.keyword));
       tdKw.appendChild(kwBtn);
 
+      const tdCat = document.createElement('td');
+      tdCat.className = 'hide-sm';
+      renderCategoryCell(tdCat, item);
+
       const tdGender = document.createElement('td');
       tdGender.className = 'center';
-      renderGenderCell(tdGender, item);
+      renderGenderCell(tdGender, item, tdCat);
 
       const tdTotal = document.createElement('td');
       tdTotal.className = 'num kf-vol-strong';
@@ -617,7 +673,7 @@
       pair.append(addBtn, insightBtn);
       tdTools.appendChild(pair);
 
-      tr.append(tdCheck, tdKw, tdGender, tdTotal, tdPc, tdMo, tdComp, tdDepth, tdCtr, tdTier, tdTools);
+      tr.append(tdCheck, tdKw, tdGender, tdCat, tdTotal, tdPc, tdMo, tdComp, tdDepth, tdCtr, tdTier, tdTools);
       tbody.appendChild(tr);
     }
 
@@ -665,7 +721,7 @@
   function exportCsv() {
     if (!state.lastResult) return;
     const rows = [...(state.lastResult.exact || []), ...getFilteredRelated()];
-    const header = ['구분', '키워드', '성별판정', '여성(%)', '남성(%)', '월간총조회수(최근30일)', 'PC', '모바일', '광고경쟁', '광고밀도(15)', '평균클릭률(%)', '기회지수', '등급', '쇼핑2주추세'];
+    const header = ['구분', '키워드', '성별판정', '여성(%)', '남성(%)', '주카테고리', '카테고리점유율(%)', '카테고리출처', '월간총조회수(최근30일)', 'PC', '모바일', '광고경쟁', '광고밀도(15)', '평균클릭률(%)', '기회지수', '등급', '쇼핑2주추세'];
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const lines = [
       header.map(esc).join(','),
@@ -675,6 +731,9 @@
         r.gender?.label || '',
         r.gender?.femalePct ?? '',
         r.gender?.malePct ?? '',
+        r.mainCategory?.primary || '',
+        r.mainCategory?.percent ?? '',
+        r.mainCategory?.badge || '',
         r.total,
         r.pc,
         r.mobile,
