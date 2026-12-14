@@ -32,26 +32,27 @@ function normalizeToken(value){
 
 // 품목별 소분류 승자 판별용 대표 표기 후보 + 실전 확장 보조 조합어(A안 2안용)
 const KIND_PRIMARY_VARIANTS={
-  청바지:{primary:['청바지','데님팬츠'],expand:['데님팬츠','청바지','와이드데님','진팬츠']},
-  바지:{primary:['바지','팬츠'],expand:['면바지','치노팬츠','데일리팬츠','캐주얼팬츠','기모팬츠','코듀로이팬츠','플리스팬츠','와이드팬츠']},
-  슬랙스:{primary:['슬랙스','정장바지'],expand:['정장바지','출근바지','데일리팬츠','오피스룩']},
-  반바지:{primary:['반바지','쇼츠'],expand:['하프팬츠','쇼츠','캐주얼반바지']},
+  청바지:{primary:['청바지','데님팬츠'],expand:['데님팬츠','청바지','와이드데님','스트레이트청바지','여름청바지','진팬츠']},
+  바지:{primary:['바지','팬츠'],expand:['면바지','치노팬츠','냉감바지','린넨바지','쿨팬츠','봄바지','가을바지','여름바지','데일리팬츠','기모팬츠','코듀로이팬츠','와이드팬츠']},
+  슬랙스:{primary:['슬랙스','정장바지'],expand:['냉감슬랙스','여름슬랙스','봄슬랙스','가을슬랙스','밴딩슬랙스','와이드슬랙스','정장바지','출근바지','오피스룩']},
+  반바지:{primary:['반바지','쇼츠'],expand:['5부반바지','버뮤다팬츠','여름반바지','면반바지','치노반바지','린넨반바지','하프팬츠','쇼츠','캐주얼반바지']},
   레깅스:{primary:['레깅스','발열내의'],expand:['발열레깅스','겨울내복','보온내의','이너레깅스']},
   패딩:{primary:['패딩','패딩점퍼'],expand:['패딩점퍼','겨울점퍼','경량패딩','오리털패딩','겨울아우터']},
-  점퍼:{primary:['점퍼','블루종'],expand:['블루종','캐주얼점퍼','겨울아우터','플리스집업']},
-  바람막이:{primary:['바람막이','윈드브레이커'],expand:['윈드브레이커','바람막이점퍼','경량아우터']},
-  코트:{primary:['코트','울코트'],expand:['모직코트','울코트','캐시미어코트','겨울아우터']},
-  자켓:{primary:['자켓','재킷'],expand:['재킷','누빔자켓','경량자켓','가죽자켓','캐주얼재킷']},
+  점퍼:{primary:['점퍼','블루종'],expand:['블루종','간절기점퍼','가을아우터','캐주얼점퍼','겨울아우터','플리스집업']},
+  바람막이:{primary:['바람막이','윈드브레이커'],expand:['윈드브레이커','바람막이점퍼','여름바람막이','UV차단바람막이','가을바람막이','경량아우터']},
+  코트:{primary:['코트','울코트'],expand:['트렌치코트','맥코트','봄코트','모직코트','울코트','캐시미어코트','겨울아우터']},
+  자켓:{primary:['자켓','재킷'],expand:['봄자켓','가을자켓','간절기자켓','트러커자켓','트위드자켓','데님자켓','재킷','누빔자켓','경량자켓']},
   베스트:{primary:['베스트','조끼'],expand:['패딩조끼','후리스조끼','니트조끼','이너조끼','경량조끼','겨울조끼']},
-  니트:{primary:['니트','스웨터'],expand:['스웨터','울니트','꽈배기니트','레이어드니트','이너니트']},
-  가디건:{primary:['가디건','카디건'],expand:['니트가디건','카디건','집업가디건','울가디건','레이어드가디건']},
-  맨투맨:{primary:['맨투맨','스웨트셔츠'],expand:['스웨트셔츠','기모맨투맨','맨투맨티셔츠','크루넥맨투맨','반집업맨투맨']},
-  후드티:{primary:['후드티','후드집업'],expand:['후드집업','후드티셔츠','기모후드','후드후리스','후디']},
-  티셔츠:{primary:['티셔츠','긴팔티'],expand:['긴팔티셔츠','반팔티셔츠','이너티셔츠','라운드티','기본티']},
-  셔츠:{primary:['셔츠','남방'],expand:['캐주얼남방','체크남방','카라셔츠','레이어드셔츠','면셔츠']},
-  블라우스:{primary:['블라우스','셔츠'],expand:['셔츠블라우스','오피스룩','데일리블라우스']},
-  원피스:{primary:['원피스'],expand:['데일리원피스','캐주얼원피스']},
-  스커트:{primary:['스커트','치마'],expand:['데일리치마','캐주얼스커트']},
+  니트:{primary:['니트','스웨터'],expand:['봄니트','가을니트','여름니트','반팔니트','면니트','스웨터','울니트','꽈배기니트','레이어드니트']},
+  가디건:{primary:['가디건','카디건'],expand:['봄가디건','가을가디건','여름가디건','얇은가디건','반팔가디건','니트가디건','카디건','집업가디건','울가디건']},
+  맨투맨:{primary:['맨투맨','스웨트셔츠'],expand:['봄맨투맨','가을맨투맨','쭈리맨투맨','스웨트셔츠','기모맨투맨','맨투맨티셔츠','크루넥맨투맨','반집업맨투맨']},
+  후드티:{primary:['후드티','후드집업'],expand:['봄후드티','가을후드티','후드집업','후드티셔츠','기모후드','후드후리스','후디']},
+  카라티:{primary:['카라티','폴로티'],expand:['반팔카라티','피케티','피케폴로티','폴로티','여름카라티','쿨카라티','냉감카라티']},
+  티셔츠:{primary:['티셔츠','긴팔티'],expand:['반팔티셔츠','긴팔티셔츠','면반팔티','무지반팔티','쿨반팔티','냉감반팔티','이너티셔츠','라운드티','기본티']},
+  셔츠:{primary:['셔츠','남방'],expand:['린넨셔츠','반팔셔츠','옥스포드셔츠','포플린셔츠','봄셔츠','가을셔츠','스트라이프셔츠','캐주얼남방','체크남방','면셔츠']},
+  블라우스:{primary:['블라우스','셔츠'],expand:['여름블라우스','반팔블라우스','린넨블라우스','오피스블라우스','출근블라우스','셔츠블라우스','데일리블라우스']},
+  원피스:{primary:['원피스'],expand:['봄원피스','여름원피스','가을원피스','린넨원피스','셔츠원피스','니트원피스','롱원피스','데일리원피스']},
+  스커트:{primary:['스커트','치마'],expand:['봄스커트','여름스커트','린넨스커트','롱스커트','미디스커트','데님스커트','플리츠스커트','데일리치마']},
   벨트:{primary:['벨트','허리띠'],expand:['가죽허리띠','정장벨트','캐주얼벨트']},
   머플러:{primary:['머플러','목도리'],expand:['겨울목도리','패딩머플러','방한목도리']},
 };
@@ -71,6 +72,14 @@ function buildFactualTitleFillers(product,kind,profile){
   if(profile.hasCorduroy)push('코듀로이');
   if(profile.hasFleece)push('플리스');
   if(profile.hasLinen)push('린넨');
+  if(profile.hasSeersucker)push('시어서커');
+  if(profile.hasOxford)push('옥스포드');
+  if(profile.hasCool)push('냉감');
+  if(profile.hasPique)push('피케');
+  if(profile.hasChino)push('치노');
+  if(profile.hasBermuda)push(/버뮤다/.test(profile.fullText)?'버뮤다':'5부');
+  if(profile.hasUv)push('UV차단');
+  if(profile.hasThin)push('얇은');
   if(profile.hasLeather)push('레더');
   if(profile.hasWool)push('울혼방');
   if(profile.hasCotton&&/^(?:면|코튼)\s*100\s*%$/i.test(String(product?.material||'').trim()))push('면100%');
@@ -101,12 +110,18 @@ function buildFactualTitleFillers(product,kind,profile){
   else if(profile.hasCrewneck&&!['바지','슬랙스','청바지','반바지','셔츠','블라우스','벨트','머플러'].includes(kind))push('크루넥');
   if(profile.hasStripe)push('스트라이프');
   if(profile.hasCheck)push('체크');
-  if(profile.hasShortSleeve)push('반팔');
+  if(profile.hasSleeveless)push('민소매');
+  else if(profile.hasShortSleeve)push('반팔');
   else if(['티셔츠','셔츠','니트','가디건'].includes(kind))push('긴팔');
 
   // 4) 계절·착용 용도 (실제 팩트 확인 시)
   if(profile.isWinter)push('겨울');
-  else if(profile.hasShortSleeve)push('여름');
+  else if(profile.isSummer||profile.hasShortSleeve||profile.hasLinen||profile.hasCool)push('여름');
+  else {
+    push('봄');
+    push('가을');
+    push('간절기');
+  }
   if(/이너|레이어드/.test(profile.safeDetail))push('레이어드');
   if(/오피스|출근|정장|포멀/.test(profile.safeDetail)||kind==='슬랙스')push('오피스룩');
   if(/데일리|베이직|기본|캐주얼/.test(profile.safeDetail))push('데일리');
@@ -242,11 +257,13 @@ export async function optimizeSmartstoreTitleSeo(product,{
   const sexPair=sex==='남성'?['남자','남성']:sex==='여성'?['여자','여성']:[];
   const baseKindConf=KIND_PRIMARY_VARIANTS[kind]||{primary:[kind],expand:[]};
   const kindConf=kind==='티셔츠'
-    ?(factProfile.hasShortSleeve
-      ?{primary:['반팔티','티셔츠'],expand:['반팔티셔츠','면반팔티','무지반팔티','기본반팔티']}
-      :{primary:['티셔츠','긴팔티'],expand:['긴팔티셔츠','이너티셔츠','라운드티','기본티']})
+    ?(factProfile.hasSleeveless
+      ?{primary:['나시','민소매'],expand:['슬리브리스','나시티','골지나시','여름나시','이너나시']}
+      :(factProfile.hasShortSleeve
+        ?{primary:['반팔티','티셔츠'],expand:['반팔티셔츠','면반팔티','무지반팔티','기본반팔티','쿨반팔티','냉감반팔티']}
+        :{primary:['티셔츠','긴팔티'],expand:['긴팔티셔츠','봄긴팔티','가을긴팔티','이너티셔츠','라운드티','기본티']}))
     :(kind==='후드티'&&factProfile.hasZip
-      ?{primary:['후드집업','후드티'],expand:['집업후드','기모후드','후드티셔츠','후디']}
+      ?{primary:['후드집업','후드티'],expand:['집업후드','봄후드티','가을후드티','기모후드','후드티셔츠','후디']}
       :baseKindConf);
 
   // 1) 소분류 승자 판별 후보 구성 (예: 남자청바지 vs 남성청바지, 남자데님팬츠 vs 남성데님팬츠)
