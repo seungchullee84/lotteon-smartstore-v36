@@ -470,6 +470,11 @@ $('openPriceChanger').onclick=async()=>{
  }catch(error){destination.close();announce(error.message,'failed');}
  finally{button.disabled=false;button.removeAttribute('aria-busy');}
 };
+if($('openKeywordFinder'))$('openKeywordFinder').onclick=()=>{
+ const win=window.open('/keyword-finder','_blank');
+ if(!win){announce('키워드 조회기를 열려면 이 사이트의 팝업을 허용해 주세요.','failed');return;}
+ win.opener=null;
+};
 if($('openShortsStudio'))$('openShortsStudio').onclick=async()=>{
  const button=$('openShortsStudio');if(button.disabled)return;
  const destination=window.open('about:blank','_blank');
