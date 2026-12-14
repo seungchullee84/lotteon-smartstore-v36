@@ -17,6 +17,13 @@ test('resolveKeywordMainCategory: ItemScout DB 실측 우선 + 성별·품목 �
   assert.ok(dbHit.primary.includes('여성의류 > 바지'), dbHit.primary);
   assert.equal(dbHit.percent, 57);
 
+  // 단일 100% 대표는 오해 방지 위해 percent=null + 성별/카테고리 불일치 경고 자동 생성
+  const mismatch = resolveKeywordMainCategory('면바지', { dominant: 'male', malePct: 71.9, femalePct: 28.1, source: 'api' });
+  assert.equal(mismatch.source, 'itemscout');
+  assert.equal(mismatch.percent, null);
+  assert.equal(mismatch.badge, 'ItemScout 대표');
+  assert.ok(mismatch.mismatchWarning.includes('남자 면바지'), mismatch.mismatchWarning);
+
   const inferredF = resolveKeywordMainCategory('라운드니트', { dominant: 'female', source: 'api' });
   assert.equal(inferredF.source, 'inferred');
   assert.equal(inferredF.primary, '여성의류 > 니트/스웨터');
