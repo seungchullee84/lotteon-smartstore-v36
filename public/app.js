@@ -109,8 +109,8 @@ let requestLock=false,serverBusy=false,serverPhase='idle',smartstoreStarting=fal
 function openSellerCenter(channel){
  return post(channel==='smartstore'?'smartstore-open':'open');
 }
-function collectForReview(input,allowMissingDetail=false){
- return post('collect',{style:input,allowMissingDetail,channel:activeChannel(),edits:currentProductEdits()});
+function collectForReview(input,allowMissingDetail=false,forceRefresh=false){
+ return post('collect',{style:input,allowMissingDetail,forceRefresh,channel:activeChannel(),edits:currentProductEdits()});
 }
 const buttonLabels={open:'1. 상품등록 화면 열기',collect:'2. 공식몰 정보 수집',run:'3. 검토한 내용으로 입력 시작'};
 const busyLabels={open:'롯데 로그인·상품등록 화면 여는 중…',collect:'공식몰 정보 수집 중…',run:'작업 중 · 롯데ON 입력 준비…'};
@@ -373,7 +373,35 @@ function renderWashingIcons(p){
  }
 }
 
-populate=function(p){renderProduct(p);$('categorySource').textContent='공식몰 상품 경로: '+(p.sourceCategory?.join(' → ')||'확인 필요');};
+function renderDriveArchiveNotice(p){
+ const summary=$('review')?.querySelector('.product-summary');if(!summary)return;
+ let box=$('driveArchiveNotice');
+ const info=p?.prequeuedArchive;
+ if(!info||!info.preparedAt){if(box)box.hidden=true;return;}
+ if(!box){
+  box=document.createElement('div');box.id='driveArchiveNotice';box.className='drive-archive-notice';box.setAttribute('role','status');
+  const text=document.createElement('span');text.id='driveArchiveNoticeText';
+  const btn=document.createElement('button');btn.type='button';btn.id='driveArchiveRefreshBtn';btn.className='secondary drive-archive-refresh-btn';btn.textContent='공식몰 최신 재수집';
+  btn.onclick=async()=>{
+   if(!product||requestLock||serverBusy)return;
+   requestLock=true;btn.disabled=true;syncButtons();
+   try{
+    await collectForReview(product.sourceUrl||product.style,false,true);
+    lotteRequestEpoch++;serverBusy=true;serverPhase='collect';
+    announce('공식몰에서 최신 정보로 다시 수집하고 있습니다.');
+    void refresh();
+   }catch(e){$('error').textContent=e.message;announce('처리하지 못했습니다: '+e.message,'failed');}
+   finally{requestLock=false;btn.disabled=false;syncButtons();}
+  };
+  box.append(text,btn);summary.append(box);
+ }
+ const savedText=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(info.preparedAt));
+ const label=info.storage==='google-drive'?'Google Drive 보관본 불러옴':'신상품 보관본 불러옴';
+ $('driveArchiveNoticeText').textContent=`📦 ${label} (${savedText} 저장${info.stale?' · 가격·품절 변동 확인 권장':''})`;
+ box.dataset.stale=String(!!info.stale);
+ box.hidden=false;
+}
+populate=function(p){renderProduct(p);$('categorySource').textContent='공식몰 상품 경로: '+(p.sourceCategory?.join(' → ')||'확인 필요');renderDriveArchiveNotice(p);};
 $('form').elements.gender.onchange=()=>{const f=$('form');const gender=f.elements.gender.value;f.elements.name.value=f.elements.name.value.replace(/^(남성|여성)\s+/,'');if(gender)f.elements.name.value=gender+' '+f.elements.name.value;for(const key of ['commonMiddle','commonSmall','channelMiddle','channelSmall'])f.elements[key].value='';};
 function updateDetailOnlyCompletion(state){
  let banner=document.getElementById('detailOnlyCompletion');
