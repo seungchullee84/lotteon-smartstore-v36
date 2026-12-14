@@ -212,8 +212,11 @@ function assembleSmartstoreTitle({
     return true;
   };
 
+  const extraNorm=normalizeToken(extraComboWord);
   for(const mod of priorityModifiers){
     if(headWords.length>=1)break;
+    const nm=normalizeToken(mod);
+    if(extraNorm&&(extraNorm.includes(nm)||nm.includes(extraNorm)))continue;
     if(canPlaceInHead(mod))headWords.push(mod);
   }
   for(const w of rawTokens){
