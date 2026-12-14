@@ -794,3 +794,101 @@ export async function lookupKeywords({
     usedShoppingInsight:trendMap.size>0||genderMap.size>0,
   };
 }
+
+// 현재 상품등록기에서 작업 중인 상품의 핵심 비교 키워드 3~5개 자동 생성
+export function buildProductCompareKeywords(product){
+  if(!product||(!product.rawName&&!product.name))return {keywords:[],category:'50000000',label:''};
+  const rawText=[product.rawName,product.name,product.material,product.officialDescription].filter(Boolean).join(' ');
+  const titleText=[product.rawName,product.name].filter(Boolean).join(' ');
+  const kind=detectKind(product);
+  const sex=String(product.gender||'').trim();
+  const sexShort=sex==='남성'?'남자':sex==='여성'?'여자':'';
+  const category=sex==='남성'?'50000169':sex==='여성'?'50000167':'50000000';
+
+  const out=[];
+  const push=(kw)=>{
+    const clean=String(kw||'').replace(/\s+/g,'').trim();
+    if(!clean||clean.length<2||clean.length>20)return;
+    if(!out.includes(clean)&&out.length<5)out.push(clean);
+  };
+
+  // 1) 원본에 대립/치환 비교 가치가 높은 쌍이 있으면 최우선 배치
+  if(/크루\s*넥|라운드/.test(titleText)&&kind){
+    push(`크루넥${kind}`);
+    push(`라운드${kind}`);
+  }
+  if(/목\s*넥|모크\s*넥|하이\s*넥/.test(titleText)&&kind){
+    if(['패딩','점퍼','자켓','베스트','바람막이'].includes(kind)){
+      push(`목넥${kind}`);
+      push(`하이넥${kind}`);
+    }else{
+      push(`목넥${kind}`);
+      push(`모크넥${kind}`);
+      push(`반목${kind}`);
+    }
+  }
+  if(/하프\s*집|반집업/.test(titleText)&&kind){
+    push(`하프집업${kind}`);
+    push(`반집업${kind}`);
+  }
+  if(/코튼/.test(titleText)&&['바지','반바지','니트','가디건','티셔츠'].includes(kind)){
+    push(`코튼${kind}`);
+    push(`면${kind}`);
+  }
+  if(/케이블|꽈배기/.test(rawText)&&kind==='니트'){
+    push('케이블니트');
+    push('꽈배기니트');
+  }
+
+  // 2) 품목별 실전 대표 비교 조합 보강
+  if(kind==='베스트'){
+    if(/경량/.test(rawText)){push('경량베스트');push('경량조끼');}
+    if(/패딩|충전재|다운|푸퍼/.test(rawText)){push('패딩조끼');push('패딩베스트');}
+    if(sexShort)push(`${sexShort}경량조끼`);
+    push('조끼');
+  }else if(kind==='패딩'){
+    if(/경량/.test(rawText))push('경량패딩');
+    if(/푸퍼/.test(rawText)){push('푸퍼패딩');push('숏패딩');}
+    if(sexShort)push(`${sexShort}패딩`);
+    push('패딩점퍼');
+  }else if(kind==='니트'){
+    if(/울|캐시미어|메리노/.test(rawText))push('울니트');
+    if(/브이넥/.test(rawText))push('브이넥니트');
+    if(sexShort)push(`${sexShort}니트`);
+    push('라운드니트');
+    push('스웨터');
+  }else if(kind==='바지'||kind==='슬랙스'){
+    if(/치노/.test(rawText))push('치노팬츠');
+    if(/밴딩/.test(rawText))push(kind==='슬랙스'?'밴딩슬랙스':'밴딩바지');
+    if(/와이드/.test(rawText))push(kind==='슬랙스'?'와이드슬랙스':'와이드팬츠');
+    if(/기모/.test(rawText))push('기모바지');
+    if(sexShort)push(`${sexShort}${kind}`);
+    push(kind==='슬랙스'?'슬랙스':'면바지');
+  }else if(kind==='청바지'){
+    if(/와이드/.test(rawText))push('와이드청바지');
+    if(/배럴/.test(rawText))push('배럴진');
+    if(/스트레이트|레귤러/.test(rawText)){push('일자청바지');push('스트레이트청바지');}
+    if(sexShort)push(`${sexShort}청바지`);
+    push('데님팬츠');
+  }else if(kind==='맨투맨'||kind==='후드티'){
+    if(/기모/.test(rawText))push(`기모${kind}`);
+    else push(kind==='맨투맨'?'쭈리맨투맨':`봄${kind}`);
+    if(sexShort)push(`${sexShort}${kind}`);
+    push(kind);
+  }else if(kind){
+    if(/린넨|리넨/.test(rawText))push(`린넨${kind}`);
+    if(/냉감|쿨링/.test(rawText))push(`냉감${kind}`);
+    if(/반팔/.test(rawText))push(`반팔${kind}`);
+    if(/발마칸/.test(rawText))push('발마칸코트');
+    if(/스웨이드/.test(rawText))push('스웨이드자켓');
+    if(/레더|가죽/.test(rawText)){push('레더자켓');push('가죽자켓');}
+    if(sexShort)push(`${sexShort}${kind}`);
+    push(kind);
+  }
+
+  return {
+    keywords:out.slice(0,5),
+    category,
+    label:`${product.style||''} ${product.rawName||product.name||''}`.trim(),
+  };
+}

@@ -471,7 +471,7 @@ $('openPriceChanger').onclick=async()=>{
  finally{button.disabled=false;button.removeAttribute('aria-busy');}
 };
 if($('openKeywordFinder'))$('openKeywordFinder').onclick=()=>{
- const win=window.open('/keyword-finder','_blank');
+ const win=window.open('/keyword-finder?from=active','_blank');
  if(!win){announce('키워드 조회기를 열려면 이 사이트의 팝업을 허용해 주세요.','failed');return;}
  win.opener=null;
 };
