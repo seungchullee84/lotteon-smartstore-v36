@@ -10,6 +10,8 @@ import {
   rankTitleTokensByMarketData,
   extractVerifiedMarketModifiers,
   FORBIDDEN_TITLE_ADJECTIVES_RE,
+  DROP_ZERO_EFFICIENCY_TOKENS,
+  rewriteLowEfficiencyTitleText,
 } from './lotte-seo.mjs';
 import {createSearchAdClient,hasSearchAdCredentials,scoreKeywordOpportunity} from './naver-searchad.mjs';
 import {
@@ -93,9 +95,9 @@ function buildFactualTitleFillers(product,kind,profile){
   if(profile.hasChino)push('치노');
   if(profile.hasBermuda)push(/버뮤다/.test(profile.fullText)?'버뮤다':'5부');
   if(profile.hasLeather)push('레더');
-  if(profile.hasWool)push('울혼방');
+  if(profile.hasWool)push('울');
   if(profile.hasCotton&&/^(?:면|코튼)\s*100\s*%$/i.test(String(product?.material||'').trim()))push('면100%');
-  else if(profile.hasCotton&&!['청바지'].includes(kind))push('코튼');
+  else if(profile.hasCotton&&!['청바지'].includes(kind))push(['바지','반바지','니트','가디건'].includes(kind)?'면':'코튼');
 
   // 2) 가공·조직·기능
   if(profile.hasGimo)push('기모');
@@ -113,12 +115,12 @@ function buildFactualTitleFillers(product,kind,profile){
   else if(profile.hasTapered)push('테이퍼드');
   else if(profile.hasStraight)push('스트레이트');
   else if(profile.hasSlim)push('슬림핏');
-  else if(/레귤러\s*핏/.test(profile.fullText))push('레귤러핏');
 
   if(profile.hasHalfZip)push('반집업');
   else if(profile.hasZip)push('집업');
   if(profile.hasVneck)push('브이넥');
   else if(profile.hasTurtleneck)push('터틀넥');
+  else if(profile.hasMockNeck)push(['패딩','점퍼','자켓','베스트','바람막이','코트'].includes(kind)?'하이넥':'모크넥');
   else if(profile.hasCrewneck&&!['바지','슬랙스','청바지','반바지','셔츠','블라우스','벨트','머플러'].includes(kind))push('라운드');
   if(profile.hasStripe)push('스트라이프');
   if(profile.hasCheck)push('체크');
@@ -144,17 +146,11 @@ function buildFactualTitleFillers(product,kind,profile){
   return fillers;
 }
 
-function cleanRawTokens(product,sex,style,kind,primaryKind=''){
-  const keepCrewneck=normalizeToken(primaryKind)==='베스트';
+function cleanRawTokens(product,sex,style,kind,primaryKind='',factProfile=null){
   const rawBase=cleanLotteForbidden(product?.rawName||product?.name||'')
     .replace(/[()]/g,' ')
-    .replace(/지오다노|giordano|cloud\s*light|cloud\s*puff|g[\s-]*motion/gi,' ');
-  const raw=(keepCrewneck
-    ?rawBase
-    :rawBase.replace(/크루\s*넥(?=(?:\s|$|니트|스웨터|맨투맨|티셔츠|긴팔|반팔|가디건|조끼|베스트|풀오버))/g,'라운드 ')
-  )
-    .replace(/\s+/g,' ')
-    .trim();
+    .replace(/UV\s*차단|자외선\s*차단|흡한\s*속건|구김\s*(?:방지|없는)|논\s*아이론/gi,' ');
+  const raw=rewriteLowEfficiencyTitleText(rawBase,{kind,primaryKind,factProfile});
   const synByKind={
     바지:['바지','팬츠','트라우저'],
     슬랙스:['슬랙스','바지','팬츠'],
@@ -177,7 +173,7 @@ function cleanRawTokens(product,sex,style,kind,primaryKind=''){
     kind,
     primaryKind,
     ...(synByKind[kind]||[]),
-    '브러시드','브러쉬드','푸퍼',
+    ...DROP_ZERO_EFFICIENCY_TOKENS,
   ].filter(Boolean).map(normalizeToken));
   const out=[];
   for(const word of raw.split(/\s+/).filter(Boolean)){
@@ -190,6 +186,11 @@ function cleanRawTokens(product,sex,style,kind,primaryKind=''){
 
 const SMARTSTORE_TITLE_SYNONYM_GROUPS=[
   ['크루넥','라운드','라운드넥'],
+  ['하프집업','반집업','하프집'],
+  ['목넥','모크넥','하이넥','반목'],
+  ['히든밴딩','밴딩'],
+  ['쿨링','냉감'],
+  ['솔리드','무지'],
 ];
 
 function assembleSmartstoreTitle({
@@ -457,7 +458,7 @@ export async function optimizeSmartstoreTitleSeo(product,{
     storeConversionMap,
   });
 
-  const rawTokensBase=cleanRawTokens(baseProduct,sex,style,kind,bestPrimaryKind);
+  const rawTokensBase=cleanRawTokens(baseProduct,sex,style,kind,bestPrimaryKind,factProfile);
   const rankedRaw=rankTitleTokensByMarketData(rawTokensBase,adRelatedFiltered,shopAuditMap);
   const rawTokens=rankedRaw.ordered;
   const rawHeadNorms=rawTokens
