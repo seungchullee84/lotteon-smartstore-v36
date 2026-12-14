@@ -226,6 +226,78 @@ body {
   cursor: pointer; text-decoration: underline;
 }
 
+.kf-basis-bar {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #faf7f3;
+  border: 1px solid #ede5dc;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 12px;
+  color: var(--kf-muted);
+}
+.kf-basis-item strong { color: var(--kf-ledger); margin-right: 4px; }
+
+.kf-exact-device-line {
+  font-size: 12px;
+  color: var(--kf-muted);
+  font-weight: 600;
+  margin-top: -4px;
+}
+
+.kf-gender-box {
+  background: #faf7f4;
+  border: 1px solid #ede5dc;
+  border-radius: 10px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.kf-gender-box.is-female { background: #fff5f8; border-color: #f4cdd9; }
+.kf-gender-box.is-male { background: #f3f7fc; border-color: #c8daf0; }
+.kf-gender-box.is-unisex { background: #faf7f3; border-color: #e2d8cd; }
+
+.kf-gender-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.kf-gender-title-f { color: #b5345a; }
+.kf-gender-title-m { color: #264c7d; }
+.kf-gender-title-u { color: var(--kf-ledger); }
+.kf-gender-pcts { font-size: 11.5px; font-weight: 700; color: var(--kf-muted); font-variant-numeric: tabular-nums; }
+.kf-gender-bar {
+  height: 9px;
+  border-radius: 999px;
+  background: #e9e2da;
+  overflow: hidden;
+  display: flex;
+}
+.kf-gender-bar-f { background: var(--kf-female); height: 100%; }
+.kf-gender-bar-m { background: var(--kf-male); height: 100%; }
+
+.kf-gpill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.kf-gpill-female { background: #fdebf0; color: #b5345a; }
+.kf-gpill-male { background: #e8f1fb; color: #264c7d; }
+.kf-gpill-unisex { background: var(--kf-oat); color: var(--kf-ledger); }
+.kf-gpill-soft-female { background: #fff8fa; color: #b5345a; border: 1px solid #f0c2d0; }
+.kf-gpill-soft-male { background: #f6faff; color: #264c7d; border: 1px solid #c3d7ef; }
+
 .kf-status { margin: 10px 0 0; font-size: 13px; font-weight: 600; color: var(--kf-muted); min-height: 18px; }
 .kf-status.error { color: var(--kf-danger); }
 .kf-status.ok { color: #027a37; }

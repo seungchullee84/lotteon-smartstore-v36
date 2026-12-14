@@ -182,23 +182,47 @@
 
       const pcPct = item.total > 0 ? Math.round((item.pc / item.total) * 100) : 0;
       const moPct = item.total > 0 ? 100 - pcPct : 0;
-      const bar = document.createElement('div');
-      bar.className = 'kf-split-bar';
-      const pcBar = document.createElement('div');
-      pcBar.className = 'kf-split-pc';
-      pcBar.style.width = `${pcPct}%`;
-      const moBar = document.createElement('div');
-      moBar.className = 'kf-split-mo';
-      moBar.style.width = `${moPct}%`;
-      bar.append(pcBar, moBar);
+      const devLine = document.createElement('div');
+      devLine.className = 'kf-exact-device-line';
+      devLine.textContent = `PC ${item.pc.toLocaleString()} (${pcPct}%) · 모바일 ${item.mobile.toLocaleString()} (${moPct}%)`;
 
-      const legend = document.createElement('div');
-      legend.className = 'kf-split-legend';
-      const pcSpan = document.createElement('span');
-      pcSpan.textContent = `PC ${item.pc.toLocaleString()} (${pcPct}%)`;
-      const moSpan = document.createElement('span');
-      moSpan.textContent = `모바일 ${item.mobile.toLocaleString()} (${moPct}%)`;
-      legend.append(pcSpan, moSpan);
+      // 직관적인 성별 판정 + 여/남 비율 바
+      const g = item.gender || { dominant: 'unknown', label: '성별 미확인', femalePct: null, malePct: null };
+      const gBox = document.createElement('div');
+      gBox.className = 'kf-gender-box' + (
+        g.dominant === 'female' ? ' is-female'
+          : g.dominant === 'male' ? ' is-male'
+            : g.dominant === 'unisex' ? ' is-unisex' : ''
+      );
+      const gHead = document.createElement('div');
+      gHead.className = 'kf-gender-head';
+      const gTitle = document.createElement('span');
+      gTitle.className = g.dominant === 'female' ? 'kf-gender-title-f'
+        : g.dominant === 'male' ? 'kf-gender-title-m' : 'kf-gender-title-u';
+      gTitle.textContent = g.dominant === 'female' ? `● ${g.label}`
+        : g.dominant === 'male' ? `● ${g.label}`
+          : g.dominant === 'unisex' ? `● ${g.label}` : '성별 데이터 부족';
+      gHead.appendChild(gTitle);
+
+      if (g.femalePct !== null && g.malePct !== null) {
+        const gPcts = document.createElement('span');
+        gPcts.className = 'kf-gender-pcts';
+        gPcts.textContent = `여 ${g.femalePct}% · 남 ${g.malePct}%`;
+        gHead.appendChild(gPcts);
+        gBox.appendChild(gHead);
+        const gBar = document.createElement('div');
+        gBar.className = 'kf-gender-bar';
+        const fBar = document.createElement('div');
+        fBar.className = 'kf-gender-bar-f';
+        fBar.style.width = `${g.femalePct}%`;
+        const mBar = document.createElement('div');
+        mBar.className = 'kf-gender-bar-m';
+        mBar.style.width = `${g.malePct}%`;
+        gBar.append(fBar, mBar);
+        gBox.appendChild(gBar);
+      } else {
+        gBox.appendChild(gHead);
+      }
 
       const metrics = document.createElement('div');
       metrics.className = 'kf-exact-metrics';
@@ -234,7 +258,7 @@
       });
       foot.append(trendEl, detailBtn);
 
-      card.append(top, totalEl, bar, legend, metrics, foot);
+      card.append(top, totalEl, devLine, gBox, metrics, foot);
       grid.appendChild(card);
     }
   }
@@ -386,12 +410,14 @@
   function getFilteredRelated() {
     const list = state.lastResult?.related || [];
     const text = $('filterText').value.trim().toLowerCase();
+    const genderFilter = $('filterGender').value;
     const minVol = Number($('filterMinVol').value) || 0;
     const tier = $('filterTier').value;
     const sortBy = $('sortBy').value;
 
     const filtered = list.filter((item) => {
       if (text && !item.keyword.toLowerCase().includes(text)) return false;
+      if (genderFilter !== 'all' && item.gender?.dominant !== genderFilter) return false;
       if (item.total < minVol) return false;
       if (tier === 'golden' && item.tier !== 'golden') return false;
       if (tier === 'lowComp' && !['낮음', '중간'].includes(item.compIdx)) return false;
@@ -437,7 +463,7 @@
     if (!rows.length) {
       const tr = document.createElement('tr');
       const td = document.createElement('td');
-      td.colSpan = 10;
+      td.colSpan = 11;
       td.className = 'center';
       td.style.padding = '28px';
       td.style.color = '#76685e';
@@ -448,6 +474,55 @@
       updateBulkButtons();
       return;
     }
+
+    const renderGenderCell = (td, item) => {
+      td.textContent = '';
+      const g = item.gender || { dominant: 'unknown', source: 'none' };
+      if (g.source === 'api') {
+        const pill = document.createElement('span');
+        pill.className = g.dominant === 'female' ? 'kf-gpill kf-gpill-female'
+          : g.dominant === 'male' ? 'kf-gpill kf-gpill-male' : 'kf-gpill kf-gpill-unisex';
+        pill.textContent = g.shortLabel;
+        pill.title = `실측: 여성 ${g.femalePct}% / 남성 ${g.malePct}%`;
+        td.appendChild(pill);
+        return;
+      }
+      if (g.source === 'keyword') {
+        const pill = document.createElement('span');
+        pill.className = g.dominant === 'female' ? 'kf-gpill kf-gpill-soft-female' : 'kf-gpill kf-gpill-soft-male';
+        pill.textContent = g.shortLabel;
+        pill.title = '키워드 표기 기준 (클릭 시 실측 조회)';
+        pill.style.cursor = 'pointer';
+        pill.addEventListener('click', () => loadSingleGender(item, td));
+        td.appendChild(pill);
+        return;
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'kf-mini-btn';
+      btn.textContent = '확인';
+      btn.title = 'NAVER API HUB 실측 성별 비중 조회';
+      btn.addEventListener('click', () => loadSingleGender(item, td));
+      td.appendChild(btn);
+    };
+
+    const loadSingleGender = async (item, td) => {
+      td.textContent = '…';
+      try {
+        const res = await fetch('/api/keyword-finder/gender', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ keyword: item.keyword, category: $('categorySelect').value }),
+        });
+        const data = await res.json();
+        if (res.ok && data.gender) {
+          item.gender = data.gender;
+          renderGenderCell(td, item);
+          return;
+        }
+      } catch {}
+      renderGenderCell(td, item);
+    };
 
     for (const item of rows) {
       const tr = document.createElement('tr');
@@ -472,6 +547,10 @@
       kwBtn.title = '클릭하면 키워드 복사';
       kwBtn.addEventListener('click', () => copyText(item.keyword));
       tdKw.appendChild(kwBtn);
+
+      const tdGender = document.createElement('td');
+      tdGender.className = 'center';
+      renderGenderCell(tdGender, item);
 
       const tdTotal = document.createElement('td');
       tdTotal.className = 'num kf-vol-strong';
@@ -538,7 +617,7 @@
       pair.append(addBtn, insightBtn);
       tdTools.appendChild(pair);
 
-      tr.append(tdCheck, tdKw, tdTotal, tdPc, tdMo, tdComp, tdDepth, tdCtr, tdTier, tdTools);
+      tr.append(tdCheck, tdKw, tdGender, tdTotal, tdPc, tdMo, tdComp, tdDepth, tdCtr, tdTier, tdTools);
       tbody.appendChild(tr);
     }
 
@@ -586,13 +665,16 @@
   function exportCsv() {
     if (!state.lastResult) return;
     const rows = [...(state.lastResult.exact || []), ...getFilteredRelated()];
-    const header = ['구분', '키워드', '월간총조회수', 'PC', '모바일', '광고경쟁', '광고밀도(15)', '평균클릭률(%)', '기회지수', '등급', '쇼핑2주추세'];
+    const header = ['구분', '키워드', '성별판정', '여성(%)', '남성(%)', '월간총조회수(최근30일)', 'PC', '모바일', '광고경쟁', '광고밀도(15)', '평균클릭률(%)', '기회지수', '등급', '쇼핑2주추세'];
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const lines = [
       header.map(esc).join(','),
       ...rows.map((r) => [
         r.isExact ? '입력키워드' : '연관키워드',
         r.keyword,
+        r.gender?.label || '',
+        r.gender?.femalePct ?? '',
+        r.gender?.malePct ?? '',
         r.total,
         r.pc,
         r.mobile,
@@ -643,7 +725,7 @@
     renderRecent();
   });
 
-  for (const id of ['filterText', 'filterMinVol', 'filterTier', 'sortBy']) {
+  for (const id of ['filterText', 'filterGender', 'filterMinVol', 'filterTier', 'sortBy']) {
     $(id).addEventListener('input', renderRelatedTable);
     $(id).addEventListener('change', renderRelatedTable);
   }

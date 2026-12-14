@@ -57,6 +57,13 @@
         <button id="clearRecentBtn" type="button" class="kf-link-btn">기록 비우기</button>
       </div>
 
+      <div class="kf-basis-bar" aria-label="데이터 조회 기간 기준">
+        <span class="kf-basis-item"><strong>월 조회수</strong> 네이버 최근 30일</span>
+        <span class="kf-basis-item"><strong>클릭 추세</strong> 최근 2주</span>
+        <span class="kf-basis-item"><strong>성별·연령</strong> 최근 60일(전체 의류 기준)</span>
+        <span class="kf-basis-item"><strong>성수기</strong> 최근 12개월</span>
+      </div>
+
       <p id="statusMessage" class="kf-status" role="status" aria-live="polite"></p>
     </section>
 
@@ -108,6 +115,12 @@
 
       <div class="kf-toolbar">
         <input id="filterText" type="search" class="kf-filter-input" placeholder="연관 키워드 내 검색 (예: 여성, 겨울, 기모)">
+        <select id="filterGender" class="kf-select" aria-label="성별 필터">
+          <option value="all">성별: 전체</option>
+          <option value="female">여성 중심</option>
+          <option value="male">남성 중심</option>
+          <option value="unisex">남녀공용</option>
+        </select>
         <select id="filterMinVol" class="kf-select" aria-label="최소 조회수 필터">
           <option value="0">조회수: 전체</option>
           <option value="100">월 100 이상</option>
@@ -135,6 +148,7 @@
             <tr>
               <th class="col-check"><input id="selectAllRows" type="checkbox" aria-label="현재 목록 전체 선택"></th>
               <th>키워드</th>
+              <th class="center">성별</th>
               <th class="num">월간 총 조회수</th>
               <th class="num hide-sm">PC</th>
               <th class="num hide-sm">모바일</th>
