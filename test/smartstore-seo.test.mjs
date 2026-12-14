@@ -167,6 +167,9 @@ test('스마트스토어 상품명 SEO: 상세에 글자 없어도 충전재 경
   const kindPos=Math.min(...['조끼','베스트'].map(k=>t1.indexOf(k)).filter(i=>i>=0));
   assert.ok(t1.indexOf('패딩')<kindPos,t1);
   assert.ok(result.proposals[0].length>=SMARTSTORE_TITLE_MIN&&result.proposals[0].length<=SMARTSTORE_TITLE_MAX,t1);
+  // 2안(실전확장)에 extraComboWord('패딩조끼')가 포함될 때 '패딩'이 2회 반복되지 않음
+  const t2=result.proposals.find(p=>p.id==='expanded')?.title||'';
+  if(t2)assert.ok((t2.match(/패딩/g)||[]).length<=1,t2);
 
   // 원본명이 길어(33자 이상) fillers가 건너뛰어질 수 있는 상품에서도 실측 핵심 인기어('출근룩')가 앞단에 반영
   const longSlacks={
