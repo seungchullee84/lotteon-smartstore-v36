@@ -1373,8 +1373,9 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
     const nw=normalizeToken(w);
     if(DROP_ZERO_EFFICIENCY_TOKENS.has(nw)||DROP_ZERO_EFFICIENCY_TOKENS.has(w))return false;
     if(kindAliases.has(nw))return false;
-    // 단독 '면'/'코튼'과 '면100%' 동시 중복 차단
+    // 단독 '면'/'코튼'과 '면100%' 동시 중복 차단 + '메리노울/울캐시미어'와 단독 '울' 중복 차단 ('겨울'은 제외)
     if((nw==='면100%'&&currentTokens.some(t=>['면','코튼'].includes(normalizeToken(t))))||(['면','코튼'].includes(nw)&&currentTokens.some(t=>normalizeToken(t)==='면100%')))return false;
+    if(nw==='울'&&currentTokens.some(t=>/(?<!겨)울/.test(normalizeToken(t))))return false;
     if(currentTokens.some(t=>{
       const nt=normalizeToken(t);
       if(nt===nw)return true;
