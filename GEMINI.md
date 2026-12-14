@@ -109,12 +109,10 @@
     - **실측 고검색 보석 원본어 승격/복구 (`HIGH_INTENT_TITLE_TOKENS`)**: `발마칸(27,030)·스웨이드(18,320)·아가일(11,150)·레더(7,930)·푸퍼(5,070, 기존 skip 해제)·스웻팬츠(4,750)·헨리넥(4,010)·모크넥(3,720)·배럴(2,780)·메리노울(2,620)·하이넥(2,470)·테일러드(1,180)·피셔맨(1,100)` 보존 및 앞단 배치.
     - **중복 차단 보강**: `크루넥↔라운드↔라운드넥`, `하프집업↔반집업`, `목넥↔모크넥↔하이넥↔반목`, `히든밴딩↔밴딩`, `쿨링↔냉감`, `솔리드↔무지`, `레더↔가죽`, 단독 `면↔면100%` 중복 차단.
   - **검증**: 25종 실상품 롯데ON/스마트스토어 시뮬레이션 육안 검수 + `lotte-seo`·`smartstore-seo`·`store-conversion-learning`·`new-product-prequeue` **28/28 테스트 통과**.
-- **2026-12-14 밤 (상품등록기 내 전용 키워드 조회기 `/keyword-finder` 추가 완료)**:
-  - **백엔드 (`keyword-finder.mjs`, `server.mjs`)**: 네이버 검색광고 공식 API 기반 `POST /api/keyword-finder/lookup` (최대 5개 동시 비교 + 승자 판정 + 연관 키워드 최대 150개 + 기회지수·등급) + 선택형 네이버 개발자센터 쇼핑 검색 OpenAPI(`data/naver-openapi-shop-settings.json`, GitHub 제외) 연결 시 등록 상품수·경쟁강도(`상품수 ÷ 월조회수`) 자동 표시.
-  - **프론트엔드 (`public/keyword-finder.{html,css,js}`, `public/index.html`, `public/app.js`, `public/mollie-editorial.css`)**: 상단 바 `[🔍 키워드조회]` 서포터 버튼 추가(모바일 `390px` 2+3 깔끔 정렬, `price-changer-ui` 테스트 통과), 비교 카드(PC/모바일 비율 바), 연관어 필터·정렬·원클릭 복사·다중 복사·CSV 엑셀 저장·최근 조회 이력 지원.
-  - **1순위 고도화 (네이버 쇼핑 1페이지 상위 40개 역분석 + 스마트스토어 3안 실측 경쟁강도 연동)**:
-    - `keyword-finder.mjs` `analyzeNaverShopTop40` · `queryNaverShopBatchCounts`(6시간 캐시) + `POST /api/keyword-finder/top40` 추가 → 등록 상품수·경쟁강도(`초저경쟁~치열`)·1순위 노출 카테고리 점유율(%)·상위 40개 빈출 핵심 키워드 TOP 18·가격대(최저/중앙/평균)·상위 12개 실제 상품명 역분석.
-    - `smartstore-seo.mjs`: `shopOpenApiCredentials` 연동 시 3안(`1등선점`) 저경쟁 선점어 선별에 실제 경쟁강도(`상품수 ÷ 월조회수`) 최우선 반영 및 사유 표기 (`test/keyword-finder.test.mjs` 포함 32/32 통과).
+- **2026-12-14 밤 (상품등록기 내 전용 키워드 조회기 `/keyword-finder` — 검색광고 + NAVER API HUB 쇼핑인사이트 4종 통합 완료)**:
+  - **폐지 API 정리**: 2026-07-31 공식 종료된 `openapi.naver.com/v1/search/shop.json` 설정·코드를 제거하고, 기존 연결된 **NAVER API HUB 쇼핑인사이트 4종**(`/shopping/v1/category/keywords`, `/gender`, `/age`, `/device`)을 전면 연동.
+  - **백엔드 (`keyword-finder.mjs`, `server.mjs`)**: `POST /api/keyword-finder/lookup`(최대 5개 동시 조회수·광고밀도·CTR + 쇼핑인사이트 2주 클릭 상승률) + `POST /api/keyword-finder/insight`(최근 12개월 성수기 피크 월 · 성별 · 연령대 · 기기 클릭 비중).
+  - **프론트엔드 (`public/keyword-finder.{html,css,js}`, `public/index.html`, `public/app.js`, `public/mollie-editorial.css`)**: 상단 바 `[🔍 키워드조회]` 서포터 버튼 추가, 분야 선택(`패션의류 전체/남성의류/여성의류/패션잡화`), 비교 카드 2주 추세 배지, 12개월 성수기 세로 막대 차트, 성별·기기·연령대 분포 차트, 연관어 150개 필터·복사·CSV 저장 구현.
 
 
 
