@@ -1357,6 +1357,35 @@
     }
   });
 
+  $('clearRecentBtn').addEventListener('click', () => {
+    try { localStorage.removeItem(RECENT_KEY); } catch {}
+    renderRecent();
+  });
+
+  for (const id of ['filterText', 'filterGender', 'filterMinVol', 'filterTier', 'sortBy']) {
+    $(id).addEventListener('input', renderRelatedTable);
+    $(id).addEventListener('change', renderRelatedTable);
+  }
+
+  $('selectAllRows').addEventListener('change', (e) => {
+    const rows = getFilteredRelated();
+    for (const r of rows) {
+      if (e.target.checked) state.selectedKeywords.add(r.keyword);
+      else state.selectedKeywords.delete(r.keyword);
+    }
+    renderRelatedTable();
+  });
+
+  $('copySelectedSpaceBtn').addEventListener('click', () => {
+    const text = [...state.selectedKeywords].join(' ');
+    if (text) copyText(text, `선택 ${state.selectedKeywords.size}개 복사 완료 (띄어쓰기)`);
+  });
+  $('copySelectedCommaBtn').addEventListener('click', () => {
+    const text = [...state.selectedKeywords].join(', ');
+    if (text) copyText(text, `선택 ${state.selectedKeywords.size}개 복사 완료 (쉼표)`);
+  });
+  $('exportCsvBtn').addEventListener('click', exportCsv);
+
   // 초기 실행 및 URL ?q= / ?from=active 지원
   refreshStatus();
   renderPresetChips();
