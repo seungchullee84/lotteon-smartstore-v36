@@ -1373,9 +1373,14 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
     const nw=normalizeToken(w);
     if(DROP_ZERO_EFFICIENCY_TOKENS.has(nw)||DROP_ZERO_EFFICIENCY_TOKENS.has(w))return false;
     if(kindAliases.has(nw))return false;
-    // 단독 '면'과 '면100%' 동시 중복 차단
-    if((nw==='면100%'&&currentTokens.some(t=>normalizeToken(t)==='면'))||(nw==='면'&&currentTokens.some(t=>normalizeToken(t)==='면100%')))return false;
-    if(currentTokens.some(t=>normalizeToken(t)===nw||normalizeToken(t).includes(nw)||nw.includes(normalizeToken(t))))return false;
+    // 단독 '면'/'코튼'과 '면100%' 동시 중복 차단
+    if((nw==='면100%'&&currentTokens.some(t=>['면','코튼'].includes(normalizeToken(t))))||(['면','코튼'].includes(nw)&&currentTokens.some(t=>normalizeToken(t)==='면100%')))return false;
+    if(currentTokens.some(t=>{
+      const nt=normalizeToken(t);
+      if(nt===nw)return true;
+      // 1글자 토큰('울'->'겨울' 등)이 다른 정상 단어를 오차단하지 않도록 2글자 이상만 부분포함 비교
+      return nt.length>=2&&nw.length>=2&&(nt.includes(nw)||nw.includes(nt));
+    }))return false;
     // 앞 조합 키워드에 이미 포함된 단어 중복 차단
     if(comboHead&&normalizeToken(comboHead).includes(nw)&&nw.length>=2)return false;
     // 동의어 그룹 중복 차단 (실측 고검색 실루엣 특징어 '푸퍼'는 패딩 상품명 내 병기 허용)
