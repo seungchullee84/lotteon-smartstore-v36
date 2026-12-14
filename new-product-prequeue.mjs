@@ -1,24 +1,215 @@
-// 자동화 A: 25분 공식몰 신상품 자동 감시 ↔ 백그라운드 사전 수집 · 1~9월 SS/4계절 SEO 자동 준비 대기열
-// PC 메인 작업(상품등록·사진 준비·CPU/메모리)을 최우선으로 양보하며, 여유 시 1건씩 안전하게 사전 준비합니다.
-import {readFile,mkdir,rm,access} from 'node:fs/promises';
+// 25분 공식몰 신상품 감시 → Google Drive 신상품 보관함 사전 준비 · 품번 호출 시 즉시 불러오기
+// PC 메인 작업(상품등록·사진 준비·CPU/메모리)을 최우선으로 양보하며, 수집 완료 후 로컬 임시 폴더는 즉시 비우고 드라이브 보관함에만 보관합니다.
+import {readFile,mkdir,rm,access,readdir,cp,rename,stat} from 'node:fs/promises';
 import path from 'node:path';
 import {atomicWrite} from './atomic-file.mjs';
 import {resourcePause,systemSampler} from './new-product-research.mjs';
+import {resolveGdriveDeployDir} from './mybox-deploy.mjs';
 
 export const PREQUEUE_FILENAME='new-product-prequeue.json';
-const MAX_ITEMS=30;
+export const DRIVE_ARCHIVE_SUBDIR='신상품_보관함';
+export const MAX_ARCHIVE_ITEMS=50;
+export const MAX_ARCHIVE_AGE_MS=14*24*60*60*1000;
+export const STALE_ARCHIVE_AGE_MS=48*60*60*1000;
+
+const PATH_TOKEN='__ARCHIVE_ROOT__';
+const MAX_QUEUE_RECORDS=60;
 const COOLDOWN_MS=20000;
 const RETRY_DELAY_MS=10*60*1000;
 const MAX_ATTEMPTS=2;
 const JUNIOR_RE=/JUNIOR|KIDS|주니어|키즈|아동/i;
 
+async function pathExists(target){
+  try{await access(target);return true;}catch{return false;}
+}
+
 async function readJsonSafe(file,fallback){
   try{
     return JSON.parse(await readFile(file,'utf8'));
-  }catch(e){
-    if(e.code==='ENOENT')return fallback;
+  }catch{
     return fallback;
   }
+}
+
+function normalizeSep(p){
+  return String(p||'').replace(/\\/g,'/');
+}
+
+export function relativizePaths(value,baseDir){
+  if(!baseDir)return value;
+  const normBase=normalizeSep(path.resolve(baseDir)).replace(/\/+$/,'');
+  const normBaseLower=normBase.toLowerCase();
+  const walk=node=>{
+    if(typeof node==='string'){
+      const norm=normalizeSep(node);
+      const low=norm.toLowerCase();
+      if(low===normBaseLower)return PATH_TOKEN;
+      if(low.startsWith(normBaseLower+'/')){
+        return PATH_TOKEN+norm.slice(normBase.length);
+      }
+      return node;
+    }
+    if(Array.isArray(node))return node.map(walk);
+    if(node&&typeof node==='object'){
+      const out={};
+      for(const [k,v] of Object.entries(node))out[k]=walk(v);
+      return out;
+    }
+    return node;
+  };
+  return walk(value);
+}
+
+export function absolutizePaths(value,targetDir){
+  if(!targetDir)return value;
+  const resolved=path.resolve(targetDir);
+  const walk=node=>{
+    if(typeof node==='string'){
+      if(node===PATH_TOKEN)return resolved;
+      if(node.startsWith(PATH_TOKEN+'/')){
+        const rel=node.slice(PATH_TOKEN.length+1).split('/').filter(Boolean);
+        return path.join(resolved,...rel);
+      }
+      return node;
+    }
+    if(Array.isArray(node))return node.map(walk);
+    if(node&&typeof node==='object'){
+      const out={};
+      for(const [k,v] of Object.entries(node))out[k]=walk(v);
+      return out;
+    }
+    return node;
+  };
+  return walk(value);
+}
+
+export async function resolveDriveArchiveDir({archiveDir,dataRoot,driveSettings}={}){
+  if(archiveDir){
+    return {dir:path.resolve(archiveDir),storage:'custom'};
+  }
+  const driveBase=await resolveGdriveDeployDir(driveSettings||{});
+  const driveRoot=path.dirname(driveBase);
+  if(await pathExists(driveBase)||await pathExists(driveRoot)){
+    return {dir:path.join(driveBase,DRIVE_ARCHIVE_SUBDIR),storage:'google-drive'};
+  }
+  return {dir:path.join(dataRoot,'prequeue-archive'),storage:'local'};
+}
+
+export async function pruneArchiveDir(archiveRoot,{maxItems=MAX_ARCHIVE_ITEMS,maxAgeMs=MAX_ARCHIVE_AGE_MS,now=Date.now()}={}){
+  if(!(await pathExists(archiveRoot)))return {removed:0};
+  const entries=await readdir(archiveRoot,{withFileTypes:true}).catch(()=>[]);
+  const styles=[];
+  let removed=0;
+  for(const ent of entries){
+    if(!ent.isDirectory())continue;
+    const full=path.join(archiveRoot,ent.name);
+    if(ent.name.startsWith('.tmp-')){
+      // 1시간 이상 남은 잔여 임시 폴더 정리
+      const st=await stat(full).catch(()=>null);
+      if(st&&now-st.mtimeMs>60*60*1000){
+        await rm(full,{recursive:true,force:true}).catch(()=>{});
+        removed++;
+      }
+      continue;
+    }
+    if(!/^\d{6}$/.test(ent.name))continue;
+    const meta=await readJsonSafe(path.join(full,'prequeued.json'),null);
+    const st=await stat(full).catch(()=>null);
+    const ts=Date.parse(meta?.preparedAt||'')||(st?.mtimeMs||0);
+    if(ts&&now-ts>maxAgeMs){
+      await rm(full,{recursive:true,force:true}).catch(()=>{});
+      removed++;
+      continue;
+    }
+    styles.push({name:ent.name,full,ts});
+  }
+  if(styles.length>maxItems){
+    styles.sort((a,b)=>b.ts-a.ts);
+    for(const old of styles.slice(maxItems)){
+      await rm(old.full,{recursive:true,force:true}).catch(()=>{});
+      removed++;
+    }
+  }
+  return {removed,kept:Math.min(styles.length,maxItems)};
+}
+
+export async function saveArchiveBundle({archiveRoot,style,sourceFolder,payload,now=Date.now()}){
+  const cleanStyle=String(style||'').replace(/\D/g,'').slice(0,6);
+  if(cleanStyle.length!==6)throw Error('보관함 저장 품번이 올바르지 않습니다.');
+  await mkdir(archiveRoot,{recursive:true});
+  const tmpDir=path.join(archiveRoot,`.tmp-${cleanStyle}-${now}`);
+  const finalDir=path.join(archiveRoot,cleanStyle);
+  await mkdir(tmpDir,{recursive:true});
+  try{
+    const files=await readdir(sourceFolder,{withFileTypes:true});
+    for(const ent of files){
+      const src=path.join(sourceFolder,ent.name);
+      const dst=path.join(tmpDir,ent.name);
+      await cp(src,dst,{recursive:true,force:true});
+    }
+    const portablePayload=relativizePaths(payload,sourceFolder);
+    await atomicWrite(path.join(tmpDir,'prequeued.json'),JSON.stringify(portablePayload,null,2));
+    if(await pathExists(finalDir)){
+      await rm(finalDir,{recursive:true,force:true}).catch(()=>{});
+    }
+    try{
+      await rename(tmpDir,finalDir);
+    }catch{
+      await mkdir(finalDir,{recursive:true});
+      await cp(tmpDir,finalDir,{recursive:true,force:true});
+      await rm(tmpDir,{recursive:true,force:true}).catch(()=>{});
+    }
+  }catch(e){
+    await rm(tmpDir,{recursive:true,force:true}).catch(()=>{});
+    throw e;
+  }
+  await pruneArchiveDir(archiveRoot,{now}).catch(()=>{});
+  return {dir:finalDir};
+}
+
+export async function loadArchiveBundle({archiveRoot,storage='google-drive',style,targetFolder,maxAgeMs=MAX_ARCHIVE_AGE_MS,staleAgeMs=STALE_ARCHIVE_AGE_MS,now=Date.now()}){
+  const cleanStyle=String(style||'').replace(/\D/g,'').slice(0,6);
+  if(cleanStyle.length!==6)return null;
+  const bundleDir=path.join(archiveRoot,cleanStyle);
+  const metaFile=path.join(bundleDir,'prequeued.json');
+  if(!(await pathExists(metaFile)))return null;
+  const rawPayload=await readJsonSafe(metaFile,null);
+  if(!rawPayload?.product||rawPayload.product.style!==cleanStyle)return null;
+  // 필수 이미지 존재 검증
+  const hasMain=await pathExists(path.join(bundleDir,'main.jpg'));
+  const hasInfo=await pathExists(path.join(bundleDir,'info.jpg'));
+  if(!hasMain||!hasInfo)return null;
+  const preparedMs=Date.parse(rawPayload.preparedAt||'');
+  if(!Number.isFinite(preparedMs))return null;
+  const ageMs=Math.max(0,now-preparedMs);
+  if(ageMs>maxAgeMs)return null;
+
+  await mkdir(targetFolder,{recursive:true});
+  const entries=await readdir(bundleDir,{withFileTypes:true});
+  for(const ent of entries){
+    if(ent.name==='prequeued.json')continue;
+    await cp(path.join(bundleDir,ent.name),path.join(targetFolder,ent.name),{recursive:true,force:true});
+  }
+  const restoredPayload=absolutizePaths(rawPayload,targetFolder);
+  const ageHours=Math.round((ageMs/(60*60*1000))*10)/10;
+  const archiveMeta={
+    style:cleanStyle,
+    preparedAt:rawPayload.preparedAt,
+    ageHours,
+    stale:ageMs>=staleAgeMs,
+    storage,
+    bundleDir,
+  };
+  restoredPayload.product={
+    ...restoredPayload.product,
+    prequeuedArchive:archiveMeta,
+  };
+  await atomicWrite(path.join(targetFolder,'product.json'),JSON.stringify(restoredPayload.product,null,2));
+  return {
+    folder:targetFolder,
+    payload:restoredPayload,
+    archive:archiveMeta,
+  };
 }
 
 export function extractNewAdultEvents(website,enabledAtIso){
@@ -52,6 +243,8 @@ export function extractNewAdultEvents(website,enabledAtIso){
 
 export function createNewProductPrequeue({
   dataRoot,
+  archiveDir,
+  driveSettings,
   collectProduct,
   optimizeLotte,
   optimizeSmartstore,
@@ -62,11 +255,13 @@ export function createNewProductPrequeue({
   cooldownMs=COOLDOWN_MS,
 }={}){
   const dbFile=path.join(dataRoot,PREQUEUE_FILENAME);
-  const folderRoot=path.join(dataRoot,'prequeue');
+  const workRoot=path.join(dataRoot,'prequeue-work');
   const state={
     enabled:true,
     status:'idle',
-    message:'신상품 사전 준비 대기 중',
+    storage:'google-drive',
+    archiveDir:'',
+    message:'신상품 드라이브 사전 보관 대기 중',
     queued:0,
     runningStyle:'',
     readyCount:0,
@@ -76,7 +271,7 @@ export function createNewProductPrequeue({
   };
 
   let db={
-    schema:'new-product-prequeue/1',
+    schema:'new-product-prequeue/2',
     enabled:true,
     enabledAt:new Date(clock()).toISOString(),
     nextWorkAt:'',
@@ -87,6 +282,13 @@ export function createNewProductPrequeue({
   let stopped=false;
   let activeAbort=null;
   let timer=null;
+
+  async function currentArchive(){
+    const resolved=await resolveDriveArchiveDir({archiveDir,dataRoot,driveSettings});
+    state.storage=resolved.storage;
+    state.archiveDir=resolved.dir;
+    return resolved;
+  }
 
   function syncState(){
     state.enabled=db.enabled!==false;
@@ -113,36 +315,29 @@ export function createNewProductPrequeue({
         lotteScore:x.lotteScore||0,
         smartstoreTitle:x.smartstoreTitle||'',
         smartstoreProposalCount:x.smartstoreProposalCount||0,
+        storage:x.storage||state.storage,
         lastError:x.lastError||'',
       }));
     if(!state.enabled){
       state.status='paused';
-      state.message=`신상품 사전 준비 일시정지 · 준비 완료 ${state.readyCount}건`;
+      state.message=`신상품 드라이브 보관 일시정지 · 보관 ${state.readyCount}건`;
     }else if(runningItem){
       state.status='running';
-      state.message=`신상품 사전 수집·SEO 준비 중 · ${runningItem.style}`;
+      state.message=`신상품 드라이브 보관 준비 중 · ${runningItem.style}`;
     }else if(state.queued>0){
       state.status='waiting';
-      state.message=`신상품 사전 준비 대기 ${state.queued}건 · 완료 ${state.readyCount}건`;
+      state.message=`신상품 드라이브 보관 대기 ${state.queued}건 · 보관 ${state.readyCount}건`;
     }else{
       state.status='idle';
       state.message=state.readyCount>0
-        ?`신상품 사전 준비 완료 ${state.readyCount}건 · 바로 검토·등록 가능`
-        :'25분 신상품 감시 연동 중 · 새 신상품 발견 시 자동 사전 준비';
+        ?`신상품 드라이브 보관 ${state.readyCount}건 · 품번 검색 시 즉시 호출`
+        :'25분 신상품 감시 연동 중 · 새 신상품 발견 시 드라이브 자동 보관';
     }
   }
 
   async function persist(){
-    // 최근 MAX_ITEMS개만 유지 (오래된 dismissed/loaded/failed 정리)
-    if(db.items.length>MAX_ITEMS){
-      const keep=db.items.slice(0,MAX_ITEMS);
-      const removed=db.items.slice(MAX_ITEMS);
-      db.items=keep;
-      for(const r of removed){
-        if(r.folder&&r.folder.startsWith(folderRoot)){
-          await rm(r.folder,{recursive:true,force:true}).catch(()=>{});
-        }
-      }
+    if(db.items.length>MAX_QUEUE_RECORDS){
+      db.items=db.items.slice(0,MAX_QUEUE_RECORDS);
     }
     await mkdir(dataRoot,{recursive:true});
     await atomicWrite(dbFile,JSON.stringify(db,null,2));
@@ -152,22 +347,25 @@ export function createNewProductPrequeue({
   async function ensureLoaded(){
     if(loaded)return;
     loaded=true;
+    await currentArchive();
     const saved=await readJsonSafe(dbFile,null);
     if(saved&&Array.isArray(saved.items)){
       db={
-        schema:'new-product-prequeue/1',
+        schema:'new-product-prequeue/2',
         enabled:saved.enabled!==false,
         enabledAt:saved.enabledAt||new Date(clock()).toISOString(),
         nextWorkAt:saved.nextWorkAt||'',
         items:saved.items,
       };
-      // 비정상 종료로 running 상태로 남은 항목 복구
       for(const item of db.items){
         if(item.status==='running')item.status='queued';
       }
     }else{
       db.enabledAt=new Date(clock()).toISOString();
     }
+    // 이전 로컬 임시 작업폴더가 남아있다면 정리
+    await rm(workRoot,{recursive:true,force:true}).catch(()=>{});
+    await rm(path.join(dataRoot,'prequeue'),{recursive:true,force:true}).catch(()=>{});
     syncState();
   }
 
@@ -196,7 +394,6 @@ export function createNewProductPrequeue({
       discoveredAt:discoveredAt||new Date(clock()).toISOString(),
       status:'queued',
       attempts:0,
-      folder:'',
     });
     await persist();
     void tick();
@@ -216,7 +413,6 @@ export function createNewProductPrequeue({
         discoveredAt:ev.discoveredAt,
         status:'queued',
         attempts:0,
-        folder:'',
       });
       added++;
     }
@@ -226,13 +422,13 @@ export function createNewProductPrequeue({
   }
 
   async function processOne(item){
-    const folder=path.join(folderRoot,`${item.style}-${new Date(clock()).toISOString().replace(/[:.]/g,'-')}`);
-    await mkdir(folder,{recursive:true});
+    const tmpFolder=path.join(workRoot,`${item.style}-${clock()}`);
+    await mkdir(tmpFolder,{recursive:true});
     const controller=new AbortController();
     activeAbort=controller;
 
     try{
-      const product=await collectProduct(item.style,folder,controller.signal);
+      const product=await collectProduct(item.style,tmpFolder,controller.signal);
       if(controller.signal.aborted)throw Error('작업 양보로 중단');
 
       const lotteSeo=await optimizeLotte(product);
@@ -272,13 +468,16 @@ export function createNewProductPrequeue({
           categoryInfo:smartstoreSeo.categoryInfo,
         }:null,
       };
-      await atomicWrite(path.join(folder,'prequeued.json'),JSON.stringify(payload,null,2));
 
-      // 이전 폴더가 있었다면 정리
-      if(item.folder&&item.folder!==folder&&item.folder.startsWith(folderRoot)){
-        await rm(item.folder,{recursive:true,force:true}).catch(()=>{});
-      }
-      item.folder=folder;
+      const target=await currentArchive();
+      await saveArchiveBundle({
+        archiveRoot:target.dir,
+        style:product.style,
+        sourceFolder:tmpFolder,
+        payload,
+        now:clock(),
+      });
+
       item.rawName=product.rawName||item.rawName;
       item.gender=product.gender||'';
       item.consumerPrice=Number(product.consumerPrice)||0;
@@ -287,11 +486,11 @@ export function createNewProductPrequeue({
       item.lotteScore=lotteSeo.audit?.score||0;
       item.smartstoreTitle=smartstoreSeo?.title||'';
       item.smartstoreProposalCount=smartstoreSeo?.proposals?.length||0;
+      item.storage=target.storage;
       item.status='ready';
       item.finishedAt=new Date(clock()).toISOString();
       item.lastError='';
     }catch(e){
-      await rm(folder,{recursive:true,force:true}).catch(()=>{});
       const aborted=controller.signal.aborted;
       if(aborted){
         item.status='queued';
@@ -299,11 +498,13 @@ export function createNewProductPrequeue({
       }else{
         item.attempts=(item.attempts||0)+1;
         item.status=item.attempts<MAX_ATTEMPTS?'queued':'failed';
-        item.lastError=e?.message||'사전 준비 실패';
+        item.lastError=e?.message||'사전 보관 실패';
         item.retryAt=new Date(clock()+RETRY_DELAY_MS).toISOString();
       }
     }finally{
       activeAbort=null;
+      // 로컬 임시 작업 폴더는 성공/실패와 무관하게 즉시 삭제 (내 PC에 백그라운드 잔여물 남기지 않음)
+      await rm(tmpFolder,{recursive:true,force:true}).catch(()=>{});
     }
   }
 
@@ -315,7 +516,7 @@ export function createNewProductPrequeue({
     if(pauseReason){
       if(state.queued>0){
         state.status='waiting';
-        state.message=`신상품 사전 준비 대기 · ${pauseReason}`;
+        state.message=`신상품 드라이브 보관 대기 · ${pauseReason}`;
       }
       return;
     }
@@ -337,32 +538,87 @@ export function createNewProductPrequeue({
     }
   }
 
-  async function loadReady(style){
+  async function loadFromArchive(style,targetFolder,{maxAgeMs=MAX_ARCHIVE_AGE_MS,staleAgeMs=STALE_ARCHIVE_AGE_MS}={}){
+    await ensureLoaded();
+    const target=await currentArchive();
+    const loadedBundle=await loadArchiveBundle({
+      archiveRoot:target.dir,
+      storage:target.storage,
+      style,
+      targetFolder,
+      maxAgeMs,
+      staleAgeMs,
+      now:clock(),
+    });
+    if(!loadedBundle)return null;
+    const cleanStyle=String(style||'').replace(/\D/g,'').slice(0,6);
+    const existing=db.items.find(x=>x.style===cleanStyle);
+    if(existing){
+      existing.loadedAt=new Date(clock()).toISOString();
+      await persist();
+    }
+    return loadedBundle;
+  }
+
+  async function hasArchive(style){
     await ensureLoaded();
     const cleanStyle=String(style||'').replace(/\D/g,'').slice(0,6);
-    const item=db.items.find(x=>x.style===cleanStyle&&['ready','loaded'].includes(x.status));
-    if(!item||!item.folder)throw Error('사전 준비된 신상품 데이터를 찾지 못했습니다.');
-    const file=path.join(item.folder,'prequeued.json');
-    await access(file);
-    const payload=JSON.parse(await readFile(file,'utf8'));
-    item.status='loaded';
-    item.loadedAt=new Date(clock()).toISOString();
-    await persist();
-    return {folder:item.folder,payload};
+    if(cleanStyle.length!==6)return false;
+    const target=await currentArchive();
+    return pathExists(path.join(target.dir,cleanStyle,'prequeued.json'));
+  }
+
+  async function refreshArchiveFromCollect({style,sourceFolder,product,lotteSeo=null,smartstoreSeo=null}){
+    await ensureLoaded();
+    if(!(await hasArchive(style)))return false;
+    const target=await currentArchive();
+    const cleanProduct={...product};
+    delete cleanProduct.prequeuedArchive;
+    const payload={
+      style:cleanProduct.style,
+      preparedAt:new Date(clock()).toISOString(),
+      product:cleanProduct,
+      lotteSeo:lotteSeo?{
+        title:lotteSeo.title,
+        keywords:lotteSeo.keywords,
+        audit:lotteSeo.audit,
+        titleInsights:lotteSeo.titleInsights,
+        searchAdTop:lotteSeo.searchAdTop,
+        notes:lotteSeo.notes,
+        usedSearchAdApi:lotteSeo.usedSearchAdApi,
+        usedShoppingApi:lotteSeo.usedShoppingApi,
+        storeMatchedCount:lotteSeo.storeMatchedCount||0,
+      }:null,
+      smartstoreSeo:smartstoreSeo?{
+        title:smartstoreSeo.title,
+        proposals:smartstoreSeo.proposals,
+        candidates:smartstoreSeo.candidates,
+        source:smartstoreSeo.source,
+        categoryInfo:smartstoreSeo.categoryInfo,
+      }:null,
+    };
+    await saveArchiveBundle({
+      archiveRoot:target.dir,
+      style:cleanProduct.style,
+      sourceFolder,
+      payload,
+      now:clock(),
+    });
+    return true;
   }
 
   async function dismiss(style){
     await ensureLoaded();
     const cleanStyle=String(style||'').replace(/\D/g,'').slice(0,6);
+    const target=await currentArchive();
+    await rm(path.join(target.dir,cleanStyle),{recursive:true,force:true}).catch(()=>{});
     const item=db.items.find(x=>x.style===cleanStyle);
-    if(!item)return {ok:false};
-    item.status='dismissed';
-    if(item.folder&&item.folder.startsWith(folderRoot)){
-      await rm(item.folder,{recursive:true,force:true}).catch(()=>{});
+    if(item){
+      item.status='dismissed';
+      await persist();
+      return {ok:true};
     }
-    item.folder='';
-    await persist();
-    return {ok:true};
+    return {ok:false};
   }
 
   async function setEnabled(enabled){
@@ -390,5 +646,18 @@ export function createNewProductPrequeue({
     void tick();
   });
 
-  return {state,ready,observe,enqueueOne,loadReady,dismiss,setEnabled,tick,pause,stop};
+  return {
+    state,
+    ready,
+    observe,
+    enqueueOne,
+    loadFromArchive,
+    hasArchive,
+    refreshArchiveFromCollect,
+    dismiss,
+    setEnabled,
+    tick,
+    pause,
+    stop,
+  };
 }
