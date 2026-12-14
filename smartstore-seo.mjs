@@ -9,6 +9,7 @@ import {
   buildKeywordPortfolio,
   rankTitleTokensByMarketData,
   extractVerifiedMarketModifiers,
+  FORBIDDEN_TITLE_ADJECTIVES_RE,
 } from './lotte-seo.mjs';
 import {createSearchAdClient,hasSearchAdCredentials,scoreKeywordOpportunity} from './naver-searchad.mjs';
 import {
@@ -198,8 +199,8 @@ function assembleSmartstoreTitle({
   const hasAlready=(candidate)=>{
     const nc=normalizeToken(candidate);
     if(!nc)return true;
-    // 사용자 불변 규칙: 상품명에 '두꺼운'·'얇은'·'도톰한' 영구 금지
-    if(/두꺼운|얇은|도톰한/.test(nc))return true;
+    // 사용자 불변 규칙: 상품명에 주관적·구어체 형용사 영구 금지
+    if(FORBIDDEN_TITLE_ADJECTIVES_RE.test(nc))return true;
     const joined=normalizeToken(tokens.join(''));
     if(joined.includes(nc))return true;
     const ncBag=canonicalBag(nc);
@@ -427,7 +428,7 @@ export async function optimizeSmartstoreTitleSeo(product,{
       const stripped=rawKw.replace(/^(?:남성용|여성용|남성|여성|남자|여자)/,'');
       const ns=normalizeToken(stripped);
       if(!ns||ns.length<2||ns.length>7)continue;
-      if(/두꺼운|얇은|도톰한/.test(ns))continue;
+      if(FORBIDDEN_TITLE_ADJECTIVES_RE.test(ns))continue;
       if(ns===pNorm||ns.includes(pNorm)||pNorm.includes(ns))continue;
       if(ns.length>=4&&pNorm.length===ns.length&&canonicalBag(ns)===pBag)continue;
       if(exNorms.some(ex=>ex===ns||(ns.length>=4&&ex.length===ns.length&&canonicalBag(ex)===canonicalBag(ns))))continue;

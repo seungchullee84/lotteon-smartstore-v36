@@ -1037,23 +1037,25 @@ const LOW_SEARCH_INTERNAL_TOKENS=new Set([
   '프린트','로고','포켓','디테일','포인트','라인','컬렉션','클래식','모던','시그니처','풀오버','공용',
 ]);
 
+// 사용자 불변 규칙: 상품명에 주관적·구어체 형용사 영구 금지 (명사·스펙·카테고리/용도어만 허용)
+export const FORBIDDEN_TITLE_ADJECTIVES_RE=/두꺼운|얇은|도톰한|가벼운|따뜻한|편한|편안한|시원한|부드러운|포근한|예쁜|이쁜|멋진|좋은/;
+
 const HIGH_INTENT_TITLE_TOKENS=new Set([
   '패딩','기모','경량','초경량','구스다운','덕다운','오리털','캐시미어','코듀로이','골덴','플리스','후리스','보아',
   '린넨','리넨','냉감','쿨','시어서커','옥스포드','포플린','피케','치노','버뮤다','5부','7부','트렌치','블루종',
   '면100%','울','울혼방','와이드','오버핏','루즈핏','스트레이트','테이퍼드','슬림핏','세미와이드',
   '조거','밴딩','스판','발열','퀼팅','누빔','케이블','골지','반집업','집업','후드','브이넥','라운드',
   '터틀넥','목넥','카라','체크','스트라이프','반팔','긴팔','민소매','숏','롱','미디','크롭',
-  '봄','여름','가을','겨울','초겨울','간절기','시원한','쭈리','가벼운','따뜻한','편한','출근룩','오피스룩','레이어드','이너',
+  '봄','여름','가을','겨울','초겨울','간절기','쭈리','출근룩','오피스룩','레이어드','이너',
 ]);
 
 // 검색광고 연관어에서 품목어를 뗀 수식어를 카테고리·팩트 근거와 1:1 교차 검증하는 안전 규칙 (4계절 풀대응)
 // - track:'fact'     : 소재·충전재·핏·디테일 등 물리적 팩트가 확인된 경우에만 허용 (허위 스펙 100% 차단)
 // - track:'category' : 상세설명에 글자가 없어도 카테고리·계절과 모순되지 않으면 인기 검색어 적극 허용
-// - 사용자 불변 규칙 : '두꺼운'·'얇은'·'도톰한' 등 주관적 두께 형용사는 상품명에 절대 사용하지 않음
+// - 사용자 불변 규칙 : '두꺼운·얇은·가벼운·따뜻한·편한·시원한' 등 주관적 형용사는 상품명에 절대 사용하지 않음
 const VERIFIED_MARKET_MODIFIER_RULES=[
-  // [Track 1: 소재·구조·체감 팩트 일치]
+  // [Track 1: 소재·구조·스펙 팩트 일치]
   {modifier:'패딩',track:'fact',pattern:/패딩/,check:(p,f,k)=>k!=='패딩'&&f.hasPaddingFill&&!f.hasKnit&&!f.hasFleece&&!f.hasCorduroy&&!f.hasDenim&&!f.hasLinen},
-  {modifier:'시원한',track:'fact',pattern:/시원한|시원/,check:(p,f)=>f.hasCool||f.hasLinen||f.hasSeersucker},
   {modifier:'냉감',track:'fact',pattern:/냉감|쿨링|쿨맥스|쿨(?:팬츠|슬랙스|반팔|카라|티|가디건|바지)|아이스/,check:(p,f)=>f.hasCool},
   {modifier:'린넨',track:'fact',pattern:/린넨|리넨/,check:(p,f)=>f.hasLinen},
   {modifier:'시어서커',track:'fact',pattern:/시어서커/,check:(p,f)=>f.hasSeersucker},
@@ -1065,9 +1067,6 @@ const VERIFIED_MARKET_MODIFIER_RULES=[
   {modifier:'반팔',track:'fact',pattern:/반팔/,check:(p,f)=>f.hasShortSleeve&&!f.hasSleeveless},
   {modifier:'민소매',track:'fact',pattern:/민소매|나시|슬리브리스/,check:(p,f)=>f.hasSleeveless},
   {modifier:'쭈리',track:'fact',pattern:/쭈리/,check:(p,f)=>f.hasTerry&&!f.hasGimo},
-  {modifier:'가벼운',track:'fact',pattern:/가벼운/,check:(p,f)=>f.hasLight||/가벼|초경량/.test(f.fullText)},
-  {modifier:'따뜻한',track:'fact',pattern:/따뜻한|보온|방한/,check:(p,f)=>f.isWinter||f.hasPaddingFill||f.hasGimo||f.hasWool||f.hasFleece||f.hasThermal},
-  {modifier:'편한',track:'fact',pattern:/편한|편안/,check:(p,f)=>f.hasBanding||f.hasSpan||f.hasWide||f.hasOverfit||/편안|편한|활동성|여유/.test(f.fullText)},
   {modifier:'기모',track:'fact',pattern:/기모/,check:(p,f)=>f.hasGimo},
   {modifier:'경량',track:'fact',pattern:/경량/,check:(p,f)=>f.hasLight},
   {modifier:'퀼팅',track:'fact',pattern:/퀼팅|누빔/,check:(p,f)=>f.hasQuilting},
@@ -1218,8 +1217,8 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
   const canAddTitleToken=(word,currentTokens=bodyTokens)=>{
     const w=String(word||'').replace(/[-–—]+/g,'').trim();
     if(!w||w===style||w===sex||/지오다노/i.test(w))return false;
-    // 사용자 불변 규칙: 상품명에 '두꺼운'·'얇은'·'도톰한' 등 주관적 두께 형용사 영구 금지
-    if(/두꺼운|얇은|도톰한/.test(w))return false;
+    // 사용자 불변 규칙: 상품명에 주관적·구어체 형용사 영구 금지
+    if(FORBIDDEN_TITLE_ADJECTIVES_RE.test(w))return false;
     const nw=normalizeToken(w);
     if(kindAliases.has(nw))return false;
     if(currentTokens.some(t=>normalizeToken(t)===nw||normalizeToken(t).includes(nw)||nw.includes(normalizeToken(t))))return false;
