@@ -5,6 +5,7 @@ import {trendPeriod,interpretTrend} from './naver-title.mjs';
 import {auditItemscoutKeywords} from './itemscout-categories.mjs';
 import {createSearchAdClient,hasSearchAdCredentials,scoreKeywordOpportunity} from './naver-searchad.mjs';
 import {createShoppingInsightClient,hasShoppingInsightCredentials,normalizeShoppingKeyword} from './naver-shopping.mjs';
+import {computeStoreKeywordBoost,normalizeStoreKeyword} from './store-conversion-learning.mjs';
 
 export const LOTTE_TITLE_RECOMMENDED_MAX=40;
 export const LOTTE_TITLE_HARD_MAX=50;
@@ -890,7 +891,7 @@ const defaultShoppingClient=createShoppingInsightClient();
 // - main  : 월간 검색량 높고 쇼핑 인사이트 검증 통과한 대표 유입 키워드
 // - rising: 최근 2주 쇼핑 클릭이 이전 2주 대비 +20% 이상 치고 올라오는 뜨는 키워드
 // - niche : 경쟁 낮음/중간 + 중소형 검색량(50~8,000건)의 알짜 선점(롱테일) 키워드
-export function buildKeywordPortfolio({candidates=[],searchAdMap=new Map(),shopAuditMap=new Map()}={}){
+export function buildKeywordPortfolio({candidates=[],searchAdMap=new Map(),shopAuditMap=new Map(),storeConversionMap=null}={}){
   const unique=[];
   const seen=new Set();
   for(const raw of candidates){
@@ -964,10 +965,18 @@ export function buildKeywordPortfolio({candidates=[],searchAdMap=new Map(),shopA
       return (ab?.total||0)-(aa?.total||0);
     });
 
-  // 3) 메인 유입 대표 키워드 (쇼핑 검증 우선 + 원래 검색량/팩트 순위 유지)
+  const storeBoostOf=(k)=>{
+    if(!storeConversionMap||!storeConversionMap.size)return 0;
+    const entry=storeConversionMap.get(normalizeStoreKeyword(k));
+    return entry?computeStoreKeywordBoost(entry).boost:0;
+  };
+
+  // 3) 메인 유입 대표 키워드 (우리 매장 판매검증 최우선 + 쇼핑 검증 + 원래 검색량/팩트 순위 유지)
   const main=eligible
     .slice()
     .sort((a,b)=>{
+      const sb=storeBoostOf(b)-storeBoostOf(a);
+      if(sb!==0)return sb;
       const sw=statusWeight(b)-statusWeight(a);
       if(sw!==0)return sw;
       const ta=searchAdMap.get(a)?.total||0;
@@ -1168,7 +1177,7 @@ export function rankTitleTokensByMarketData(tokens,searchAdRows=[],shopAuditMap=
   return {ordered,reordered,promoted,demoted};
 }
 
-export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,searchAdCredentials,searchAdClient=defaultSearchAdClient,shoppingCredentials,shoppingClient=null,fetchImpl=fetch}={}){
+export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,searchAdCredentials,searchAdClient=defaultSearchAdClient,shoppingCredentials,shoppingClient=null,storeConversionMap=null,fetchImpl=fetch}={}){
   const sex=resolveEffectiveGender(product);
   const baseProduct={...product,gender:sex||product.gender};
   const style=String(product.style||'').trim();
@@ -1337,21 +1346,65 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
     }
   }
 
-  // 4-C2) 검색광고+쇼핑 인사이트 실측 지표로 기회지수·등급 부여 및 상품명 어순/황금 수식어 최종 고도화!
+  // 4-C1) 우리 매장 실제 유입·판매 학습 DB(storeConversionMap) 교차 매칭 (팩트+화이트리스트 통과 시 최우선 반영)
+  const storeMatchedRows=[];
+  if(storeConversionMap&&storeConversionMap.size){
+    for(const entry of storeConversionMap.values()){
+      const kw=normalizeShoppingKeyword(entry?.keyword||'');
+      if(!kw||kw==='지오다노')continue;
+      if(!isSearchAdRelatedStrict(kw,product,kind,hasRealDown,factProfile))continue;
+      const st=computeStoreKeywordBoost(entry);
+      if(st.boost<=0)continue;
+      storeMatchedRows.push({keyword:kw,entry,st});
+    }
+    storeMatchedRows.sort((a,b)=>b.st.boost-a.st.boost||b.st.orders-a.st.orders||b.st.clicks-a.st.clicks);
+    if(storeMatchedRows.length){
+      rankedKeywords=[...new Set([...storeMatchedRows.map(x=>x.keyword),...rankedKeywords])];
+      for(const sm of storeMatchedRows.slice(0,8)){
+        if(!searchAdRanking.some(r=>normalizeShoppingKeyword(r.keyword)===sm.keyword)){
+          const adHit=searchAdMap.get(sm.keyword);
+          searchAdRanking.push({
+            keyword:sm.keyword,
+            pc:adHit?.pc||0,
+            mobile:adHit?.mobile||0,
+            total:adHit?.total||0,
+            compIdx:adHit?.compIdx||'',
+            plAvgDepth:adHit?.plAvgDepth??null,
+            aveCtr:adHit?.aveCtr||0,
+            aveTotalClicks:adHit?.aveTotalClicks||0,
+          });
+        }
+      }
+      titleNotes.push(`매장 판매·유입 학습 반영: ${storeMatchedRows.slice(0,3).map(x=>x.keyword).join('·')}`);
+    }
+  }
+
+  // 4-C2) 검색광고+쇼핑 인사이트+매장 판매 실측 지표로 기회지수·등급 부여 및 상품명 어순/황금 수식어 최종 고도화!
   const enrichedAdRows=searchAdRanking.map(item=>{
-    const ev=shopAuditMap.get(normalizeShoppingKeyword(item.keyword))||null;
+    const nkw=normalizeShoppingKeyword(item.keyword);
+    const ev=shopAuditMap.get(nkw)||null;
     const opp=scoreKeywordOpportunity(item,ev);
+    const storeEntry=storeConversionMap?.get(normalizeStoreKeyword(item.keyword))||null;
+    const st=computeStoreKeywordBoost(storeEntry);
+    const boostedScore=Math.min(100,opp.opportunityScore+st.boost);
+    const finalTier=st.tier==='converted'?'golden':opp.tier;
+    const finalTierLabel=st.tier==='converted'?st.label:(st.tier==='clicked'&&opp.tier==='main'?st.label:opp.tierLabel);
     return {
       ...item,
       plAvgDepth:opp.plAvgDepth,
       aveCtr:opp.aveCtr,
       aveTotalClicks:opp.aveTotalClicks,
-      opportunityScore:opp.opportunityScore,
+      opportunityScore:boostedScore,
       competitionDensity:opp.competitionDensity,
-      tier:opp.tier,
-      tierLabel:opp.tierLabel,
+      tier:finalTier,
+      tierLabel:finalTierLabel,
+      storeBoost:st.boost,
+      storeTier:st.tier,
+      storeLabel:st.label,
+      storeOrders:st.orders,
+      storeClicks:st.clicks,
     };
-  }).sort((a,b)=>b.opportunityScore-a.opportunityScore||b.total-a.total);
+  }).sort((a,b)=>b.opportunityScore-a.opportunityScore||(b.storeOrders||0)-(a.storeOrders||0)||b.total-a.total);
 
   const verifiedMarketModifiers=extractVerifiedMarketModifiers(baseProduct,factProfile,enrichedAdRows,shopAuditMap,kind);
 
@@ -1403,11 +1456,12 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
     optimizedTitle=[comboHead,...finalBodyTokens,...(style?[style]:[])].filter(Boolean).join(' ').trim();
   }
 
-  // 4-D) 3단 균형 포트폴리오 적용 (메인 검증 + 뜨는 상승 + 저경쟁 선점)
+  // 4-D) 3단 균형 포트폴리오 적용 (매장 판매검증 + 메인 검증 + 뜨는 상승 + 저경쟁 선점)
   const portfolio=buildKeywordPortfolio({
     candidates:rankedKeywords,
     searchAdMap,
     shopAuditMap,
+    storeConversionMap,
   });
   rankedKeywords=portfolio.ordered;
 
@@ -1431,6 +1485,7 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
     shoppingVerifiedCount,
     shoppingExcludedCount,
     shoppingCachedTotal,
+    storeMatchedCount:storeMatchedRows.length,
     portfolio:{
       pickedRoles,
       main:portfolio.main,
