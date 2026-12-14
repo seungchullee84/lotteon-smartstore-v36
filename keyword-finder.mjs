@@ -1,77 +1,27 @@
-import {readFile,writeFile,unlink} from 'node:fs/promises';
-import path from 'node:path';
 import {hasSearchAdCredentials,scoreKeywordOpportunity} from './naver-searchad.mjs';
+import {hasShoppingInsightCredentials} from './naver-shopping.mjs';
 
-export const NAVER_SHOP_OPENAPI_URL='https://openapi.naver.com/v1/search/shop.json';
-const SHOP_OPENAPI_SETTINGS_FILE='naver-openapi-shop-settings.json';
-const SHOP_COUNT_CACHE_TTL_MS=6*60*60*1000;
-const shopCountCache=new Map();
+export const NAVER_API_HUB_BASE='https://naverapihub.apigw.ntruss.com';
+export const INSIGHT_CATEGORY_OPTIONS=[
+  {code:'50000000',label:'패션의류 전체'},
+  {code:'50000169',label:'남성의류'},
+  {code:'50000167',label:'여성의류'},
+  {code:'50000001',label:'패션잡화'},
+];
 
-const TOP40_STOPWORDS=new Set([
-  '무료배송','당일발송','당일출고','국내배송','백화점','공식','정품','특가','세일','할인','신상','추천','인기',
-  '남녀공용','남녀','공용','사이즈','빅사이즈','오버','프리','컬러','색상','단품','세트','묶음','증정',
-  '지오다노','유니클로','스파오','탑텐','무신사','에잇세컨즈','자라','폴로','랄프로렌','나이키','아디다스','노스페이스',
-  '빈폴','헤지스','라코스테','파타고니아','뉴발란스','코스','마인드브릿지','지오지아','앤드지','올젠','타미힐피거',
-  '캘빈클라인','디스커버리','네파','아이더','블랙야크','코오롱','내셔널지오그래픽',
-]);
+const VALID_CATEGORY_CODES=new Set(INSIGHT_CATEGORY_OPTIONS.map(c=>c.code));
+const AGE_LABELS={'10':'10대','20':'20대','30':'30대','40':'40대','50':'50대','60':'60대+'};
 
-function stripHtmlTags(text){
-  return String(text||'').replace(/<[^>]*>/g,'').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').trim();
+function formatDateYmd(date){
+  const y=date.getFullYear();
+  const m=String(date.getMonth()+1).padStart(2,'0');
+  const d=String(date.getDate()).padStart(2,'0');
+  return `${y}-${m}-${d}`;
 }
 
-export function gradeCompetitionRatio(ratio){
-  if(ratio===null||!Number.isFinite(ratio))return '';
-  if(ratio<=1)return '초저경쟁';
-  if(ratio<=5)return '저경쟁';
-  if(ratio<=20)return '보통';
-  if(ratio<=60)return '높음';
-  return '치열';
-}
-
-export function hasShopOpenApiCredentials(creds){
-  return !!(creds?.clientId&&creds?.clientSecret);
-}
-
-export async function loadShopOpenApiCredentials(dataRoot){
-  const fromEnv={
-    clientId:process.env.NAVER_SHOP_OPENAPI_CLIENT_ID?.trim()||'',
-    clientSecret:process.env.NAVER_SHOP_OPENAPI_CLIENT_SECRET?.trim()||'',
-  };
-  if(hasShopOpenApiCredentials(fromEnv))return fromEnv;
-  try{
-    const saved=JSON.parse(await readFile(path.join(dataRoot,SHOP_OPENAPI_SETTINGS_FILE),'utf8'));
-    return {
-      clientId:String(saved.clientId||'').trim(),
-      clientSecret:String(saved.clientSecret||'').trim(),
-    };
-  }catch(e){
-    if(e.code==='ENOENT')return {clientId:'',clientSecret:''};
-    throw e;
-  }
-}
-
-export async function saveShopOpenApiCredentials(dataRoot,creds){
-  const file=path.join(dataRoot,SHOP_OPENAPI_SETTINGS_FILE);
-  if(!creds||creds.clear){
-    await unlink(file).catch(()=>{});
-    return {clientId:'',clientSecret:''};
-  }
-  const clean={
-    clientId:String(creds.clientId||'').trim(),
-    clientSecret:String(creds.clientSecret||'').trim(),
-  };
-  if(!/^\S{6,120}$/.test(clean.clientId)||!/^\S{6,120}$/.test(clean.clientSecret)){
-    throw Error('네이버 개발자센터 쇼핑 검색 Client ID와 Client Secret을 확인해 주세요.');
-  }
-  await writeFile(file,JSON.stringify(clean),{mode:0o600});
-  return clean;
-}
-
-export function maskClientId(id){
-  const s=String(id||'').trim();
-  if(!s)return '';
-  if(s.length<=4)return '*'.repeat(s.length);
-  return s.slice(0,3)+'***'+s.slice(-2);
+export function resolveInsightCategory(code){
+  const clean=String(code||'').trim();
+  return VALID_CATEGORY_CODES.has(clean)?clean:'50000000';
 }
 
 export function parseInputKeywords(rawInput){
@@ -90,208 +40,197 @@ export function parseInputKeywords(rawInput){
   return out;
 }
 
-export async function queryNaverShopCount(keyword,creds,{fetchImpl=fetch,timeoutMs=6000,useCache=true}={}){
-  if(!hasShopOpenApiCredentials(creds))return null;
-  const q=String(keyword||'').trim();
-  if(!q)return null;
-  const cacheKey=q.replace(/\s+/g,'').toLowerCase();
-  if(useCache&&fetchImpl===fetch){
-    const cached=shopCountCache.get(cacheKey);
-    if(cached&&Date.now()-cached.at<SHOP_COUNT_CACHE_TTL_MS)return cached.total;
+async function postApiHub(pathname,payload,naverCredentials,{fetchImpl=fetch,timeoutMs=8000}={}){
+  if(!hasShoppingInsightCredentials(naverCredentials)){
+    throw Error('NAVER API HUB 쇼핑인사이트 키(Client ID · Client Secret)가 설정되어 있지 않습니다.');
   }
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),timeoutMs);
   try{
-    const url=`${NAVER_SHOP_OPENAPI_URL}?query=${encodeURIComponent(q)}&display=1`;
-    const res=await fetchImpl(url,{
-      method:'GET',
+    const res=await fetchImpl(`${NAVER_API_HUB_BASE}${pathname}`,{
+      method:'POST',
       headers:{
-        'X-Naver-Client-Id':creds.clientId,
-        'X-Naver-Client-Secret':creds.clientSecret,
+        'Content-Type':'application/json',
+        'X-NCP-APIGW-API-KEY-ID':naverCredentials.clientId,
+        'X-NCP-APIGW-API-KEY':naverCredentials.clientSecret,
       },
+      body:JSON.stringify(payload),
       signal:controller.signal,
     });
     if(!res.ok){
-      const body=await res.json().catch(()=>({}));
-      if(res.status===401||res.status===403){
-        throw Error(`네이버 쇼핑 검색 OpenAPI 인증 실패 (${body.errorCode||res.status})`);
-      }
-      return null;
+      const msg=({
+        401:'NAVER API HUB 인증 실패 — 네이버 API 설정을 확인해 주세요.',
+        403:'NAVER API HUB 콘솔에서 [쇼핑인사이트] 사용 권한을 확인해 주세요.',
+        429:'NAVER API HUB 호출 한도를 잠시 초과했습니다.',
+      })[res.status]||`NAVER API HUB 조회 실패 (HTTP ${res.status})`;
+      throw Error(msg);
     }
-    const data=await res.json();
-    const total=Number(data?.total);
-    const value=Number.isFinite(total)?Math.max(0,Math.round(total)):null;
-    if(value!==null&&fetchImpl===fetch){
-      shopCountCache.set(cacheKey,{total:value,at:Date.now()});
-      if(shopCountCache.size>2000){
-        const first=shopCountCache.keys().next().value;
-        shopCountCache.delete(first);
-      }
-    }
-    return value;
+    return await res.json();
   }finally{
     clearTimeout(timer);
   }
 }
 
-export async function queryNaverShopBatchCounts(keywords,creds,{fetchImpl=fetch,concurrency=3,maxCount=20}={}){
-  const out=new Map();
-  if(!hasShopOpenApiCredentials(creds)||!Array.isArray(keywords)||!keywords.length)return {map:out,error:''};
-  const unique=[];
-  const seen=new Set();
-  for(const raw of keywords){
-    const clean=String(raw||'').trim();
-    const norm=clean.replace(/\s+/g,'').toLowerCase();
-    if(!norm||seen.has(norm))continue;
-    seen.add(norm);
-    unique.push({clean,norm});
-    if(unique.length>=maxCount)break;
+export function analyzeTrendPoints(points){
+  const rows=Array.isArray(points)?points:[];
+  if(!rows.length)return {hasClicks:false,recentAvg:0,prevAvg:0,changePct:null,trendLabel:'클릭 없음'};
+  const values=rows.map(p=>Number(p?.ratio)||0);
+  const sum=values.reduce((s,v)=>s+v,0);
+  if(sum<=0)return {hasClicks:false,recentAvg:0,prevAvg:0,changePct:null,trendLabel:'클릭 없음'};
+  const half=Math.max(1,Math.floor(values.length/2));
+  const prevSlice=values.slice(0,values.length-half);
+  const recentSlice=values.slice(values.length-half);
+  const prevAvg=prevSlice.length?prevSlice.reduce((s,v)=>s+v,0)/prevSlice.length:0;
+  const recentAvg=recentSlice.length?recentSlice.reduce((s,v)=>s+v,0)/recentSlice.length:0;
+  let changePct=0;
+  if(prevAvg>0.5){
+    changePct=Math.round(((recentAvg-prevAvg)/prevAvg)*100);
+  }else if(recentAvg>0){
+    changePct=100;
   }
-  let idx=0;
-  let firstError='';
-  const worker=async()=>{
-    while(idx<unique.length&&!firstError){
-      const cur=unique[idx++];
-      try{
-        const count=await queryNaverShopCount(cur.clean,creds,{fetchImpl});
-        if(count!==null)out.set(cur.norm,count);
-      }catch(e){
-        firstError=e.message;
-        break;
-      }
-    }
+  const trendLabel=changePct>=20?'급상승':changePct>=8?'상승':changePct<=-15?'하락':'유지';
+  return {
+    hasClicks:true,
+    recentAvg:Math.round(recentAvg*10)/10,
+    prevAvg:Math.round(prevAvg*10)/10,
+    changePct,
+    trendLabel,
   };
-  await Promise.all(Array.from({length:Math.min(concurrency,unique.length)},()=>worker()));
-  return {map:out,error:firstError};
 }
 
-export async function analyzeNaverShopTop40(keyword,creds,{monthlySearch=0,fetchImpl=fetch,timeoutMs=8000}={}){
+export async function fetchKeywordShoppingTrends(keywords,{category='50000000',naverCredentials,fetchImpl=fetch,now=new Date()}={}){
+  const out=new Map();
+  if(!hasShoppingInsightCredentials(naverCredentials)||!Array.isArray(keywords)||!keywords.length)return out;
+  const catCode=resolveInsightCategory(category);
+  const end=new Date(now.getTime()-86400*1000);
+  const start=new Date(end.getTime()-29*86400*1000);
+  const body={
+    startDate:formatDateYmd(start),
+    endDate:formatDateYmd(end),
+    timeUnit:'date',
+    category:catCode,
+    keyword:keywords.slice(0,5).map(k=>({name:k,param:[k]})),
+  };
+  const data=await postApiHub('/shopping/v1/category/keywords',body,naverCredentials,{fetchImpl});
+  for(const row of (data?.results||[])){
+    const key=String(row?.title||row?.keyword?.[0]||'').replace(/\s+/g,'').toLowerCase();
+    if(!key)continue;
+    out.set(key,analyzeTrendPoints(row?.data));
+  }
+  return out;
+}
+
+function aggregateGroupShares(dataRows){
+  const sums=new Map();
+  for(const row of (dataRows||[])){
+    const g=String(row?.group||'').trim();
+    const r=Number(row?.ratio)||0;
+    if(!g)continue;
+    sums.set(g,(sums.get(g)||0)+r);
+  }
+  const total=[...sums.values()].reduce((s,v)=>s+v,0);
+  const pctMap=new Map();
+  for(const [g,v] of sums.entries()){
+    pctMap.set(g,total>0?Math.round((v/total)*1000)/10:0);
+  }
+  return {pctMap,hasData:total>0};
+}
+
+export async function fetchKeywordShoppingInsightDetail(keyword,{category='50000000',naverCredentials,fetchImpl=fetch,now=new Date()}={}){
   const q=String(keyword||'').trim();
   if(!q)throw Error('분석할 키워드를 입력해 주세요.');
-  if(!hasShopOpenApiCredentials(creds)){
-    throw Error('네이버 개발자센터 쇼핑 검색 OpenAPI 키가 설정되어 있지 않습니다. 우측 상단 [쇼핑 상품수 설정]에서 무료 키를 입력해 주세요.');
-  }
-  const controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(),timeoutMs);
-  let data;
-  try{
-    const url=`${NAVER_SHOP_OPENAPI_URL}?query=${encodeURIComponent(q)}&display=40&sort=sim`;
-    const res=await fetchImpl(url,{
-      method:'GET',
-      headers:{
-        'X-Naver-Client-Id':creds.clientId,
-        'X-Naver-Client-Secret':creds.clientSecret,
-      },
-      signal:controller.signal,
-    });
-    if(!res.ok){
-      const body=await res.json().catch(()=>({}));
-      throw Error(`네이버 쇼핑 검색 API 오류 (${body.errorCode||res.status}: ${body.errorMessage||'요청 실패'})`);
-    }
-    data=await res.json();
-  }finally{
-    clearTimeout(timer);
-  }
+  const catCode=resolveInsightCategory(category);
+  const catInfo=INSIGHT_CATEGORY_OPTIONS.find(c=>c.code===catCode)||INSIGHT_CATEGORY_OPTIONS[0];
 
-  const totalProducts=Number.isFinite(Number(data?.total))?Math.max(0,Math.round(Number(data.total))):0;
-  const items=Array.isArray(data?.items)?data.items:[];
-  const sampleCount=items.length;
+  const end=new Date(now.getTime()-86400*1000);
+  const yearStart=new Date(end.getFullYear()-1,end.getMonth()+1,1);
+  const recentStart=new Date(end.getTime()-59*86400*1000);
 
-  const catCounts=new Map();
-  const wordDocCounts=new Map();
-  const prices=[];
-  const queryNorm=q.replace(/\s+/g,'').toLowerCase();
+  const endStr=formatDateYmd(end);
+  const yearStartStr=formatDateYmd(yearStart);
+  const recentStartStr=formatDateYmd(recentStart);
 
-  const topItems=items.map((item,i)=>{
-    const cleanTitle=stripHtmlTags(item?.title);
-    const catPath=[item?.category1,item?.category2,item?.category3,item?.category4].filter(Boolean).join(' > ');
-    if(catPath)catCounts.set(catPath,(catCounts.get(catPath)||0)+1);
-    const price=Number(item?.lprice)||0;
-    if(price>0)prices.push(price);
+  const [monthlyRes,genderRes,ageRes,deviceRes]=await Promise.all([
+    postApiHub('/shopping/v1/category/keywords',{
+      startDate:yearStartStr,
+      endDate:endStr,
+      timeUnit:'month',
+      category:catCode,
+      keyword:[{name:q,param:[q]}],
+    },naverCredentials,{fetchImpl}),
+    postApiHub('/shopping/v1/category/keyword/gender',{
+      startDate:recentStartStr,
+      endDate:endStr,
+      timeUnit:'month',
+      category:catCode,
+      keyword:q,
+    },naverCredentials,{fetchImpl}),
+    postApiHub('/shopping/v1/category/keyword/age',{
+      startDate:recentStartStr,
+      endDate:endStr,
+      timeUnit:'month',
+      category:catCode,
+      keyword:q,
+    },naverCredentials,{fetchImpl}),
+    postApiHub('/shopping/v1/category/keyword/device',{
+      startDate:recentStartStr,
+      endDate:endStr,
+      timeUnit:'month',
+      category:catCode,
+      keyword:q,
+    },naverCredentials,{fetchImpl}),
+  ]);
 
-    const brandNorm=String(item?.brand||'').trim().toLowerCase();
-    const makerNorm=String(item?.maker||'').trim().toLowerCase();
-    const tokens=cleanTitle
-      .replace(/\[[^\]]*\]|\([^)]*\)|[A-Za-z0-9]{5,}|[0-9]{4,}/g,' ')
-      .replace(/[^\p{L}\p{N}%]+/gu,' ')
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean);
-    const seenInDoc=new Set();
-    for(const rawTok of tokens){
-      const tok=rawTok.trim();
-      const nt=tok.toLowerCase();
-      if(tok.length<2||tok.length>12||/^\d+$/.test(tok))continue;
-      if(TOP40_STOPWORDS.has(tok)||TOP40_STOPWORDS.has(nt))continue;
-      if(brandNorm&&(nt===brandNorm||brandNorm.includes(nt)))continue;
-      if(makerNorm&&(nt===makerNorm||makerNorm.includes(nt)))continue;
-      if(nt===queryNorm)continue;
-      if(seenInDoc.has(nt))continue;
-      seenInDoc.add(nt);
-      wordDocCounts.set(tok,(wordDocCounts.get(tok)||0)+1);
-    }
+  const rawMonthly=monthlyRes?.results?.[0]?.data||[];
+  const monthlySeries=rawMonthly.map(p=>({
+    period:String(p?.period||'').slice(0,7),
+    label:String(p?.period||'').slice(5,7)?`${Number(String(p.period).slice(5,7))}월`:String(p?.period||''),
+    ratio:Math.round((Number(p?.ratio)||0)*10)/10,
+  }));
+  const peakPoint=monthlySeries.length
+    ?monthlySeries.reduce((best,cur)=>cur.ratio>best.ratio?cur:best,monthlySeries[0])
+    :null;
 
-    return {
-      rank:i+1,
-      title:cleanTitle,
-      lprice:price,
-      mallName:stripHtmlTags(item?.mallName),
-      brand:stripHtmlTags(item?.brand),
-      category:catPath,
-      link:String(item?.link||''),
-    };
-  });
+  const genderAgg=aggregateGroupShares(genderRes?.results?.[0]?.data);
+  const femalePct=genderAgg.pctMap.get('f')||0;
+  const malePct=genderAgg.pctMap.get('m')||0;
+  const gender={
+    hasData:genderAgg.hasData,
+    femalePct,
+    malePct,
+    topLabel:!genderAgg.hasData?'-':(femalePct>=malePct?`여성 ${femalePct}%`:`남성 ${malePct}%`),
+  };
 
-  const categories=[...catCounts.entries()]
-    .sort((a,b)=>b[1]-a[1])
-    .slice(0,5)
-    .map(([pathLabel,count])=>({
-      path:pathLabel,
-      count,
-      ratioPct:sampleCount?Math.round((count/sampleCount)*100):0,
-    }));
+  const ageAgg=aggregateGroupShares(ageRes?.results?.[0]?.data);
+  const ages=['10','20','30','40','50','60'].map(code=>({
+    code,
+    label:AGE_LABELS[code],
+    pct:ageAgg.pctMap.get(code)||0,
+  }));
+  const topAge=ageAgg.hasData?ages.reduce((best,cur)=>cur.pct>best.pct?cur:best,ages[0]):null;
 
-  const topKeywords=[...wordDocCounts.entries()]
-    .filter(([,c])=>c>=2)
-    .sort((a,b)=>b[1]-a[1]||b[0].length-a[0].length)
-    .slice(0,18)
-    .map(([word,count])=>({
-      word,
-      count,
-      ratioPct:sampleCount?Math.round((count/sampleCount)*100):0,
-    }));
-
-  prices.sort((a,b)=>a-b);
-  const priceStats=prices.length?{
-    min:prices[0],
-    median:prices[Math.floor(prices.length/2)],
-    avg:Math.round(prices.reduce((s,v)=>s+v,0)/prices.length),
-    max:prices[prices.length-1],
-  }:null;
-
-  const mv=Number(monthlySearch)||0;
-  const competitionRatio=mv>0?Math.round((totalProducts/mv)*100)/100:null;
+  const devAgg=aggregateGroupShares(deviceRes?.results?.[0]?.data);
+  const mobilePct=devAgg.pctMap.get('mo')||0;
+  const pcPct=devAgg.pctMap.get('pc')||0;
+  const device={
+    hasData:devAgg.hasData,
+    mobilePct,
+    pcPct,
+    topLabel:!devAgg.hasData?'-':(mobilePct>=pcPct?`모바일 ${mobilePct}%`:`PC ${pcPct}%`),
+  };
 
   return {
     analyzedAt:new Date().toISOString(),
     keyword:q,
-    totalProducts,
-    monthlySearch:mv,
-    competitionRatio,
-    competitionGrade:gradeCompetitionRatio(competitionRatio),
-    sampleCount,
-    primaryCategory:categories[0]||null,
-    categories,
-    topKeywords,
-    priceStats,
-    topItems:topItems.slice(0,12),
+    category:catInfo,
+    period:{startDate:yearStartStr,endDate:endStr},
+    monthlySeries,
+    peakMonth:peakPoint&&peakPoint.ratio>0?peakPoint:null,
+    gender,
+    ages,
+    topAge:topAge&&topAge.pct>0?topAge:null,
+    device,
   };
-}
-
-export async function verifyShopOpenApiCredentials(creds,{fetchImpl=fetch}={}){
-  const total=await queryNaverShopCount('니트',creds,{fetchImpl,useCache:false});
-  if(total===null)throw Error('네이버 쇼핑 검색 API 응답을 확인할 수 없습니다.');
-  return {ok:true,sampleTotal:total};
 }
 
 function enrichRow(row){
@@ -308,16 +247,16 @@ function enrichRow(row){
     opportunityScore:opp.opportunityScore,
     tier:opp.tier,
     tierLabel:opp.tierLabel,
-    productCount:null,
-    competitionRatio:null,
+    shopTrend:null,
   };
 }
 
 export async function lookupKeywords({
   keywords,
+  category='50000000',
   searchAdCredentials,
   searchAdClient,
-  shopOpenApiCredentials=null,
+  naverCredentials=null,
   fetchImpl=fetch,
   maxRelated=150,
 }={}){
@@ -329,7 +268,14 @@ export async function lookupKeywords({
     throw Error('네이버 검색광고 API 설정(Customer ID · 액세스 라이선스 · 비밀키)이 필요합니다.');
   }
 
-  const rawList=await searchAdClient.queryRelated(parsed,searchAdCredentials);
+  const catCode=resolveInsightCategory(category);
+  const [rawList,trendMap]=await Promise.all([
+    searchAdClient.queryRelated(parsed,searchAdCredentials),
+    hasShoppingInsightCredentials(naverCredentials)
+      ?fetchKeywordShoppingTrends(parsed,{category:catCode,naverCredentials,fetchImpl}).catch(()=>new Map())
+      :Promise.resolve(new Map()),
+  ]);
+
   const byKey=new Map();
   for(const row of rawList){
     const key=String(row?.keyword||'').replace(/\s+/g,'').toLowerCase();
@@ -339,8 +285,10 @@ export async function lookupKeywords({
 
   const inputKeys=new Set(parsed.map(k=>k.toLowerCase()));
   const exact=parsed.map(kw=>{
-    const hit=byKey.get(kw.toLowerCase());
-    if(hit)return {...hit,isExact:true};
+    const key=kw.toLowerCase();
+    const hit=byKey.get(key);
+    const trend=trendMap.get(key)||null;
+    if(hit)return {...hit,shopTrend:trend,isExact:true};
     return {
       keyword:kw,
       pc:0,
@@ -353,8 +301,7 @@ export async function lookupKeywords({
       opportunityScore:0,
       tier:'main',
       tierLabel:'데이터 없음',
-      productCount:null,
-      competitionRatio:null,
+      shopTrend:trend,
       isExact:true,
     };
   });
@@ -373,37 +320,13 @@ export async function lookupKeywords({
     .sort((a,b)=>b.total-a.total||b.opportunityScore-a.opportunityScore)
     .slice(0,Math.max(10,Math.min(300,maxRelated)));
 
-  let usedShopOpenApi=false;
-  let shopCountError='';
-  if(hasShopOpenApiCredentials(shopOpenApiCredentials)){
-    const targets=[...exact,...related.slice(0,15)];
-    let idx=0;
-    const worker=async()=>{
-      while(idx<targets.length){
-        const cur=targets[idx++];
-        try{
-          const count=await queryNaverShopCount(cur.keyword,shopOpenApiCredentials,{fetchImpl});
-          if(count!==null){
-            cur.productCount=count;
-            cur.competitionRatio=cur.total>0?Math.round((count/cur.total)*100)/100:null;
-            usedShopOpenApi=true;
-          }
-        }catch(e){
-          if(!shopCountError)shopCountError=e.message;
-          break;
-        }
-      }
-    };
-    await Promise.all([worker(),worker(),worker()]);
-  }
-
   return {
     queriedAt:new Date().toISOString(),
+    category:INSIGHT_CATEGORY_OPTIONS.find(c=>c.code===catCode)||INSIGHT_CATEGORY_OPTIONS[0],
     inputs:parsed,
     exact,
     related,
     totalRelated:related.length,
-    usedShopOpenApi,
-    shopCountError,
+    usedShoppingInsight:trendMap.size>0,
   };
 }
