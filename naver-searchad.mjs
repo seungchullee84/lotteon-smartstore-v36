@@ -19,6 +19,76 @@ export function parseSearchCount(value){
   return Number.isFinite(num)?Math.max(0,Math.round(num)):0;
 }
 
+export function parseSearchFloat(value){
+  if(typeof value==='number'&&Number.isFinite(value))return Math.max(0,Math.round(value*100)/100);
+  const text=String(value||'').trim();
+  if(!text)return 0;
+  if(/^<\s*10$/i.test(text))return 5;
+  const num=Number(text.replace(/[^\d.]/g,''));
+  return Number.isFinite(num)?Math.max(0,Math.round(num*100)/100):0;
+}
+
+/**
+ * 네이버 검색광고 공식 API(월간검색량·광고밀도 plAvgDepth·클릭수·CTR)와
+ * NAVER API HUB 쇼핑 인사이트(소분류 클릭 비중·최근 2주 상승률)를 결합해
+ * 키워드별 실측 기회지수(0~100)와 등급(golden/rising/main/crowded)을 산출합니다.
+ */
+export function scoreKeywordOpportunity(adRow,shopRow=null){
+  const total=Math.max(0,Number(adRow?.total)||0);
+  const plAvgDepth=Number.isFinite(Number(adRow?.plAvgDepth))?Math.max(0,Number(adRow.plAvgDepth)):null;
+  const compIdx=String(adRow?.compIdx||'');
+  const aveMobileCtr=Math.max(0,Number(adRow?.aveMobileCtr)||0);
+  const avePcCtr=Math.max(0,Number(adRow?.avePcCtr)||0);
+  const aveCtr=aveMobileCtr>0||avePcCtr>0
+    ?Math.round(((aveMobileCtr*0.75)+(avePcCtr*0.25))*100)/100
+    :Math.max(0,Number(adRow?.aveCtr)||0);
+  const aveTotalClicks=Math.max(0,Number(adRow?.aveTotalClicks)||((Number(adRow?.avePcClicks)||0)+(Number(adRow?.aveMobileClicks)||0)));
+
+  const compBase=compIdx==='낮음'?0.28:compIdx==='중간'?0.62:compIdx==='높음'?0.95:0.6;
+  const depthRatio=plAvgDepth===null?compBase:Math.min(1,plAvgDepth/15);
+  const competitionDensity=Math.round(((compBase*0.45)+(depthRatio*0.55))*100)/100;
+
+  // 1) 검색량 점수 (0~35)
+  const volumeScore=total>0?Math.min(35,Math.round(Math.log10(total+10)*9.5)):0;
+  // 2) 쇼핑 인사이트 실측 클릭 검증 점수 (0~30)
+  let shopScore=0;
+  if(shopRow){
+    if(shopRow.status==='excluded')shopScore=-25;
+    else if(shopRow.status==='verified')shopScore=18+Math.min(12,Math.round(Math.min(1,Number(shopRow.relativeScore)||0)*12));
+    else if(shopRow.status==='mixed')shopScore=8+Math.min(6,Math.round(Math.min(1,Number(shopRow.relativeScore)||0)*6));
+  }
+  // 3) 클릭 효율 점수: CTR + 실제 월간 클릭수 (0~15)
+  const ctrScore=Math.min(10,Math.round(aveCtr*3.2));
+  const clickScore=aveTotalClicks>0?Math.min(5,Math.round(Math.log10(aveTotalClicks+1)*2.5)):0;
+  // 4) 저경쟁 보너스 (0~12): 광고 밀도가 낮을수록 빈집 보너스
+  const lowCompBonus=Math.round((1-competitionDensity)*12);
+  // 5) 최근 2주 상승 모멘텀 보너스 (0~8)
+  const momentumBonus=shopRow?.isRising?Math.min(8,4+Math.round(Math.max(0,(Number(shopRow.momentum)||1)-1.2)*5)):0;
+
+  const opportunityScore=Math.max(0,Math.min(100,Math.round(volumeScore+shopScore+ctrScore+clickScore+lowCompBonus+momentumBonus)));
+
+  let tier='main';
+  if(shopRow?.status==='excluded'){
+    tier='excluded';
+  }else if(shopRow?.isRising&&(total>=100||shopRow.status==='verified')){
+    tier='rising';
+  }else if(total>=80&&((plAvgDepth!==null&&plAvgDepth<=6)||compIdx==='낮음'||(compIdx==='중간'&&total<=12000))&&opportunityScore>=48){
+    tier='golden';
+  }else if(compIdx==='높음'&&(plAvgDepth===null||plAvgDepth>=11)&&total<1500&&shopRow?.status!=='verified'){
+    tier='crowded';
+  }
+
+  return {
+    opportunityScore,
+    competitionDensity,
+    plAvgDepth,
+    aveCtr,
+    aveTotalClicks:Math.round(aveTotalClicks*10)/10,
+    tier,
+    tierLabel:({golden:'황금·저경쟁',rising:'최근 상승',main:'메인 유입',crowded:'경쟁 치열',excluded:'클릭 낮음'})[tier]||'메인 유입',
+  };
+}
+
 export function hasSearchAdCredentials(creds){
   return !!(creds?.customerId&&creds?.apiLicense&&creds?.secretKey);
 }
@@ -121,12 +191,29 @@ export function createSearchAdClient({fetchImpl=fetch,clock=()=>Date.now()}={}){
       const keyword=String(item.relKeyword||'').replace(/\s+/g,'').trim();
       const pc=parseSearchCount(item.monthlyPcQcCnt);
       const mobile=parseSearchCount(item.monthlyMobileQcCnt);
+      const plAvgDepth=item.plAvgDepth===undefined||item.plAvgDepth===null||item.plAvgDepth===''
+        ?null
+        :parseSearchCount(item.plAvgDepth);
+      const avePcClicks=parseSearchFloat(item.monthlyAvePcClkCnt);
+      const aveMobileClicks=parseSearchFloat(item.monthlyAveMobileClkCnt);
+      const avePcCtr=parseSearchFloat(item.monthlyAvePcCtr);
+      const aveMobileCtr=parseSearchFloat(item.monthlyAveMobileCtr);
+      const aveCtr=aveMobileCtr>0||avePcCtr>0
+        ?Math.round(((aveMobileCtr*0.75)+(avePcCtr*0.25))*100)/100
+        :0;
       return {
         keyword,
         pc,
         mobile,
         total:pc+mobile,
         compIdx:String(item.compIdx||''),
+        plAvgDepth,
+        avePcClicks,
+        aveMobileClicks,
+        aveTotalClicks:Math.round((avePcClicks+aveMobileClicks)*10)/10,
+        avePcCtr,
+        aveMobileCtr,
+        aveCtr,
       };
     }).filter(r=>r.keyword);
 
