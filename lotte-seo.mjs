@@ -78,19 +78,20 @@ export function detectKind(product){
       [/조끼|베스트/,'베스트'],
       [/슬랙스/,'슬랙스'],
       [/청바지|데님\s*(?:팬츠|바지|진)/,'청바지'],
-      [/반바지|쇼츠|쇼트\s*팬츠/,'반바지'],
+      [/반바지|쇼츠|쇼트\s*팬츠|버뮤다/,'반바지'],
       [/레깅스/,'레깅스'],
-      [/바지|팬츠|트라우저/,'바지'],
+      [/바지|팬츠|트라우저|치노/,'바지'],
       [/(?<!트리)코트/,'코트'],
       [/패딩|푸퍼|다운/,'패딩'],
       [/바람막이|윈드브레이커/,'바람막이'],
-      [/자켓|재킷/,'자켓'],
-      [/점퍼/,'점퍼'],
+      [/자켓|재킷|트러커|트위드/,'자켓'],
+      [/점퍼|블루종/,'점퍼'],
       [/가디건|카디건/,'가디건'],
       [/니트|스웨터|풀오버/,'니트'],
       [/후드|후디/,'후드티'],
       [/맨투맨|스웨트셔츠|스웻셔츠/,'맨투맨'],
-      [/티셔츠|긴팔\s*티|반팔\s*티|이너\s*티|기본\s*티|라운드\s*티/,'티셔츠'],
+      [/카라\s*티|폴로\s*(?:티|셔츠)?|피케\s*(?:티|폴로)?|\bpk\s*티/i,'카라티'],
+      [/티셔츠|긴팔\s*티|반팔\s*티|이너\s*티|기본\s*티|라운드\s*티|민소매|나시|슬리브리스|브라탑/,'티셔츠'],
       [/블라우스/,'블라우스'],
       [/셔츠|남방/,'셔츠'],
       [/원피스|드레스/,'원피스'],
@@ -238,6 +239,9 @@ function extractVerifiedMaterialToken(product){
   if(/덕\s*다운|오리털/.test(text))return '덕다운';
   if(/플리스|후리스|fleece/i.test(text))return '플리스';
   if(/린넨|리넨/.test(text))return '린넨';
+  if(/시어서커/.test(text))return '시어서커';
+  if(/옥스포드|옥스퍼드/.test(titleText))return '옥스포드';
+  if(/포플린/.test(titleText))return '포플린';
   if(/데님|청바지/.test(titleText))return '데님';
   if(/(?<!겨)울\s*\d|모직|울\s*블렌|울\s*혼방/.test(text))return '울';
   if(verified&&/^(?:면|코튼|cotton)\s*100\s*%$/i.test(material))return '면100%';
@@ -262,7 +266,14 @@ function extractOfficialFeatureTokens(product,kind){
 
   // 가공·기능·조직
   if(/기모|브러[시쉬]드|brushed/i.test(combined))push('기모');
+  if(/냉감|쿨링|쿨맥스|쿨\s*터치|아이스/.test(combined))push('냉감');
   if(/경량/.test(combined))push('경량');
+  if(/uv\s*차단|자외선\s*차단/i.test(combined))push('UV차단');
+  if(/피케|폴로/.test(titleText)&&kind==='카라티')push('피케');
+  if(/치노/.test(titleText)&&kind==='바지')push('치노');
+  if(/버뮤다|5부/.test(titleText)&&kind==='반바지')push(/버뮤다/.test(titleText)?'버뮤다':'5부');
+  if(/반팔/.test(titleText)&&['티셔츠','카라티','셔츠','니트','가디건','블라우스','원피스'].includes(kind))push('반팔');
+  else if(/민소매|나시|슬리브리스/.test(titleText)&&['티셔츠','원피스'].includes(kind))push('민소매');
   if(kind==='베스트'&&/충전재|패딩|푸퍼|덕\s*다운|오리털|구스\s*다운|거위털/.test([titleText,product?.material].filter(Boolean).join(' '))&&!/니트|스웨터|플리스|후리스|보아|코듀로이|골덴|데님|린넨/.test(combined))push('패딩');
   if(/심리스/.test(combined))push('심리스');
   if(/퀼팅|누빔/.test(combined))push('퀼팅');
@@ -291,7 +302,9 @@ function extractOfficialFeatureTokens(product,kind){
   // 용도·계절 (실제 긍정 근거 확인 시만)
   if(/이너(?:로|\s*활용|\s*착용)/.test(safeDesc)&&['베스트','티셔츠','니트'].includes(kind))push('이너');
   if(/겨울|보온|방한|기모|패딩|다운|플리스|코듀로이/.test(titleText+' '+safeDesc))push('겨울');
-  else if(/여름|린넨|반팔|반바지/.test(titleText))push('여름');
+  else if(/여름|린넨|리넨|반팔|민소매|나시|반바지|버뮤다|냉감|쿨링|쿨맥스|시어서커|아이스/.test(titleText+' '+safeDesc))push('여름');
+  else if(/가을|플란넬/.test(titleText))push('가을');
+  else if(/봄|트렌치|바람막이|간절기/.test(titleText+' '+safeDesc))push('봄');
 
   return features;
 }
@@ -425,6 +438,18 @@ export function extractProductFactProfile(product,kind=''){
     isHeavyPuffer,
     hasCashmere:/캐시미어|울캐시/.test(matText),
     hasLinen:/린넨|리넨/.test(matText),
+    hasCool:/냉감|쿨링|쿨맥스|쿨\s*(?:터치|팬츠|슬랙스|티|반팔|카라|가디건)|아이스|시원/.test(fullText),
+    hasSeersucker:/시어서커/.test(fullText),
+    hasOxford:/옥스포드|옥스퍼드|포플린/.test(fullText),
+    hasPique:/피케|폴로|카라\s*티|\bpk\b/i.test(titleText)||kind==='카라티',
+    hasChino:/치노/.test(fullText),
+    hasBermuda:/버뮤다|5부/.test(fullText),
+    hasTrench:/트렌치|맥코트/.test(fullText),
+    hasBlouson:/블루종/.test(fullText),
+    hasTrucker:/트러커/.test(fullText),
+    hasTweed:/트위드/.test(fullText),
+    hasUv:/uv|자외선/i.test(fullText),
+    hasQuickDry:/속건|흡한|기능성|드라이/.test(fullText),
     hasLeather:/가죽|레더|소\s*가죽/.test(matText),
     hasCorduroy:/코듀로이|골덴/.test(fullText),
     hasFleece,
@@ -456,12 +481,15 @@ export function extractProductFactProfile(product,kind=''){
     hasCharacter:/스누피|피너츠|캐릭터/.test(fullText),
     hasGraphic:/패치|그래픽|자수|프린트|아플리케|로고|노르딕|아가일|레터링/.test(fullText),
     // 소매·기장·계절
-    hasShortSleeve:/반팔|민소매|나시|숏\s*슬리브/.test(fullText),
+    hasSleeveless:/민소매|나시|슬리브리스|브라탑/.test(titleText),
+    hasShortSleeve:/반팔|민소매|나시|슬리브리스|숏\s*슬리브/.test(fullText),
     hasLong:/롱/.test(matText),
     hasShort:/숏|크롭/.test(matText),
-    hasHalf:/하프|미디/.test(matText),
+    hasHalf:/하프|미디|5부|7부/.test(matText),
     isWinter:/패딩|푸퍼|다운|기모|브러[시쉬]드|코듀로이|골덴|플리스|후리스|보아|겨울|방한|퀼팅|누빔|부클|울캐시|발열|지워머/.test(fullText)||hasWool,
-    hasSpringSummer:/봄|여름|썸머|반팔|반바지/.test(matText),
+    isSummer:/여름|썸머|반팔|민소매|나시|슬리브리스|반바지|버뮤다|린넨|리넨|냉감|쿨링|쿨맥스|시어서커|아이스/.test(fullText)&&!(/패딩|푸퍼|다운|기모|브러[시쉬]드|코듀로이|골덴|플리스|후리스|보아|겨울|방한|발열|지워머/.test(fullText)||hasWool),
+    hasThin:/얇은|시스루|메쉬|통기|시원|린넨|리넨|시어서커|냉감|쿨링|여름/.test(fullText)&&!hasGimo&&!isHeavyPuffer,
+    hasSpringSummer:/봄|여름|썸머|반팔|민소매|나시|반바지|버뮤다|린넨|리넨|냉감|쿨링|쿨맥스|시어서커|아이스|간절기|트렌치|바람막이/.test(fullText),
   };
 }
 
@@ -481,7 +509,8 @@ const FORBIDDEN_OTHER_KINDS_BY_KIND={
   블라우스:/니트|스웨터|가디건|카디건|조끼|베스트|패딩|코트|자켓|재킷|점퍼|티셔츠|맨투맨|후드|바지|팬츠|청바지|슬랙스|원피스|스커트|레깅스/,
   후드티:/조끼|베스트|점퍼|자켓|재킷|패딩|코트|니트|스웨터|가디건|카디건|(?<!스웨트|스웻|티)셔츠|남방|블라우스|바지|팬츠|청바지|슬랙스|원피스|스커트|레깅스/,
   맨투맨:/후드|후디|조끼|베스트|점퍼|자켓|재킷|패딩|코트|니트|스웨터|가디건|카디건|(?<!스웨트|스웻|티)셔츠|남방|블라우스|바지|팬츠|청바지|슬랙스|원피스|스커트|레깅스/,
-  티셔츠:/맨투맨|후드|후디|조끼|베스트|점퍼|자켓|재킷|패딩|코트|니트|스웨터|가디건|카디건|(?<!티)셔츠|남방|블라우스|바지|팬츠|청바지|슬랙스|원피스|스커트|레깅스/,
+  카라티:/맨투맨|후드|후디|조끼|베스트|점퍼|자켓|재킷|패딩|코트|니트|스웨터|가디건|카디건|남방|블라우스|바지|팬츠|청바지|슬랙스|원피스|스커트|레깅스/,
+  티셔츠:/맨투맨|후드|후디|카라티|폴로|피케|조끼|베스트|점퍼|자켓|재킷|패딩|코트|니트|스웨터|가디건|카디건|(?<!티)셔츠|남방|블라우스|바지|팬츠|청바지|슬랙스|원피스|스커트|레깅스/,
   바지:/치마|반바지|쇼츠|자켓|재킷|점퍼|패딩|코트|니트|스웨터|가디건|카디건|셔츠|남방|블라우스|맨투맨|후드|티셔츠|조끼|베스트|원피스|스커트|레깅스/,
   슬랙스:/치마|반바지|쇼츠|청바지|데님|면바지|트레이닝|자켓|재킷|점퍼|패딩|코트|니트|스웨터|가디건|카디건|셔츠|남방|블라우스|맨투맨|후드|티셔츠|조끼|베스트|원피스|스커트|레깅스/,
   청바지:/치마|반바지|쇼츠|슬랙스|정장|트레이닝|자켓|재킷|점퍼|패딩|코트|니트|스웨터|가디건|카디건|셔츠|남방|블라우스|맨투맨|후드|티셔츠|조끼|베스트|원피스|스커트|레깅스/,
@@ -541,7 +570,20 @@ export function isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown,pr
   if(!f.hasCable&&/케이블|꽈배기/.test(k))return false;
   if(!f.hasRibbed&&/골지/.test(k))return false;
   if(!f.hasThermal&&/발열|내의|내복/.test(k))return false;
-  if(!f.isWinter&&/방한|한겨울/.test(k))return false;
+  if(!f.isWinter&&/겨울|방한|한겨울/.test(k))return false;
+  if(!f.hasCool&&/냉감|쿨링|쿨맥스|쿨(?:팬츠|슬랙스|반팔|카라|티|가디건|바지)|아이스/.test(k))return false;
+  if(!f.hasSeersucker&&/시어서커/.test(k))return false;
+  if(!f.hasOxford&&/옥스포드|옥스퍼드|포플린/.test(k))return false;
+  if(!f.hasPique&&/피케|폴로|pk/i.test(k))return false;
+  if(!f.hasChino&&/치노/.test(k))return false;
+  if(!f.hasBermuda&&/버뮤다|5부/.test(k))return false;
+  if(!f.hasTrench&&/트렌치|맥코트/.test(k))return false;
+  if(!f.hasBlouson&&/블루종/.test(k))return false;
+  if(!f.hasTrucker&&/트러커/.test(k))return false;
+  if(!f.hasTweed&&/트위드/.test(k))return false;
+  if(!f.hasUv&&/uv|자외선/i.test(k))return false;
+  if(!f.hasQuickDry&&/속건|흡한|기능성/.test(k))return false;
+  if(/쭈리/.test(k)&&!(f.hasTerry||(!f.hasGimo&&['맨투맨','후드티'].includes(kind))))return false;
 
   // 2) 핏·실루엣 (근거 없는 핏 + 상호 모순 핏 동시 차단)
   if(!f.hasOverfit&&/오버핏|오버사이즈|루즈핏|박시핏/.test(k))return false;
@@ -573,12 +615,13 @@ export function isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown,pr
   if((f.hasCharacter||f.hasGraphic||f.hasStripe||f.hasCheck)&&/무지/.test(k))return false;
 
   // 5) 소매·기장·계절
+  if(!f.hasSleeveless&&/민소매|나시|슬리브리스|브라탑/.test(k))return false;
   if(!f.hasShortSleeve&&/반팔|민소매/.test(k))return false;
   if(f.hasShortSleeve&&/긴팔|겨울|방한/.test(k))return false;
   if(!f.hasLong&&/롱/.test(k))return false;
   if(!f.hasShort&&/숏|크롭/.test(k))return false;
-  if(!f.hasHalf&&/하프|미디/.test(k))return false;
-  if(!f.hasSpringSummer&&!f.hasLinen&&/여름|썸머/.test(k))return false;
+  if(!f.hasHalf&&/하프|미디|5부|7부/.test(k))return false;
+  if(!f.hasSpringSummer&&!f.hasLinen&&!f.hasCool&&!f.isSummer&&/여름|썸머/.test(k))return false;
   if(f.isWinter&&!f.hasSpringSummer&&/(?:^|남성|여성|남자|여자)(?:봄|여름|썸머)|봄조끼|봄패딩|봄바지|봄맨투맨|여름바지/.test(k))return false;
   if((f.hasGimo||f.hasDown||f.hasFleece||kind==='패딩')&&!/가을/.test(f.matText)&&/가을/.test(k))return false;
 
@@ -602,7 +645,8 @@ const SEARCHAD_KIND_ANCHORS={
   가디건:/가디건|카디건/,
   맨투맨:/맨투맨|스웨트셔츠|스웻셔츠/,
   후드티:/후드|후디/,
-  티셔츠:/티셔츠|긴팔티|반팔티|이너티|기본티|라운드티|반팔|긴팔/,
+  카라티:/카라티|폴로|피케|pk/i,
+  티셔츠:/티셔츠|긴팔티|반팔티|이너티|기본티|라운드티|반팔|긴팔|나시|민소매|슬리브리스|브라탑/,
   셔츠:/셔츠|남방/,
   블라우스:/블라우스|셔츠/,
   코트:/코트/,
@@ -619,13 +663,13 @@ const ALLOWED_APPAREL_DICT=[
   // 성별
   '남성용','여성용','남녀공용','남성','여성','남자','여자','공용',
   // 품목
-  '윈드브레이커','스웨트셔츠','스웻셔츠','트라우저','카디건','가디건','블라우스','맨투맨','티셔츠','후드티','반바지','청바지','슬랙스','바람막이','베스트','스웨터','풀오버','머플러','목도리','허리띠','블루종','아우터','레깅스','원피스','스커트','조끼','패딩','점퍼','자켓','재킷','코트','니트','셔츠','남방','바지','팬츠','쇼츠','후디','후드','벨트','치마','긴팔티','반팔티','이너티','기본티','라운드티','진',
+  '윈드브레이커','스웨트셔츠','스웻셔츠','트라우저','카디건','가디건','블라우스','맨투맨','티셔츠','후드티','반팔카라티','피케폴로티','카라티','폴로티','피케티','pk티','반바지','버뮤다팬츠','버뮤다','하프팬츠','치노팬츠','청바지','슬랙스','바람막이','트렌치코트','트렌치','맥코트','트러커자켓','트위드자켓','베스트','스웨터','풀오버','머플러','목도리','허리띠','블루종','아우터','레깅스','원피스','스커트','조끼','패딩','점퍼','자켓','재킷','코트','니트','셔츠','남방','바지','팬츠','쇼츠','후디','후드','벨트','치마','긴팔티','반팔티','이너티','기본티','라운드티','나시티','슬리브리스','브라탑','나시','진',
   // 계절·용도·코디
-  '간절기','한겨울','초겨울','초봄','데일리룩','오피스룩','출근룩','하객룩','캐주얼','데일리','레이어드','세미정장','비즈니스','정장','출근','일상','실내','이너','코디','겨울','여름','봄가을','사계절','가을','봄','방한','보온','발열','내의','내복',
+  '간절기','한겨울','초겨울','초봄','초여름','초가을','데일리룩','오피스룩','출근룩','하객룩','캐주얼','데일리','레이어드','세미정장','비즈니스','정장','출근','일상','실내','이너','코디','겨울','여름','썸머','봄가을','사계절','가을','봄','방한','보온','발열','내의','내복','커플',
   // 기능·가공·소재
-  '초경량','경량','심리스','퀼팅','누빔','기모','덕다운','구스다운','오리털','거위털','다운','코듀로이','골덴','캐시미어','메리노','플리스','후리스','데님','린넨','리넨','코튼','스판','스트레치','가죽','레더','면100%','면','울','모직','테리','골지','케이블','꽈배기','밴딩','허리밴딩','스누피','캐릭터','단가라','스트라이프','줄무늬','체크','무지',
+  '초경량','경량','심리스','퀼팅','누빔','기모','덕다운','구스다운','오리털','거위털','다운','코듀로이','골덴','캐시미어','메리노','플리스','후리스','데님','린넨','리넨','시어서커','옥스포드','옥스퍼드','포플린','플란넬','피케','치노','코튼','스판','스트레치','가죽','레더','면100%','면','울','모직','프렌치테리','테리','쭈리','골지','케이블','꽈배기','플리츠','트러커','트위드','냉감','쿨링','쿨맥스','아이스','시원한','시원','쿨','uv차단','자외선','기능성','속건','흡한','시스루','메쉬','통기성','밴딩','허리밴딩','스누피','캐릭터','단가라','스트라이프','줄무늬','체크','무지','3팩','2팩',
   // 핏·기장·디테일
-  '오버사이즈','스트레이트','테이퍼드','세미와이드','와이드','오버핏','루즈핏','슬림핏','박시핏','레귤러','베이직','기본','편한','얇은','가벼운','따뜻한','두꺼운','부드러운','터틀넥','목폴라','브이넥','크루넥','라운드','반집업','집업','목넥','카라','긴팔','반팔','민소매','하프','미디','통','롱','숏','크롭','지퍼','단추','포켓','주머니','패딩','조끼',
+  '오버사이즈','스트레이트','테이퍼드','세미와이드','와이드','오버핏','루즈핏','슬림핏','박시핏','레귤러','베이직','기본','편한','얇은','가벼운','따뜻한','두꺼운','부드러운','터틀넥','목폴라','브이넥','크루넥','라운드','오픈카라','반집업','집업','목넥','카라','긴팔','반팔','민소매','5부','7부','하프','미디','통','롱','숏','크롭','지퍼','단추','포켓','주머니','패딩','조끼',
 ].sort((a,b)=>b.length-a.length);
 
 export function isSearchAdRelatedStrict(keyword,product,kind,hasRealDown,profile=null){
@@ -665,7 +709,7 @@ function buildLotteExpansionCandidates(product,finalTitle,kind,profile=null){
     if(!candidates.includes(clean))candidates.push(clean);
   };
 
-  // 1) 품목별 정확한 조합 키워드 (성별별칭·동의어·용도·계절 축으로 분산!)
+  // 1) 품목별 + 계절 분기(겨울 vs 여름 vs 봄·가을) 정확한 조합 키워드
   const mappedByKind={
     베스트:isKnitVest
       ?[sexAlias+'니트조끼','니트베스트','스웨터조끼','조끼코디','레이어드조끼','데일리룩']
@@ -675,41 +719,90 @@ function buildLotteExpansionCandidates(product,finalTitle,kind,profile=null){
     패딩:hasRealDown
       ?[sexAlias+'경량패딩','오리털패딩','덕다운점퍼','겨울점퍼',sexAlias+'아우터','방한점퍼','데일리룩']
       :[sexAlias+'경량패딩','패딩점퍼','겨울점퍼','경량점퍼',sexAlias+'아우터','방한점퍼','데일리룩'],
-    바지:[sexAlias+'바지','캐주얼팬츠','겨울팬츠','데일리팬츠','편한바지','면팬츠','데일리룩'],
-    슬랙스:[sexAlias+'슬랙스','정장바지','출근룩','오피스룩','세미정장바지','데일리팬츠'],
-    청바지:[sexAlias+'청바지','데님팬츠','진팬츠','캐주얼팬츠','데일리진','데일리룩'],
-    반바지:[sexAlias+'반바지','여름쇼츠','하프팬츠','캐주얼반바지','데일리룩'],
+    바지:f.isSummer
+      ?[sexAlias+'여름바지',sexAlias+'냉감바지','쿨팬츠','린넨바지','시어서커바지','얇은바지','시원한바지','면바지','데일리팬츠']
+      :(f.isWinter
+        ?[sexAlias+'바지','캐주얼팬츠','겨울팬츠','데일리팬츠','편한바지','면팬츠','데일리룩']
+        :[sexAlias+'면바지','치노팬츠',sexAlias+'봄바지',sexAlias+'가을바지','캐주얼팬츠','데일리팬츠','편한바지']),
+    슬랙스:f.isSummer
+      ?[sexAlias+'여름슬랙스','냉감슬랙스','쿨팬츠','얇은슬랙스','와이드슬랙스','정장바지','출근슬랙스','오피스룩']
+      :(f.isWinter
+        ?[sexAlias+'슬랙스','정장바지','출근룩','오피스룩','세미정장바지','데일리팬츠']
+        :[sexAlias+'봄슬랙스',sexAlias+'가을슬랙스',sexAlias+'슬랙스','밴딩슬랙스','와이드슬랙스','출근슬랙스','정장바지','오피스룩']),
+    청바지:f.isSummer
+      ?[sexAlias+'여름청바지','얇은청바지',sexAlias+'청바지','데님팬츠','와이드청바지','캐주얼팬츠']
+      :[sexAlias+'청바지','데님팬츠','와이드청바지','스트레이트청바지','진팬츠','캐주얼팬츠','데일리룩'],
+    반바지:[sexAlias+'반바지','여름반바지','5부반바지','버뮤다팬츠','면반바지','치노반바지','린넨반바지','밴딩반바지','냉감반바지','하프팬츠','캐주얼반바지'],
     레깅스:[sexAlias+'레깅스','발열레깅스','기모레깅스','발열내의','겨울내복','보온내의'],
-    니트:[sexAlias+'니트','스웨터','겨울니트','이너니트','오피스룩','데일리룩'],
-    가디건:[sexAlias+'가디건','니트가디건','간절기가디건','이너가디건','오피스룩','데일리룩'],
-    맨투맨:[sexAlias+'맨투맨',sexAlias+'기모맨투맨','스웨트셔츠','기모맨투맨','겨울맨투맨','크루넥맨투맨','라운드맨투맨','베이직맨투맨','데일리룩'],
-    후드티:[sexAlias+'후드티','후드티셔츠','후디','기모후드','캐주얼후드','데일리룩'],
-    티셔츠:f.hasShortSleeve
-      ?[sexAlias+'반팔티',sexAlias+'반팔티셔츠','면반팔티','기본반팔티','무지반팔티','여름티셔츠','데일리룩']
-      :[sexAlias+'긴팔티','이너티','면티셔츠','라운드티','기본티','데일리룩'],
-    셔츠:[sexAlias+'셔츠','캐주얼남방','긴팔남방','오피스룩','출근룩','데일리룩'],
-    블라우스:['여자블라우스','오피스룩','하객룩','출근룩','여성상의','데일리룩'],
-    코트:[sexAlias+'코트','겨울코트','하프코트',sexAlias+'아우터','오피스룩','데일리룩'],
-    자켓:[sexAlias+'자켓','캐주얼재킷','간절기자켓',sexAlias+'아우터','데일리룩'],
-    점퍼:[sexAlias+'점퍼','블루종','간절기점퍼',sexAlias+'아우터','데일리룩'],
-    바람막이:[sexAlias+'바람막이','윈드브레이커','간절기점퍼','경량아우터','데일리룩'],
-    원피스:['여자원피스','데일리원피스','캐주얼원피스','오피스룩','데일리룩'],
-    스커트:['여자스커트','데일리치마','캐주얼스커트','오피스룩','데일리룩'],
+    니트:f.isSummer
+      ?[sexAlias+'반팔니트','여름니트','얇은니트','면니트',sexAlias+'니트','데일리룩']
+      :(f.isWinter
+        ?[sexAlias+'니트','스웨터','겨울니트','이너니트','오피스룩','데일리룩']
+        :[sexAlias+'봄니트',sexAlias+'가을니트','면니트','브이넥니트','라운드니트',sexAlias+'니트','이너니트','오피스룩']),
+    가디건:f.isSummer
+      ?[sexAlias+'여름가디건','반팔가디건','얇은가디건','냉감가디건','시스루가디건',sexAlias+'가디건','데일리룩']
+      :(f.isWinter
+        ?[sexAlias+'가디건','니트가디건','울가디건','겨울가디건','이너가디건','오피스룩','데일리룩']
+        :[sexAlias+'봄가디건',sexAlias+'가을가디건','간절기가디건','얇은가디건','니트가디건','브이넥가디건','크롭가디건','오피스룩']),
+    맨투맨:f.isWinter
+      ?[sexAlias+'맨투맨',sexAlias+'기모맨투맨','스웨트셔츠','기모맨투맨','겨울맨투맨','크루넥맨투맨','라운드맨투맨','베이직맨투맨','데일리룩']
+      :[sexAlias+'봄맨투맨',sexAlias+'가을맨투맨','쭈리맨투맨','프렌치테리맨투맨',sexAlias+'맨투맨','스웨트셔츠','크루넥맨투맨','오버핏맨투맨','데일리룩'],
+    후드티:f.isWinter
+      ?[sexAlias+'후드티','후드티셔츠','후디','기모후드','겨울후드티','캐주얼후드','데일리룩']
+      :[sexAlias+'봄후드티',sexAlias+'가을후드티',sexAlias+'후드집업','간절기후드집업',sexAlias+'후드티','후드티셔츠','후디','캐주얼후드'],
+    카라티:[sexAlias+'카라티',sexAlias+'반팔카라티','피케티','피케폴로티',sexAlias+'폴로티','여름카라티','쿨카라티','냉감카라티','오피스룩','데일리룩'],
+    티셔츠:f.hasSleeveless
+      ?[sexAlias+'나시',sexAlias+'민소매','슬리브리스','나시티','골지나시','여름나시','브라탑','이너나시']
+      :(f.hasShortSleeve
+        ?[sexAlias+'반팔티',sexAlias+'반팔티셔츠','면반팔티','무지반팔티','기본반팔티','오버핏반팔티','여름반팔티','쿨반팔티','냉감반팔티','기능성반팔티','3팩반팔티']
+        :[sexAlias+'긴팔티',sexAlias+'봄긴팔티',sexAlias+'가을긴팔티','면긴팔티','라운드긴팔티','무지긴팔티','이너티셔츠','레이어드티','기본티']),
+    셔츠:f.isSummer
+      ?[sexAlias+'린넨셔츠',sexAlias+'반팔셔츠','여름셔츠','린넨반팔셔츠','오픈카라셔츠','시어서커셔츠','시원한셔츠','반팔남방']
+      :[sexAlias+'봄셔츠',sexAlias+'가을셔츠','옥스포드셔츠','포플린셔츠','스트라이프셔츠','체크셔츠','데님셔츠',sexAlias+'면셔츠','캐주얼남방','오피스룩'],
+    블라우스:f.isSummer
+      ?['여름블라우스','반팔블라우스','린넨블라우스','시원한블라우스','오피스반팔블라우스','여자블라우스','출근룩']
+      :['여자블라우스','여자가을블라우스','긴팔블라우스','오피스블라우스','출근블라우스','하객룩','카라블라우스'],
+    코트:f.isWinter
+      ?[sexAlias+'코트','겨울코트','하프코트',sexAlias+'아우터','오피스룩','데일리룩']
+      :[sexAlias+'트렌치코트','트렌치코트',sexAlias+'맥코트','봄코트','간절기아우터',sexAlias+'코트','오피스룩'],
+    자켓:f.isWinter
+      ?[sexAlias+'자켓','겨울자켓','캐주얼재킷',sexAlias+'아우터','데일리룩']
+      :[sexAlias+'봄자켓',sexAlias+'가을자켓','간절기자켓','트위드자켓','데님자켓','트러커자켓','경량자켓','간절기아우터'],
+    점퍼:[sexAlias+'블루종','블루종',sexAlias+'점퍼','간절기점퍼','가을아우터','간절기아우터','데일리룩'],
+    바람막이:f.isSummer
+      ?['여름바람막이','UV차단바람막이','경량바람막이',sexAlias+'바람막이','윈드브레이커']
+      :[sexAlias+'바람막이','바람막이점퍼','윈드브레이커','가을바람막이','간절기점퍼','경량아우터'],
+    원피스:f.isSummer
+      ?['여자여름원피스','여름원피스','린넨원피스','반팔원피스','민소매원피스','롱원피스','데일리원피스']
+      :['여자봄원피스','여자가을원피스','셔츠원피스','니트원피스','롱원피스','데일리원피스','하객룩'],
+    스커트:f.isSummer
+      ?['여자여름스커트','린넨스커트','롱스커트','미디스커트','플리츠스커트','데님스커트']
+      :['여자봄스커트','여자가을스커트','롱스커트','미디스커트','데님스커트','플리츠스커트','오피스룩'],
     벨트:[sexAlias+'벨트','정장벨트','가죽벨트','캐주얼벨트','허리띠'],
     머플러:['겨울목도리',sexAlias+'머플러','방한목도리','겨울선물','데일리룩'],
   };
 
   for(const term of (mappedByKind[kind]||[]))push(term);
 
-  // 2) 상품명·고시 근거 기반 동의어/소재 조합 확장
+  // 2) 상품명·고시 근거 기반 동의어/소재 조합 확장 (4계절 풀대응)
   const featureExpansions=[
     [/코듀로이|골덴/,['골덴바지','코듀로이팬츠','겨울팬츠']],
     [/플리스|후리스|fleece/i,['후리스집업','플리스자켓','뽀글이']],
     [/기모|브러[시쉬]드|brushed/i,[sexAlias+'기모바지','기모팬츠','기모맨투맨','기모후드','겨울옷']],
-    [/와이드/,['통바지','와이드팬츠','루즈핏바지']],
-    [/오버\s*핏|오버사이즈/,['루즈핏','박시핏']],
-    [/밴딩/,['허리밴딩바지','편한바지']],
-    [/스트라이프|단가라|줄무늬/,['단가라티','줄무늬니트']],
+    [/린넨|리넨/,[sexAlias+'린넨셔츠','린넨반팔셔츠','린넨바지','린넨반바지','린넨원피스','린넨블라우스','여름셔츠']],
+    [/냉감|쿨링|쿨맥스|아이스|시원/,[sexAlias+'냉감바지','쿨팬츠','냉감슬랙스','쿨반팔티','냉감반팔티','쿨카라티','냉감가디건','시원한바지']],
+    [/시어서커/,['시어서커셔츠','시어서커바지','여름셔츠','시원한바지']],
+    [/옥스포드|옥스퍼드|포플린/,[sexAlias+'옥스포드셔츠','옥스포드셔츠','포플린셔츠',sexAlias+'면셔츠']],
+    [/피케|폴로|카라\s*티/,[sexAlias+'카라티','반팔카라티','피케티','피케폴로티',sexAlias+'폴로티']],
+    [/버뮤다|5부/,['5부반바지','버뮤다팬츠',sexAlias+'5부반바지',sexAlias+'버뮤다팬츠']],
+    [/치노/,['치노팬츠',sexAlias+'치노팬츠',sexAlias+'면바지','치노반바지']],
+    [/트렌치|맥코트/,[sexAlias+'트렌치코트','트렌치코트',sexAlias+'맥코트','봄코트']],
+    [/uv|자외선/i,['UV차단바람막이','여름바람막이','경량바람막이']],
+    [/3팩|3pack/i,['3팩반팔티','무지반팔티','면반팔티']],
+    [/와이드/,['통바지','와이드팬츠','와이드슬랙스','와이드청바지','와이드린넨바지','루즈핏바지']],
+    [/오버\s*핏|오버사이즈/,['루즈핏','박시핏','오버핏반팔티','오버핏맨투맨']],
+    [/밴딩/,['허리밴딩바지','밴딩슬랙스','밴딩반바지','편한바지']],
+    [/스트라이프|단가라|줄무늬/,['단가라티','스트라이프셔츠','스트라이프티셔츠','줄무늬니트']],
     [/터틀|폴라|목폴라/,['목폴라티','폴라니트']],
     [/지워머|발열|히트/,['발열내의','보온내의','겨울내복']],
     [/케이블|꽈배기/,['꽈배기니트','겨울스웨터']],
@@ -935,19 +1028,33 @@ const LOW_SEARCH_INTERNAL_TOKENS=new Set([
 
 const HIGH_INTENT_TITLE_TOKENS=new Set([
   '패딩','기모','경량','초경량','구스다운','덕다운','오리털','캐시미어','코듀로이','골덴','플리스','후리스','보아',
-  '린넨','면100%','울','울혼방','와이드','오버핏','루즈핏','스트레이트','테이퍼드','슬림핏','세미와이드',
+  '린넨','리넨','냉감','쿨','시어서커','옥스포드','포플린','피케','치노','버뮤다','5부','7부','트렌치','블루종','UV차단',
+  '면100%','울','울혼방','와이드','오버핏','루즈핏','스트레이트','테이퍼드','슬림핏','세미와이드',
   '조거','밴딩','스판','발열','퀼팅','누빔','케이블','골지','반집업','집업','후드','브이넥','라운드',
   '터틀넥','목넥','카라','체크','스트라이프','반팔','긴팔','민소매','숏','롱','미디','크롭',
-  '겨울','초겨울','여름','간절기','두꺼운','가벼운','따뜻한','편한','출근룩','오피스룩','레이어드','이너',
+  '봄','여름','가을','겨울','초겨울','간절기','두꺼운','얇은','시원한','쭈리','가벼운','따뜻한','편한','출근룩','오피스룩','레이어드','이너',
 ]);
 
-// 검색광고 연관어에서 품목어를 뗀 수식어를 카테고리·팩트 근거와 1:1 교차 검증하는 안전 규칙
+// 검색광고 연관어에서 품목어를 뗀 수식어를 카테고리·팩트 근거와 1:1 교차 검증하는 안전 규칙 (4계절 풀대응)
 // - track:'fact'     : 소재·충전재·핏·디테일 등 물리적 팩트가 확인된 경우에만 허용 (허위 스펙 100% 차단)
 // - track:'category' : 상세설명에 글자가 없어도 카테고리·계절과 모순되지 않으면 인기 검색어 적극 허용
 const VERIFIED_MARKET_MODIFIER_RULES=[
   // [Track 1: 소재·구조·체감 팩트 일치]
   {modifier:'패딩',track:'fact',pattern:/패딩/,check:(p,f,k)=>k!=='패딩'&&f.hasPaddingFill&&!f.hasKnit&&!f.hasFleece&&!f.hasCorduroy&&!f.hasDenim&&!f.hasLinen},
   {modifier:'두꺼운',track:'fact',pattern:/두꺼운|헤비/,check:(p,f)=>(f.hasGimo&&!f.hasLight)||/헤비|두꺼|도톰/.test(f.fullText)},
+  {modifier:'얇은',track:'fact',pattern:/얇은|시스루/,check:(p,f)=>f.hasThin},
+  {modifier:'시원한',track:'fact',pattern:/시원한|시원/,check:(p,f)=>f.hasCool||f.hasLinen||f.hasSeersucker},
+  {modifier:'냉감',track:'fact',pattern:/냉감|쿨링|쿨맥스|쿨(?:팬츠|슬랙스|반팔|카라|티|가디건|바지)|아이스/,check:(p,f)=>f.hasCool},
+  {modifier:'린넨',track:'fact',pattern:/린넨|리넨/,check:(p,f)=>f.hasLinen},
+  {modifier:'시어서커',track:'fact',pattern:/시어서커/,check:(p,f)=>f.hasSeersucker},
+  {modifier:'옥스포드',track:'fact',pattern:/옥스포드|옥스퍼드/,check:(p,f)=>f.hasOxford},
+  {modifier:'피케',track:'fact',pattern:/피케|폴로/,check:(p,f)=>f.hasPique},
+  {modifier:'치노',track:'fact',pattern:/치노/,check:(p,f)=>f.hasChino},
+  {modifier:'버뮤다',track:'fact',pattern:/버뮤다/,check:(p,f)=>f.hasBermuda&&/버뮤다/.test(f.fullText)},
+  {modifier:'5부',track:'fact',pattern:/5부/,check:(p,f)=>f.hasBermuda},
+  {modifier:'반팔',track:'fact',pattern:/반팔/,check:(p,f)=>f.hasShortSleeve&&!f.hasSleeveless},
+  {modifier:'민소매',track:'fact',pattern:/민소매|나시|슬리브리스/,check:(p,f)=>f.hasSleeveless},
+  {modifier:'쭈리',track:'fact',pattern:/쭈리/,check:(p,f)=>f.hasTerry&&!f.hasGimo},
   {modifier:'가벼운',track:'fact',pattern:/가벼운/,check:(p,f)=>f.hasLight||/가벼|초경량/.test(f.fullText)},
   {modifier:'따뜻한',track:'fact',pattern:/따뜻한|보온|방한/,check:(p,f)=>f.isWinter||f.hasPaddingFill||f.hasGimo||f.hasWool||f.hasFleece||f.hasThermal},
   {modifier:'편한',track:'fact',pattern:/편한|편안/,check:(p,f)=>f.hasBanding||f.hasSpan||f.hasWide||f.hasOverfit||/편안|편한|활동성|여유/.test(f.fullText)},
@@ -966,13 +1073,16 @@ const VERIFIED_MARKET_MODIFIER_RULES=[
   {modifier:'면100%',track:'fact',pattern:/면100|순면/,check:(p,f)=>f.hasCotton&&/^(?:면|코튼)\s*100\s*%$/i.test(String(p?.material||'').trim())},
   {modifier:'커플',track:'fact',pattern:/커플/,check:(p,f)=>/공용|유니섹스|커플/.test(f.fullText)},
   // [Track 2: 카테고리·계절·용도 인기 수식어 (상세 본문에 글자가 없어도 카테고리 일치 시 적극 반영)]
-  {modifier:'겨울',track:'category',pattern:/겨울/,check:(p,f,k)=>(f.isWinter||['패딩','코트','머플러'].includes(k))&&!f.hasShortSleeve&&!f.hasLinen},
-  {modifier:'초겨울',track:'category',pattern:/초겨울/,check:(p,f,k)=>(f.isWinter||f.hasLight||['베스트','가디건','자켓','점퍼','니트','코트'].includes(k))&&!f.hasShortSleeve&&!f.hasLinen},
-  {modifier:'간절기',track:'category',pattern:/간절기/,check:(p,f,k)=>!f.isHeavyPuffer&&!f.hasGimo&&!f.hasFleece&&!f.hasShortSleeve&&(f.hasLight||['베스트','가디건','자켓','점퍼','바람막이','셔츠','블라우스','니트','맨투맨','후드티','티셔츠'].includes(k)||/간절기|봄|가을/.test(f.safeDetail))},
+  {modifier:'봄',track:'category',pattern:/^봄|봄(?:가디건|니트|맨투맨|후드|셔츠|자켓|바지|슬랙스|원피스|스커트|코트|긴팔|블라우스|바람막이)/,check:(p,f,k)=>!f.isWinter&&!f.isSummer&&!['패딩','머플러','레깅스','반바지'].includes(k)},
+  {modifier:'여름',track:'category',pattern:/여름|썸머/,check:(p,f,k)=>(f.isSummer||f.hasLinen||f.hasCool||f.hasShortSleeve||k==='반바지'||k==='카라티')&&!f.isWinter},
+  {modifier:'가을',track:'category',pattern:/가을/,check:(p,f,k)=>!f.hasGimo&&!f.hasDown&&!f.hasFleece&&!f.isSummer&&!['패딩','반바지','머플러'].includes(k)},
+  {modifier:'겨울',track:'category',pattern:/겨울/,check:(p,f,k)=>(f.isWinter||['패딩','코트','머플러'].includes(k))&&!f.hasShortSleeve&&!f.hasLinen&&!f.hasCool},
+  {modifier:'초겨울',track:'category',pattern:/초겨울/,check:(p,f,k)=>(f.isWinter||f.hasLight||['베스트','가디건','자켓','점퍼','니트','코트'].includes(k))&&!f.hasShortSleeve&&!f.hasLinen&&!f.hasCool},
+  {modifier:'간절기',track:'category',pattern:/간절기/,check:(p,f,k)=>!f.isHeavyPuffer&&!f.hasGimo&&!f.hasFleece&&!f.hasShortSleeve&&(f.hasLight||['베스트','가디건','자켓','점퍼','바람막이','셔츠','블라우스','니트','맨투맨','후드티','티셔츠','코트'].includes(k)||/간절기|봄|가을/.test(f.safeDetail))},
   {modifier:'이너',track:'category',pattern:/이너/,check:(p,f,k)=>['베스트','니트','가디건','티셔츠','레깅스'].includes(k)||/이너|레이어드/.test(f.safeDetail)},
   {modifier:'레이어드',track:'category',pattern:/레이어드/,check:(p,f,k)=>['베스트','니트','가디건','티셔츠','셔츠','블라우스'].includes(k)||/이너|레이어드/.test(f.safeDetail)},
-  {modifier:'오피스룩',track:'category',pattern:/오피스|정장/,check:(p,f,k)=>['슬랙스','셔츠','블라우스','가디건','니트','코트','자켓','스커트','원피스'].includes(k)||/오피스|출근|정장|포멀/.test(f.safeDetail)},
-  {modifier:'출근룩',track:'category',pattern:/출근룩|출근/,check:(p,f,k)=>['슬랙스','셔츠','블라우스','가디건','니트','코트','자켓','스커트','원피스'].includes(k)||/오피스|출근|정장|포멀/.test(f.safeDetail)},
+  {modifier:'오피스룩',track:'category',pattern:/오피스|정장/,check:(p,f,k)=>['슬랙스','셔츠','블라우스','가디건','니트','코트','자켓','스커트','원피스','카라티'].includes(k)||/오피스|출근|정장|포멀/.test(f.safeDetail)},
+  {modifier:'출근룩',track:'category',pattern:/출근룩|출근/,check:(p,f,k)=>['슬랙스','셔츠','블라우스','가디건','니트','코트','자켓','스커트','원피스','카라티'].includes(k)||/오피스|출근|정장|포멀/.test(f.safeDetail)},
   {modifier:'데일리',track:'category',pattern:/데일리/,check:(p,f,k)=>Boolean(k)&&k!=='벨트'},
   {modifier:'캐주얼',track:'category',pattern:/캐주얼/,check:(p,f,k)=>Boolean(k)&&!f.hasSlacks},
   {modifier:'기본',track:'category',pattern:/기본/,check:(p,f,k)=>['티셔츠','맨투맨','후드티','니트','가디건','셔츠','바지','청바지','슬랙스','베스트'].includes(k)&&!f.hasCharacter&&!f.hasStripe&&!f.hasCheck},
