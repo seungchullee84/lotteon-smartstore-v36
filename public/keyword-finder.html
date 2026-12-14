@@ -105,13 +105,13 @@
             <div id="kpiVolumeSub" class="is-kpi-sub">-</div>
           </div>
           <div class="is-kpi-card">
-            <div class="is-kpi-label">광고 경쟁 · 노출 밀도</div>
+            <div class="is-kpi-label">자연노출 여유도 <span class="is-help-tip" title="상단 광고를 태우는 경쟁 셀러가 적을수록 광고 없이 자연노출 1페이지 진입이 유리합니다.">?</span></div>
             <div id="kpiComp" class="is-kpi-value">-</div>
             <div class="is-depth-bar"><div id="kpiDepthFill" class="is-depth-fill"></div></div>
             <div id="kpiCompSub" class="is-kpi-sub">-</div>
           </div>
           <div class="is-kpi-card">
-            <div class="is-kpi-label">기회지수 · 평균 클릭률</div>
+            <div class="is-kpi-label">무광고 노출 점수 <span id="kpiOppHelp" class="is-help-tip" title="검색수요(45) + 빈집여유(35) + 클릭의도(10) + 2주추세(10) = 100점 만점">?</span></div>
             <div id="kpiOpp" class="is-kpi-value">-</div>
             <div id="kpiOppSub" class="is-kpi-sub">-</div>
           </div>
@@ -198,15 +198,15 @@
         </select>
         <select id="filterTier" class="is-select" aria-label="등급 필터">
           <option value="all">등급: 전체</option>
-          <option value="golden">황금·저경쟁</option>
-          <option value="lowComp">광고경쟁 낮음·중간</option>
-          <option value="main">메인 유입</option>
+          <option value="golden">무광고 추천 (빈집)</option>
+          <option value="lowComp">노출 여유·보통</option>
+          <option value="main">필수 메인어</option>
         </select>
         <select id="sortBy" class="is-select" aria-label="정렬 기준">
           <option value="total">정렬: 월 검색수순</option>
-          <option value="opportunity">정렬: 기회지수순</option>
-          <option value="lowDepth">정렬: 광고밀도 낮은순</option>
-          <option value="ctr">정렬: 클릭률(CTR)순</option>
+          <option value="opportunity">정렬: 무광고 점수순</option>
+          <option value="lowDepth">정렬: 빈집(상단광고 적은순)</option>
+          <option value="ctr">정렬: 클릭의도순</option>
         </select>
       </div>
 
@@ -221,10 +221,10 @@
               <th class="num">월간 검색수</th>
               <th class="num hide-sm">PC</th>
               <th class="num hide-sm">모바일</th>
-              <th class="center">광고경쟁</th>
-              <th class="num hide-sm">광고밀도</th>
-              <th class="num hide-md">클릭률</th>
-              <th class="center">기회지수</th>
+              <th class="center">노출 여유</th>
+              <th class="num hide-sm">상단광고</th>
+              <th class="num hide-md">클릭의도</th>
+              <th class="center">무광고 점수</th>
               <th class="center">작업</th>
             </tr>
           </thead>

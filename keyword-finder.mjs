@@ -546,8 +546,67 @@ export async function fetchKeywordShoppingInsightDetail(keyword,{category='50000
   };
 }
 
-function enrichRow(row){
+export function scoreOrganicExposure(row,shopTrend=null){
+  const total=Math.max(0,Number(row?.total)||0);
+  const compIdx=String(row?.compIdx||'');
+  const plAvgDepth=row?.plAvgDepth===null||row?.plAvgDepth===undefined?null:Math.max(0,Number(row.plAvgDepth));
+  const aveCtr=Math.max(0,Number(row?.aveCtr)||0);
+
+  // 1) 검색 수요 (0~45점)
+  const demandScore=total>0?Math.min(45,Math.round(Math.log10(total+10)*11)):0;
+  // 2) 빈집 여유도 (0~35점): 상단 광고가 적고 경쟁이 낮을수록 무료 자연노출 유리
+  const compRatio=compIdx==='낮음'?0.18:compIdx==='중간'?0.52:compIdx==='높음'?0.88:0.55;
+  const depthRatio=plAvgDepth!==null&&Number.isFinite(plAvgDepth)?Math.min(1,plAvgDepth/15):compRatio;
+  const crowd=depthRatio*0.6+compRatio*0.4;
+  const freeSpaceScore=Math.max(0,Math.min(35,Math.round((1-crowd)*35)));
+  // 3) 클릭 의도 (0~10점)
+  const intentScore=Math.min(10,Math.round(aveCtr*3.5));
+  // 4) 최근 2주 추세 (0~10점)
+  let trendScore=4;
+  if(shopTrend?.hasClicks){
+    const pct=Number(shopTrend.changePct)||0;
+    trendScore=pct>=20?10:pct>=8?8:pct>-15?5:2;
+  }
+
+  const organicScore=Math.max(0,Math.min(100,demandScore+freeSpaceScore+intentScore+trendScore));
+  let spaceLevel='mid';
+  let spaceLabel='보통';
+  if((plAvgDepth!==null&&plAvgDepth<=4)||compIdx==='낮음'){
+    spaceLevel='open';
+    spaceLabel='여유';
+  }else if((plAvgDepth!==null&&plAvgDepth>=9)||(compIdx==='높음'&&plAvgDepth===null)){
+    spaceLevel='tight';
+    spaceLabel='빡셈';
+  }
+
+  let tier='main';
+  let tierLabel='필수 메인어';
+  if(total>=80&&freeSpaceScore>=18&&organicScore>=58){
+    tier='golden';
+    tierLabel='무광고 추천';
+  }else if(total<1500&&freeSpaceScore<=10&&(plAvgDepth===null||plAvgDepth>=10)){
+    tier='crowded';
+    tierLabel='경쟁 과밀';
+  }
+
+  const breakdown=`검색수요 ${demandScore}/45 + 빈집여유 ${freeSpaceScore}/35 + 클릭의도 ${intentScore}/10 + 2주추세 ${trendScore}/10 = ${organicScore}점`;
+  return {
+    organicScore,
+    demandScore,
+    freeSpaceScore,
+    intentScore,
+    trendScore,
+    spaceLevel,
+    spaceLabel,
+    tier,
+    tierLabel,
+    breakdown,
+  };
+}
+
+function enrichRow(row,shopTrend=null){
   const opp=scoreKeywordOpportunity(row,null);
+  const org=scoreOrganicExposure({...row,plAvgDepth:opp.plAvgDepth,aveCtr:opp.aveCtr},shopTrend);
   return {
     keyword:row.keyword,
     pc:row.pc||0,
@@ -557,10 +616,13 @@ function enrichRow(row){
     plAvgDepth:opp.plAvgDepth,
     aveCtr:opp.aveCtr,
     aveTotalClicks:opp.aveTotalClicks,
-    opportunityScore:opp.opportunityScore,
-    tier:opp.tier,
-    tierLabel:opp.tierLabel,
-    shopTrend:null,
+    opportunityScore:org.organicScore,
+    tier:org.tier,
+    tierLabel:org.tierLabel,
+    spaceLevel:org.spaceLevel,
+    spaceLabel:org.spaceLabel,
+    scoreBreakdown:org.breakdown,
+    shopTrend,
   };
 }
 
@@ -601,7 +663,20 @@ export async function lookupKeywords({
     const key=kw.toLowerCase();
     const hit=byKey.get(key);
     const trend=trendMap.get(key)||null;
-    if(hit)return {...hit,shopTrend:trend,isExact:true};
+    if(hit){
+      const reScored=scoreOrganicExposure(hit,trend);
+      return {
+        ...hit,
+        opportunityScore:reScored.organicScore,
+        tier:reScored.tier,
+        tierLabel:reScored.tierLabel,
+        spaceLevel:reScored.spaceLevel,
+        spaceLabel:reScored.spaceLabel,
+        scoreBreakdown:reScored.breakdown,
+        shopTrend:trend,
+        isExact:true,
+      };
+    }
     return {
       keyword:kw,
       pc:0,
@@ -614,6 +689,9 @@ export async function lookupKeywords({
       opportunityScore:0,
       tier:'main',
       tierLabel:'데이터 없음',
+      spaceLevel:'mid',
+      spaceLabel:'-',
+      scoreBreakdown:'조회 데이터 없음',
       shopTrend:trend,
       isExact:true,
     };

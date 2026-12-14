@@ -99,9 +99,9 @@
     el.className = 'is-status-inline' + (type ? ` ${type}` : '');
   }
 
-  function compPillClass(compIdx) {
-    if (compIdx === '낮음') return 'is-pill is-pill-low';
-    if (compIdx === '중간') return 'is-pill is-pill-mid';
+  function spacePillClass(spaceLevel) {
+    if (spaceLevel === 'open') return 'is-pill is-pill-low';
+    if (spaceLevel === 'mid') return 'is-pill is-pill-mid';
     return 'is-pill is-pill-high';
   }
 
@@ -277,20 +277,26 @@
     $('kpiVolume').textContent = `${item.total.toLocaleString()}회`;
     $('kpiVolumeSub').textContent = `PC ${item.pc.toLocaleString()} (${pcPct}%) · 모바일 ${item.mobile.toLocaleString()} (${moPct}%)`;
 
-    // KPI 2: 광고 경쟁 · 밀도
+    // KPI 2: 자연노출 여유도 (상단 광고가 적을수록 무광고 진입 유리)
     const depth = item.plAvgDepth;
-    $('kpiComp').textContent = `${item.compIdx || '-'}${depth !== null ? ` · ${depth}/15` : ''}`;
-    const depthPct = depth !== null ? Math.min(100, Math.round((depth / 15) * 100)) : 0;
+    const spaceLbl = item.spaceLabel || '-';
+    $('kpiComp').textContent = `${spaceLbl}${depth !== null ? ` · 상단광고 ${depth}/15` : ''}`;
+    const freePct = depth !== null ? Math.max(6, Math.round(((15 - Math.min(15, depth)) / 15) * 100)) : 40;
     const fill = $('kpiDepthFill');
-    fill.style.width = `${depthPct}%`;
-    fill.style.background = depth !== null && depth <= 5 ? '#10b981' : depth !== null && depth <= 9 ? '#f59e0b' : '#2563eb';
-    $('kpiCompSub').textContent = depth !== null
-      ? (depth <= 5 ? '광고 경쟁 여유 (빈집 후보)' : depth <= 9 ? '광고 밀도 보통' : '광고 경쟁 치열')
-      : '광고 밀도 정보 없음';
+    fill.style.width = `${freePct}%`;
+    fill.style.background = item.spaceLevel === 'open' ? '#10b981' : item.spaceLevel === 'mid' ? '#f59e0b' : '#94a3b8';
+    $('kpiCompSub').textContent = item.spaceLevel === 'open'
+      ? '상단 광고 적음 — 무광고 자연노출 빈집 유리'
+      : item.spaceLevel === 'mid'
+        ? '자연노출 경쟁 보통'
+        : '상단 광고 많음 — 세부 조합어 결합 권장';
 
-    // KPI 3: 기회지수 · CTR
-    $('kpiOpp').textContent = `${item.opportunityScore}점`;
-    $('kpiOppSub').textContent = `${item.tierLabel} · 평균 클릭률 ${item.aveCtr ? `${item.aveCtr}%` : '-'}`;
+    // KPI 3: 무광고 노출 점수 (100점 만점 + 세부 내역 ? 툴팁)
+    $('kpiOpp').textContent = `${item.opportunityScore}점 / 100`;
+    $('kpiOppSub').textContent = `${item.tierLabel} · 클릭의도 ${item.aveCtr ? `${item.aveCtr}%` : '-'}`;
+    if ($('kpiOppHelp')) {
+      $('kpiOppHelp').title = item.scoreBreakdown || '검색수요(45) + 빈집여유(35) + 클릭의도(10) + 2주추세(10)';
+    }
 
     // KPI 4: 2주 추세 · 성수기
     const tr = item.shopTrend;
@@ -600,7 +606,7 @@
       if (genderFilter !== 'all' && item.gender?.dominant !== genderFilter) return false;
       if (item.total < minVol) return false;
       if (tier === 'golden' && item.tier !== 'golden') return false;
-      if (tier === 'lowComp' && !['낮음', '중간'].includes(item.compIdx)) return false;
+      if (tier === 'lowComp' && !['open', 'mid'].includes(item.spaceLevel)) return false;
       if (tier === 'main' && item.tier !== 'main') return false;
       return true;
     });
@@ -770,8 +776,8 @@
       const tdComp = document.createElement('td');
       tdComp.className = 'center';
       const compPill = document.createElement('span');
-      compPill.className = compPillClass(item.compIdx);
-      compPill.textContent = item.compIdx || '-';
+      compPill.className = spacePillClass(item.spaceLevel);
+      compPill.textContent = item.spaceLabel || '-';
       tdComp.appendChild(compPill);
 
       const tdDepth = document.createElement('td');
@@ -787,6 +793,7 @@
       const tierPill = document.createElement('span');
       tierPill.className = tierPillClass(item.tier);
       tierPill.textContent = `${item.opportunityScore}점 · ${item.tierLabel}`;
+      if (item.scoreBreakdown) tierPill.title = item.scoreBreakdown;
       tdTier.appendChild(tierPill);
 
       const tdTools = document.createElement('td');
@@ -872,7 +879,7 @@
   function exportCsv() {
     if (!state.lastResult) return;
     const rows = [...(state.lastResult.exact || []), ...getFilteredRelated()];
-    const header = ['구분', '키워드', '성별판정', '여성(%)', '남성(%)', '대표카테고리', '카테고리점유율(%)', '카테고리출처', '월간검색수(최근30일)', 'PC', '모바일', '광고경쟁', '광고밀도(15)', '평균클릭률(%)', '기회지수', '등급', '쇼핑2주추세'];
+    const header = ['구분', '키워드', '성별판정', '여성(%)', '남성(%)', '대표카테고리', '카테고리점유율(%)', '카테고리상태', '월간검색수(최근30일)', 'PC', '모바일', '자연노출여유', '상단광고수(15)', '클릭의도(%)', '무광고점수(100)', '등급', '쇼핑2주추세'];
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const lines = [
       header.map(esc).join(','),
@@ -888,7 +895,7 @@
         r.total,
         r.pc,
         r.mobile,
-        r.compIdx,
+        r.spaceLabel || '',
         r.plAvgDepth ?? '',
         r.aveCtr ?? '',
         r.opportunityScore,
