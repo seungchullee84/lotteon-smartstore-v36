@@ -10,6 +10,7 @@
     activeProduct: null,
     styleCompareData: null,
     activeStyleSetIndex: 0,
+    styleSetsExpanded: false,
     chartMode: 'search', // 'search' (월별 추정 검색량) | 'shop' (쇼핑 클릭 추이)
     selectedKeywords: new Set(),
     insightConfigured: false,
@@ -110,12 +111,22 @@
       box.hidden = true;
       return;
     }
+    const isNewProduct = !state.styleCompareData || state.styleCompareData.style !== data.style || state.styleCompareData.label !== data.label;
+    if (isNewProduct) state.styleSetsExpanded = false;
     state.styleCompareData = data;
     state.activeStyleSetIndex = activeIdx;
+
+    const badge = $('styleBadgeCount');
+    if (badge) badge.textContent = `품번 맞춤 vs 비교 · ${data.sets.length}세트`;
     $('styleProductTitle').textContent = data.label || data.style || '';
     box.hidden = false;
 
-    data.sets.forEach((set, idx) => {
+    const isMobile = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 640px)').matches;
+    if (activeIdx >= 4) state.styleSetsExpanded = true;
+    const collapseOnMobile = isMobile && data.sets.length > 4 && !state.styleSetsExpanded;
+    const visibleCount = collapseOnMobile ? 4 : data.sets.length;
+
+    data.sets.slice(0, visibleCount).forEach((set, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'is-style-chip' + (idx === activeIdx ? ' is-active' : '');
@@ -134,6 +145,20 @@
       });
       list.appendChild(btn);
     });
+
+    if (isMobile && data.sets.length > 4) {
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'is-style-more-btn';
+      toggleBtn.textContent = state.styleSetsExpanded
+        ? '접기'
+        : `+ ${data.sets.length - 4}개 비교 더보기`;
+      toggleBtn.addEventListener('click', () => {
+        state.styleSetsExpanded = !state.styleSetsExpanded;
+        renderStyleCompareSets(data, state.activeStyleSetIndex);
+      });
+      list.appendChild(toggleBtn);
+    }
   }
 
   async function runStyleCompare(styleCode) {
