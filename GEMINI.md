@@ -112,6 +112,9 @@
 - **2026-12-14 밤 (상품등록기 내 전용 키워드 조회기 `/keyword-finder` 추가 완료)**:
   - **백엔드 (`keyword-finder.mjs`, `server.mjs`)**: 네이버 검색광고 공식 API 기반 `POST /api/keyword-finder/lookup` (최대 5개 동시 비교 + 승자 판정 + 연관 키워드 최대 150개 + 기회지수·등급) + 선택형 네이버 개발자센터 쇼핑 검색 OpenAPI(`data/naver-openapi-shop-settings.json`, GitHub 제외) 연결 시 등록 상품수·경쟁강도(`상품수 ÷ 월조회수`) 자동 표시.
   - **프론트엔드 (`public/keyword-finder.{html,css,js}`, `public/index.html`, `public/app.js`, `public/mollie-editorial.css`)**: 상단 바 `[🔍 키워드조회]` 서포터 버튼 추가(모바일 `390px` 2+3 깔끔 정렬, `price-changer-ui` 테스트 통과), 비교 카드(PC/모바일 비율 바), 연관어 필터·정렬·원클릭 복사·다중 복사·CSV 엑셀 저장·최근 조회 이력 지원.
+  - **1순위 고도화 (네이버 쇼핑 1페이지 상위 40개 역분석 + 스마트스토어 3안 실측 경쟁강도 연동)**:
+    - `keyword-finder.mjs` `analyzeNaverShopTop40` · `queryNaverShopBatchCounts`(6시간 캐시) + `POST /api/keyword-finder/top40` 추가 → 등록 상품수·경쟁강도(`초저경쟁~치열`)·1순위 노출 카테고리 점유율(%)·상위 40개 빈출 핵심 키워드 TOP 18·가격대(최저/중앙/평균)·상위 12개 실제 상품명 역분석.
+    - `smartstore-seo.mjs`: `shopOpenApiCredentials` 연동 시 3안(`1등선점`) 저경쟁 선점어 선별에 실제 경쟁강도(`상품수 ÷ 월조회수`) 최우선 반영 및 사유 표기 (`test/keyword-finder.test.mjs` 포함 32/32 통과).
 
 
 
