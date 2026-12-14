@@ -1,96 +1,196 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {mkdtemp,rm,writeFile,readFile,access,mkdir} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import {mkdtemp,rm} from 'node:fs/promises';
-import {createNewProductPrequeue,extractNewAdultEvents} from '../new-product-prequeue.mjs';
+import {
+  extractNewAdultEvents,
+  createNewProductPrequeue,
+  relativizePaths,
+  absolutizePaths,
+  pruneArchiveDir,
+} from '../new-product-prequeue.mjs';
 
-test('25분 감시 이벤트에서 성인 신상품만 추출하고 주니어·과거 이벤트는 제외한다',()=>{
-  const enabledAt='2026-12-14T00:00:00.000Z';
+test('extractNewAdultEvents는 enabledAt 이후 신규 성인 상품만 추출하고 주니어/중복을 제외한다',()=>{
   const website={
     batches:[
       {
         events:[
-          {type:'new',style:'045501',name:'린넨 반팔 셔츠',sourceUrl:'https://www.giordano.co.kr/shop/detail.php?pno=1111',firstCheckedAt:'2026-12-14T01:00:00.000Z'},
-          {type:'new',style:'991234',name:'주니어 반팔티',sourceUrl:'https://www.giordano.co.kr/shop/detail.php?pno=2222',firstCheckedAt:'2026-12-14T01:00:00.000Z'},
-          {type:'changed',style:'026982',name:'기모 후드티',sourceUrl:'https://www.giordano.co.kr/shop/detail.php?pno=3333',firstCheckedAt:'2026-12-14T01:00:00.000Z'},
-          {type:'new',style:'011111',name:'이전 상품',sourceUrl:'https://www.giordano.co.kr/shop/detail.php?pno=4444',firstCheckedAt:'2026-12-13T01:00:00.000Z'},
+          {type:'new',style:'026982',name:'남성 코튼 테리 후드티',sourceUrl:'https://www.giordano.co.kr/shop/detail.php?pno=1',firstCheckedAt:'2026-12-14T08:00:00.000Z'},
+          {type:'new',style:'395901',name:'주니어 플리스 자켓',sourceUrl:'https://www.giordano.co.kr/shop/detail.php?pno=2',firstCheckedAt:'2026-12-14T09:10:00.000Z'},
+          {type:'changed',style:'375908',name:'여성 경량 패딩',sourceUrl:'https://www.giordano.co.kr/shop/detail.php?pno=3',firstCheckedAt:'2026-12-14T09:10:00.000Z'},
+          {type:'new',style:'375912',name:'여성 린넨 반팔 셔츠',sourceUrl:'https://www.giordano.co.kr/shop/detail.php?pno=4',firstCheckedAt:'2026-12-14T09:15:00.000Z'},
+          {type:'new',style:'375912',name:'여성 린넨 반팔 셔츠',sourceUrl:'https://www.giordano.co.kr/shop/detail.php?pno=4',firstCheckedAt:'2026-12-14T09:20:00.000Z'},
         ],
       },
     ],
   };
-  const found=extractNewAdultEvents(website,enabledAt);
+  const found=extractNewAdultEvents(website,'2026-12-14T09:00:00.000Z');
   assert.equal(found.length,1);
-  assert.equal(found[0].style,'045501');
+  assert.equal(found[0].style,'375912');
 });
 
-test('신상품 사전 준비 대기열: busy 시 양보 · 여유 시 자동 수집+SEO 완성 · loadReady 즉시 불러오기 · dismiss 정리',async()=>{
-  const tmpRoot=await mkdtemp(path.join(os.tmpdir(),'prequeue-'));
-  let busy=true;
-  let now=Date.parse('2026-12-14T05:00:00.000Z');
-  try{
-    const pq=createNewProductPrequeue({
-      dataRoot:tmpRoot,
-      isBusy:()=>busy,
-      sample:()=>({cpuPercent:15,freeBytes:8*1024**3,totalBytes:16*1024**3}),
-      clock:()=>now,
-      interval:60000,
-      cooldownMs:0,
-      collectProduct:async(style)=>({
-        style,
-        gender:'남성',
-        rawName:'린넨 반팔 오픈카라 셔츠',
-        name:`남성 린넨 반팔 오픈카라 셔츠 ${style}`,
-        consumerPrice:49800,
-        material:'린넨 55%, 면 45%',
-      }),
-      optimizeLotte:async(p)=>({
-        title:`남성 셔츠 린넨 반팔 여름 오픈카라 ${p.style}`,
-        keywords:'지오다노,남자셔츠,리넨셔츠,반팔남방',
-        audit:{ok:true,score:100},
-        titleInsights:{reordered:true,promoted:['린넨'],demoted:[],benchmarkKeywords:[],suggestedModifiers:[]},
-        searchAdTop:[],
-        notes:[],
-        usedSearchAdApi:true,
-        usedShoppingApi:true,
-      }),
-      optimizeSmartstore:async(p)=>({
-        title:`지오다노 남자 린넨 반팔 셔츠 오픈카라 여름 ${p.style}`,
-        proposals:[{id:'standard',title:`지오다노 남자 린넨 반팔 셔츠 오픈카라 여름 ${p.style}`,length:34}],
-        candidates:[],
-        source:'소분류 쇼핑인사이트',
-      }),
-    });
-    await pq.ready;
+test('relativizePaths와 absolutizePaths는 다른 PC 작업 폴더로 경로를 안전하게 복원한다',()=>{
+  const srcDir=path.join('C:\\Users\\home-pc\\data\\prequeue-work\\026982-1');
+  const dstDir=path.join('D:\\office-pc\\data\\026982-2');
+  const obj={
+    style:'026982',
+    localFile:path.join(srcDir,'main.jpg'),
+    nested:{icon:path.join(srcDir,'icons','wash.png'),url:'https://www.giordano.co.kr/img/a.jpg'},
+  };
+  const portable=relativizePaths(obj,srcDir);
+  assert.equal(portable.localFile,'__ARCHIVE_ROOT__/main.jpg');
+  assert.equal(portable.nested.icon,'__ARCHIVE_ROOT__/icons/wash.png');
+  assert.equal(portable.nested.url,'https://www.giordano.co.kr/img/a.jpg');
 
-    // 1) 25분 신상품 감시 이벤트 투입 → busy 상태라 대기(queued) 유지
+  const restored=absolutizePaths(portable,dstDir);
+  assert.equal(restored.localFile,path.join(dstDir,'main.jpg'));
+  assert.equal(restored.nested.icon,path.join(dstDir,'icons','wash.png'));
+  assert.equal(restored.nested.url,'https://www.giordano.co.kr/img/a.jpg');
+});
+
+test('드라이브 보관함에 저장 후 로컬 임시 폴더를 즉시 정리하고, 호출 시 대상 폴더로 즉시 복원한다',async()=>{
+  const tmp=await mkdtemp(path.join(os.tmpdir(),'prequeue-drive-test-'));
+  const dataRoot=path.join(tmp,'data');
+  const archiveDir=path.join(tmp,'gdrive','신상품_보관함');
+  let now=Date.parse('2026-12-14T09:00:00.000Z');
+  let busy=true;
+  const idleSample=()=>({cpuPercent:12,freeMemoryMb:4096});
+
+  const pq=createNewProductPrequeue({
+    dataRoot,
+    archiveDir,
+    isBusy:()=>busy,
+    sample:idleSample,
+    clock:()=>now,
+    cooldownMs:0,
+    interval:60000,
+    collectProduct:async(style,folder)=>{
+      await writeFile(path.join(folder,'main.jpg'),Buffer.from('MAIN-BYTES'));
+      await writeFile(path.join(folder,'info.jpg'),Buffer.from('INFO-BYTES'));
+      await writeFile(path.join(folder,'smartstore-official.html'),'<html></html>');
+      return {
+        style,
+        rawName:'여성 코튼 반팔 티셔츠',
+        name:'여성 코튼 반팔 티셔츠 '+style,
+        gender:'여성',
+        consumerPrice:19800,
+        colors:['01화이트'],
+        sizes:['S','M'],
+        images:{main:'https://www.giordano.co.kr/main.jpg',info:'https://www.giordano.co.kr/info.jpg'},
+        localScratchPath:path.join(folder,'main.jpg'),
+        category:{commonMajor:'여성의류',commonMiddle:'티셔츠',commonSmall:'반팔티'},
+      };
+    },
+    optimizeLotte:async product=>({
+      title:`여성 반팔티 코튼 여름 ${product.style}`,
+      keywords:'여성반팔티,여자반팔티,코튼티셔츠',
+      audit:{score:96},
+      titleInsights:[{token:'반팔티'}],
+      searchAdTop:[],
+      notes:[],
+      usedSearchAdApi:true,
+      usedShoppingApi:true,
+    }),
+    optimizeSmartstore:async product=>({
+      title:`지오다노 여성 반팔티 코튼 면티셔츠 ${product.style}`,
+      proposals:[{id:'balanced',title:`지오다노 여성 반팔티 코튼 면티셔츠 ${product.style}`}],
+      candidates:[],
+      source:'테스트',
+    }),
+  });
+
+  try{
+    await pq.ready;
     const obs=await pq.observe({
-      batches:[{events:[{type:'new',style:'045501',name:'린넨 반팔 오픈카라 셔츠',sourceUrl:'https://www.giordano.co.kr/shop/detail.php?pno=abcd',firstCheckedAt:'2026-12-14T05:01:00.000Z'}]}],
+      batches:[{
+        events:[{
+          type:'new',
+          style:'356111',
+          name:'여성 코튼 반팔 티셔츠',
+          sourceUrl:'https://www.giordano.co.kr/shop/detail.php?pno=111',
+          firstCheckedAt:'2026-12-14T09:05:00.000Z',
+        }],
+      }],
     });
     assert.equal(obs.added,1);
-    assert.equal(pq.state.queued,1);
-    assert.equal(pq.state.readyCount,0);
+    await pq.tick();
+    assert.equal(pq.state.readyCount,0,'PC 작업 중에는 양보해야 한다');
 
-    // 2) 작업 종료(busy=false) → tick 실행 → 자동 수집 + 롯데ON/스마트스토어 SEO 완료(ready)
+    // 작업 종료 후 수집·드라이브 보관 실행
     busy=false;
+    now+=60*1000;
     await pq.tick();
     assert.equal(pq.state.readyCount,1);
-    assert.equal(pq.state.items[0].status,'ready');
-    assert.equal(pq.state.items[0].lotteScore,100);
-    assert.ok(pq.state.items[0].lotteTitle.includes('린넨'));
 
-    // 3) 원클릭 불러오기(loadReady) → 즉시 완성 데이터 반환
-    const loaded=await pq.loadReady('045501');
-    assert.equal(loaded.payload.product.style,'045501');
-    assert.equal(loaded.payload.lotteSeo.audit.score,100);
-    assert.equal(pq.state.items[0].status,'loaded');
+    // 드라이브 보관함에 실제 파일 존재 확인
+    await access(path.join(archiveDir,'356111','prequeued.json'));
+    await access(path.join(archiveDir,'356111','main.jpg'));
+    await access(path.join(archiveDir,'356111','info.jpg'));
 
-    // 4) 제외(dismiss) → 목록에서 제거
-    await pq.dismiss('045501');
-    assert.equal(pq.state.items.length,0);
+    // 로컬 임시 폴더는 즉시 비워져야 함
+    const workExists=await access(path.join(dataRoot,'prequeue-work','356111-'+now)).then(()=>true).catch(()=>false);
+    assert.equal(workExists,false,'로컬 임시 작업 폴더는 드라이브 저장 후 즉시 삭제돼야 한다');
 
-    pq.stop();
+    // 50시간 뒤 다른 PC 폴더로 불러오기 -> stale=true 및 경로 복원 검증
+    now+=50*60*60*1000;
+    const targetFolder=path.join(tmp,'office-session','356111-run');
+    const loaded=await pq.loadFromArchive('356111',targetFolder);
+    assert.ok(loaded);
+    assert.equal(loaded.payload.product.style,'356111');
+    assert.equal(loaded.payload.lotteSeo.title,'여성 반팔티 코튼 여름 356111');
+    assert.equal(loaded.payload.product.localScratchPath,path.join(targetFolder,'main.jpg'));
+    assert.equal(loaded.archive.stale,true,'48시간 경과 시 stale=true여야 한다');
+    assert.equal((await readFile(path.join(targetFolder,'main.jpg'))).toString(),'MAIN-BYTES');
+
+    // 공식몰 최신 재수집 후 보관본 갱신 검증
+    await writeFile(path.join(targetFolder,'main.jpg'),Buffer.from('FRESH-BYTES'));
+    const refreshed=await pq.refreshArchiveFromCollect({
+      style:'356111',
+      sourceFolder:targetFolder,
+      product:{...loaded.payload.product,consumerPrice:22800},
+      lotteSeo:{...loaded.payload.lotteSeo,title:'여성 반팔티 코튼 최신 356111'},
+    });
+    assert.equal(refreshed,true);
+
+    const targetFolder2=path.join(tmp,'office-session','356111-run-2');
+    const loaded2=await pq.loadFromArchive('356111',targetFolder2);
+    assert.equal(loaded2.payload.product.consumerPrice,22800);
+    assert.equal(loaded2.payload.lotteSeo.title,'여성 반팔티 코튼 최신 356111');
+    assert.equal(loaded2.archive.stale,false);
+    assert.equal((await readFile(path.join(targetFolder2,'main.jpg'))).toString(),'FRESH-BYTES');
   }finally{
-    await rm(tmpRoot,{recursive:true,force:true});
+    pq.stop();
+    await rm(tmp,{recursive:true,force:true});
+  }
+});
+
+test('pruneArchiveDir는 14일 초과 또는 최대 개수 초과 보관 폴더를 자동 정리한다',async()=>{
+  const tmp=await mkdtemp(path.join(os.tmpdir(),'prequeue-prune-test-'));
+  const now=Date.parse('2026-12-14T09:00:00.000Z');
+  try{
+    const mk=async(style,iso)=>{
+      const dir=path.join(tmp,style);
+      await mkdir(dir,{recursive:true});
+      await writeFile(path.join(dir,'prequeued.json'),JSON.stringify({style,preparedAt:iso}));
+    };
+    await mk('100001','2026-11-20T09:00:00.000Z'); // 24일 전 (만료)
+    await mk('100002','2026-12-12T09:00:00.000Z');
+    await mk('100003','2026-12-13T09:00:00.000Z');
+    await mk('100004','2026-12-14T08:00:00.000Z');
+
+    const res=await pruneArchiveDir(tmp,{maxItems:2,now});
+    assert.equal(res.removed,2);
+    assert.equal(res.kept,2);
+    const exists1=await access(path.join(tmp,'100001')).then(()=>true).catch(()=>false);
+    const exists2=await access(path.join(tmp,'100002')).then(()=>true).catch(()=>false);
+    const exists3=await access(path.join(tmp,'100003')).then(()=>true).catch(()=>false);
+    const exists4=await access(path.join(tmp,'100004')).then(()=>true).catch(()=>false);
+    assert.equal(exists1,false);
+    assert.equal(exists2,false);
+    assert.equal(exists3,true);
+    assert.equal(exists4,true);
+  }finally{
+    await rm(tmp,{recursive:true,force:true});
   }
 });
