@@ -88,5 +88,12 @@
   - **Mollie 에디토리얼 고퀄 UI 분리형 오버레이 (`public/mollie-editorial.css`, `public/fonts/Pretendard-*.woff2`, `public/index.html`, `server.mjs`)**: 기존 `style.css`·`app.js` 무손상(1초 원상복구 가능), 캐시미어 화이트·오트 크림·레저 브라운 톤 통일 + 채널색(롯데 버건디/스마트스토어 네이버 그린) 강조 + 로켓 장식(`.workspace-moment`) 및 불필요한 `상품등록` 플로팅 아이콘 제거 + 모바일 세로 여백 컴팩트 최적화.
   - **전용 크롬 창 자동 축소 버그 해결 (`remote-browser.mjs`, `automation.mjs`)**: 이미 최대화된 창에 `SW_RESTORE(9)`를 호출해 작아지던 원인을 수정(`IsIconic` 최소화 상태일 때만 복원, 평소엔 최대화 유지).
   - **메인(상품등록기) → 서포터(숏츠등록기 · 가격변경기) 원클릭 연동 (`shorts-studio-launcher.mjs`, `server.mjs`, `public/index.html`, `public/app.js`)**: 상단 바에 `[▷ 숏츠등록기]` 추가(꺼져 있으면 자동 실행 후 새 탭 연결, 현재 작업 중 품번 `?style=XXXXXX` 자동 전달, PC·모바일 호스트 자동 유지).
+- **2026-12-11 ~ 2026-12-14 (UI 전면 정돈 · 본사 PC 무설치 포터블판 · 4.5단계 실측 SEO · 1~9월 성수기 학습 DB · 5단계 매장 엑셀 학습 루프 완료)**:
+  - **UI 레이아웃 정리 및 버그 수정 (`public/mollie-editorial.css`, `public/mybox-deploy.js`)**: 헤더 긴 상태 문구 기본 접기(`⚙️ 상태 ▾`), 채널 선택 윤곽선 강화, 640px 이상 기본정보/정보고시 2단 유지 및 사진/정보고시 면적 확대, 1001~1149px 구간 `.register-actions` 체크박스 글자 세로 깨짐 해결, 우측 하단 독립 플로팅 독 `bottom: 64px` 조정.
+  - **본사 PC용 무설치 포터블 전체설치판 배포 (`build-portable.mjs`)**: `상품등록기.exe` + 보안 경고 대비 `상품등록기_실행.cmd` + Node/Chromium/공개 DB 포함 전체 ZIP(`G:\내 드라이브\지오다노_상품등록기\지오다노_상품등록기_전체설치판_v0.1653.0.zip`) 제작 완료. 이후 수정은 `최신업데이트.zip`의 `업데이트 적용.cmd`로 업데이트.
+  - **4.5단계 실측 SEO & 상품명 띄어쓰기 (`naver-searchad.mjs`, `lotte-seo.mjs`, `smartstore-seo.mjs`, `public/lotte-seo.js`)**: 롯데ON 상품명 앞 `[성별 품목]` 띄어쓰기 적용(`남성 후드티 …`), 검색광고 `showDetail=1` 고급 지표(광고밀도 `plAvgDepth`/15 · 평균 클릭수 · 클릭률 CTR) 기반 기회지수·등급(`황금·저경쟁`/`최근 상승`/`메인 유입`) 도입, 상품명 실측 어순 최적화(핵심 구매어 앞단 · 내부 보조어 후순위), 접이식 `📊 실측 분석 ▾` 패널 및 원클릭 수식어 칩 추가.
+  - **1~9월(봄·여름·가을) 성수기 실측 학습 DB 구축 (`learn-season-peak-db.mjs`, `data/naver-season-peak-db.json`, `naver-shopping.mjs`)**: 공식 NAVER API HUB 쇼핑 인사이트로 2026년 봄(3~5월)·여름(6~8월)·가을(9~10월) **426건** 실측 학습 DB 구축 + 한겨울 비수기 오차단 방지 연동 + `카라티·린넨·냉감·옥스포드·버뮤다·5부·비기모 쭈리·트렌치` 팩트/사전 확장 (`버튼다운` 겨울 오판, 5부→7부, 민소매→반팔, `UV차단·흡한속건·구김방지·논아이론` 상품명 홍보 문구 제외).
+  - **5단계 우리 매장 실제 유입·판매 엑셀 학습 루프 (`store-conversion-learning.mjs`, `server.mjs`, `public/lotte-seo.js`, `test/store-conversion-learning.test.mjs`)**: 외부 패키지 없이 `.xlsx`·`.csv`·`.tsv`·HTML `.xls`(UTF-8/EUC-KR 자동 인식) 파싱, 중복 파일·홍보어·품번 자동 차단, 결제(`🏆 매장 판매검증`)·유입(`👆 매장 유입검증`) 가중치를 롯데ON/스마트스토어 SEO에 직결 (`data/store-conversion-keywords.json`은 내부 실적 보호를 위해 로컬 전용, GitHub 제외).
+
 
 
