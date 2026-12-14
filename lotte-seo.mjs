@@ -302,7 +302,7 @@ function extractOfficialFeatureTokens(product,kind){
   if(/후드/.test(titleText)&&kind!=='후드티')push('후드');
 
   // 용도·계절 (실제 긍정 근거 확인 시만 — '버튼다운'은 다운 패딩이 아니므로 제외)
-  const seasonCheckText=(titleText+' '+safeDesc).replace(/버튼\s*다운/g,'버튼');
+  const seasonCheckText=(titleText+' '+safeDesc).replace(/버튼\s*다운/g,'버튼').replace(/비\s*기모|노\s*기모|무\s*기모|안\s*기모|기모\s*없/g,' ');
   if(/이너(?:로|\s*활용|\s*착용)/.test(safeDesc)&&['베스트','티셔츠','니트'].includes(kind))push('이너');
   if(/겨울|보온|방한|기모|패딩|다운|플리스|코듀로이/.test(seasonCheckText))push('겨울');
   else if(/여름|린넨|리넨|반팔|민소매|나시|반바지|버뮤다|냉감|쿨링|쿨맥스|시어서커|아이스/.test(seasonCheckText))push('여름');
