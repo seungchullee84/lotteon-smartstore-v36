@@ -268,7 +268,6 @@ function extractOfficialFeatureTokens(product,kind){
   if(/기모|브러[시쉬]드|brushed/i.test(combined))push('기모');
   if(/냉감|쿨링|쿨맥스|쿨\s*터치|아이스/.test(combined))push('냉감');
   if(/경량/.test(combined))push('경량');
-  if(/uv\s*차단|자외선\s*차단/i.test(combined))push('자외선차단');
   if(/피케|폴로/.test(titleText)&&kind==='카라티')push('피케');
   if(/치노/.test(titleText)&&kind==='바지')push('치노');
   if(/버뮤다|5부/.test(titleText)&&kind==='반바지')push(/버뮤다/.test(titleText)?'버뮤다':'5부');
@@ -1031,7 +1030,7 @@ const LOW_SEARCH_INTERNAL_TOKENS=new Set([
 
 const HIGH_INTENT_TITLE_TOKENS=new Set([
   '패딩','기모','경량','초경량','구스다운','덕다운','오리털','캐시미어','코듀로이','골덴','플리스','후리스','보아',
-  '린넨','리넨','냉감','쿨','시어서커','옥스포드','포플린','피케','치노','버뮤다','5부','7부','트렌치','블루종','UV차단',
+  '린넨','리넨','냉감','쿨','시어서커','옥스포드','포플린','피케','치노','버뮤다','5부','7부','트렌치','블루종',
   '면100%','울','울혼방','와이드','오버핏','루즈핏','스트레이트','테이퍼드','슬림핏','세미와이드',
   '조거','밴딩','스판','발열','퀼팅','누빔','케이블','골지','반집업','집업','후드','브이넥','라운드',
   '터틀넥','목넥','카라','체크','스트라이프','반팔','긴팔','민소매','숏','롱','미디','크롭',
@@ -1193,7 +1192,7 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
 
   // 2) 원본 제목에서 잔여 특징 토큰 추출 (2-B 정책: 영문 시즌 제외, 하이픈·금칙어·괄호·중복 품목어 제거)
   const rawPreCleaned=cleanLotteForbidden(product.rawName||currentTitle||product.name||'')
-    .replace(/UV\s*차단/gi,'자외선차단');
+    .replace(/UV\s*차단|자외선\s*차단|흡한\s*속건|구김\s*(?:방지|없는)|논\s*아이론/gi,' ');
   const cleanedRaw=koreanTitle(rawPreCleaned,sex,style)
     .replace(/[()]/g,' ')
     .replace(/\s+/g,' ')

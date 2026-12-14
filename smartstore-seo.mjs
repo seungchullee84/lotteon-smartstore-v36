@@ -78,7 +78,6 @@ function buildFactualTitleFillers(product,kind,profile){
   if(profile.hasPique)push('피케');
   if(profile.hasChino)push('치노');
   if(profile.hasBermuda)push(/버뮤다/.test(profile.fullText)?'버뮤다':'5부');
-  if(profile.hasUv)push('UV차단');
   if(profile.hasThin)push('얇은');
   if(profile.hasLeather)push('레더');
   if(profile.hasWool)push('울혼방');
@@ -175,6 +174,7 @@ function assembleSmartstoreTitle({
   sexWord,
   primaryKind,
   extraComboWord='',
+  priorityModifiers=[],
   rawTokens=[],
   fillers=[],
   style,
@@ -197,11 +197,28 @@ function assembleSmartstoreTitle({
     return false;
   };
 
-  // 앞단 핵심어 배치
+  // 앞단 핵심어 배치 (모바일 첫 25자 노출 구간):
+  // 실측 고효율 인기 수식어(최대 1개)를 우선 확보하고, 원본 핵심어와 함께 품목 바로 앞에 배치
   const headWords=[];
+  const primaryNorm=normalizeToken(primaryKind);
+  const canPlaceInHead=(w)=>{
+    const nw=normalizeToken(w);
+    if(!nw||hasAlready(w))return false;
+    if(headWords.some(h=>{
+      const nh=normalizeToken(h);
+      return nh===nw||nh.includes(nw)||nw.includes(nh);
+    }))return false;
+    if(primaryNorm&&(primaryNorm===nw||primaryNorm.includes(nw)||nw.includes(primaryNorm)))return false;
+    return true;
+  };
+
+  for(const mod of priorityModifiers){
+    if(headWords.length>=1)break;
+    if(canPlaceInHead(mod))headWords.push(mod);
+  }
   for(const w of rawTokens){
     if(headWords.length>=2)break;
-    if(!hasAlready(w))headWords.push(w);
+    if(canPlaceInHead(w))headWords.push(w);
   }
   for(const w of headWords)tokens.push(w);
   if(primaryKind&&!hasAlready(primaryKind))tokens.push(primaryKind);
@@ -373,6 +390,17 @@ export async function optimizeSmartstoreTitleSeo(product,{
   const rankedRaw=rankTitleTokensByMarketData(rawTokensBase,adRelatedFiltered,shopAuditMap);
   const rawTokens=rankedRaw.ordered;
   const verifiedMarketMods=extractVerifiedMarketModifiers(baseProduct,factProfile,adRelatedFiltered,shopAuditMap,kind);
+  const genericStyleMods=new Set(['데일리','캐주얼','베이직','기본']);
+  const rawTokenNorms=new Set(rawTokens.map(normalizeToken));
+  const priorityModifiers=verifiedMarketMods
+    .filter(m=>{
+      const nm=normalizeToken(m.modifier);
+      if(!nm||genericStyleMods.has(m.modifier)||genericStyleMods.has(nm))return false;
+      if(rawTokenNorms.has(nm))return false;
+      return m.opportunityScore>=55||(m.total>=3000&&m.opportunityScore>=42);
+    })
+    .map(m=>m.modifier)
+    .slice(0,1);
   const baseFillers=buildFactualTitleFillers(baseProduct,kind,factProfile);
   // 실측 기회지수가 높은 팩트 일치 수식어를 캐주얼·베이직 등 일반어보다 최우선 배치
   const fillers=[...new Set([...verifiedMarketMods.map(m=>m.modifier),...baseFillers])];
@@ -381,6 +409,7 @@ export async function optimizeSmartstoreTitleSeo(product,{
   const title1=assembleSmartstoreTitle({
     sexWord:bestSexWord,
     primaryKind:bestPrimaryKind,
+    priorityModifiers,
     rawTokens,
     fillers,
     style,
@@ -392,6 +421,7 @@ export async function optimizeSmartstoreTitleSeo(product,{
     sexWord:bestSexWord,
     primaryKind:bestPrimaryKind,
     extraComboWord:expandWord,
+    priorityModifiers,
     rawTokens,
     fillers,
     style,
@@ -403,6 +433,7 @@ export async function optimizeSmartstoreTitleSeo(product,{
     sexWord:bestSexWord,
     primaryKind:bestPrimaryKind,
     extraComboWord:nicheOrRisingWord,
+    priorityModifiers,
     rawTokens,
     fillers,
     style,
