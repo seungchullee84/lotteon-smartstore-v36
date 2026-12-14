@@ -891,7 +891,7 @@ export async function resolveProductByStyle(style,{activeProduct=null,dataRoot='
   return fetched;
 }
 
-// 품번 상품 정보에서 실제 상품명 선택 시 고민되는 "유사 단어 vs 비교 세트" 2~4개 자동 생성
+// 품번 상품 정보에서 실제 상품명 선택 시 고민되는 "유사 단어 vs 비교 세트" 6~7개 축 자동 생성 (셀럽명 제외)
 export function buildProductCompareSets(product){
   if(!product||(!product.rawName&&!product.name)){
     return {sets:[],keywords:[],category:'50000000',label:'',kind:''};
@@ -900,9 +900,15 @@ export function buildProductCompareSets(product){
   const fullText=[product.rawName,product.name,product.material,product.officialDescription].filter(Boolean).join(' ');
   const kind=detectKind(product);
   const sex=String(product.gender||'').trim();
-  const sexShort=sex==='남성'?'남자':sex==='여성'?'여자':'';
-  const sexFormal=sex==='남성'?'남성':sex==='여성'?'여성':'';
-  const category=sex==='남성'?'50000169':sex==='여성'?'50000167':'50000000';
+  const isMale=sex==='남성';
+  const isFemale=sex==='여성';
+  const sexShort=isMale?'남자':isFemale?'여자':'';
+  const sexFormal=isMale?'남성':isFemale?'여성':'';
+  const category=isMale?'50000169':isFemale?'50000167':'50000000';
+
+  const isGimo=/기모|브러[시쉬]드|플리스|후리스/.test(fullText.replace(/비\s*기모|노\s*기모|무\s*기모/g,' '));
+  const isShortSleeve=/반팔|숏\s*슬리브|하프\s*슬리브/.test(fullText);
+  const isLongSleeve=/긴팔|롱\s*슬리브/.test(fullText);
 
   const sets=[];
   const addSet=(topic,rawList)=>{
@@ -915,92 +921,247 @@ export function buildProductCompareSets(product){
     }
     if(uniq.length<2)return;
     const sig=uniq.join(',');
-    if(sets.some(s=>s.query===sig))return;
+    if(sets.some(s=>s.query===uniq.join(', ')||s.sig===sig))return;
+    const head=uniq.slice(0,3).join(' vs ');
+    const extra=uniq.length>3?` (+${uniq.length-3})`:'';
     sets.push({
       topic,
-      label:uniq.slice(0,3).join(' vs '),
+      label:`${head}${extra}`,
       keywords:uniq,
       query:uniq.join(', '),
+      sig,
     });
   };
 
   if(kind==='베스트'){
-    if(/경량/.test(fullText))addSet('품목 비교',['경량베스트','경량조끼','패딩조끼','패딩베스트']);
-    else if(/패딩|충전재|다운|푸퍼/.test(fullText))addSet('품목 비교',['패딩조끼','패딩베스트','겨울조끼','경량조끼']);
-    else if(/니트/.test(fullText))addSet('품목 비교',['니트조끼','니트베스트','조끼니트']);
-    else addSet('품목 비교',['베스트','조끼',sexShort?`${sexShort}조끼`:'',sexShort?`${sexShort}베스트`:'']);
-    if(/크루\s*넥|라운드/.test(fullText))addSet('넥·디테일',['크루넥베스트','라운드조끼','퀼팅조끼','이너조끼']);
-    if(sexShort)addSet('성별 표기',[`${sexShort}경량조끼`,`${sexFormal}경량조끼`,`${sexShort}패딩조끼`,`${sexFormal}패딩조끼`]);
+    if(/경량/.test(fullText))addSet('품목·유사어',['경량베스트','경량조끼','패딩조끼','패딩베스트','경량패딩조끼']);
+    else if(/패딩|충전재|다운|푸퍼/.test(fullText))addSet('품목·유사어',['패딩조끼','패딩베스트','겨울조끼','경량조끼','덕다운조끼']);
+    else if(/니트/.test(fullText))addSet('품목·유사어',['니트조끼','니트베스트','조끼니트','레이어드조끼','브이넥조끼']);
+    else addSet('품목·유사어',['베스트','조끼','캐주얼조끼','레이어드조끼','간절기조끼']);
+
+    if(/크루\s*넥|라운드/.test(fullText))addSet('넥·디테일',['크루넥베스트','라운드조끼','브이넥조끼','퀼팅조끼','이너조끼']);
+    else if(/브이\s*넥|v\s*넥/i.test(fullText))addSet('넥·디테일',['브이넥조끼','V넥조끼','브이넥베스트','라운드조끼','이너조끼']);
+    else addSet('넥·디테일',['라운드조끼','브이넥조끼','하이넥조끼','집업조끼','퀼팅조끼']);
+
+    if(/경량|패딩|충전재|다운|푸퍼/.test(fullText))addSet('충전재·소재',['덕다운조끼','오리털조끼','경량패딩조끼','웰론조끼','누빔조끼']);
+    else if(/후리스|플리스|보아/.test(fullText))addSet('원단·소재',['후리스조끼','플리스조끼','보아조끼','양털조끼','겨울조끼']);
+    else addSet('원단·소재',['울조끼','면니트조끼','코튼조끼','캐시미어조끼','케이블조끼']);
+
+    addSet('핏·기장',isMale?['오버핏조끼','루즈핏조끼','레귤러핏조끼','레이어드조끼','기본조끼']:['오버핏조끼','루즈핏조끼','숏조끼','크롭조끼','레이어드조끼']);
+    addSet('계절·용도',['겨울조끼','이너조끼','간절기조끼','사무실조끼','골프조끼']);
+    addSet('성별 표기',sexShort?[`${sexShort}조끼`,`${sexFormal}조끼`,`${sexShort}베스트`,`${sexFormal}베스트`,`${sexShort}패딩조끼`]:['남자조끼','여자조끼','남성조끼','여성조끼','남녀공용조끼']);
+    if(sexShort){
+      const core=/경량/.test(fullText)?'경량':/니트/.test(fullText)?'니트':'패딩';
+      addSet('실전 롱테일',[`${sexShort}${core}조끼`,`${sexFormal}${core}조끼`,`${sexShort}${core}베스트`,`${sexShort}이너조끼`,`${sexShort}겨울조끼`]);
+    }
   }else if(kind==='패딩'){
-    if(/목\s*넥|모크\s*넥|하이\s*넥/.test(titleText))addSet('넥라인 비교',['목넥패딩','하이넥패딩','스탠드넥패딩','경량패딩']);
-    if(/경량/.test(fullText))addSet('품목 비교',['경량패딩','경량패딩점퍼','경량자켓','초경량패딩']);
-    else if(/푸퍼/.test(fullText))addSet('품목 비교',['푸퍼패딩','숏패딩','덕다운패딩','겨울패딩']);
-    else addSet('품목 비교',['패딩','패딩점퍼','숏패딩','겨울아우터']);
-    if(sexShort)addSet('성별 표기',[`${sexShort}패딩`,`${sexFormal}패딩`,`${sexShort}경량패딩`,`${sexFormal}경량패딩`]);
+    if(/경량/.test(fullText))addSet('품목·유사어',['경량패딩','경량패딩점퍼','경량자켓','초경량패딩','경량다운']);
+    else if(/푸퍼/.test(fullText))addSet('품목·유사어',['푸퍼패딩','숏패딩','덕다운패딩','겨울패딩','다운점퍼']);
+    else if(/롱/.test(titleText))addSet('품목·유사어',['롱패딩','롱다운','구스롱패딩','겨울롱패딩','벤치파카']);
+    else addSet('품목·유사어',['패딩','숏패딩','패딩점퍼','겨울패딩','다운점퍼']);
+
+    if(/목\s*넥|모크\s*넥|하이\s*넥/.test(titleText))addSet('넥·디테일',['목넥패딩','하이넥패딩','스탠드넥패딩','노카라패딩','후드패딩']);
+    else if(/후드/.test(fullText))addSet('넥·디테일',['후드패딩','후드숏패딩','하이넥패딩','집업패딩','덕다운패딩']);
+    else addSet('넥·디테일',['하이넥패딩','후드패딩','노카라패딩','퀼팅패딩','경량패딩']);
+
+    addSet('충전재·소재',['덕다운패딩','오리털패딩','구스다운패딩','웰론패딩','경량패딩']);
+    addSet('기장·핏',isMale?['숏패딩','미들패딩','롱패딩','오버핏패딩','루즈핏패딩']:['숏패딩','크롭패딩','미들패딩','롱패딩','오버핏패딩']);
+    addSet('계절·용도',['겨울패딩','한파패딩','초겨울패딩','간절기패딩','데일리패딩']);
+    addSet('성별 표기',sexShort?[`${sexShort}패딩`,`${sexFormal}패딩`,`${sexShort}숏패딩`,`${sexFormal}숏패딩`,`${sexShort}경량패딩`]:['남자패딩','여자패딩','남성패딩','여성패딩','남녀공용패딩']);
+    if(sexShort){
+      const core=/경량/.test(fullText)?'경량패딩':/푸퍼/.test(fullText)?'푸퍼패딩':/롱/.test(titleText)?'롱패딩':'숏패딩';
+      addSet('실전 롱테일',[`${sexShort}${core}`,`${sexFormal}${core}`,`${sexShort}덕다운패딩`,`${sexShort}겨울패딩`,`${sexShort}오버핏패딩`]);
+    }
   }else if(kind==='니트'){
-    if(/크루\s*넥|라운드/.test(fullText))addSet('넥라인 비교',['크루넥니트','라운드니트',sexShort?`${sexShort}라운드니트`:'','라운드스웨터']);
-    if(/목\s*넥|모크\s*넥|반목/.test(fullText))addSet('넥라인 비교',['목넥니트','모크넥니트','반목니트','터틀넥니트']);
-    if(/하프\s*집|반집업/.test(fullText))addSet('여밈 비교',['하프집업니트','반집업니트','집업니트']);
-    if(/브이\s*넥|v\s*넥/i.test(fullText))addSet('넥라인 비교',['브이넥니트','V넥니트','울브이넥니트']);
-    if(/케이블|꽈배기/.test(fullText))addSet('짜임 비교',['케이블니트','꽈배기니트','피셔맨니트']);
-    if(/울|메리노|캐시미어/.test(fullText))addSet('소재 비교',['울블렌드니트','울혼방니트','울니트','메리노울니트']);
-    else if(/코튼|면/.test(fullText))addSet('소재 비교',['코튼니트','면니트','봄니트','간절기니트']);
-    if(sexShort)addSet('성별·품목',[`${sexShort}니트`,`${sexFormal}니트`,`${sexShort}스웨터`,`${sexFormal}스웨터`]);
+    addSet('품목·유사어',['니트','스웨터','풀오버니트','긴팔니트','기본니트']);
+
+    if(/크루\s*넥|라운드/.test(fullText))addSet('넥라인 비교',['크루넥니트','라운드니트','라운드스웨터','기본니트','이너니트']);
+    else if(/목\s*넥|모크\s*넥|반목/.test(fullText))addSet('넥라인 비교',['목넥니트','모크넥니트','반목니트','터틀넥니트','목폴라니트']);
+    else if(/하프\s*집|반집업/.test(fullText))addSet('여밈·넥라인',['하프집업니트','반집업니트','집업니트','카라니트','집업스웨터']);
+    else if(/브이\s*넥|v\s*넥/i.test(fullText))addSet('넥라인 비교',['브이넥니트','V넥니트','브이넥스웨터','라운드니트','카라니트']);
+    else if(/카라|폴로/.test(fullText))addSet('넥라인 비교',['카라니트','폴로니트','반집업니트','브이넥니트','니트카라티']);
+    else addSet('넥라인 비교',['라운드니트','크루넥니트','브이넥니트','모크넥니트','반집업니트']);
+
+    if(/울|메리노|캐시미어/.test(fullText))addSet('소재 비교',['울니트','울블렌드니트','울혼방니트','메리노울니트','캐시미어니트']);
+    else if(/코튼|면/.test(fullText))addSet('소재 비교',['코튼니트','면니트','면100니트','코튼스웨터','봄니트']);
+    else addSet('소재 비교',['울니트','면니트','코튼니트','캐시미어니트','부클니트']);
+
+    if(/케이블|꽈배기|피셔맨/.test(fullText))addSet('짜임·디테일',['케이블니트','꽈배기니트','피셔맨니트','하찌니트','골지니트']);
+    else if(/아가일|스트라이프|단가라/.test(fullText))addSet('패턴·짜임',['아가일니트','스트라이프니트','단가라니트','케이블니트','하찌니트']);
+    else addSet('짜임·디테일',['무지니트','골지니트','하찌니트','와플니트','케이블니트']);
+
+    addSet('핏·실루엣',['오버핏니트','루즈핏니트','세미오버핏니트','정핏니트','슬림핏니트']);
+    addSet('계절·용도',['겨울니트','가을니트','봄니트','간절기니트','이너니트']);
+    addSet('성별 표기',sexShort?[`${sexShort}니트`,`${sexFormal}니트`,`${sexShort}스웨터`,`${sexFormal}스웨터`,`${sexShort}라운드니트`]:['남자니트','여자니트','남성니트','여성니트','남녀공용니트']);
+    if(sexShort){
+      const core=/울|메리노/.test(fullText)?'울니트':/반집업|하프집/.test(fullText)?'반집업니트':/모크넥|목넥|반목/.test(fullText)?'모크넥니트':'라운드니트';
+      addSet('실전 롱테일',[`${sexShort}${core}`,`${sexFormal}${core}`,`${sexShort}겨울니트`,`${sexShort}오버핏니트`,`${sexShort}이너니트`]);
+    }
   }else if(kind==='맨투맨'||kind==='후드티'){
-    const isGimo=/기모|브러[시쉬]드/.test(fullText.replace(/비\s*기모|노\s*기모|무\s*기모/g,' '));
-    if(isGimo)addSet('원단·가공',[`기모${kind}`,`브러시드${kind}`,`겨울${kind}`,`오버핏${kind}`]);
-    else if(/테리|쭈리/.test(fullText))addSet('원단 비교',['프렌치테리맨투맨','테리맨투맨','쭈리맨투맨','봄맨투맨']);
-    if(/크루\s*넥|라운드/.test(fullText)&&kind==='맨투맨')addSet('넥라인 비교',['크루넥맨투맨','라운드맨투맨','스웨트셔츠']);
-    if(/하프\s*집|반집업/.test(fullText))addSet('여밈 비교',[`하프집업${kind}`,`반집업${kind}`]);
-    if(sexShort)addSet('성별·품목',[`${sexShort}${kind}`,`${sexFormal}${kind}`,kind==='맨투맨'?'스웨트셔츠':'후드집업']);
+    addSet('품목·유사어',kind==='맨투맨'
+      ?['맨투맨','스웨트셔츠','스웻셔츠','라운드맨투맨','무지맨투맨']
+      :['후드티','후디','후드맨투맨','후드집업','무지후드티']);
+
+    if(isGimo)addSet('원단·가공',[`기모${kind}`,`양기모${kind}`,`브러시드${kind}`,`헤비코튼${kind}`,`겨울${kind}`]);
+    else if(/테리|쭈리/.test(fullText))addSet('원단·가공',[`쭈리${kind}`,`테리${kind}`,`프렌치테리${kind}`,`면${kind}`,`무기모${kind}`]);
+    else addSet('원단·가공',[`면${kind}`,`쭈리${kind}`,`기모${kind}`,`헤비코튼${kind}`,`코튼${kind}`]);
+
+    if(/하프\s*집|반집업/.test(fullText))addSet('넥·여밈',[`하프집업${kind}`,`반집업${kind}`,`집업${kind}`,`카라${kind}`,`오버핏${kind}`]);
+    else if(kind==='맨투맨')addSet('넥·디테일',['크루넥맨투맨','라운드맨투맨','무지맨투맨','레글런맨투맨','스웨트셔츠']);
+    else addSet('넥·디테일',['후드티','후드집업','반집업후드티','무지후드티','로고후드티']);
+
+    addSet('핏·실루엣',[`오버핏${kind}`,`루즈핏${kind}`,`세미오버핏${kind}`,`박시핏${kind}`,`정핏${kind}`]);
+    addSet('계절·용도',[`겨울${kind}`,`가을${kind}`,`봄${kind}`,`커플${kind}`,`데일리${kind}`]);
+    addSet('성별 표기',sexShort
+      ?[`${sexShort}${kind}`,`${sexFormal}${kind}`,`남녀공용${kind}`,`${sexShort}오버핏${kind}`,`${sexFormal}오버핏${kind}`]
+      :[`남자${kind}`,`여자${kind}`,`남녀공용${kind}`,`커플${kind}`,`남성${kind}`]);
+    if(sexShort){
+      const core=isGimo?`기모${kind}`:/테리|쭈리/.test(fullText)?`쭈리${kind}`:`무지${kind}`;
+      addSet('실전 롱테일',[`${sexShort}${core}`,`${sexFormal}${core}`,`${sexShort}겨울${kind}`,`${sexShort}루즈핏${kind}`,`${sexShort}면${kind}`]);
+    }
   }else if(kind==='바지'||kind==='슬랙스'){
-    if(/코튼|치노|면/.test(fullText))addSet('소재·품목',['코튼바지','면바지','치노팬츠','코튼팬츠']);
-    if(/히든\s*밴딩|밴딩/.test(fullText))addSet('허리 디테일',[kind==='슬랙스'?'히든밴딩슬랙스':'히든밴딩바지',kind==='슬랙스'?'밴딩슬랙스':'밴딩바지','밴딩팬츠']);
-    if(/와이드|레귤러|테이퍼드|스트레이트|배럴/.test(fullText)){
-      addSet('핏 비교',kind==='슬랙스'
-        ?['와이드슬랙스','일자슬랙스','테이퍼드슬랙스','레귤러핏슬랙스']
-        :['와이드팬츠','배럴팬츠','일자바지','조거팬츠']);
+    if(kind==='슬랙스')addSet('품목·유사어',['슬랙스','정장바지','면슬랙스','데일리슬랙스','오피스룩바지']);
+    else if(/코튼|치노|면/.test(fullText))addSet('품목·유사어',['면바지','코튼바지','치노팬츠','코튼팬츠','캐주얼바지']);
+    else addSet('품목·유사어',['바지','팬츠','면바지','치노팬츠','슬랙스']);
+
+    addSet('핏·실루엣',kind==='슬랙스'
+      ?['와이드슬랙스','세미와이드슬랙스','일자슬랙스','테이퍼드슬랙스','투턱슬랙스']
+      :['와이드팬츠','일자바지','배럴팬츠','테이퍼드팬츠','조거팬츠']);
+
+    addSet('허리·디테일',kind==='슬랙스'
+      ?['밴딩슬랙스','히든밴딩슬랙스','스판슬랙스','핀턱슬랙스','허리밴딩슬랙스']
+      :['밴딩바지','히든밴딩바지','밴딩팬츠','스판바지','허리밴딩바지']);
+
+    if(isGimo||/코듀로이|골덴/.test(fullText))addSet('원단·계절',['기모바지','기모슬랙스','코듀로이바지','골덴바지','겨울바지']);
+    else if(/냉감|쿨링|린넨|여름/.test(fullText))addSet('원단·계절',['냉감바지','쿨링바지','린넨바지','여름슬랙스','시원한바지']);
+    else addSet('원단·계절',['면바지','스판바지','기모바지','봄가을바지','사계절슬랙스']);
+
+    addSet('용도·스타일',['출근룩슬랙스','데일리바지','캐주얼팬츠','골프바지','정장바지']);
+    addSet('성별 표기',sexShort
+      ?[`${sexShort}${kind}`,`${sexFormal}${kind}`,`${sexShort}면바지`,`${sexFormal}면바지`,`${sexShort}팬츠`]
+      :[`남자${kind}`,`여자${kind}`,`남성${kind}`,`여성${kind}`,'남녀공용팬츠']);
+    if(sexShort){
+      const core=/와이드/.test(fullText)?`와이드${kind}`:/밴딩/.test(fullText)?`밴딩${kind}`:isGimo?`기모${kind}`:`일자${kind}`;
+      addSet('실전 롱테일',[`${sexShort}${core}`,`${sexFormal}${core}`,`${sexShort}면바지`,`${sexShort}밴딩바지`,`${sexShort}와이드팬츠`]);
     }
-    if(/기모|코듀로이/.test(fullText))addSet('겨울 원단',['기모바지','기모팬츠','코듀로이바지','골덴바지']);
-    if(/냉감|쿨링|린넨/.test(fullText))addSet('여름 원단',['냉감바지','쿨링바지','린넨바지','여름슬랙스']);
-    if(sexShort)addSet('성별 표기',[`${sexShort}${kind}`,`${sexFormal}${kind}`,`${sexShort}팬츠`]);
   }else if(kind==='청바지'){
-    addSet('핏 비교',['레귤러핏청바지','일자청바지','스트레이트청바지','와이드청바지']);
-    if(/배럴/.test(fullText))addSet('트렌드 핏',['배럴진','배럴팬츠','와이드데님']);
-    if(sexShort)addSet('성별·품목',[`${sexShort}청바지`,`${sexFormal}청바지`,`${sexShort}데님팬츠`]);
-  }else if(kind==='반바지'){
-    addSet('품목·소재',['코튼반바지','면반바지','버뮤다팬츠','5부반바지']);
-    if(sexShort)addSet('성별 표기',[`${sexShort}반바지`,`${sexFormal}반바지`,`${sexShort}쇼츠`]);
-  }else if(kind==='티셔츠'||kind==='카라티'){
-    if(kind==='카라티')addSet('품목 비교',['카라티','폴로티','피케티','반팔카라티']);
-    else{
-      if(/코튼|면/.test(fullText))addSet('소재 비교',['코튼티셔츠','면티셔츠','무지반팔티','솔리드티셔츠']);
-      if(/크루\s*넥|라운드/.test(fullText))addSet('넥라인 비교',['크루넥티셔츠','라운드티셔츠','라운드긴팔티','라운드반팔티']);
-      if(/냉감|쿨링/.test(fullText))addSet('기능성 비교',['냉감티셔츠','쿨링티셔츠','쿨반팔티']);
-      if(/헨리넥/.test(fullText))addSet('넥라인 비교',['헨리넥티셔츠','헨리넥긴팔','긴팔티셔츠']);
+    addSet('품목·유사어',['청바지','데님팬츠','데님바지','와이드데님','진']);
+    addSet('핏 비교',['일자청바지','와이드청바지','스트레이트청바지','테이퍼드청바지','레귤러핏청바지']);
+    addSet('트렌드·디테일',['배럴진','배럴팬츠','세미와이드청바지','밴딩청바지','스판청바지']);
+    addSet('색상·워싱',['중청바지','연청바지','진청바지','흑청바지','생지데님']);
+    addSet('계절·원단',isGimo?['기모청바지','겨울청바지','융기모청바지','스판청바지','밴딩청바지']:['스판청바지','면청바지','사계절청바지','여름청바지','얇은청바지']);
+    addSet('성별 표기',sexShort?[`${sexShort}청바지`,`${sexFormal}청바지`,`${sexShort}데님팬츠`,`${sexFormal}데님팬츠`,`${sexShort}와이드청바지`]:['남자청바지','여자청바지','남성청바지','여성청바지','남녀공용청바지']);
+    if(sexShort){
+      const core=/배럴/.test(fullText)?'배럴진':/와이드/.test(fullText)?'와이드청바지':isGimo?'기모청바지':'일자청바지';
+      addSet('실전 롱테일',[`${sexShort}${core}`,`${sexFormal}${core}`,`${sexShort}스트레이트청바지`,`${sexShort}스판청바지`,`${sexShort}밴딩청바지`]);
     }
-    if(sexShort)addSet('성별 표기',[`${sexShort}${kind}`,`${sexFormal}${kind}`,`${sexShort}반팔티`,`${sexShort}긴팔티`]);
+  }else if(kind==='반바지'){
+    addSet('품목·소재',['반바지','면반바지','코튼반바지','쇼츠','트레이닝반바지']);
+    addSet('기장·핏',['버뮤다팬츠','5부반바지','4부반바지','와이드반바지','오버핏반바지']);
+    addSet('허리·기능',['밴딩반바지','냉감반바지','쿨링반바지','린넨반바지','나일론반바지']);
+    addSet('계절·용도',['여름반바지','데일리반바지','홈웨어반바지','운동반바지','휴양지반바지']);
+    addSet('성별 표기',sexShort?[`${sexShort}반바지`,`${sexFormal}반바지`,`${sexShort}쇼츠`,`${sexShort}면반바지`,`${sexShort}버뮤다팬츠`]:['남자반바지','여자반바지','남성반바지','여성반바지','커플반바지']);
+    if(sexShort){
+      addSet('실전 롱테일',[`${sexShort}면반바지`,`${sexFormal}면반바지`,`${sexShort}5부반바지`,`${sexShort}밴딩반바지`,`${sexShort}여름반바지`]);
+    }
+  }else if(kind==='카라티'){
+    addSet('품목·유사어',['카라티','폴로티','피케티','PK티셔츠','카라반팔티']);
+    addSet('소매·계절',['반팔카라티','긴팔카라티','여름카라티','간절기카라티','쿨링카라티']);
+    addSet('소재·디테일',['면카라티','피케카라티','니트카라티','지퍼카라티','무지카라티']);
+    addSet('핏·용도',['오버핏카라티','레귤러카라티','골프카라티','출근룩카라티','데일리카라티']);
+    addSet('성별 표기',sexShort?[`${sexShort}카라티`,`${sexFormal}카라티`,`${sexShort}폴로티`,`${sexShort}피케티`,`${sexShort}반팔카라티`]:['남자카라티','여자카라티','남성카라티','여성카라티','커플카라티']);
+    if(sexShort){
+      const core=isLongSleeve?'긴팔카라티':'반팔카라티';
+      addSet('실전 롱테일',[`${sexShort}${core}`,`${sexFormal}${core}`,`${sexShort}면카라티`,`${sexShort}피케티`,`${sexShort}골프카라티`]);
+    }
+  }else if(kind==='티셔츠'){
+    const sleeve=isLongSleeve?'긴팔티':isShortSleeve?'반팔티':'티셔츠';
+    addSet('품목·소매',isLongSleeve
+      ?['긴팔티','긴팔티셔츠','라운드긴팔티','기본긴팔티','이너티셔츠']
+      :['반팔티','반팔티셔츠','면반팔티','무지반팔티','기본반팔티']);
+    if(/냉감|쿨링/.test(fullText))addSet('소재·기능',['냉감티셔츠','쿨링티셔츠','쿨반팔티','기능성티셔츠','여름티셔츠']);
+    else addSet('소재·기능',['코튼티셔츠','면티셔츠','면100티셔츠','헤비코튼티셔츠','무지티셔츠']);
+    if(/헨리\s*넥/.test(fullText))addSet('넥라인 비교',['헨리넥티셔츠','헨리넥긴팔','헨리넥반팔','단추티셔츠','라운드티셔츠']);
+    else addSet('넥라인 비교',['크루넥티셔츠','라운드티셔츠','브이넥티셔츠','모크넥티셔츠','무지티셔츠']);
+    addSet('핏·실루엣',isLongSleeve
+      ?['오버핏긴팔티','루즈핏긴팔티','슬림핏긴팔티','박시핏긴팔티','레이어드긴팔티']
+      :['오버핏반팔티','루즈핏반팔티','머슬핏반팔티','슬림핏반팔티','박시핏반팔티']);
+    addSet('계절·용도',['여름티셔츠','이너티셔츠','레이어드티셔츠','데일리반팔티','커플반팔티']);
+    addSet('성별 표기',sexShort?[`${sexShort}티셔츠`,`${sexFormal}티셔츠`,`${sexShort}반팔티`,`${sexShort}긴팔티`,`${sexShort}무지티`]:['남자반팔티','여자반팔티','남녀공용반팔티','커플반팔티','남자긴팔티']);
+    if(sexShort){
+      addSet('실전 롱테일',[`${sexShort}${sleeve}`,`${sexFormal}${sleeve}`,`${sexShort}면티셔츠`,`${sexShort}오버핏${sleeve}`,`${sexShort}이너티`]);
+    }
   }else if(kind==='가디건'){
-    if(/크루\s*넥|라운드/.test(fullText))addSet('넥라인 비교',['크루넥가디건','라운드가디건','브이넥가디건']);
-    if(/코튼|울|캐시미어/.test(fullText))addSet('소재 비교',['코튼가디건','면가디건','울가디건','니트가디건']);
-    addSet('표기 비교',['가디건','카디건',sexShort?`${sexShort}가디건`:'',sexFormal?`${sexFormal}가디건`:'']);
+    addSet('표기·품목',['가디건','카디건','니트가디건','봄가디건','가을가디건']);
+    addSet('넥라인 비교',['라운드가디건','크루넥가디건','브이넥가디건','카라가디건','집업가디건']);
+    addSet('소재 비교',['면가디건','코튼가디건','울가디건','캐시미어가디건','아크릴가디건']);
+    addSet('핏·기장',isMale?['오버핏가디건','루즈핏가디건','세미오버가디건','기본가디건','롱가디건']:['오버핏가디건','루즈핏가디건','크롭가디건','숏가디건','롱가디건']);
+    addSet('계절·용도',['간절기가디건','겨울가디건','여름가디건','냉방병가디건','출근룩가디건']);
+    addSet('성별 표기',sexShort?[`${sexShort}가디건`,`${sexFormal}가디건`,`${sexShort}니트가디건`,`${sexFormal}니트가디건`,`${sexShort}카디건`]:['남자가디건','여자가디건','남성가디건','여성가디건','남녀공용가디건']);
+    if(sexShort){
+      const core=/브이\s*넥|v\s*넥/i.test(fullText)?'브이넥가디건':/울|캐시미어/.test(fullText)?'울가디건':'라운드가디건';
+      addSet('실전 롱테일',[`${sexShort}${core}`,`${sexFormal}${core}`,`${sexShort}봄가디건`,`${sexShort}오버핏가디건`,`${sexShort}면가디건`]);
+    }
   }else if(kind==='자켓'||kind==='코트'||kind==='점퍼'||kind==='바람막이'){
-    if(/레더|가죽|신세틱/.test(fullText))addSet('소재 비교',['신세틱레더자켓','레더자켓','가죽자켓','블루종자켓']);
-    if(/스웨이드/.test(fullText))addSet('소재·디자인',['스웨이드자켓','테일러드자켓','블루종자켓']);
-    if(/발마칸|트렌치|맥코트/.test(fullText))addSet('디자인 비교',['발마칸코트','맥코트','트렌치코트','울코트']);
-    if(kind==='바람막이')addSet('품목 비교',['바람막이','윈드브레이커','경량바람막이','바람막이점퍼']);
-    if(sexShort)addSet('성별·표기',[`${sexShort}${kind}`,`${sexFormal}${kind}`,kind==='자켓'?`${sexShort}재킷`:'']);
+    if(kind==='바람막이')addSet('품목·유사어',['바람막이','윈드브레이커','경량바람막이','바람막이점퍼','나일론점퍼']);
+    else if(kind==='코트')addSet('품목·유사어',['코트','울코트','발마칸코트','맥코트','트렌치코트']);
+    else if(kind==='점퍼')addSet('품목·유사어',['점퍼','블루종','항공점퍼','야상점퍼','간절기점퍼']);
+    else addSet('품목·유사어',['자켓','재킷','블루종자켓','트러커자켓','캐주얼자켓']);
+
+    if(/레더|가죽|신세틱/.test(fullText))addSet('소재·스타일',['레더자켓','신세틱레더자켓','가죽자켓','라이더자켓','블루종자켓']);
+    else if(/스웨이드/.test(fullText))addSet('소재·스타일',['스웨이드자켓','테일러드자켓','블루종자켓','트러커자켓','가을자켓']);
+    else if(kind==='코트')addSet('소재·디자인',['울코트','캐시미어코트','하프코트','롱코트','싱글코트']);
+    else if(kind==='바람막이')addSet('기능·디테일',['후드바람막이','생활방수바람막이','투웨이바람막이','초경량바람막이','등산바람막이']);
+    else addSet('소재·스타일',['면자켓','나일론자켓','코듀로이자켓','데님자켓','셔켓']);
+
+    addSet('핏·기장',kind==='코트'
+      ?['오버핏코트','롱코트','하프코트','숏코트','루즈핏코트']
+      :[`오버핏${kind}`,`루즈핏${kind}`,`크롭${kind}`,`숏${kind}`,`세미오버${kind}`].filter(k=>!(isMale&&k.includes('크롭'))));
+    addSet('계절·용도',['간절기아우터','봄아우터','가을아우터','겨울아우터',`데일리${kind}`]);
+    addSet('성별 표기',sexShort
+      ?[`${sexShort}${kind}`,`${sexFormal}${kind}`,kind==='자켓'?`${sexShort}재킷`:`${sexShort}아우터`,`${sexShort}간절기아우터`,`${sexFormal}아우터`]
+      :[`남자${kind}`,`여자${kind}`,`남성${kind}`,`여성${kind}`,`남녀공용${kind}`]);
+    if(sexShort){
+      const core=/레더|가죽/.test(fullText)?'레더자켓':/스웨이드/.test(fullText)?'스웨이드자켓':/발마칸/.test(fullText)?'발마칸코트':kind;
+      addSet('실전 롱테일',[`${sexShort}${core}`,`${sexFormal}${core}`,`${sexShort}가을${kind}`,`${sexShort}봄${kind}`,`${sexShort}오버핏${kind}`]);
+    }
   }else if(kind==='셔츠'||kind==='블라우스'){
-    if(/린넨|옥스포드|포플린/.test(fullText))addSet('소재 비교',['린넨셔츠','옥스포드셔츠','포플린셔츠','면셔츠']);
-    if(/솔리드|무지/.test(fullText))addSet('패턴 비교',['솔리드셔츠','무지셔츠','기본셔츠']);
-    if(sexShort)addSet('성별·품목',[`${sexShort}셔츠`,`${sexFormal}셔츠`,`${sexShort}남방`]);
+    addSet('품목·유사어',kind==='블라우스'
+      ?['블라우스','셔츠블라우스','여성셔츠','오피스룩블라우스','긴팔블라우스']
+      :['셔츠','남방','긴팔셔츠','캐주얼셔츠','데일리셔츠']);
+    addSet('소재 비교',['옥스포드셔츠','린넨셔츠','포플린셔츠','면셔츠','코튼셔츠']);
+    addSet('패턴·디테일',['무지셔츠','솔리드셔츠','스트라이프셔츠','체크셔츠','오버셔츠']);
+    addSet('핏·실루엣',['오버핏셔츠','루즈핏셔츠','세미오버셔츠','정핏셔츠','박시셔츠']);
+    addSet('계절·용도',['봄셔츠','가을셔츠','여름셔츠','출근룩셔츠','레이어드셔츠']);
+    addSet('성별 표기',sexShort
+      ?[`${sexShort}${kind}`,`${sexFormal}${kind}`,`${sexShort}남방`,`${sexShort}옥스포드셔츠`,`${sexShort}면셔츠`]
+      :['남자셔츠','여자셔츠','남성셔츠','여성셔츠','커플셔츠']);
+    if(sexShort){
+      const core=/옥스포드/.test(fullText)?'옥스포드셔츠':/린넨/.test(fullText)?'린넨셔츠':/포플린/.test(fullText)?'포플린셔츠':'면셔츠';
+      addSet('실전 롱테일',[`${sexShort}${core}`,`${sexFormal}${core}`,`${sexShort}오버핏셔츠`,`${sexShort}무지셔츠`,`${sexShort}긴팔셔츠`]);
+    }
   }else if(kind==='원피스'||kind==='스커트'){
-    if(/셔츠/.test(fullText)&&kind==='원피스')addSet('표기 비교',['셔츠형원피스','셔츠원피스','미디원피스','롱원피스']);
-    addSet('품목 비교',kind==='스커트'?['스커트','치마','미디스커트','롱스커트']:['원피스','미디원피스','롱원피스','데일리원피스']);
+    if(kind==='스커트'){
+      addSet('품목·기장',['스커트','치마','미디스커트','롱스커트','미니스커트']);
+      addSet('핏·실루엣',['A라인스커트','H라인스커트','플레어스커트','플리츠스커트','밴딩스커트']);
+      addSet('소재 비교',['면스커트','데님스커트','코듀로이스커트','니트스커트','린넨스커트']);
+      addSet('계절·용도',['봄스커트','가을스커트','겨울스커트','출근룩스커트','데일리스커트']);
+      addSet('성별·롱테일',['여자롱스커트','여성롱스커트','여자미디스커트','여자밴딩스커트','여자H라인스커트']);
+    }else{
+      addSet('품목·기장',['원피스','미디원피스','롱원피스','셔츠원피스','니트원피스']);
+      addSet('디자인·넥',['셔츠형원피스','셔츠원피스','카라원피스','브이넥원피스','라운드원피스']);
+      addSet('핏·실루엣',['A라인원피스','루즈핏원피스','허리밴딩원피스','플레어원피스','H라인원피스']);
+      addSet('계절·용도',['봄원피스','가을원피스','하객원피스','출근룩원피스','데일리원피스']);
+      addSet('성별·롱테일',['여자롱원피스','여성롱원피스','여자셔츠원피스','여자미디원피스','여자출근룩원피스']);
+    }
   }else if(kind==='레깅스'){
-    addSet('품목 비교',['지워머','발열내의','발열레깅스','겨울내복']);
+    addSet('품목·유사어',['지워머','발열내의','발열레깅스','겨울내복','기모레깅스']);
+    addSet('원단·기능',['히트텍','발열내복','기모내의','보온내의','얇은내복']);
+    addSet('부위·구성',['내의세트','발열티','발열내의상의','발열내의하의','기모타이즈']);
+    addSet('성별 표기',sexShort?[`${sexShort}발열내의`,`${sexFormal}발열내의`,`${sexShort}내복`,`${sexShort}기모레깅스`,`${sexShort}지워머`]:['남자발열내의','여자발열내의','남성내복','여성내복','남녀공용발열내의']);
+    addSet('계절·용도',['겨울내의','한파내복','등산내복','군인내복','스키내복']);
   }else if(kind){
-    if(sexShort)addSet('성별 표기',[`${sexShort}${kind}`,`${sexFormal}${kind}`,kind]);
+    addSet('성별·품목',sexShort?[`${sexShort}${kind}`,`${sexFormal}${kind}`,kind,`데일리${kind}`,`오버핏${kind}`]:[`남자${kind}`,`여자${kind}`,`남성${kind}`,`여성${kind}`,kind]);
   }
 
   // 세트가 너무 적으면 기본 성별/품목 세트 보강
@@ -1008,7 +1169,7 @@ export function buildProductCompareSets(product){
     addSet('기본 비교',[sexShort?`${sexShort}${kind}`:'',sexFormal?`${sexFormal}${kind}`:'',kind].filter(Boolean));
   }
 
-  const trimmedSets=sets.slice(0,4);
+  const trimmedSets=sets.slice(0,8).map(({sig,...rest})=>rest);
   return {
     sets:trimmedSets,
     keywords:trimmedSets[0]?.keywords||[],
