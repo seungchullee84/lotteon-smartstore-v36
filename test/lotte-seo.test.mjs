@@ -538,6 +538,28 @@ test('전 카테고리 인기 단어 자동 반영: 상세에 글자 없어도 �
   assert.ok(!resKnit.title.includes('패딩'),resKnit.title);
   assert.ok(!resKnit.titleInsights.suggestedModifiers.some(m=>m.modifier==='패딩'));
   assert.ok(resKnit.title.includes('레이어드'),resKnit.title);
+
+  // 4) 50개 전수 검증 회귀: 기모 테리 풀오버(맨투맨)·셔츠형 원피스(원피스)·비기모 겨울/기모 오탐·포플린 옥스포드 오탐·면스웨터/브라탑/시스루 오탐 차단
+  const terryPullover=await optimizeLotteSeo({
+    style:'326930',gender:'여성',rawName:'[박현지] 기모 테리 풀오버',name:'여성 기모 테리 풀오버 326930',material:'면 60%, 폴리에스터 40%',
+  });
+  assert.ok(terryPullover.title.startsWith('여성 맨투맨 '),terryPullover.title);
+
+  const shirtDress=await optimizeLotteSeo({
+    style:'366517',gender:'여성',rawName:'코튼 셔츠형 미디 원피스',name:'여성 코튼 셔츠형 미디 원피스 366517',material:'면 100%',
+  });
+  assert.ok(shirtDress.title.startsWith('여성 원피스 '),shirtDress.title);
+
+  const nonGimo=await optimizeLotteSeo({
+    style:'026507',gender:'남성',rawName:'프렌치 테리 크루넥 맨투맨',name:'남성 프렌치 테리 크루넥 맨투맨 026507',material:'면 100%',
+    officialDescription:'비기모 쭈리 프렌치 테리 면 100% 원단의 봄 가을 크루넥 맨투맨입니다.',
+  });
+  assert.ok(!/기모|겨울/.test(nonGimo.title),nonGimo.title);
+
+  const poplinShirt=await optimizeLotteSeo({
+    style:'346512',gender:'여성',rawName:'포플린 스트라이프 긴팔 셔츠',name:'여성 포플린 스트라이프 긴팔 셔츠 346512',material:'면 100%',
+  });
+  assert.ok(!poplinShirt.title.includes('옥스포드'),poplinShirt.title);
 });
 
 test('lotte-seo.js 프론트엔드 스크립트 구문 오류 없음',async()=>{

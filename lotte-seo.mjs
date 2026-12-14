@@ -490,7 +490,7 @@ export function extractProductFactProfile(product,kind=''){
     hasLong:/롱/.test(matText),
     hasShort:/숏|크롭/.test(matText),
     hasHalf:/하프|미디|5부|7부/.test(matText),
-    isWinter:/패딩|푸퍼|다운|기모|브러[시쉬]드|코듀로이|골덴|플리스|후리스|보아|겨울|방한|퀼팅|누빔|부클|울캐시|발열|지워머/.test(fullText.replace(/버튼\s*다운/g,'버튼'))||hasWool,
+    isWinter:/패딩|푸퍼|다운|기모|브러[시쉬]드|코듀로이|골덴|플리스|후리스|보아|겨울|방한|퀼팅|누빔|부클|울캐시|발열|지워머/.test(gimoCheckText.replace(/버튼\s*다운/g,'버튼'))||hasWool,
     isSummer:/여름|썸머|반팔|민소매|나시|슬리브리스|반바지|버뮤다|린넨|리넨|냉감|쿨링|쿨맥스|시어서커|아이스/.test(fullText)&&!(/패딩|푸퍼|다운|기모|브러[시쉬]드|코듀로이|골덴|플리스|후리스|보아|겨울|방한|발열|지워머/.test(fullText.replace(/버튼\s*다운/g,'버튼'))||hasWool),
     hasThin:/얇은|시스루|메쉬|통기|시원|린넨|리넨|시어서커|냉감|쿨링|여름/.test(fullText.replace(/얇은\s*(?:\d+\s*호(?:\s*미싱)?\s*바늘|미싱\s*바늘|바늘|원단)/g,' '))&&!hasGimo&&!isHeavyPuffer&&!hasPaddingFill&&!hasDown&&!hasFleece,
     hasSpringSummer:/봄|여름|썸머|반팔|민소매|나시|반바지|버뮤다|린넨|리넨|냉감|쿨링|쿨맥스|시어서커|아이스|간절기|트렌치|바람막이/.test(fullText),
@@ -622,6 +622,7 @@ export function isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown,pr
   // 5) 소매·기장·계절
   if(!f.hasSleeveless&&/민소매|나시|슬리브리스|브라탑/.test(k))return false;
   if(!/브라탑|캡\s*내장|패드\s*내장/.test(f.fullText)&&/브라탑/.test(k))return false;
+  if(!/시스루|메쉬|망사|레이스/.test(f.fullText)&&/시스루|메쉬|망사|레이스/.test(k))return false;
   if(f.hasSleeveless&&/반팔/.test(k))return false;
   if(!f.hasShortSleeve&&/반팔|민소매/.test(k))return false;
   if(f.hasShortSleeve&&/긴팔|겨울|방한/.test(k))return false;
