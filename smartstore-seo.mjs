@@ -119,7 +119,7 @@ function buildFactualTitleFillers(product,kind,profile){
   else if(profile.hasZip)push('집업');
   if(profile.hasVneck)push('브이넥');
   else if(profile.hasTurtleneck)push('터틀넥');
-  else if(profile.hasCrewneck&&!['바지','슬랙스','청바지','반바지','셔츠','블라우스','벨트','머플러'].includes(kind))push('크루넥');
+  else if(profile.hasCrewneck&&!['바지','슬랙스','청바지','반바지','셔츠','블라우스','벨트','머플러'].includes(kind))push('라운드');
   if(profile.hasStripe)push('스트라이프');
   if(profile.hasCheck)push('체크');
   if(profile.hasSleeveless)push('민소매');
@@ -326,13 +326,33 @@ export async function optimizeSmartstoreTitleSeo(product,{
   const factualExpand=kindConf.expand.filter(kw=>isSearchAdRelatedStrict(kw,baseProduct,kind,factProfile.hasDown,factProfile));
   for(const ex of factualExpand.slice(0,4))probeSet.add(ex);
 
-  // 2) 검색광고 API: 월간 검색량 + 경쟁도 + 연관 조합어
+  // 2) 검색광고 API: 초대형 메인어 2개 + 상품 고유 특징 세부 조합어 2개로 저경쟁 1등 선점어까지 발굴
   let usedSearchAdApi=false;
   const searchAdMap=new Map();
   const adRelatedFiltered=[];
   if(hasSearchAdCredentials(searchAdCredentials)){
     try{
-      const hints=[...probeSet].slice(0,3);
+      const mainHints=[...probeSet].slice(0,2);
+      const nicheHints=[];
+      const pk0=kindConf.primary[0]||kind;
+      const nicheSeeds=[
+        ...factualExpand,
+        factProfile.hasLight?`경량${pk0}`:'',
+        factProfile.hasQuilting?`퀼팅${pk0}`:'',
+        factProfile.hasGimo?`기모${pk0}`:'',
+        factProfile.hasWide?`와이드${pk0}`:'',
+        factProfile.hasCorduroy?`코듀로이${pk0}`:'',
+        factProfile.hasFleece?`플리스${pk0}`:'',
+        factProfile.hasLinen?`린넨${pk0}`:'',
+        factProfile.hasCrewneck&&!['바지','슬랙스','청바지','반바지','셔츠','블라우스','벨트','머플러'].includes(kind)?`라운드${pk0}`:'',
+      ].filter(Boolean);
+      for(const seed of nicheSeeds){
+        if(nicheHints.length>=2)break;
+        if(!mainHints.includes(seed)&&!nicheHints.includes(seed)&&isSearchAdRelatedStrict(seed,baseProduct,kind,factProfile.hasDown,factProfile)){
+          nicheHints.push(seed);
+        }
+      }
+      const hints=[...new Set([...mainHints,...nicheHints,...probeSet])].slice(0,4);
       const related=await searchAdClient.queryRelated(hints,searchAdCredentials);
       if(related.length){
         usedSearchAdApi=true;
@@ -344,7 +364,12 @@ export async function optimizeSmartstoreTitleSeo(product,{
           .filter(r=>r.total>=30&&isSearchAdRelatedStrict(r.keyword,baseProduct,kind,factProfile.hasDown,factProfile))
           .sort((a,b)=>b.total-a.total);
         for(const r of strict)adRelatedFiltered.push(r);
-        for(const r of strict.slice(0,6))probeSet.add(r.keyword);
+        // 대형 메인 상위 4개 + 저경쟁·저광고밀도 알짜 선점어 상위 4개를 함께 소분류 100% 검증 대상에 투입
+        for(const r of strict.slice(0,4))probeSet.add(r.keyword);
+        const lowCompPool=strict
+          .filter(r=>r.total>=50&&r.total<=18000&&(r.compIdx==='낮음'||r.compIdx==='중간'||(Number.isFinite(r.plAvgDepth)&&r.plAvgDepth<=7)))
+          .sort((a,b)=>scoreKeywordOpportunity(b,null).opportunityScore-scoreKeywordOpportunity(a,null).opportunityScore||b.total-a.total);
+        for(const r of lowCompPool.slice(0,4))probeSet.add(r.keyword);
       }
     }catch{}
   }
@@ -419,11 +444,22 @@ export async function optimizeSmartstoreTitleSeo(product,{
     storeConversionMap,
   });
 
-  // 2안(실전 확장 조합안)용 소분류 일치 보조 조합어 선택 (동일 단어·어순 역순 중복 회피)
-  const pickExtraCombo=(pool,excludeWords=[])=>{
+  const rawTokensBase=cleanRawTokens(baseProduct,sex,style,kind,bestPrimaryKind);
+  const rankedRaw=rankTitleTokensByMarketData(rawTokensBase,adRelatedFiltered,shopAuditMap);
+  const rawTokens=rankedRaw.ordered;
+  const rawHeadNorms=rawTokens
+    .filter(w=>!SECONDARY_KIND_WORDS.has(w)&&!SECONDARY_KIND_WORDS.has(normalizeToken(w)))
+    .slice(0,2)
+    .map(normalizeToken);
+
+  // 2안(실전 확장) · 3안(메인 + 서브 1등 선점)용 소분류 일치 보조 조합어 선택
+  // (동일 단어·어순 역순 중복 회피 + 앞단 핵심어와 겹치지 않는 비중복 조합 우선)
+  const pickExtraComboInfo=(pool,excludeWords=[])=>{
     const pNorm=normalizeToken(bestPrimaryKind);
     const pBag=canonicalBag(pNorm);
     const exNorms=excludeWords.map(normalizeToken).filter(Boolean);
+    const cleanMatches=[];
+    const fallbackMatches=[];
     for(const rawKw of pool){
       const stripped=rawKw.replace(/^(?:남성용|여성용|남성|여성|남자|여자)/,'');
       const ns=normalizeToken(stripped);
@@ -432,19 +468,37 @@ export async function optimizeSmartstoreTitleSeo(product,{
       if(ns===pNorm||ns.includes(pNorm)||pNorm.includes(ns))continue;
       if(ns.length>=4&&pNorm.length===ns.length&&canonicalBag(ns)===pBag)continue;
       if(exNorms.some(ex=>ex===ns||(ns.length>=4&&ex.length===ns.length&&canonicalBag(ex)===canonicalBag(ns))))continue;
-      const sh=shopAuditMap.get(normalizeShoppingKeyword(rawKw));
+      const nk=normalizeShoppingKeyword(rawKw);
+      const sh=shopAuditMap.get(nk);
       if(sh?.status==='excluded')continue;
-      return stripped;
+      const ad=searchAdMap.get(nk)||null;
+      const info={word:stripped,rawKeyword:rawKw,ad,shop:sh||null};
+      const overlapsRawHead=rawHeadNorms.some(rn=>rn.length>=2&&(ns.includes(rn)||rn.includes(ns)));
+      if(!overlapsRawHead)cleanMatches.push(info);
+      else fallbackMatches.push(info);
     }
-    return '';
+    return cleanMatches[0]||fallbackMatches[0]||null;
   };
 
-  const expandWord=pickExtraCombo([...portfolio.main,...factualExpand]);
-  const nicheOrRisingWord=pickExtraCombo([...portfolio.rising,...portfolio.niche],expandWord?[expandWord]:[]);
+  // 서브 1등 선점어 후보 풀: 포트폴리오 niche/rising + 소분류 미탈락 저경쟁/저광고밀도 세부어
+  const extraNicheCandidates=adRelatedFiltered
+    .filter(r=>{
+      const sh=shopAuditMap.get(normalizeShoppingKeyword(r.keyword));
+      if(sh?.status==='excluded')return false;
+      const lowComp=r.compIdx==='낮음'||r.compIdx==='중간'||(Number.isFinite(r.plAvgDepth)&&r.plAvgDepth<=8);
+      return lowComp&&r.total>=50&&r.total<=20000;
+    })
+    .sort((a,b)=>scoreKeywordOpportunity(b,shopAuditMap.get(normalizeShoppingKeyword(b.keyword))).opportunityScore-scoreKeywordOpportunity(a,shopAuditMap.get(normalizeShoppingKeyword(a.keyword))).opportunityScore||b.total-a.total)
+    .map(r=>r.keyword);
 
-  const rawTokensBase=cleanRawTokens(baseProduct,sex,style,kind,bestPrimaryKind);
-  const rankedRaw=rankTitleTokensByMarketData(rawTokensBase,adRelatedFiltered,shopAuditMap);
-  const rawTokens=rankedRaw.ordered;
+  const expandInfo=pickExtraComboInfo([...portfolio.main,...factualExpand]);
+  const expandWord=expandInfo?.word||'';
+  const nicheOrRisingInfo=pickExtraComboInfo(
+    [...portfolio.niche,...portfolio.rising,...extraNicheCandidates],
+    expandWord?[expandWord]:[]
+  );
+  const nicheOrRisingWord=nicheOrRisingInfo?.word||'';
+
   const verifiedMarketMods=extractVerifiedMarketModifiers(baseProduct,factProfile,adRelatedFiltered,shopAuditMap,kind);
   const genericStyleMods=new Set(['데일리','캐주얼','베이직','기본']);
   const rawTokenNorms=new Set(rawTokens.map(normalizeToken));
@@ -523,12 +577,17 @@ export async function optimizeSmartstoreTitleSeo(product,{
     );
   }
   if(title3&&!seenTitles.has(title3)){
+    const metaParts=[];
+    if(nicheOrRisingInfo?.ad?.total)metaParts.push(`월 ${nicheOrRisingInfo.ad.total.toLocaleString()}건`);
+    if(nicheOrRisingInfo?.ad?.compIdx)metaParts.push(`경쟁 ${nicheOrRisingInfo.ad.compIdx}`);
+    if(Number.isFinite(nicheOrRisingInfo?.ad?.plAvgDepth))metaParts.push(`광고밀도 ${nicheOrRisingInfo.ad.plAvgDepth}/15`);
+    const metaSuffix=metaParts.length?` · ${metaParts.join(' · ')}`:'';
     addProposal(
       'momentum',
-      '3안 · 상승·저경쟁 선점안',
-      '상승/선점',
+      '3안 · 메인 + 서브 1등 선점안',
+      '1등선점',
       title3,
-      `최근 2주 상승 또는 저경쟁 선점어(${nicheOrRisingWord}) 반영`
+      `메인 대형어 + 소분류 일치 저경쟁/상승 서브어(${nicheOrRisingWord}${metaSuffix}) 결합`
     );
   }
 
