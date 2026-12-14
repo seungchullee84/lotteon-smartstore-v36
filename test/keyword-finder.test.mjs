@@ -12,19 +12,21 @@ import {
   saveUserVerifiedCategory,
   scoreOrganicExposure,
   buildEstimatedMonthlySearchSeries,
-  buildProductCompareKeywords,
+  buildProductCompareSets,
   lookupKeywords,
   fetchKeywordShoppingInsightDetail,
 } from '../keyword-finder.mjs';
 
-test('buildProductCompareKeywords: 현재 작업 상품에서 핵심 비교 키워드 3~5개 자동 추출', () => {
-  const knit = buildProductCompareKeywords({ style: '056120', gender: '남성', rawName: '울 크루넥 니트', material: '울 80%' });
+test('buildProductCompareSets: 품번 상품 정보에서 유사 단어 vs 비교 세트 2~4개 자동 생성', () => {
+  const knit = buildProductCompareSets({ style: '056120', gender: '남성', rawName: '울 블렌드 크루넥 니트', material: '울 80%' });
   assert.equal(knit.category, '50000169');
-  assert.ok(knit.keywords.includes('크루넥니트') && knit.keywords.includes('라운드니트'), knit.keywords.join(','));
+  assert.ok(knit.sets.length >= 2 && knit.sets.length <= 4, JSON.stringify(knit.sets));
+  assert.ok(knit.sets.some((s) => s.keywords.includes('크루넥니트') && s.keywords.includes('라운드니트')), JSON.stringify(knit.sets));
+  assert.ok(knit.sets.some((s) => s.keywords.includes('울니트')), JSON.stringify(knit.sets));
 
-  const vest = buildProductCompareKeywords({ style: '375912', gender: '여성', rawName: '경량 패딩 베스트', material: '폴리에스터 100%' });
+  const vest = buildProductCompareSets({ style: '375912', gender: '여성', rawName: '경량 크루넥 패딩 베스트', material: '폴리에스터 100%' });
   assert.equal(vest.category, '50000167');
-  assert.ok(vest.keywords.includes('경량베스트') && vest.keywords.includes('경량조끼'), vest.keywords.join(','));
+  assert.ok(vest.sets.some((s) => s.keywords.includes('경량베스트') && s.keywords.includes('경량조끼')), JSON.stringify(vest.sets));
 });
 
 test('buildEstimatedMonthlySearchSeries: 진행 중 이번 달 제외 · 직전 완성월 기준 12개월 검색량 역산', () => {
