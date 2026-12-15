@@ -1098,6 +1098,22 @@
       "jobId": "reg-1797311191106-2cf0f4",
       "restartNeeded": false,
       "createdAt": "2026-12-15T05:08:16.053Z"
+    },
+    {
+      "id": "msg-1797311463388-8340",
+      "role": "user",
+      "kind": "request",
+      "text": "그다음고도화작업",
+      "jobId": "reg-1797311463387-4f5e48",
+      "planJobId": null,
+      "context": {
+        "channel": "lotte",
+        "style": null,
+        "phase": "idle",
+        "error": null,
+        "recentLogs": []
+      },
+      "createdAt": "2026-12-15T05:11:03.387Z"
     }
   ]
 }
