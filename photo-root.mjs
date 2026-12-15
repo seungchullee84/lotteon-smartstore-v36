@@ -73,12 +73,12 @@ export async function resolvePhotoParents({desktop,driveRoots,envDir}={}){
 
  const gdriveRoots=await resolveGoogleDriveRoots(driveRoots);
  for(const root of gdriveRoots){
-  const nested=path.join(root,GDRIVE_APP_FOLDER_NAME,PHOTO_FOLDER_NAME);
-  if(await pathExists(nested))addUnique(nested);
- }
- for(const root of gdriveRoots){
   const topLevel=path.join(root,PHOTO_FOLDER_NAME);
   if(await pathExists(topLevel))addUnique(topLevel);
+ }
+ for(const root of gdriveRoots){
+  const nested=path.join(root,GDRIVE_APP_FOLDER_NAME,PHOTO_FOLDER_NAME);
+  if(await pathExists(nested))addUnique(nested);
  }
 
  try{
@@ -98,16 +98,15 @@ export async function resolvePrimaryPhotoParent({desktop,driveRoots,envDir}={}){
 
  const gdriveRoots=await resolveGoogleDriveRoots(driveRoots);
  for(const root of gdriveRoots){
+  const topLevel=path.join(root,PHOTO_FOLDER_NAME);
+  if(await pathExists(topLevel))return path.resolve(topLevel);
+ }
+ for(const root of gdriveRoots){
   const nested=path.join(root,GDRIVE_APP_FOLDER_NAME,PHOTO_FOLDER_NAME);
   if(await pathExists(nested))return path.resolve(nested);
  }
- for(const root of gdriveRoots){
-  const appDir=path.join(root,GDRIVE_APP_FOLDER_NAME);
-  if(await pathExists(appDir))return path.resolve(path.join(appDir,PHOTO_FOLDER_NAME));
- }
- for(const root of gdriveRoots){
-  const topLevel=path.join(root,PHOTO_FOLDER_NAME);
-  if(await pathExists(topLevel))return path.resolve(topLevel);
+ if(gdriveRoots.length){
+  return path.resolve(path.join(gdriveRoots[0],PHOTO_FOLDER_NAME));
  }
 
  return path.join(await desktopDirectory(),PHOTO_FOLDER_NAME);

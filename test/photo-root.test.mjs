@@ -12,24 +12,24 @@ import {
 } from '../photo-root.mjs';
 import {findPhotos} from '../smartstore-photo-files.mjs';
 
-test('Google Drive 하위 사진 폴더를 최우선으로 찾고 없으면 바탕화면으로 폴백한다',async()=>{
+test('Google Drive 메인 단독 사진 폴더를 최우선으로 찾고 없으면 하위·바탕화면 순으로 폴백한다',async()=>{
  const tmp=await mkdtemp(path.join(os.tmpdir(),'photo-root-test-'));
  try{
   const driveRoot=path.join(tmp,'drive','내 드라이브');
-  const nested=path.join(driveRoot,GDRIVE_APP_FOLDER_NAME,PHOTO_FOLDER_NAME);
   const topLevel=path.join(driveRoot,PHOTO_FOLDER_NAME);
+  const nested=path.join(driveRoot,GDRIVE_APP_FOLDER_NAME,PHOTO_FOLDER_NAME);
   const fakeDesktop=path.join(tmp,'desktop');
-  await mkdir(path.join(nested,'416972'),{recursive:true});
   await mkdir(path.join(topLevel,'416972'),{recursive:true});
+  await mkdir(path.join(nested,'416972'),{recursive:true});
   await mkdir(path.join(fakeDesktop,PHOTO_FOLDER_NAME,'416972'),{recursive:true});
 
   clearPhotoRootCache();
   const parents=await resolvePhotoParents({driveRoots:[driveRoot]});
-  assert.equal(parents[0],path.resolve(nested));
-  assert.equal(parents[1],path.resolve(topLevel));
+  assert.equal(parents[0],path.resolve(topLevel));
+  assert.equal(parents[1],path.resolve(nested));
 
   const primary=await resolvePrimaryPhotoParent({driveRoots:[driveRoot]});
-  assert.equal(primary,path.resolve(nested));
+  assert.equal(primary,path.resolve(topLevel));
 
   // 명시적 desktop 옵션이 주어지면 Google Drive를 무시하고 테스트/호출자 경로를 유지한다.
   const explicitParents=await resolvePhotoParents({desktop:fakeDesktop,driveRoots:[driveRoot]});
@@ -42,18 +42,18 @@ test('Google Drive 하위 사진 폴더를 최우선으로 찾고 없으면 바�
  }
 });
 
-test('findPhotos는 1순위 Google Drive에 품번 폴더가 있으면 중복 합산 없이 거기서만 읽고, 없으면 다음 후보로 폴백한다',async()=>{
+test('findPhotos는 1순위 메인 단독 Google Drive 폴더에 품번이 있으면 중복 합산 없이 거기서만 읽고, 없으면 다음 후보로 폴백한다',async()=>{
  const tmp=await mkdtemp(path.join(os.tmpdir(),'photo-root-find-'));
  try{
   const driveRoot=path.join(tmp,'drive','내 드라이브');
-  const nested=path.join(driveRoot,GDRIVE_APP_FOLDER_NAME,PHOTO_FOLDER_NAME);
   const topLevel=path.join(driveRoot,PHOTO_FOLDER_NAME);
-  await mkdir(path.join(nested,'416972'),{recursive:true});
+  const nested=path.join(driveRoot,GDRIVE_APP_FOLDER_NAME,PHOTO_FOLDER_NAME);
   await mkdir(path.join(topLevel,'416972'),{recursive:true});
-  await mkdir(path.join(topLevel,'026980'),{recursive:true});
-  await writeFile(path.join(nested,'416972','gd_front.jpg'),'gd-main');
-  await writeFile(path.join(topLevel,'416972','old_front.jpg'),'old-main');
-  await writeFile(path.join(topLevel,'026980','fallback.jpg'),'fallback-main');
+  await mkdir(path.join(nested,'416972'),{recursive:true});
+  await mkdir(path.join(nested,'026980'),{recursive:true});
+  await writeFile(path.join(topLevel,'416972','gd_front.jpg'),'gd-main');
+  await writeFile(path.join(nested,'416972','old_front.jpg'),'old-main');
+  await writeFile(path.join(nested,'026980','fallback.jpg'),'fallback-main');
 
   const hit=await findPhotos({style:'416972'},{driveRoots:[driveRoot],dataRoot:path.join(tmp,'data')});
   assert.deepEqual(hit.map(p=>p.name),['gd_front.jpg']);
@@ -66,14 +66,13 @@ test('findPhotos는 1순위 Google Drive에 품번 폴더가 있으면 중복 �
  }
 });
 
-test('Google Drive 앱 폴더만 있고 하위 사진 폴더가 아직 없어도 저장 기본 경로는 하위 사진 폴더를 가리킨다',async()=>{
+test('Google Drive가 연결되어 있고 사진 폴더가 아직 없어도 저장 기본 경로는 메인 단독 폴더를 가리킨다',async()=>{
  const tmp=await mkdtemp(path.join(os.tmpdir(),'photo-root-primary-'));
  try{
   const driveRoot=path.join(tmp,'drive','My Drive');
-  const appDir=path.join(driveRoot,GDRIVE_APP_FOLDER_NAME);
-  await mkdir(appDir,{recursive:true});
+  await mkdir(driveRoot,{recursive:true});
   const primary=await resolvePrimaryPhotoParent({driveRoots:[driveRoot]});
-  assert.equal(primary,path.resolve(path.join(appDir,PHOTO_FOLDER_NAME)));
+  assert.equal(primary,path.resolve(path.join(driveRoot,PHOTO_FOLDER_NAME)));
  }finally{
   clearPhotoRootCache();
   await rm(tmp,{recursive:true,force:true});
