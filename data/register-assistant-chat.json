@@ -946,6 +946,22 @@
       "jobId": "reg-1797309143425-126cd1",
       "restartNeeded": false,
       "createdAt": "2026-12-15T04:32:45.777Z"
+    },
+    {
+      "id": "msg-1797309257846-989e",
+      "role": "user",
+      "kind": "request",
+      "text": "1번은안티그래비티가없는데 상관없어?",
+      "jobId": "reg-1797309257845-d04d69",
+      "planJobId": null,
+      "context": {
+        "channel": "lotte",
+        "style": null,
+        "phase": "idle",
+        "error": null,
+        "recentLogs": []
+      },
+      "createdAt": "2026-12-15T04:34:17.845Z"
     }
   ]
 }
