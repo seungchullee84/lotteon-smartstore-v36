@@ -371,8 +371,10 @@ body > header .release-info #gdriveDeployNow:hover:not(:disabled) {
   border-color: var(--me-ledger) !important;
 }
 
-/* 평소에는 헤더의 긴 배포·신상품 조사 상태 문구 2줄을 접고 버튼으로 펼쳐 확인 (기능·백그라운드 동작은 100% 유지) */
+/* 평소에는 헤더의 긴 배포·신상품 조사·작업상태 동기화 문구를 접고 버튼으로 펼쳐 확인 (기능·백그라운드 동작은 100% 유지) */
 body:not(.system-status-open) > header .release-info #gdriveDeployStatus,
+body:not(.system-status-open) > header .release-info #sharedStateSyncNow,
+body:not(.system-status-open) > header .release-info #sharedStateSyncStatus,
 body:not(.system-status-open) > header .release-info #benefitResearchStatus {
   display: none !important;
 }

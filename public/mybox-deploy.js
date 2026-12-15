@@ -27,8 +27,38 @@
     statusToggle.setAttribute('aria-expanded',String(open));
     statusToggle.textContent=open?'⚙️ 상태 ▴':'⚙️ 상태 ▾';
   };
-  anchor.after(button,nowButton,statusToggle,status);
+  const sharedNowButton=document.createElement('button');
+  sharedNowButton.type='button';
+  sharedNowButton.id='sharedStateSyncNow';
+  sharedNowButton.className='secondary';
+  sharedNowButton.textContent='☁️ 작업상태 동기화';
+  sharedNowButton.style.marginLeft='6px';
+  const sharedStatus=document.createElement('span');
+  sharedStatus.id='sharedStateSyncStatus';
+  sharedStatus.style.marginLeft='8px';
+  sharedStatus.setAttribute('role','status');
+  anchor.after(button,nowButton,statusToggle,status,sharedNowButton,sharedStatus);
   let current;
+  async function refreshShared(){
+    try{
+      const response=await fetch('/api/shared-state-sync');
+      if(!response.ok)return;
+      const info=await response.json();
+      const timeLabel=info.lastSyncAt?` (${new Date(info.lastSyncAt).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})})`:'';
+      sharedStatus.textContent=`${info.message||'작업상태 동기화 대기'}${timeLabel}`;
+      sharedNowButton.title=info.sharedDir?`공유 경로: ${info.sharedDir}`:'Google Drive 연결 시 작업상태(사진분류·대표선택·배경합성·수정내역)를 자동 공유합니다.';
+    }catch{sharedStatus.textContent='작업상태 동기화 대기';}
+  }
+  sharedNowButton.onclick=async()=>{
+    sharedNowButton.disabled=true;
+    sharedStatus.textContent='작업상태 동기화 중…';
+    try{
+      const response=await fetch('/api/shared-state-sync',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});
+      if(!response.ok)throw Error('작업상태 동기화에 실패했습니다.');
+      await refreshShared();
+    }catch(error){sharedStatus.textContent=error.message;}
+    finally{sharedNowButton.disabled=false;}
+  };
   async function refresh(){
     try{
       const response=await fetch('/api/gdrive-deploy');
@@ -65,5 +95,5 @@
     }catch(error){status.textContent=error.message;}
     finally{nowButton.disabled=false;}
   };
-  void refresh();setInterval(refresh,15000);
+  void refresh();void refreshShared();setInterval(()=>{void refresh();void refreshShared();},15000);
 })();

@@ -1,5 +1,6 @@
 import {startNewListingMonitor} from './homepage-new-list.mjs';
 import {createGdriveDeployment} from './mybox-deploy.mjs';
+import {createSharedStateSync} from './shared-state-sync.mjs';
 import {registerCookieName,validRegisterCookie} from './register-session.mjs';
 import {isAllowedRequestHost,isAllowedPostOrigin,detectNetworkEndpoints} from './network-access.mjs';
 import {createRemoteBrowserController} from './remote-browser.mjs';
@@ -91,6 +92,8 @@ const releases=createReleaseTracker(root,{portable:process.env.REGISTER_PORTABLE
 const myboxDeploy=await createGdriveDeployment(root,{isBusy:()=>state.busy});
 const githubSync=process.env.REGISTER_PORTABLE==='1'?{state:{status:'portable',message:'배포 실행판'},stop(){}}:startGithubSync(root,{beforeSync:()=>releases.get(),onSynced:sha=>myboxDeploy.schedule(sha)});
 const dataRoot=path.join(root,'data');await mkdir(dataRoot,{recursive:true});
+const sharedStateSync=createSharedStateSync({dataRoot});
+sharedStateSync.start();
 const assistantQueue=createAssistantQueueStore(dataRoot);
 const smartstoreCollectionOptions={
  saveSmartstoreSource:true,noticeCacheRoot:path.join(dataRoot,'smartstore-notice-cache'),
@@ -302,6 +305,8 @@ const server=http.createServer(async(req,res)=>{
       if(b.enabled)myboxDeploy.schedule(githubSync.state?.sha,{force:true});
       return json(res,200,myboxDeploy.state);
     }
+    if(req.method==='GET'&&url.pathname==='/api/shared-state-sync')return json(res,200,sharedStateSync.state);
+    if(req.method==='POST'&&url.pathname==='/api/shared-state-sync')return json(res,200,await sharedStateSync.runNow());
     if(req.method==='GET'&&url.pathname==='/api/remote-browser/status'){
       return json(res,200,await remoteBrowser.getStatus({preferredChannel:url.searchParams.get('channel')||undefined}));
     }
