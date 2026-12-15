@@ -261,23 +261,27 @@ function assembleSmartstoreTitle({
     if(canPlaceInHead(mod))pickedPriority.push(mod);
   }
 
-  // 원본 핵심어가 이미 2개 이상(예: '경량'+'패딩')이면 원본 어순을 보존해 뒤로 밀리지 않게 하고,
-  // 1개 이하일 때만 실측 핵심 수식어 1개를 앞단에 결합
+  // 원본에 '경량'+'패딩' 핵심 페어가 이미 둘 다 있으면 그대로 앞단에 보존('경량 패딩 조끼'),
+  // 그 외에는 원본 핵심어 1개 + 실측 인기 수식어 1개를 앞단에 결합
   const cleanRawHeads=rawTokens.filter(w=>canPlaceInHead(w));
-  if(cleanRawHeads.length>=2){
-    for(const w of cleanRawHeads.slice(0,2))headWords.push(w);
+  const hasLightPaddingPair=cleanRawHeads.includes('경량')&&cleanRawHeads.includes('패딩');
+  if(hasLightPaddingPair){
+    headWords.push('경량','패딩');
   }else{
-    for(const w of cleanRawHeads.slice(0,1))headWords.push(w);
+    const maxRawHead=pickedPriority.length?1:2;
+    for(const w of cleanRawHeads){
+      if(headWords.length>=maxRawHead)break;
+      if(canPlaceInHead(w))headWords.push(w);
+    }
     for(const mod of pickedPriority){
       if(canPlaceInHead(mod))headWords.push(mod);
     }
-  }
-  // 경량 + 패딩이 함께 있을 때는 한국어 자연 어순('경량 패딩')으로 정돈
-  const pi=headWords.indexOf('패딩');
-  const li=headWords.indexOf('경량');
-  if(pi>=0&&li>pi){
-    headWords[pi]='경량';
-    headWords[li]='패딩';
+    const pi=headWords.indexOf('패딩');
+    const li=headWords.indexOf('경량');
+    if(pi>=0&&li>pi){
+      headWords[pi]='경량';
+      headWords[li]='패딩';
+    }
   }
   for(const w of headWords)tokens.push(w);
   if(primaryKind&&!hasAlready(primaryKind))tokens.push(primaryKind);
