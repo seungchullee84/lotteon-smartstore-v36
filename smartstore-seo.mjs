@@ -10,6 +10,7 @@ import {
   rankTitleTokensByMarketData,
   extractVerifiedMarketModifiers,
   FORBIDDEN_TITLE_ADJECTIVES_RE,
+  SEASON_TOKEN_IN_TITLE_RE,
   DROP_ZERO_EFFICIENCY_TOKENS,
   rewriteLowEfficiencyTitleText,
 } from './lotte-seo.mjs';
@@ -97,7 +98,7 @@ function buildFactualTitleFillers(product,kind,profile){
   if(profile.hasLeather)push('레더');
   if(profile.hasWool)push('울');
   if(profile.hasCotton&&/^(?:면|코튼)\s*100\s*%$/i.test(String(product?.material||'').trim()))push('면100%');
-  else if(profile.hasCotton&&!['청바지'].includes(kind))push(['바지','반바지','니트','가디건'].includes(kind)?'면':'코튼');
+  else if(profile.hasCotton&&!['청바지'].includes(kind))push('면');
 
   // 2) 가공·조직·기능
   if(profile.hasGimo)push('기모');
@@ -128,19 +129,17 @@ function buildFactualTitleFillers(product,kind,profile){
   else if(profile.hasShortSleeve)push('반팔');
   else if(['티셔츠','셔츠','니트','가디건'].includes(kind))push('긴팔');
 
-  // 4) 계절·착용 용도 (실제 팩트 확인 시)
+  // 4) 계절·착용 용도 (한 상품명에 대표 계절 1개만, 금지어 코튼·데일리·간절기·커플·캐주얼·오피스룩 제외)
   if(profile.isWinter)push('겨울');
   else if(profile.isSummer||profile.hasShortSleeve||profile.hasLinen||profile.hasCool)push('여름');
-  else {
-    push('봄');
-    push('가을');
-    push('간절기');
-  }
-  if(/이너|레이어드/.test(profile.safeDetail))push('레이어드');
-  if(/오피스|출근|정장|포멀/.test(profile.safeDetail)||kind==='슬랙스')push('오피스룩');
-  if(/데일리|베이직|기본|캐주얼/.test(profile.safeDetail))push('데일리');
-  push('캐주얼');
+  else push('가을');
+  if(/이너|레이어드/.test(profile.safeDetail)||['베스트','니트','가디건','티셔츠','셔츠','블라우스'].includes(kind))push('레이어드');
+  if(/오피스|출근|정장|포멀/.test(profile.safeDetail)||['슬랙스','셔츠','블라우스','코트'].includes(kind))push('출근룩');
   if(profile.isWinter)push('방한');
+  if(['패딩','점퍼','자켓','코트','바람막이'].includes(kind))push('아우터');
+  if(['슬랙스','바지','청바지','반바지'].includes(kind))push('팬츠');
+  if(['티셔츠','맨투맨','후드티','니트','가디건','베스트'].includes(kind))push('이너');
+  push('기본');
   push('베이직');
 
   return fillers;
@@ -209,8 +208,10 @@ function assembleSmartstoreTitle({
   const hasAlready=(candidate)=>{
     const nc=normalizeToken(candidate);
     if(!nc)return true;
-    // 사용자 불변 규칙: 상품명에 주관적·구어체 형용사 영구 금지
+    // 사용자 불변 규칙: 상품명에 금지 형용사·금지 일반어(코튼·데일리·간절기·커플·캐주얼·오피스룩) 영구 금지
     if(FORBIDDEN_TITLE_ADJECTIVES_RE.test(nc))return true;
+    // 사용자 불변 규칙: 한 상품명에 계절 단어 2개 동시 금지 (예: 가을 겨울, 봄 가을, 겨울 초겨울)
+    if(SEASON_TOKEN_IN_TITLE_RE.test(nc)&&tokens.some(t=>SEASON_TOKEN_IN_TITLE_RE.test(normalizeToken(t))))return true;
     const joined=normalizeToken(tokens.join(''));
     if(joined.includes(nc))return true;
     // 단독 '면'과 '면100%' 중복 방지 (예: '면 반바지 면100%' 차단)
