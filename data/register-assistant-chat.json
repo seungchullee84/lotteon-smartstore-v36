@@ -921,6 +921,22 @@
       "jobId": "reg-1797235771159-31aa6e",
       "restartNeeded": true,
       "createdAt": "2026-12-14T08:13:36.805Z"
+    },
+    {
+      "id": "msg-1797309143426-ac79",
+      "role": "user",
+      "kind": "request",
+      "text": "채팅방내용다시보여줘 고도화작업",
+      "jobId": "reg-1797309143425-126cd1",
+      "planJobId": null,
+      "context": {
+        "channel": "lotte",
+        "style": null,
+        "phase": "idle",
+        "error": null,
+        "recentLogs": []
+      },
+      "createdAt": "2026-12-15T04:32:23.425Z"
     }
   ]
 }
