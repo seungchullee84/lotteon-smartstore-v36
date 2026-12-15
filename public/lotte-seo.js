@@ -25,7 +25,7 @@
         <span id="lotteSeoBenchNote" class="lotte-seo-bench-note"></span>
       </div>
       <div id="lotteSeoModSection" class="lotte-seo-mod-section" hidden>
-        <div class="lotte-seo-mod-label">팩트 확인 수식어 (클릭 시 상품명에 추가/제거 · 40자 이내)</div>
+        <div class="lotte-seo-mod-label">팩트 확인 수식어 (클릭 시 상품명에 추가/제거 · 35자 이내)</div>
         <div id="lotteSeoModChips" class="lotte-seo-mod-chips"></div>
         <div id="lotteSeoModFeedback" class="lotte-seo-mod-feedback" hidden></div>
       </div>
@@ -363,8 +363,8 @@
       const insertPos=hasStyleTail?words.length-1:words.length;
       nextWords=[...words.slice(0,insertPos),modifier,...words.slice(insertPos)];
       const candidate=nextWords.join(' ');
-      if(candidate.length>40){
-        showModFeedback(`40자를 초과(${candidate.length}자)하여 '${modifier}'를 추가할 수 없습니다. 뒤쪽 보조 단어를 먼저 줄여 주세요.`);
+      if(candidate.length>35){
+        showModFeedback(`35자를 초과(${candidate.length}자)하여 '${modifier}'를 추가할 수 없습니다. 뒤쪽 보조 단어를 먼저 줄여 주세요.`);
         return;
       }
       showModFeedback(`'${modifier}' 수식어를 상품명에 추가했습니다 (${candidate.length}자).`);

@@ -7,7 +7,7 @@ import {createSearchAdClient,hasSearchAdCredentials,scoreKeywordOpportunity} fro
 import {createShoppingInsightClient,hasShoppingInsightCredentials,normalizeShoppingKeyword} from './naver-shopping.mjs';
 import {computeStoreKeywordBoost,normalizeStoreKeyword} from './store-conversion-learning.mjs';
 
-export const LOTTE_TITLE_RECOMMENDED_MAX=40;
+export const LOTTE_TITLE_RECOMMENDED_MAX=35;
 export const LOTTE_TITLE_HARD_MAX=50;
 
 // 롯데ON 공식 상품등록 가이드 반려·페널티 금칙어
@@ -172,9 +172,9 @@ export function auditLotteSeo({name='',keywords='',product=null}={}){
       warnings.push(`상품명 동의어 중복 감지 (${pair.join(' / ')}) — 대표어 1개만 남기고 나머지는 검색키워드로 이동 권장`);
     }
     if(title.length>LOTTE_TITLE_HARD_MAX){
-      warnings.push(`상품명이 ${title.length}자로 너무 깁니다. 핵심 키워드 중심 40자 이내를 권장합니다.`);
+      warnings.push(`상품명이 ${title.length}자로 너무 깁니다. 핵심 키워드 중심 ${LOTTE_TITLE_RECOMMENDED_MAX}자 이내를 권장합니다.`);
     }else if(title.length>LOTTE_TITLE_RECOMMENDED_MAX){
-      warnings.push(`상품명이 ${title.length}자입니다. 40자 이내로 줄이면 모바일 가독성과 검색 적합도가 올라갑니다.`);
+      warnings.push(`상품명이 ${title.length}자입니다. ${LOTTE_TITLE_RECOMMENDED_MAX}자 이내로 줄이면 모바일 가독성과 검색 적합도가 올라갑니다.`);
     }else if(title.length>=14){
       goods.push(`상품명 간결성 우수 (${title.length}자)`);
     }
@@ -1397,7 +1397,7 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
     if(canAddTitleToken(w))bodyTokens.push(w);
   }
 
-  // 3) 공식 고시 소재 + 공식 설명 긍정 특징으로 제목 보강 (목표 24~39자, 최대 40자)
+  // 3) 공식 고시 소재 + 공식 설명 긍정 특징으로 제목 보강 (목표 24~35자, 최대 35자)
   const verifiedMaterial=extractVerifiedMaterialToken(product);
   const officialFeatures=extractOfficialFeatureTokens(product,kind);
   const enrichPool=[verifiedMaterial,...officialFeatures].filter(Boolean);
@@ -1575,9 +1575,9 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
     titleNotes.push(`실측 어순 최적화: ${rankedTitle.promoted.join('·')} 전진 배치`);
   }
 
-  // 카테고리·팩트 검증을 통과한 고효율 실측 인기 수식어를 롯데ON 권장 길이(최대 36자) 내에서 최대 2개까지 보강
+  // 카테고리·팩트 검증을 통과한 고효율 실측 인기 수식어를 롯데ON 권장 길이(최대 35자) 내에서 최대 2개까지 보강
   // (롯데ON 백화점몰 표준: '데일리·캐주얼·베이직·기본' 등 막연한 홍보어는 제외하고 스펙·계절·확실한 용도만 반영)
-  const LOTTE_ENRICH_TARGET_MAX=36;
+  const LOTTE_ENRICH_TARGET_MAX=LOTTE_TITLE_RECOMMENDED_MAX;
   let addedMarketMods=0;
   for(const mod of verifiedMarketModifiers){
     if(addedMarketMods>=2)break;

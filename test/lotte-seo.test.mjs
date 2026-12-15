@@ -72,7 +72,7 @@ test('롯데ON SEO 최적화: 상품명 앞 [성별+품목] 조합 키워드 · 
   assert.ok(result.title.startsWith('남성 바지 '),result.title);
   assert.ok(!/26FW|NEW|지오다노/i.test(result.title),result.title);
   assert.ok(result.title.includes('416966'),result.title);
-  assert.ok(result.title.length<=40,result.title);
+  assert.ok(result.title.length<=35,result.title);
 
   assert.ok(result.keywords.startsWith('지오다노,'),result.keywords);
   assert.ok(result.keywords.length<=40,result.keywords);
@@ -495,7 +495,7 @@ test('전 카테고리 인기 단어 자동 반영: 상세에 글자 없어도 �
   assert.ok(resVest.title.includes('패딩'),resVest.title);
   assert.ok(resVest.title.indexOf('패딩')<resVest.title.indexOf('라운드'),resVest.title);
   assert.ok(!/덕다운|오리털|구스다운/.test(resVest.title),resVest.title);
-  assert.ok(resVest.title.length<=40,resVest.title);
+  assert.ok(resVest.title.length<=35,resVest.title);
   assert.equal(resVest.audit.ok,true);
 
   // 2) 슬랙스: 상세에 '출근룩'/'오피스룩' 문구가 없어도 카테고리 인기 수식어 자동 보강, 허위 '기모'/'울'은 차단
