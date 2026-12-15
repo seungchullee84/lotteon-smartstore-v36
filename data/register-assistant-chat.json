@@ -971,6 +971,22 @@
       "jobId": "reg-1797309257845-d04d69",
       "restartNeeded": false,
       "createdAt": "2026-12-15T04:34:30.647Z"
+    },
+    {
+      "id": "msg-1797309449350-6597",
+      "role": "user",
+      "kind": "request",
+      "text": "그럼 진행해안정적으로진행하돼지금상태의컨디션은유지필요 불상사갑자기등록이안되거나 오류가나면안돼",
+      "jobId": "reg-1797309449349-da39d0",
+      "planJobId": null,
+      "context": {
+        "channel": "lotte",
+        "style": null,
+        "phase": "idle",
+        "error": null,
+        "recentLogs": []
+      },
+      "createdAt": "2026-12-15T04:37:29.349Z"
     }
   ]
 }
