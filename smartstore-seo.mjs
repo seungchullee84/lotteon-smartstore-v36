@@ -9,6 +9,7 @@ import {
   buildKeywordPortfolio,
   rankTitleTokensByMarketData,
   extractVerifiedMarketModifiers,
+  extractCategoryVerifiedTitleTokens,
   FORBIDDEN_TITLE_ADJECTIVES_RE,
   SEASON_TOKEN_IN_TITLE_RE,
   DROP_ZERO_EFFICIENCY_TOKENS,
@@ -129,17 +130,13 @@ function buildFactualTitleFillers(product,kind,profile){
   else if(profile.hasShortSleeve)push('반팔');
   else if(['티셔츠','셔츠','니트','가디건'].includes(kind))push('긴팔');
 
-  // 4) 계절·착용 용도 (한 상품명에 대표 계절 1개만, 금지어 코튼·데일리·간절기·커플·캐주얼·오피스룩 제외)
+  // 4) 실제 확인된 계절·착용 용도만 포함 (무검증 '가을·기본·베이직·아우터·방한·이너' 고정 채우기 전면 제거!)
   if(profile.isWinter)push('겨울');
   else if(profile.isSummer||profile.hasShortSleeve||profile.hasLinen||profile.hasCool)push('여름');
-  else push('가을');
-  if(/이너|레이어드/.test(profile.safeDetail)||['베스트','니트','가디건','티셔츠','셔츠','블라우스'].includes(kind))push('레이어드');
-  if(/오피스|출근|정장|포멀/.test(profile.safeDetail)||['슬랙스','셔츠','블라우스','코트'].includes(kind))push('출근룩');
-  if(profile.isWinter)push('방한');
-  if(['패딩','점퍼','자켓','코트','바람막이'].includes(kind))push('아우터');
-  if(['티셔츠','맨투맨','후드티','니트','가디건','베스트'].includes(kind))push('이너');
-  push('기본');
-  push('베이직');
+  else if(/봄|트렌치|바람막이/.test(profile.fullText))push('봄');
+  else if(/가을|플란넬/.test(profile.fullText))push('가을');
+  if(/이너|레이어드/.test(profile.safeDetail))push('레이어드');
+  if(/출근|정장|포멀|비즈니스/.test(profile.safeDetail)||kind==='슬랙스')push('출근룩');
 
   return fillers;
 }
@@ -201,6 +198,7 @@ function assembleSmartstoreTitle({
   priorityModifiers=[],
   rawTokens=[],
   fillers=[],
+  minLenBackfill=[],
   style,
   allowSynonyms=false,
 }){
@@ -301,13 +299,23 @@ function assembleSmartstoreTitle({
     if(preview<=SMARTSTORE_TITLE_MAX)tokens.push(w);
   }
 
-  // 27자 미만이면 상세페이지 팩트 기반 보강어로 27~39자 황금 길이 자동 완성
+  // 1차 보강: 카테고리 100% 일치 실측 검증 단어 + 실제 스펙으로만 31~39자 자연 완성
   for(const f of fillers){
     const currentLen=[...([...tokens,style].filter(Boolean).join(' '))].length;
-    if(currentLen>=33)break;
+    if(currentLen>=31)break;
     if(hasAlready(f))continue;
     const nextLen=[...([...tokens,f,style].filter(Boolean).join(' '))].length;
     if(nextLen<=SMARTSTORE_TITLE_MAX)tokens.push(f);
+  }
+
+  // 2차 최소 길이(27자) 안전망: 1차 보강 후에도 27자 미만인 짧은 상품(벨트·머플러·코트 등)만
+  // 해당 카테고리에서 실제 검색되는 검증 조합어로 보충 (무검증 '가을·기본·베이직' 사용 안 함)
+  for(const bf of minLenBackfill){
+    const currentLen=[...([...tokens,style].filter(Boolean).join(' '))].length;
+    if(currentLen>=SMARTSTORE_TITLE_MIN)break;
+    if(hasAlready(bf))continue;
+    const nextLen=[...([...tokens,bf,style].filter(Boolean).join(' '))].length;
+    if(nextLen<=SMARTSTORE_TITLE_MAX)tokens.push(bf);
   }
 
   // 39자 초과 시 뒤쪽 보조 토큰 정리
@@ -545,6 +553,7 @@ export async function optimizeSmartstoreTitleSeo(product,{
   const nicheOrRisingWord=nicheOrRisingInfo?.word||'';
 
   const verifiedMarketMods=extractVerifiedMarketModifiers(baseProduct,factProfile,adRelatedFiltered,shopAuditMap,kind);
+  const categoryVerifiedTokens=extractCategoryVerifiedTitleTokens(baseProduct,factProfile,adRelatedFiltered,shopAuditMap,kind);
   const genericStyleMods=new Set(['데일리','캐주얼','베이직','기본']);
   const rawTokenNorms=new Set(rawTokens.map(normalizeToken));
   const priorityModifiers=verifiedMarketMods
@@ -558,8 +567,21 @@ export async function optimizeSmartstoreTitleSeo(product,{
     .map(m=>m.modifier)
     .slice(0,1);
   const baseFillers=buildFactualTitleFillers(baseProduct,kind,factProfile);
-  // 실측 기회지수가 높은 팩트 일치 수식어를 캐주얼·베이직 등 일반어보다 최우선 배치
-  const fillers=[...new Set([...verifiedMarketMods.map(m=>m.modifier),...baseFillers])];
+  // 100% 카테고리·검색 실측 우선 보강: [카테고리 실측 검증 단어 랭킹] -> [실측 고효율 수식어] -> [실제 확인된 상품 스펙]
+  const fillers=[...new Set([
+    ...categoryVerifiedTokens.map(t=>t.token),
+    ...verifiedMarketMods.map(m=>m.modifier),
+    ...baseFillers,
+  ])];
+  // 27자 미만 짧은 상품 전용 카테고리 실측 백필 (무검증 '가을·기본·베이직' 대신 실제 카테고리 검색 조합어만 사용)
+  const categorySearchBackfill=[...new Set([
+    ...adRelatedFiltered
+      .filter(r=>shopAuditMap.get(normalizeShoppingKeyword(r.keyword))?.status!=='excluded')
+      .map(r=>r.keyword.replace(/^(?:남성용|여성용|남성|여성|남자|여자)/,''))
+      .filter(w=>w.length>=2&&w.length<=7&&!FORBIDDEN_TITLE_ADJECTIVES_RE.test(w)&&!/남성|여성|남자|여자|코디$/.test(w)),
+    ...factualExpand.filter(w=>w.length>=2&&w.length<=7&&!FORBIDDEN_TITLE_ADJECTIVES_RE.test(w)),
+    ...(kind==='코트'?['아우터','정장']:kind==='벨트'?['비즈니스','정장']:kind==='머플러'?['방한','선물']:kind==='바지'?['하의']:[]),
+  ])];
 
   // 1안: 정석 · 소분류 클릭 최대안 (동의어 중복 0개)
   const title1=assembleSmartstoreTitle({
@@ -568,6 +590,7 @@ export async function optimizeSmartstoreTitleSeo(product,{
     priorityModifiers,
     rawTokens,
     fillers,
+    minLenBackfill:categorySearchBackfill,
     style,
     allowSynonyms:false,
   });
@@ -580,6 +603,7 @@ export async function optimizeSmartstoreTitleSeo(product,{
     priorityModifiers,
     rawTokens,
     fillers,
+    minLenBackfill:categorySearchBackfill,
     style,
     allowSynonyms:true,
   }):'';
@@ -592,6 +616,7 @@ export async function optimizeSmartstoreTitleSeo(product,{
     priorityModifiers,
     rawTokens,
     fillers,
+    minLenBackfill:categorySearchBackfill,
     style,
     allowSynonyms:true,
   }):'';
