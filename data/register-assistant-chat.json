@@ -1070,9 +1070,25 @@
       "kind": "plan",
       "text": "### 2번(`data/` 누적 용량 자동 정리) 안전 설계 · 수정 계획\n\n실제 `data/` 내부를 전수 확인한 결과, **절대 건드리면 안 되는 작업 파일(`smartstore-details` 730MB 등)은 100% 보존**하고, **누적되어도 쓸모없는 순수 임시·중복 파일(약 370~400MB)만 안전하게 정리**하도록 설계했습니다.\n\n---\n\n#### 1. 안전하게 정리할 대상 (재사용 가치 0 · 무한 누적 원인)\n1. **`data/mybox-deploy/` 구 임시 빌드 폴더 (`package-*` 수십 개 + 구 `*.manifest.json`) — 약 135MB 절감**\n   - `settings.json`, `status.json`, 최근 2개 배포본만 남기고 오래된 임시 빌드 폴더(`package-*`)와 구 매니페스트만 정리합니다.\n2. **`data/<품번>-2026-...` 중복 수집 스냅샷 폴더 — 약 240MB 절감**\n   - 현재 `375908` 13개, `026982` 8개 등 같은 품번의 옛날 스냅샷이 계속 쌓여 있습니다.\n   - **현재 작업 중인 폴더(`state.folder`) + 최근 1시간 내 생성 폴더 + 품번별 최신 1개 스냅샷은 무조건 보존**하고, 같은 품번의 구버전 중복 폴더만 정리합니다.\n3. **`data/background-jobs/` · `data/smartstore-render-cache/` 오래된 임시 잔여물**\n   - 진행 중 작업과 최근 72시간 내 파일은 보존하고, 완료 후 방치된 구 임시 파일만 정리합니다.\n\n#### 2. 절대 보호 영역 (단 1바이트도 삭제 금지)\n- **`data/smartstore-details/` 전체** (`trusted/`, `listing/`, `draft.json`, `main-selection.json`, `selling-point-review.json` 등) — 현재 품번 이어하기·미리보기와 직결되므로 자동 정리 대상에서 완전 제외합니다.\n- **공유 작업상태 6종** (`product-edits`, `smartstore-photo-mappings`, `smartstore-tag-selections`, `background-cache`, `main-selection.json`, `store-conversion-keywords.json`)\n- **모든 API 키 · 로그인 설정 · 크롬 프로필 · 학습 DB (`naver-season-peak-db.json` 등)**\n\n#### 3. 수정 파일 (최소 범위 · 기존 등록 로직 무변경)\n- **신규** `data-cleanup.mjs`: 위 안전 규칙 기반 정리 엔진 (서버가 작업 중(`state.busy`)이면 건너뛰고, 서버 시작 15초 후 1회 + 6시간마다 자동 정리, 모든 예외 격리)\n- **소폭 연결** `server.mjs`: 백그라운드 정리 스케줄러 1줄 연결 + `GET/POST /api/data-cleanup` API 추가\n- **소폭 연결** `public/mybox-deploy.js`, `public/mollie-editorial.css`: 헤더 `⚙️ 상태 ▾` 펼침 영역에 `🧹 임시파일 정리` 버튼 및 정리 결과 표시 추가 (평소 헤더 레이아웃 무변경)\n- **신규 테스트** `test/data-cleanup.test.mjs`: 품번별 최신 스냅샷·활성 폴더·`smartstore-details`·민감설정 100% 보존 검증 + 구 `package-*`·중복 스냅샷만 정확히 정리되는지 검증\n\n#### 4. 검증 후 반영 절차\n1. 신규 단위 테스트 + 기존 핵심 테스트 전체 통과 확인\n2. 서버 재시작 후 실제 1회 정리 실행 → 회수 용량(MB) 및 기존 품번·작업 상태 무손상 확인\n\n아래 **[✅ 이 계획대로 수정 진행]** 버튼을 눌러 주시면 바로 안전하게 진행하겠습니다.",
       "jobId": "reg-1797311101229-e26863",
-      "planStatus": "awaiting_approval",
+      "planStatus": "approved",
       "restartNeeded": false,
       "createdAt": "2026-12-15T05:05:57.237Z"
+    },
+    {
+      "id": "msg-1797311191107-a5ae",
+      "role": "user",
+      "kind": "approval",
+      "text": "✅ 제안된 수정 계획(reg-1797311101229-e26863)을 승인합니다. 계획대로 수정 및 테스트를 진행해 주세요.",
+      "jobId": "reg-1797311191106-2cf0f4",
+      "planJobId": "reg-1797311101229-e26863",
+      "context": {
+        "channel": "lotte",
+        "style": null,
+        "phase": "idle",
+        "error": null,
+        "recentLogs": []
+      },
+      "createdAt": "2026-12-15T05:06:31.106Z"
     }
   ]
 }
