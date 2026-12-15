@@ -994,9 +994,25 @@
       "kind": "plan",
       "text": "### 1번(멀티 PC 작업 상태 공유) 안전 설계 · 수정 계획\n\n지금 상태의 컨디션과 등록 안정성을 **100% 그대로 유지**하기 위해, **기존 수집·SEO·사진·업로드·자동화 코드는 단 한 줄도 건드리지 않는 완전 격리 구조**로 진행합니다.\n\n---\n\n#### 1. 절대 안전 원칙 (불상사 0% 보장)\n- **로컬 `data/` 우선 유지**: 상품등록기의 모든 기능은 지금과 똑같이 로컬 `data/`만 읽고 씁니다. Google Drive가 끊기거나 느려져도 등록기 속도·등록 동작에 전혀 영향이 없습니다.\n- **위험 파일 원천 제외**: 사전 점검 결과 `draft.json`(로컬 이미지 참조 포함)과 `photo-review-drafts`(PC별 경로 해시 포함)를 그대로 공유하면 다른 PC에서 오류가 날 수 있어 **공유 대상에서 완전 제외**합니다. API 키·로그인 세션·크롬 프로필·대용량 PNG(730MB)도 제외합니다.\n- **경로 독립적인 안전 데이터 6종만 선별 공유 (총 약 2.5MB)**:\n  1. `product-edits/*.json` — 수동 수정한 상품명·소재·분류\n  2. `smartstore-tag-selections/*.json` — 선택한 스마트스토어 태그 10개\n  3. `smartstore-photo-mappings/*.json` — 사진 색상·구도 분류 *(원본 SHA256 해시 기준이라 PC가 달라도 100% 일치)*\n  4. `smartstore-details/*/main-selection.json` — 직접 지정한 대표사진 *(원본 SHA256 해시 기준)*\n  5. `background-cache/*` — 1500×1500 검수 완료 배경 합성본 *(해시 검증 완료본만)*\n  6. `store-conversion-keywords.json` — 매장 엑셀 전환 학습 DB\n\n#### 2. 4중 오염 방지 장치\n1. **JSON 무결성 검사**: 복사 전 `JSON.parse()` 통과한 정상 파일만 반영 (깨진 파일 차단)\n2. **배경 합성 이미지 해시 검증**: 메타 JSON의 `outputHash`(SHA256)가 일치하는 완전한 JPG만 복사 (동기화 덜 끝난 반쪽 이미지 차단)\n3. **최신 수정본 우선**: 구버전이 최신 로컬 작업을 절대 덮어쓰지 못하도록 수정 시각 비교\n4. **원자적 교체 + 완전 예외 격리**: `.tmp` → `rename` 방식으로만 기록하고, 동기화 중 어떤 오류가 나도 백그라운드에서 조용히 무시해 등록기 본체에 오류 전파 차단\n\n#### 3. 수정 파일 (최소 범위)\n- **신규** `shared-state-sync.mjs`: Google Drive(`지오다노_상품등록기\\공유작업상태`, `D:`~`Z:` 자동 탐색) ↔ 로컬 `data/` 백그라운드 동기화 엔진 (서버 시작 1회 + 30초 주기 + 수동 즉시 동기화)\n- **소폭 연결** `server.mjs`: 서버 시작 시 백그라운드 동기화 1줄 연결 + 상태 조회/수동 동기화 API 2개 추가 (기존 API 무변경)\n- **소폭 연결** `public/index.html`, `public/mybox-deploy.js`: 기존 헤더 접이식 `⚙️ 상태 ▾` 안에 동기화 상태 표시 + `지금 동기화` 버튼만 조용히 추가 (기존 화면 레이아웃 무변경)\n- **신규 테스트** `test/shared-state-sync.test.mjs`: 양방향 병합·최신 우선·깨진 JSON/반쪽 이미지 차단·Google Drive 미연결 PC 무오류 검증\n\n#### 4. 검증 후 반영 절차\n1. 신규 단위 테스트 + 기존 사진/SEO/배포 핵심 테스트 전체 통과 확인\n2. 실제 `G:\\내 드라이브\\지오다노_상품등록기\\공유작업상태` 초기 동기화 무결성 확인\n3. 서버 재시작 후 HTTP 200 및 기존 화면·기능 정상 동작 확인\n\n아래 **[✅ 이 계획대로 수정 진행]** 버튼을 눌러 주시면 바로 안전하게 진행하겠습니다.",
       "jobId": "reg-1797309449349-da39d0",
-      "planStatus": "awaiting_approval",
+      "planStatus": "approved",
       "restartNeeded": false,
       "createdAt": "2026-12-15T04:38:12.074Z"
+    },
+    {
+      "id": "msg-1797309626108-79d0",
+      "role": "user",
+      "kind": "approval",
+      "text": "✅ 제안된 수정 계획(reg-1797309449349-da39d0)을 승인합니다. 계획대로 수정 및 테스트를 진행해 주세요.",
+      "jobId": "reg-1797309626106-be6420",
+      "planJobId": "reg-1797309449349-da39d0",
+      "context": {
+        "channel": "lotte",
+        "style": null,
+        "phase": "idle",
+        "error": null,
+        "recentLogs": []
+      },
+      "createdAt": "2026-12-15T04:40:26.106Z"
     }
   ]
 }
