@@ -576,7 +576,7 @@ export function isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown,pr
   if(f.hasGooseDown&&!f.hasDuckDown&&/덕다운|오리털/.test(k))return false;
   if(!f.hasPaddingFill&&/패딩/.test(k))return false;
   if(!f.hasCashmere&&/캐시미어/.test(k))return false;
-  if(!f.hasWool&&/(?<!겨)울(?:조끼|베스트|니트|스웨터|가디건|카디건|코트|자켓|재킷|바지|팬츠|슬랙스|셔츠|머플러|목도리|혼방|블렌드|$)|모직|양모|메리노/.test(k))return false;
+  if(!f.hasWool&&/(?<!겨)울(?:조끼|베스트|니트|스웨터|가디건|카디건|코트|자켓|재킷|바지|팬츠|슬랙스|셔츠|원피스|스커트|치마|머플러|목도리|혼방|블렌드|$)|모직|양모|메리노/.test(k))return false;
   if(!f.hasKnit&&/니트|스웨터/.test(k))return false;
   if(!f.hasCotton&&/(?:^|남성|여성|남자|여자|긴팔|반팔|기모|겨울|여름|와이드|베이직)면(?:바지|팬츠|슬랙스|티|셔츠|니트|스웨터|풀오버|가디건|카디건|맨투맨|후드|머플러|목도리|조끼|원피스|스커트|100)|코튼/.test(k))return false;
   if(!f.hasSpan&&/스판|스트레치/.test(k))return false;
