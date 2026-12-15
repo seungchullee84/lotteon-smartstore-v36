@@ -1047,6 +1047,22 @@
       "jobId": "reg-1797310843459-c1a15a",
       "restartNeeded": false,
       "createdAt": "2026-12-15T05:00:58.913Z"
+    },
+    {
+      "id": "msg-1797311101230-6571",
+      "role": "user",
+      "kind": "request",
+      "text": "2정리좀하자",
+      "jobId": "reg-1797311101229-e26863",
+      "planJobId": null,
+      "context": {
+        "channel": "lotte",
+        "style": null,
+        "phase": "idle",
+        "error": null,
+        "recentLogs": []
+      },
+      "createdAt": "2026-12-15T05:05:01.229Z"
     }
   ]
 }
