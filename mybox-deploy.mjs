@@ -101,13 +101,23 @@ setlocal DisableDelayedExpansion
 chcp 65001 >nul
 set "MYBOX_UPDATE_DIR=%~dp0"
 set "MYBOX_UPDATE_TARGET=%~1"
-powershell.exe -NoProfile -STA -Command "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $target=$env:MYBOX_UPDATE_TARGET; if(!$target){Add-Type -AssemblyName System.Windows.Forms; $d=New-Object Windows.Forms.OpenFileDialog; $d.Title='Select the existing 상품등록기.exe'; $d.Filter='Windows executable (*.exe)|*.exe'; if($d.ShowDialog() -ne 'OK'){exit 0}; $target=$d.FileName}; $node=Join-Path ([IO.Path]::GetDirectoryName($target)) 'runtime\node.exe'; if(!(Test-Path -LiteralPath $node -PathType Leaf)){Write-Error 'Select the launcher in the existing registrar folder.'; exit 1}; & $node (Join-Path $env:MYBOX_UPDATE_DIR 'mybox-apply-update.mjs') $target; exit $LASTEXITCODE"
+if not defined MYBOX_UPDATE_TARGET if exist "%MYBOX_UPDATE_DIR%runtime\node.exe" if exist "%MYBOX_UPDATE_DIR%app\server.mjs" set "MYBOX_UPDATE_TARGET=%MYBOX_UPDATE_DIR:~0,-1%"
+if defined MYBOX_UPDATE_TARGET (
+  set "DIRECT_DIR=%MYBOX_UPDATE_TARGET%"
+  if exist "%MYBOX_UPDATE_TARGET%\runtime\node.exe" (
+    "%MYBOX_UPDATE_TARGET%\runtime\node.exe" "%MYBOX_UPDATE_DIR%mybox-apply-update.mjs" "%MYBOX_UPDATE_TARGET%"
+    set "UPDATE_EXIT=%errorlevel%"
+    pause
+    exit /b %UPDATE_EXIT%
+  )
+)
+powershell.exe -NoProfile -STA -Command "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $target=$env:MYBOX_UPDATE_TARGET; if(!$target){Add-Type -AssemblyName System.Windows.Forms; $d=New-Object Windows.Forms.OpenFileDialog; $d.Title='기존 상품등록기.exe 또는 상품등록기_실행.cmd 선택'; $d.Filter='상품등록기 실행 파일 (상품등록기.exe;상품등록기_실행.cmd)|상품등록기.exe;상품등록기_실행.cmd|모든 파일 (*.*)|*.*'; if($d.ShowDialog() -ne 'OK'){exit 0}; $target=$d.FileName}; $dir=if(Test-Path -LiteralPath $target -PathType Container){$target}else{[IO.Path]::GetDirectoryName($target)}; $node=Join-Path $dir 'runtime\node.exe'; if(!(Test-Path -LiteralPath $node -PathType Leaf)){Write-Error '기존 상품등록기 폴더 안의 상품등록기.exe 또는 상품등록기_실행.cmd를 선택해 주세요.'; exit 1}; & $node (Join-Path $env:MYBOX_UPDATE_DIR 'mybox-apply-update.mjs') $target; exit $LASTEXITCODE"
 set "UPDATE_EXIT=%errorlevel%"
 pause
 exit /b %UPDATE_EXIT%
 `;
   await writeFile(path.join(stage,'업데이트 적용.cmd'),launcher.replace(/\r?\n/g,'\r\n'));
-  await writeFile(path.join(stage,'복사경로.txt'),'등록기 종료 → 압축 풀기 → 업데이트 적용.cmd 실행 → 기존 상품등록기.exe 선택 → 완료 버전 확인 → 같은 상품등록기.exe 실행\r\n\r\n직접 복사할 때에는 압축의 app 안 파일을 기존 상품등록기.exe 옆 app 안에 덮어쓰세요.\r\n배포 경로: Google Drive (지오다노_상품등록기)\r\n적용 대상: '+oldPackage.version+' 이후의 호환 Windows 통합 실행판\r\n업데이트 버전: '+newPackage.version+' / '+sha.slice(0,8)+'\r\n','utf8');
+  await writeFile(path.join(stage,'복사경로.txt'),'등록기 종료 → 압축 풀기 → 업데이트 적용.cmd 실행 → 기존 상품등록기.exe(또는 상품등록기_실행.cmd) 선택 → 완료 버전 확인 → 등록기 다시 실행\r\n\r\n(보안 경고로 선택창이 안 뜨면 기존 상품등록기 폴더를 업데이트 적용.cmd 위에 끌어다 놓거나, 압축의 app 안 파일을 기존 폴더의 app 안에 덮어쓰세요.)\r\n배포 경로: Google Drive (지오다노_상품등록기)\r\n적용 대상: '+oldPackage.version+' 이후의 호환 Windows 통합 실행판\r\n업데이트 버전: '+newPackage.version+' / '+sha.slice(0,8)+'\r\n','utf8');
   const temporary=path.join(outputRoot,sha+'.zip');
   const entries=[];
   async function walk(directory){for(const entry of await readdir(directory,{withFileTypes:true})){const file=path.join(directory,entry.name);if(entry.isDirectory())await walk(file);else entries.push({name:path.relative(stage,file).replaceAll('\\','/'),bytes:await readFile(file)});}}

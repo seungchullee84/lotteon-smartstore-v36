@@ -8,6 +8,10 @@ export function formatReleaseDate(value){
  const p=Object.fromEntries(parts.map(v=>[v.type,v.value]));
  return `${p.year}.${p.month}.${p.day} (${p.weekday}) ${p.hour}:${p.minute}`;
 }
+function parseMinorVersion(versionText){
+ const m=String(versionText||'').match(/^0\.(\d+)\.0$/);
+ return m?Number(m[1]):0;
+}
 async function fingerprint(root,cache){
  const files=[];
  async function walk(dir){for(const entry of await readdir(dir,{withFileTypes:true})){
@@ -38,14 +42,24 @@ export function createReleaseTracker(root,{interval=5000,initialVersion=39,porta
   return {...cached,displayDate:formatReleaseDate(cached.updatedAt)};
  }};
  async function check(){
-  let previous=cached;
-  if(!previous){try{previous=JSON.parse(await readFile(file,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}}
+  let disk=null;
+  try{disk=JSON.parse(await readFile(file,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
+  const packagePath=path.join(root,'package.json');
+  const pkg=JSON.parse(await readFile(packagePath,'utf8'));
+  const pkgVersion=parseMinorVersion(pkg.version);
   const current=await fingerprint(root,fingerprints);
-  if(!previous||current.hash!==previous.hash){
-   cached={version:previous?previous.version+1:initialVersion,updatedAt:new Date(current.modified||Date.now()).toISOString(),hash:current.hash};
+
+  // 다른 PC에서 git pull/merge로 최신화된 경우 디스크 버전이 더 높고 해시가 일치하면 그대로 채택(버전 역행 방지)
+  const highestKnown=Math.max(Number(cached?.version)||0,Number(disk?.version)||0,pkgVersion);
+  if(disk&&disk.hash===current.hash&&Number(disk.version)>=highestKnown){
+   cached=disk;
+  }else if(cached&&cached.hash===current.hash&&Number(cached.version)>=highestKnown){
+   // 변동 없음
+  }else{
+   const nextVersion=highestKnown>0?highestKnown+1:initialVersion;
+   cached={version:nextVersion,updatedAt:new Date(current.modified||Date.now()).toISOString(),hash:current.hash};
    const temporary=file+'.tmp';await writeFile(temporary,JSON.stringify(cached,null,2));await rename(temporary,file);
-  }else cached=previous;
-  const packagePath=path.join(root,'package.json');const pkg=JSON.parse(await readFile(packagePath,'utf8'));
+  }
   if(pkg.version!==`0.${cached.version}.0`){pkg.version=`0.${cached.version}.0`;await writeFile(packagePath,JSON.stringify(pkg,null,2)+'\n');}
   nextCheck=Date.now()+interval;
   return {...cached,displayDate:formatReleaseDate(cached.updatedAt)};

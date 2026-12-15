@@ -12,9 +12,18 @@ function earlier(a,b){
  for(const [index,value] of a.entries()){if(value!==b[index])return value<b[index];}
  return false;
 }
-const publicData=new Set(['category-catalog-common','category-catalog-standard','category-crosswalk','category-matches','category-itemscout-verified','washing-icon-library'].map(name=>'data/'+name+'.json'));
+const publicData=new Set([
+ 'category-catalog-common',
+ 'category-catalog-standard',
+ 'category-crosswalk',
+ 'category-matches',
+ 'category-itemscout-verified',
+ 'washing-icon-library',
+ 'naver-season-peak-db',
+].map(name=>'data/'+name+'.json'));
+const overwritePublicData=new Set(['data/naver-season-peak-db.json']);
 
-function updatePath(file){
+export function updatePath(file){
  return typeof file==='string'&&(/^(?:[a-z\d_-]+\.(?:mjs|js|ps1)|\.app-release\.json|package\.json|pnpm-lock\.yaml)$/i.test(file)||
   /^(?:public|research)\/(?:[a-z\d_.-]+\/)*[a-z\d_.-]+$/i.test(file)||publicData.has(file))&&
   !file.split('/').some(part=>part.startsWith('.')&&part!=='.app-release.json');
@@ -36,17 +45,28 @@ async function replaceFile(source,target){
  finally{await rm(temporary,{force:true});}
 }
 
+async function resolveInstallFolder(launcher){
+ if(!launcher)throw Error('기존 상품등록기.exe 또는 상품등록기_실행.cmd를 선택해 주세요.');
+ const resolved=await realpath(launcher);
+ const info=await stat(resolved);
+ if(info?.isDirectory())return resolved;
+ const base=path.basename(resolved).toLowerCase();
+ if(!info?.isFile()||!['상품등록기.exe','상품등록기_실행.cmd'].includes(base)){
+  throw Error('기존 상품등록기.exe 또는 상품등록기_실행.cmd를 선택해 주세요.');
+ }
+ return path.dirname(resolved);
+}
+
 export async function applyMyboxUpdate(sourceRoot,launcher){
  const manifest=await readJson(path.join(sourceRoot,'업데이트 정보.json'));
  const available=versionParts(manifest.version),minimum=versionParts(manifest.minimumVersion);
  if(manifest.format!==1||manifest.project!=='giordano-lotte-register'||!available||!minimum||!Array.isArray(manifest.files)||manifest.deleted?.length)throw Error('업데이트 파일을 다시 다운로드해 주세요.');
- const executable=await realpath(launcher);
- if(path.basename(executable)!=='상품등록기.exe'||!(await stat(executable))?.isFile())throw Error('기존 상품등록기.exe를 선택해 주세요.');
- const folder=path.dirname(executable),app=path.join(folder,'app');
- if(!(await stat(app))?.isDirectory()||!(await stat(path.join(folder,'runtime','node.exe')))?.isFile()||!(await stat(path.join(app,'server.mjs')))?.isFile())throw Error('기존 Windows 실행판의 상품등록기.exe를 선택해 주세요.');
+ const folder=await resolveInstallFolder(launcher);
+ const app=path.join(folder,'app');
+ if(!(await stat(app))?.isDirectory()||!(await stat(path.join(folder,'runtime','node.exe')))?.isFile()||!(await stat(path.join(app,'server.mjs')))?.isFile())throw Error('기존 Windows 실행판 폴더의 상품등록기.exe 또는 상품등록기_실행.cmd를 선택해 주세요.');
  const installed=await readJson(path.join(app,'package.json')),current=versionParts(installed.version);
- if(installed.name!==manifest.project||!current||earlier(current,minimum)||!isDeepStrictEqual(installed.dependencies,manifest.dependencies))throw Error('이 설치판에는 MYBOX의 Windows 통합 실행판이 필요합니다.');
- if(earlier(available,current))throw Error('이 PC에 더 최신 버전이 설치되어 있습니다.');
+ if(installed.name!==manifest.project||!current||earlier(current,minimum)||!isDeepStrictEqual(installed.dependencies,manifest.dependencies))throw Error('이 설치판에는 Google Drive의 최신 Windows 전체설치판이 필요합니다.');
+ if(earlier(available,current))throw Error(`이 PC에 더 최신 버전(${installed.version})이 설치되어 있습니다. (업데이트 파일: ${manifest.version})`);
  const session=await readJson(path.join(app,'data','active-register-session.json')).catch(error=>{if(error.code==='ENOENT')return null;throw error;});
  if(Number.isInteger(session?.port)&&session.port>0&&session.port<=65535&&typeof session.token==='string'){
   const url=new URL('http://127.0.0.1:'+session.port+'/');url.searchParams.set('key',session.token);
@@ -59,12 +79,12 @@ export async function applyMyboxUpdate(sourceRoot,launcher){
  try{
   const files=[],seen=new Set();
   for(const entry of manifest.files){
-   if(!updatePath(entry.path)||seen.has(entry.path.toLowerCase()))throw Error('업데이트 파일 목록을 확인해 주세요.');
+   if(!updatePath(entry.path)||seen.has(entry.path.toLowerCase()))throw Error('업데이트 파일 목록을 확인해 주세요: '+entry.path);
    seen.add(entry.path.toLowerCase());
    const source=path.join(sourceRoot,'app',entry.path),bytes=await readFile(source);
    if(bytes.length!==entry.bytes||createHash('sha256').update(bytes).digest('hex')!==entry.sha256)throw Error('업데이트 파일이 손상되었습니다: '+entry.path);
    const target=await inspectTarget(app,entry.path);
-   if(!target.exists||!entry.path.startsWith('data/'))files.push({...target,source,relative:entry.path});
+   if(!target.exists||!entry.path.startsWith('data/')||overwritePublicData.has(entry.path))files.push({...target,source,relative:entry.path});
   }
   const supplied=await readJson(path.join(sourceRoot,'app','package.json'));
   if(!seen.has('package.json')||supplied.version!==manifest.version||supplied.name!==installed.name||!isDeepStrictEqual(supplied.dependencies,manifest.dependencies))throw Error('업데이트 버전 정보를 확인해 주세요.');
@@ -92,6 +112,6 @@ const script=fileURLToPath(import.meta.url);
 if(process.argv[1]&&path.resolve(process.argv[1])===script){
  try{
   const result=await applyMyboxUpdate(path.dirname(script),process.argv[2]);
-  console.log('업데이트 완료: '+result.version+'\n적용 위치: '+result.folder+'\n선택한 상품등록기.exe를 다시 실행하세요.');
+  console.log('업데이트 완료: '+result.version+'\n적용 위치: '+result.folder+'\n기존 상품등록기.exe 또는 상품등록기_실행.cmd를 다시 실행하세요.');
  }catch(error){console.error(error.message);process.exitCode=1;}
 }
