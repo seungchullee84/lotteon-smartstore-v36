@@ -116,6 +116,23 @@
 - **2026-12-15 새벽 (롯데ON 전용 백화점 SEO 차별화 고도화 & 키워드 스카우트 품번 `vs` 6~7개 축 확장 완료)**:
   - **롯데ON 전용 스펙·어순·톤 분리 (`lotte-seo.mjs`)**: 네이버 스마트스토어(27~39자 확장·선점형)와 차별화해 롯데ON은 백화점 표준 어순(`sortLotteDepartmentTokens`: `[성별 품목]` → 소재·기능 → 실루엣·핏·넥 → 소매·계절·용도 → 품번), `데일리·캐주얼·베이직·기본` 막연한 용도어 제외, `긴팔·기장(롱/숏/미디)·겨울(울 포함)·간절기` 공식 스펙 보강, `울` 1글자 토큰이 `겨울`을 오차단하던 버그 및 `메리노울+울`/`면100%+코튼` 중복 해결, 40자 비중복 검색키워드 역할 분담 확장(`크루넥니트·하프집업니트·반목니트·발마칸코트·스웨이드자켓·가죽자켓·배럴팬츠·숏패딩`). 30/30 테스트 통과.
   - **키워드 스카우트 품번 맞춤 `vs` 비교 6~7개 축 확장 (`keyword-finder.mjs`, `public/keyword-finder.{html,css,js}`)**: 셀럽·모델명 제외, 품목·유사어 / 원단·소재 / 넥·디테일 / 핏·실루엣 / 계절·용도 / 성별 표기 / 실전 롱테일 6~7개 축 × 세트당 최대 5개 키워드로 확대 + 모바일 4개 기본 노출 및 `[+ 더보기]`/`[접기]` 토글 적용. 11/11 테스트 및 데스크톱·모바일 Playwright E2E 통과.
+- **2026-12-15 (SEO 상품명 규칙 최종 확정·60종 실측 검증 · Google Drive 사진/작업상태 연동 · `data/` 자동 정리 · 다중 품번 미리 준비 & 스마트스토어 사전 워밍업 완료)**:
+  - **롯데ON·스마트스토어 상품명 규칙 확정 및 60종 실측 검증 (`lotte-seo.mjs`, `smartstore-seo.mjs`, `public/lotte-seo.js`)**:
+    - 롯데ON 상품명 권장 상한 `35자 이내` (`LOTTE_TITLE_RECOMMENDED_MAX = 35`, 검색키워드 40자 유지), 스마트스토어 `27~39자` · 3안(`1등선점`) 최소 월 검색량 `500건 이상` (`MIN_SUB_NICHE_SEARCH = 500`).
+    - 상품명 영구 금지어 확대: 주관적 형용사(`두꺼운·얇은·도톰한·가벼운·따뜻한·편한·편안한·시원한·부드러운·포근한·예쁜·이쁜·멋진·좋은`) + 일반어(`코튼·데일리·간절기·커플·캐주얼·오피스룩`) 영구 차단, `코튼`→`면`/`면100%` 전 품목 통일, 한 상품명 계절 단어 1개 제한.
+    - 스마트스토어 무검증 고정 채우기 제거 → 카테고리 100% 일치 실측 검색어 조립(`extractCategoryVerifiedTitleTokens`) 전환, 남성 30 + 여성 30 총 60종 실측 검증 완료(롯데ON 35자 60/60, 스마트스토어 27~39자 60/60, 금지어·계절중복 0건).
+  - **Google Drive 메인 단독 사진 폴더 연동 (`photo-root.mjs`, `smartstore-photo-files.mjs`, `smartstore-detail-files.mjs`, `smartstore-photo-import.mjs`)**:
+    - `G:\내 드라이브\상품등록기사진폴더`(PC별 `D:`~`Z:` 자동 탐색 · 오프라인 사용 가능 설정 완료)를 1순위로 연결, Google Drive 미연결 PC는 기존 바탕화면 폴백 유지.
+    - 기존 바탕화면 10개 품번(134개 파일) SHA256 완전 일치 검증 후 Google Drive로 통합하고, 바탕화면 `상품등록기사진폴더.lnk` 바로가기로 직결 교체.
+  - **1번 멀티 PC 작업 상태 공유 (`shared-state-sync.mjs`, `server.mjs`, `public/mybox-deploy.js`)**:
+    - 기존 등록·수집·SEO·업로드 코드 0줄 변경 완전 격리 구조로, 경로 독립적인 안전 데이터 6종(`product-edits`, `smartstore-tag-selections`, `smartstore-photo-mappings`, `smartstore-details/*/main-selection.json`, 검수 완료 `background-cache`, `store-conversion-keywords.json`)을 `G:\내 드라이브\지오다노_상품등록기\공유작업상태`와 30초 주기 양방향 동기화(JSON 무결성·SHA256 검증·최신본 우선·원자적 쓰기, Antigravity 없는 포터블 PC 포함 전 PC 자동 연동, 초기 113건 무오류 반영).
+  - **2번 `data/` 누적 용량 자동 정리 (`data-cleanup.mjs`, `server.mjs`, `public/mybox-deploy.js`)**:
+    - `smartstore-details/`·공유 상태·설정·학습 DB는 100% 절대 보호하고, 구 `mybox-deploy/package-*`·구 매니페스트·중복 수집 스냅샷(품번별 최신 1개·활성 폴더 보존)·72시간 초과 완료 `background-jobs`·14일 초과 렌더 캐시만 자동/수동 정리(실제 1회 정리 184개 삭제 · `281.7MB` 확보).
+  - **3번 다중 품번 미리 준비 & 스마트스토어 사전 워밍업 (`prequeue-batch.mjs`, `new-product-prequeue.mjs`, `server.mjs`, `public/prequeue-panel.js`)**:
+    - 기존 검증된 `newProductPrequeue`(`Google Drive 신상품_보관함`) 위에 다중 품번 일괄 예약 API(`/api/prequeue/enqueue-batch`, 최대 20개)와 접이식 UI(`⚡ 다중 품번 미리 준비`) 연결.
+    - 백그라운드 준비 시 `warmSmartstore`로 공식 소구점 OCR 프리페치 + `상품등록기사진폴더` 매장사진 색상 초안을 사전 워밍업하고, 스마트스토어 탭에서 보관본 불러오기 시 즉시 사진 초안·소구점·소재 검토를 연결. 핵심 회귀 테스트 **79/79 통과**.
+  - **앞으로의 운영 초점**: 기능 추가보다 **① 실제 롯데ON·스마트스토어 업로드 무오류 유지**와 **② 상품명·키워드 실전 정확도 보정**에 집중.
+
 
 
 
