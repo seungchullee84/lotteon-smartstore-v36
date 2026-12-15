@@ -343,14 +343,17 @@ test('전 카테고리 실측 치환·무효 내부어 차단·고검색 보석�
   assert.ok(mockLotte.title.includes('모크넥')&&mockLotte.title.includes('메리노울'),mockLotte.title);
   assert.ok(mockNaver.proposals[0].title.includes('모크넥')&&mockNaver.proposals[0].title.includes('메리노울'),mockNaver.proposals[0].title);
 
-  // 2) 하프집 -> 반집업, 코튼(바지/반바지/니트) -> 면 + 면/면100% 중복 차단, 코튼(티셔츠) -> 코튼 유지
+  // 2) 하프집 -> 반집업, 코튼(전 품목 공통) -> 면/면100% + 코튼·데일리·간절기·커플·캐주얼·오피스룩 및 계절 2개 동시 금지
   const halfNaver=await optimizeSmartstoreTitleSeo({style:'056330',gender:'남성',rawName:'코튼 하프집 니트',material:'면 100%'},{searchAdCredentials:noAd,shoppingClient:emptyShop});
   assert.ok(halfNaver.proposals[0].title.includes('반집업')&&!halfNaver.proposals[0].title.includes('하프집'),halfNaver.proposals[0].title);
   assert.ok(!(halfNaver.proposals[0].title.includes(' 면 ')&&halfNaver.proposals[0].title.includes('면100%')),halfNaver.proposals[0].title);
+  assert.ok(!/코튼|데일리|간절기|커플|캐주얼|오피스룩/.test(halfNaver.proposals[0].title),halfNaver.proposals[0].title);
+  const halfSeasons=halfNaver.proposals[0].title.split(/\s+/).filter(w=>/초겨울|한겨울|봄가을|겨울|가을|여름|봄/.test(w));
+  assert.ok(halfSeasons.length<=1,halfNaver.proposals[0].title);
 
   const teeNaver=await optimizeSmartstoreTitleSeo({style:'026111',gender:'남성',rawName:'퍼펙트 에센셜 솔리드 코튼 반팔 티셔츠',material:'면 100%'},{searchAdCredentials:noAd,shoppingClient:emptyShop});
-  assert.ok(teeNaver.proposals[0].title.includes('무지')&&teeNaver.proposals[0].title.includes('코튼'),teeNaver.proposals[0].title);
-  assert.ok(!/퍼펙트|에센셜|솔리드/.test(teeNaver.proposals[0].title),teeNaver.proposals[0].title);
+  assert.ok(teeNaver.proposals[0].title.includes('무지')&&teeNaver.proposals[0].title.includes('면')&&!teeNaver.proposals[0].title.includes('코튼'),teeNaver.proposals[0].title);
+  assert.ok(!/퍼펙트|에센셜|솔리드|코튼|데일리|간절기|커플|캐주얼|오피스룩/.test(teeNaver.proposals[0].title),teeNaver.proposals[0].title);
 
   // 3) 신세틱 제거 + 레더 유지(가죽 중복 차단), 푸퍼 보존, 발마칸·스웨이드·아가일·배럴·스웻(바지) 보존
   const leatherLotte=await optimizeLotteSeo({style:'376105',gender:'여성',rawName:'신세틱 레더 블루종 자켓',material:'합성가죽 100%'},{searchAdCredentials:noAd});
