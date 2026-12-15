@@ -597,6 +597,8 @@ export function isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown,pr
   if(!f.isWinter&&/겨울|방한|한겨울/.test(k))return false;
   if(!f.hasCool&&/냉감|쿨링|쿨맥스|쿨(?:팬츠|슬랙스|반팔|카라|티|가디건|바지)|아이스/.test(k))return false;
   if(!f.hasSeersucker&&/시어서커/.test(k))return false;
+  if(!/플란넬/.test(f.fullText)&&/플란넬/.test(k))return false;
+  if(!/플리츠/.test(f.fullText)&&/플리츠/.test(k))return false;
   if(!f.hasOxford&&/옥스포드|옥스퍼드/.test(k))return false;
   if(!/포플린/.test(f.fullText)&&/포플린/.test(k))return false;
   if(!f.hasPique&&/피케|폴로|pk/i.test(k))return false;
@@ -608,7 +610,12 @@ export function isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown,pr
   if(!f.hasTweed&&/트위드/.test(k))return false;
   if(!f.hasUv&&/uv|자외선/i.test(k))return false;
   if(!f.hasQuickDry&&/속건|흡한|기능성/.test(k))return false;
-  if(/쭈리/.test(k)&&!(f.hasTerry||(!f.hasGimo&&['맨투맨','후드티'].includes(kind))))return false;
+  if(/쭈리/.test(k)&&!(!f.hasGimo&&(f.hasTerry||['맨투맨','후드티'].includes(kind))))return false;
+  if(/보온/.test(k)&&!(f.isWinter||f.hasThermal||f.hasPaddingFill||f.hasGimo||f.hasWool||f.hasFleece))return false;
+  if(/이너/.test(k)&&!(['베스트','니트','가디건','티셔츠','레깅스'].includes(kind)||/이너(?:로|\s*활용|\s*착용)/.test(f.safeDetail)))return false;
+  if(/라운드/.test(k)&&(!f.hasCrewneck||['코트','바지','슬랙스','청바지','반바지','셔츠','블라우스','벨트','머플러'].includes(kind)))return false;
+  if((f.isSummer||f.hasShortSleeve||f.hasLinen||f.hasSeersucker||f.hasCool)&&/(?:^|남성|여성|남자|여자)봄/.test(k))return false;
+  if(!(f.isSummer||f.hasShortSleeve||f.hasLinen||f.hasSeersucker||f.hasCool||kind==='반바지')&&/여름|썸머/.test(k))return false;
 
   // 2) 핏·실루엣 (근거 없는 핏 + 상호 모순 핏 동시 차단)
   if(!f.hasOverfit&&/오버핏|오버사이즈|루즈핏|박시핏/.test(k))return false;
@@ -1277,6 +1284,7 @@ export function extractVerifiedMarketModifiers(product,factProfile,searchAdRows=
 // 해당 카테고리에서 실제 검색·클릭되는 검증 단어 랭킹표를 생성 (고정 채우기 대체용)
 const KIND_ONLY_TOKENS=new Set([
   '윈드브레이커','스웨트셔츠','스웻셔츠','트라우저','카디건','가디건','블라우스','맨투맨','티셔츠','후드티','반바지','청바지','슬랙스','바람막이','베스트','스웨터','풀오버','머플러','목도리','허리띠','블루종','아우터','레깅스','원피스','스커트','조끼','패딩','점퍼','자켓','재킷','코트','니트','셔츠','남방','바지','팬츠','쇼츠','후디','후드','벨트','치마','긴팔티','반팔티','이너티','기본티','라운드티','나시티','슬리브리스','브라탑','나시','진',
+  '카라티','반팔카라티','피케폴로티','폴로티','피케티','pk티',
   '남성용','여성용','남녀공용','남성','여성','남자','여자','공용','기본','베이직','코디',
 ]);
 

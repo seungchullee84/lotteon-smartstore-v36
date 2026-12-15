@@ -189,6 +189,11 @@ const SMARTSTORE_TITLE_SYNONYM_GROUPS=[
   ['솔리드','무지'],
   ['와이드','세미와이드'],
   ['가죽','소가죽','레더'],
+  ['덕다운','오리털'],
+  ['구스다운','거위털'],
+  ['코듀로이','골덴'],
+  ['플리스','후리스'],
+  ['퀼팅','누빔'],
 ];
 
 function assembleSmartstoreTitle({
