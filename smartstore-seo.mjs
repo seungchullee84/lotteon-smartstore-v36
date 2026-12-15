@@ -411,7 +411,7 @@ export async function optimizeSmartstoreTitleSeo(product,{
         // 대형 메인 상위 4개 + 저경쟁·저광고밀도 알짜 선점어 상위 4개를 함께 소분류 100% 검증 대상에 투입
         for(const r of strict.slice(0,4))probeSet.add(r.keyword);
         const lowCompPool=strict
-          .filter(r=>r.total>=50&&r.total<=18000&&(r.compIdx==='낮음'||r.compIdx==='중간'||(Number.isFinite(r.plAvgDepth)&&r.plAvgDepth<=7)))
+          .filter(r=>r.total>=500&&r.total<=18000&&(r.compIdx==='낮음'||r.compIdx==='중간'||(Number.isFinite(r.plAvgDepth)&&r.plAvgDepth<=7)))
           .sort((a,b)=>scoreKeywordOpportunity(b,null).opportunityScore-scoreKeywordOpportunity(a,null).opportunityScore||b.total-a.total);
         for(const r of lowCompPool.slice(0,4))probeSet.add(r.keyword);
       }
@@ -503,7 +503,7 @@ export async function optimizeSmartstoreTitleSeo(product,{
     const known=['패딩','점퍼','자켓','재킷','코트','조끼','베스트','후드','집업','니트','스웨터','가디건','카디건','바지','팬츠','슬랙스','청바지','반바지','셔츠','남방','티셔츠','맨투맨','원피스','스커트','치마'];
     return known.filter(k=>k.length>=2&&p.includes(k));
   })();
-  const pickExtraComboInfo=(pool,excludeWords=[],{allowHeadOverlap=true}={})=>{
+  const pickExtraComboInfo=(pool,excludeWords=[],{allowHeadOverlap=true,minMonthlySearch=0}={})=>{
     const pNorm=normalizeToken(bestPrimaryKind);
     const pBag=canonicalBag(pNorm);
     const exNorms=excludeWords.map(normalizeToken).filter(Boolean);
@@ -526,6 +526,8 @@ export async function optimizeSmartstoreTitleSeo(product,{
       const sh=shopAuditMap.get(nk);
       if(sh?.status==='excluded')continue;
       const ad=searchAdMap.get(nk)||null;
+      // 3안 1등선점 최소 월간 검색량 기준 (사용자 설정: 월 500건 이상)
+      if(minMonthlySearch>0&&usedSearchAdApi&&(!ad||(ad.total||0)<minMonthlySearch))continue;
       const info={word:stripped,rawKeyword:rawKw,ad,shop:sh||null};
       // 3안(allowHeadOverlap=false)에서는 원본 핵심어·대표품목 구성어(긴팔/가죽 등)·동의어 그룹(목폴라/터틀넥 등)과 겹치는 조합어 차단
       const baseOverlapTokens=[...rawHeadNorms,...rawTokens.map(normalizeToken),pNorm].filter(t=>t.length>=2);
@@ -537,13 +539,14 @@ export async function optimizeSmartstoreTitleSeo(product,{
     return cleanMatches[0]||fallbackMatches[0]||null;
   };
 
-  // 서브 1등 선점어 후보 풀: 포트폴리오 niche/rising + 소분류 미탈락 저경쟁/저광고밀도 세부어
+  // 서브 1등 선점어 후보 풀: 월 500건 이상 + 소분류 미탈락 저경쟁/저광고밀도/급상승 알짜 세부어
+  const MIN_SUB_NICHE_SEARCH=500;
   const extraNicheCandidates=adRelatedFiltered
     .filter(r=>{
       const sh=shopAuditMap.get(normalizeShoppingKeyword(r.keyword));
       if(sh?.status==='excluded')return false;
       const lowComp=r.compIdx==='낮음'||r.compIdx==='중간'||(Number.isFinite(r.plAvgDepth)&&r.plAvgDepth<=8);
-      return lowComp&&r.total>=50&&r.total<=20000;
+      return lowComp&&r.total>=MIN_SUB_NICHE_SEARCH&&r.total<=20000;
     })
     .sort((a,b)=>scoreKeywordOpportunity(b,shopAuditMap.get(normalizeShoppingKeyword(b.keyword))).opportunityScore-scoreKeywordOpportunity(a,shopAuditMap.get(normalizeShoppingKeyword(a.keyword))).opportunityScore||b.total-a.total)
     .map(r=>r.keyword);
@@ -551,9 +554,9 @@ export async function optimizeSmartstoreTitleSeo(product,{
   const expandInfo=pickExtraComboInfo([...portfolio.main,...factualExpand],[],{allowHeadOverlap:true});
   const expandWord=expandInfo?.word||'';
   const nicheOrRisingInfo=pickExtraComboInfo(
-    [...portfolio.niche,...portfolio.rising,...extraNicheCandidates],
+    [...portfolio.rising,...portfolio.niche,...extraNicheCandidates],
     expandWord?[expandWord]:[],
-    {allowHeadOverlap:false}
+    {allowHeadOverlap:false,minMonthlySearch:MIN_SUB_NICHE_SEARCH}
   );
   const nicheOrRisingWord=nicheOrRisingInfo?.word||'';
 
