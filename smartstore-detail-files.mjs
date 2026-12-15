@@ -3,6 +3,7 @@ import {readMainSelection} from './smartstore-main-selection.mjs';
 import {attachOfficialPalette} from './smartstore-official-palette.mjs';
 import {prepareOfficialPalette} from './smartstore-official-palette-auto.mjs';
 import {findPhotos,resolveStylePhotoFolders} from './smartstore-photo-files.mjs';
+import {resolvePhotoParents} from './photo-root.mjs';
 import {mannequinPhotoRegions,registerLongPhotoLayout} from './smartstore-long-photo-import.mjs';
 import {collectCaptionTones} from './smartstore-caption-tone.mjs';
 import {reviewSellingPoints,officialPointSource,sellingPointsOmitted} from './smartstore-selling-point-review.mjs';
@@ -50,7 +51,7 @@ export async function prefetchSmartstoreSellingPoints(product,folder,{dataRoot,s
  await reviewSellingPoints(product,source.text,{dataRoot,signal,log,existing,detailHash:source.detailHash,supplement:true,persist:false});
 }
 
-export async function prepareSmartstoreDetail(product,folder,{dataRoot=path.join(appRoot,'data'),mannequinRoots,photoRoots,signal,log,officialPaletteOptions={}}={}){
+export async function prepareSmartstoreDetail(product,folder,{dataRoot=path.join(appRoot,'data'),mannequinRoots,photoRoots,desktop,signal,log,officialPaletteOptions={}}={}){
  const style=validStyle(product);const draftRoot=path.join(dataRoot,'smartstore-details',style);
  const configuredPhotoRoots=async()=>photoRoots||(mannequinRoots?(await Promise.all(mannequinRoots.map(root=>/^\d{6}$/.test(style)?resolveStylePhotoFolders(root,style):[path.join(root,style)]))).flat():undefined);
  let draft=null;try{draft=JSON.parse(await readFile(path.join(draftRoot,'draft.json'),'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
@@ -92,7 +93,7 @@ export async function prepareSmartstoreDetail(product,folder,{dataRoot=path.join
   if(!prepared.colorImages[color].includes(src)){prepared.colorImages[color].push(src);(prepared.storeColorPhotoHashes[color]||=[]).push(sourceHash);prepared.photoCount++;}
  };
  if(draft?.acceptAllFolderPhotos){
-  const photos=await findPhotos(product,{dataRoot,photoRoots:await configuredPhotoRoots()});
+  const photos=await findPhotos(product,{dataRoot,desktop,photoRoots:await configuredPhotoRoots()});
   const substitutions=[];
   const rank=photo=>{
    const digest=createHash('sha256').update(photo.bytes).digest('hex'),record=draft.photoMapping?.files?.find(r=>r.name===photo.name&&r.hash===digest);
@@ -130,7 +131,7 @@ export async function prepareSmartstoreDetail(product,folder,{dataRoot=path.join
    prepared.colorImages[color]=order.map(i=>urls[i]);prepared.storeColorPhotoHashes[color]=order.map(i=>actual[i]);
   }
  }else{
-  if(!mannequinRoots){const desktop=path.dirname(await imageDownloadFolder());mannequinRoots=[path.join(desktop,'상품등록기사진폴더')];}
+  if(!mannequinRoots){mannequinRoots=await resolvePhotoParents({desktop});}
   for(const productRoot of await configuredPhotoRoots()){
    let entries;
    try{entries=await readdir(productRoot,{withFileTypes:true});}catch(e){if(e.code==='ENOENT')continue;throw e;}
@@ -148,7 +149,7 @@ export async function prepareSmartstoreDetail(product,folder,{dataRoot=path.join
  }
  // The current style folder is authoritative; unknown colors are shown without color claims.
  if(draft?.trustedFolder&&!draft.acceptAllFolderPhotos&&draft.sourceUrl===product.sourceUrl){
-  const current=new Set((await findPhotos(product,{dataRoot,photoRoots:await configuredPhotoRoots()})).map(p=>createHash('sha256').update(p.bytes).digest('hex')));
+  const current=new Set((await findPhotos(product,{dataRoot,desktop,photoRoots:await configuredPhotoRoots()})).map(p=>createHash('sha256').update(p.bytes).digest('hex')));
   const labels=new Set((draft.careLabels||[]).map(p=>p.sourceHash));
   const canonicalRoot=await realpath(draftRoot);
   for(const relative of draft.unmatchedPhotos||draft.providedPhotos||[]){
