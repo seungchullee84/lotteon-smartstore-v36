@@ -375,6 +375,8 @@ body > header .release-info #gdriveDeployNow:hover:not(:disabled) {
 body:not(.system-status-open) > header .release-info #gdriveDeployStatus,
 body:not(.system-status-open) > header .release-info #sharedStateSyncNow,
 body:not(.system-status-open) > header .release-info #sharedStateSyncStatus,
+body:not(.system-status-open) > header .release-info #dataCleanupNow,
+body:not(.system-status-open) > header .release-info #dataCleanupStatus,
 body:not(.system-status-open) > header .release-info #benefitResearchStatus {
   display: none !important;
 }

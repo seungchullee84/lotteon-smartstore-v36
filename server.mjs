@@ -1,6 +1,7 @@
 import {startNewListingMonitor} from './homepage-new-list.mjs';
 import {createGdriveDeployment} from './mybox-deploy.mjs';
 import {createSharedStateSync} from './shared-state-sync.mjs';
+import {createDataCleanup} from './data-cleanup.mjs';
 import {registerCookieName,validRegisterCookie} from './register-session.mjs';
 import {isAllowedRequestHost,isAllowedPostOrigin,detectNetworkEndpoints} from './network-access.mjs';
 import {createRemoteBrowserController} from './remote-browser.mjs';
@@ -94,6 +95,8 @@ const githubSync=process.env.REGISTER_PORTABLE==='1'?{state:{status:'portable',m
 const dataRoot=path.join(root,'data');await mkdir(dataRoot,{recursive:true});
 const sharedStateSync=createSharedStateSync({dataRoot});
 sharedStateSync.start();
+const dataCleanup=createDataCleanup({dataRoot,isBusy:()=>state.busy,getActiveFolder:()=>state.folder});
+dataCleanup.start();
 const assistantQueue=createAssistantQueueStore(dataRoot);
 const smartstoreCollectionOptions={
  saveSmartstoreSource:true,noticeCacheRoot:path.join(dataRoot,'smartstore-notice-cache'),
@@ -307,6 +310,8 @@ const server=http.createServer(async(req,res)=>{
     }
     if(req.method==='GET'&&url.pathname==='/api/shared-state-sync')return json(res,200,sharedStateSync.state);
     if(req.method==='POST'&&url.pathname==='/api/shared-state-sync')return json(res,200,await sharedStateSync.runNow());
+    if(req.method==='GET'&&url.pathname==='/api/data-cleanup')return json(res,200,dataCleanup.state);
+    if(req.method==='POST'&&url.pathname==='/api/data-cleanup')return json(res,200,await dataCleanup.runNow({force:true}));
     if(req.method==='GET'&&url.pathname==='/api/remote-browser/status'){
       return json(res,200,await remoteBrowser.getStatus({preferredChannel:url.searchParams.get('channel')||undefined}));
     }

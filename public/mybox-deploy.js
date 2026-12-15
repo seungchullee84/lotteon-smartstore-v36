@@ -37,7 +37,18 @@
   sharedStatus.id='sharedStateSyncStatus';
   sharedStatus.style.marginLeft='8px';
   sharedStatus.setAttribute('role','status');
-  anchor.after(button,nowButton,statusToggle,status,sharedNowButton,sharedStatus);
+  const cleanupButton=document.createElement('button');
+  cleanupButton.type='button';
+  cleanupButton.id='dataCleanupNow';
+  cleanupButton.className='secondary';
+  cleanupButton.textContent='🧹 임시파일 정리';
+  cleanupButton.style.marginLeft='6px';
+  cleanupButton.title='오래된 임시 배포본·중복 스냅샷만 안전하게 정리합니다. (작업 데이터·상세·설정은 보존)';
+  const cleanupStatus=document.createElement('span');
+  cleanupStatus.id='dataCleanupStatus';
+  cleanupStatus.style.marginLeft='8px';
+  cleanupStatus.setAttribute('role','status');
+  anchor.after(button,nowButton,statusToggle,status,sharedNowButton,sharedStatus,cleanupButton,cleanupStatus);
   let current;
   async function refreshShared(){
     try{
@@ -58,6 +69,25 @@
       await refreshShared();
     }catch(error){sharedStatus.textContent=error.message;}
     finally{sharedNowButton.disabled=false;}
+  };
+  async function refreshCleanup(){
+    try{
+      const response=await fetch('/api/data-cleanup');
+      if(!response.ok)return;
+      const info=await response.json();
+      const timeLabel=info.lastRunAt?` (${new Date(info.lastRunAt).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})})`:'';
+      cleanupStatus.textContent=`${info.message||'임시파일 자동 정리 대기'}${timeLabel}`;
+    }catch{cleanupStatus.textContent='임시파일 자동 정리 대기';}
+  }
+  cleanupButton.onclick=async()=>{
+    cleanupButton.disabled=true;
+    cleanupStatus.textContent='임시파일 정리 중…';
+    try{
+      const response=await fetch('/api/data-cleanup',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});
+      if(!response.ok)throw Error('임시파일 정리에 실패했습니다.');
+      await refreshCleanup();
+    }catch(error){cleanupStatus.textContent=error.message;}
+    finally{cleanupButton.disabled=false;}
   };
   async function refresh(){
     try{
@@ -95,5 +125,5 @@
     }catch(error){status.textContent=error.message;}
     finally{nowButton.disabled=false;}
   };
-  void refresh();void refreshShared();setInterval(()=>{void refresh();void refreshShared();},15000);
+  void refresh();void refreshShared();void refreshCleanup();setInterval(()=>{void refresh();void refreshShared();void refreshCleanup();},15000);
 })();

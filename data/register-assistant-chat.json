@@ -1089,6 +1089,15 @@
         "recentLogs": []
       },
       "createdAt": "2026-12-15T05:06:31.106Z"
+    },
+    {
+      "id": "msg-1797311296054-1afa",
+      "role": "assistant",
+      "kind": "reply",
+      "text": "**2번(`data/` 누적 용량 자동 정리)** 구현·테스트·서버 반영 및 실제 1회 정리까지 완료했습니다.\n\n### 적용 내용 (기존 등록·수집·SEO·업로드 코드 0줄 변경)\n1. **안전 용량 정리 엔진 추가 (`data-cleanup.mjs`)**\n   - **정리 대상 (무한 누적 임시·중복 항목만)**:\n     - `mybox-deploy` 구 임시 빌드 폴더(`package-*`) 및 구 `*.manifest.json` (최신 2~3개 + `settings.json`/`status.json` 보존)\n     - `data/<품번>-2026-...` 중복 수집 스냅샷 (품번별 최신 1개 + 현재 작업 폴더 + 최근 생성 폴더 무조건 보존)\n     - 72시간 지난 완료 `background-jobs` 잔여물 (진행 중 작업 보존) 및 14일 지난 만료 렌더 캐시\n   - **절대 보호 (단 1바이트도 미삭제)**: `smartstore-details/` 전체(`trusted/`, `listing/`, `draft.json`, `main-selection.json` 등), 공유 작업상태 6종, API 키·로그인·크롬 프로필·학습 DB.\n   - 서버가 작업 중(`state.busy`)일 때는 자동으로 건너뛰며, 평소 서버 시작 15초 후 1회 + 6시간마다 백그라운드 자동 정리.\n2. **헤더 접이식 상태창 연결 (`server.mjs`, `public/mybox-deploy.js`, `public/mollie-editorial.css`)**\n   - 평소 헤더 모양은 그대로 유지되며, `⚙️ 상태 ▾`를 펼치면 **`🧹 임시파일 정리`** 버튼과 정리 결과를 확인할 수 있습니다.\n\n### 실제 검증 및 1회 정리 결과\n- **단위·회귀 테스트**: 신규 `data-cleanup.test.mjs` 포함 핵심 테스트 **70/70 통과 (실패 0건)**\n- **서버 재시작 완료**: `http://127.0.0.1:58080` (`PID 2960`, HTTP 200 정상)\n- **실제 정리 결과 (`errors: 0`)**: 총 **184개 삭제 · 281.7MB 확보** (`data/` 1,575MB → 1,315.6MB)\n  - 구 임시 배포본(`mybox-deploy`): 140개 (**118.2MB 확보**)\n  - 중복 구버전 수집 스냅샷: 26개 (**163.1MB 확보**)\n  - 오래된 완료 배경 작업 잔여물: 18개 (**0.4MB 확보**)\n  - 보호 영역(`smartstore-details` 59개, `product-edits` 36개 등) 100% 무손상 확인\n- 자동배포 일시정지 해제 완료 (GitHub 및 `최신업데이트.zip` 자동 배포 정상 재개). *(화면 새로고침 한 번만 해 주세요!)*",
+      "jobId": "reg-1797311191106-2cf0f4",
+      "restartNeeded": false,
+      "createdAt": "2026-12-15T05:08:16.053Z"
     }
   ]
 }
