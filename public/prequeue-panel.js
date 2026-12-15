@@ -88,11 +88,13 @@
           <div class="prequeue-chips">
             ${readyItems.map(item => {
               const label = item.lotteTitle || item.rawName || '준비 완료';
+              const warmPhotos = Number(item.smartstoreWarm?.photoCount || 0);
+              const photoTag = warmPhotos > 0 ? ` 📷${warmPhotos}` : '';
               const busy = loadingStyle === item.style;
               return `
                 <div class="prequeue-chip is-ready">
-                  <button type="button" class="prequeue-chip-load" data-style="${escapeHtml(item.style)}" ${busy ? 'disabled' : ''} title="${escapeHtml(label)}">
-                    <strong>${escapeHtml(item.style)}</strong>
+                  <button type="button" class="prequeue-chip-load" data-style="${escapeHtml(item.style)}" ${busy ? 'disabled' : ''} title="${escapeHtml(label)}${warmPhotos > 0 ? ` · 매장사진 ${warmPhotos}장 사전 분석 완료` : ''}">
+                    <strong>${escapeHtml(item.style)}${photoTag}</strong>
                     <span>${escapeHtml(label.slice(0, 22))}${label.length > 22 ? '…' : ''}</span>
                   </button>
                   <button type="button" class="prequeue-chip-dismiss" data-dismiss="${escapeHtml(item.style)}" title="보관함에서 제거" aria-label="${escapeHtml(item.style)} 제거">×</button>
@@ -221,10 +223,11 @@
       renderState(currentState);
       setMessage(`${style} 보관본 불러오는 중…`);
       try {
+        const channel = document.body.dataset.channel || 'lotte';
         const r = await fetch('/api/prequeue/load', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ style }),
+          body: JSON.stringify({ style, channel }),
         });
         const data = await r.json();
         if (!r.ok) throw Error(data.error || '불러오기에 실패했습니다.');

@@ -248,6 +248,7 @@ export function createNewProductPrequeue({
   collectProduct,
   optimizeLotte,
   optimizeSmartstore,
+  warmSmartstore=null,
   isBusy=()=>false,
   sample=systemSampler(),
   clock=()=>Date.now(),
@@ -315,6 +316,7 @@ export function createNewProductPrequeue({
         lotteScore:x.lotteScore||0,
         smartstoreTitle:x.smartstoreTitle||'',
         smartstoreProposalCount:x.smartstoreProposalCount||0,
+        smartstoreWarm:x.smartstoreWarm||null,
         storage:x.storage||state.storage,
         lastError:x.lastError||'',
       }));
@@ -445,6 +447,15 @@ export function createNewProductPrequeue({
         // 스마트스토어 SEO 실패 시에도 롯데ON 사전 준비 결과는 정상 보존
       }
 
+      let smartstoreWarm=null;
+      if(typeof warmSmartstore==='function'&&!controller.signal.aborted){
+        try{
+          smartstoreWarm=await warmSmartstore(product,tmpFolder,controller.signal)||null;
+        }catch{
+          // 스마트스토어 사진/소구점 사전 워밍업 실패 시에도 보관본 생성은 정상 유지
+        }
+      }
+
       const payload={
         style:product.style,
         preparedAt:new Date(clock()).toISOString(),
@@ -486,6 +497,7 @@ export function createNewProductPrequeue({
       item.lotteScore=lotteSeo.audit?.score||0;
       item.smartstoreTitle=smartstoreSeo?.title||'';
       item.smartstoreProposalCount=smartstoreSeo?.proposals?.length||0;
+      item.smartstoreWarm=smartstoreWarm;
       item.storage=target.storage;
       item.status='ready';
       item.finishedAt=new Date(clock()).toISOString();

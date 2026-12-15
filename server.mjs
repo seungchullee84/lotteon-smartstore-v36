@@ -22,6 +22,7 @@ import {reusableSmartstoreCollection} from './smartstore-resume-collection.mjs';
 import {smartstorePreparationStatus} from './smartstore-preparation-status.mjs';
 import {pointPicker,savePointSelection} from './smartstore-point-picker.mjs';
 import {prefillPhotoColors} from './smartstore-photo-color-draft.mjs';
+import {findPhotos} from './smartstore-photo-files.mjs';
 import {photoReview,savePhotoReview,photoReviewThumbnail,savePhotoReviewDraft} from './smartstore-photo-review.mjs';
 import {listTwoChoicePackages,readTwoChoicePackage,saveTwoChoicePackage,twoChoiceUploadParts} from './smartstore-two-choice-store.mjs';
 import {prepareCareLabelImages} from './smartstore-care-label.mjs';
@@ -152,6 +153,19 @@ const newProductPrequeue=createNewProductPrequeue({
   collectProduct:async(style,folder,signal)=>collect(style,folder,()=>{},()=>signal?.aborted,signal,{saveSmartstoreSource:true,noticeCacheRoot:smartstoreCollectionOptions.noticeCacheRoot,recognizeMaterial:readRapidOcrMaterial,allowMissingDetail:false}),
   optimizeLotte:async product=>optimizeLotteSeo(product,{currentTitle:product.name,naverCredentials,searchAdCredentials,searchAdClient,shoppingClient,storeConversionMap:await storeConversionStore.getEntriesMap()}),
   optimizeSmartstore:async product=>optimizeSmartstoreTitleSeo(product,{naverCredentials,searchAdCredentials,searchAdClient,shoppingClient,storeConversionMap:await storeConversionStore.getEntriesMap()}),
+  warmSmartstore:async(product,folder,signal)=>{
+    await prefetchSmartstoreSellingPoints(product,folder,{dataRoot,signal,log:()=>{}}).catch(()=>{});
+    if(signal?.aborted)return null;
+    const photos=await findPhotos(product,{dataRoot,includeExcluded:true}).catch(()=>[]);
+    if(!photos.length)return {photoCount:0,filled:0,remaining:0,warmedAt:new Date().toISOString()};
+    const draft=await prefillPhotoColors(product,folder,{dataRoot,signal,log:()=>{}}).catch(()=>null);
+    return {
+      photoCount:photos.length,
+      filled:draft?.filled||0,
+      remaining:draft?.remaining??photos.length,
+      warmedAt:new Date().toISOString(),
+    };
+  },
 });
 const benefitResearch=startNewListingMonitor(root,{onSnapshot:website=>{void newProductResearch.observe(website);void newProductPrequeue.observe(website);}});
 benefitResearch.state.folderResearch=newProductResearch.state;
@@ -592,7 +606,14 @@ const server=http.createServer(async(req,res)=>{
         updatedAt:Date.now(),
       }:null;
       state.revision++;
-      log(`드라이브 보관본 불러오기 완료 · ${loadedProduct.style} (${loadedProduct.name})`);
+      startNoticeMaterialReview(loadedProduct,folder);
+      if(b.channel==='smartstore'){
+        loadedProduct.photoSelectionPending=true;delete loadedProduct.smartstoreDetail;
+        state.photoPreparation={style:loadedProduct.style,status:'selecting',message:'사전 준비된 매장 사진 색상 초안을 불러오고 있습니다. 확인 후 반영하면 템플릿을 만듭니다.'};
+        await writeFile(path.join(folder,'product.json'),JSON.stringify(loadedProduct,null,2)).catch(()=>{});
+        startPhotoColorDraft(loadedProduct,folder);
+      }
+      log(`드라이브 보관본 불러오기 완료 · ${loadedProduct.style} (${loadedProduct.name})${b.channel==='smartstore'?' · 스마트스토어 사진 초안 연동':''}`);
       return json(res,200,{ok:true,style:loadedProduct.style,name:loadedProduct.name,archive:loaded.archive,smartstoreSeo:payload.smartstoreSeo||null,state:newProductPrequeue.state});
     }
     if(req.method==='GET'&&url.pathname==='/api/store-learning/status'){
