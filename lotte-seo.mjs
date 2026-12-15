@@ -276,9 +276,10 @@ function extractOfficialFeatureTokens(product,kind){
   const features=[];
   const push=word=>{if(word&&!features.includes(word))features.push(word);};
 
-  // 가공·기능·조직
+  // 가공·기능·조직 (덕다운/구스다운 패딩·울 니트는 주머니 안감/브러시드 가공 문구로 '기모' 오탐 방지 — 원본 상품명 명시 시만 허용)
   const gimoCheckCombined=combined.replace(/비\s*기모|노\s*기모|무\s*기모|안\s*기모|기모\s*없/g,' ');
-  if(/기모|브러[시쉬]드|brushed/i.test(gimoCheckCombined))push('기모');
+  const isDownOrWoolItem=kind==='패딩'||kind==='니트'||/덕\s*다운|오리털|구스\s*다운|거위털|메리노\s*울|캐시미어|(?<!겨)울\s*(?:\d|블렌|혼방)/.test([titleText,product?.material].filter(Boolean).join(' '));
+  if(isDownOrWoolItem?/기모/.test(titleText):/기모|브러[시쉬]드|brushed/i.test(gimoCheckCombined))push('기모');
   if(/냉감|쿨링|쿨맥스|쿨\s*터치|아이스/.test(combined))push('냉감');
   if(/경량/.test(combined))push('경량');
   if(/피케|폴로/.test(titleText)&&kind==='카라티')push('피케');
@@ -423,7 +424,8 @@ export function extractProductFactProfile(product,kind=''){
   const hasGooseDown=/구스\s*다운|거위털/.test(matText);
   const hasDown=hasDuckDown||hasGooseDown;
   const gimoCheckText=fullText.replace(/비\s*기모|노\s*기모|무\s*기모|안\s*기모|기모\s*없/g,' ');
-  const hasGimo=/기모|브러[시쉬]드|brushed/i.test(gimoCheckText);
+  const isDownOrWoolBase=kind==='패딩'||kind==='니트'||hasDown||hasWool;
+  const hasGimo=isDownOrWoolBase?/기모/.test(titleText):/기모|브러[시쉬]드|brushed/i.test(gimoCheckText);
   const hasLight=/경량|라이트|light/i.test(fullText);
   const hasCotton=/면\s*\d|(?<![가-힣])면(?:\s*100|바지|티|셔츠|혼방|팬츠|$)|코튼|cotton/i.test(matText);
   const hasSpan=/폴리우레탄|스판|라이크라|엘라스탄|스트레치|spandex/i.test(matText);

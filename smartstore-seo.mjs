@@ -137,7 +137,6 @@ function buildFactualTitleFillers(product,kind,profile){
   if(/오피스|출근|정장|포멀/.test(profile.safeDetail)||['슬랙스','셔츠','블라우스','코트'].includes(kind))push('출근룩');
   if(profile.isWinter)push('방한');
   if(['패딩','점퍼','자켓','코트','바람막이'].includes(kind))push('아우터');
-  if(['슬랙스','바지','청바지','반바지'].includes(kind))push('팬츠');
   if(['티셔츠','맨투맨','후드티','니트','가디건','베스트'].includes(kind))push('이너');
   push('기본');
   push('베이직');
@@ -187,9 +186,12 @@ const SMARTSTORE_TITLE_SYNONYM_GROUPS=[
   ['크루넥','라운드','라운드넥'],
   ['하프집업','반집업','하프집'],
   ['목넥','모크넥','하이넥','반목'],
+  ['터틀넥','목폴라'],
   ['히든밴딩','밴딩'],
   ['쿨링','냉감'],
   ['솔리드','무지'],
+  ['와이드','세미와이드'],
+  ['가죽','소가죽','레더'],
 ];
 
 function assembleSmartstoreTitle({
@@ -259,15 +261,23 @@ function assembleSmartstoreTitle({
     if(canPlaceInHead(mod))pickedPriority.push(mod);
   }
 
-  // 원본 핵심어를 먼저 두고 실측 핵심 수식어를 바로 뒤에 결합
-  // -> 375912: '경량' + '패딩' + '베스트' (자연스러운 한국어 어순 + 경량패딩 인접 매칭)
-  const maxRawHead=pickedPriority.length?1:2;
-  for(const w of rawTokens){
-    if(headWords.length>=maxRawHead)break;
-    if(canPlaceInHead(w))headWords.push(w);
+  // 원본 핵심어가 이미 2개 이상(예: '경량'+'패딩')이면 원본 어순을 보존해 뒤로 밀리지 않게 하고,
+  // 1개 이하일 때만 실측 핵심 수식어 1개를 앞단에 결합
+  const cleanRawHeads=rawTokens.filter(w=>canPlaceInHead(w));
+  if(cleanRawHeads.length>=2){
+    for(const w of cleanRawHeads.slice(0,2))headWords.push(w);
+  }else{
+    for(const w of cleanRawHeads.slice(0,1))headWords.push(w);
+    for(const mod of pickedPriority){
+      if(canPlaceInHead(mod))headWords.push(mod);
+    }
   }
-  for(const mod of pickedPriority){
-    if(canPlaceInHead(mod))headWords.push(mod);
+  // 경량 + 패딩이 함께 있을 때는 한국어 자연 어순('경량 패딩')으로 정돈
+  const pi=headWords.indexOf('패딩');
+  const li=headWords.indexOf('경량');
+  if(pi>=0&&li>pi){
+    headWords[pi]='경량';
+    headWords[li]='패딩';
   }
   for(const w of headWords)tokens.push(w);
   if(primaryKind&&!hasAlready(primaryKind))tokens.push(primaryKind);
@@ -500,7 +510,10 @@ export async function optimizeSmartstoreTitleSeo(product,{
       if(sh?.status==='excluded')continue;
       const ad=searchAdMap.get(nk)||null;
       const info={word:stripped,rawKeyword:rawKw,ad,shop:sh||null};
-      const overlapsRawHead=rawHeadNorms.some(rn=>rn.length>=2&&(ns.includes(rn)||rn.includes(ns)));
+      // 3안(allowHeadOverlap=false)에서는 원본 핵심어·대표품목 구성어(긴팔/가죽 등)·동의어 그룹(목폴라/터틀넥 등)과 겹치는 조합어 차단
+      const baseOverlapTokens=[...rawHeadNorms,...rawTokens.map(normalizeToken),pNorm].filter(t=>t.length>=2);
+      const overlapsRawHead=baseOverlapTokens.some(rn=>ns.includes(rn)||rn.includes(ns))
+        ||SMARTSTORE_TITLE_SYNONYM_GROUPS.some(grp=>grp.some(v=>ns.includes(normalizeToken(v)))&&baseOverlapTokens.some(rn=>grp.some(v=>rn.includes(normalizeToken(v)))));
       if(!overlapsRawHead)cleanMatches.push(info);
       else if(allowHeadOverlap)fallbackMatches.push(info);
     }
