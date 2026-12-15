@@ -17,6 +17,7 @@ import {createPriceChangerLauncher} from './price-changer-launcher.mjs';
 import {createShortsStudioLauncher} from './shorts-studio-launcher.mjs';
 import {startNewProductResearch} from './new-product-research.mjs';
 import {createNewProductPrequeue} from './new-product-prequeue.mjs';
+import {parsePrequeueStyles} from './prequeue-batch.mjs';
 import {reusableSmartstoreCollection} from './smartstore-resume-collection.mjs';
 import {smartstorePreparationStatus} from './smartstore-preparation-status.mjs';
 import {pointPicker,savePointSelection} from './smartstore-point-picker.mjs';
@@ -536,6 +537,28 @@ const server=http.createServer(async(req,res)=>{
       const b=await body(req);
       const resEnq=await newProductPrequeue.enqueueOne({style:b.style,rawName:b.rawName||'',sourceUrl:b.sourceUrl||''});
       return json(res,200,{...resEnq,state:newProductPrequeue.state});
+    }
+    if(req.method==='POST'&&url.pathname==='/api/prequeue/enqueue-batch'){
+      const b=await body(req);
+      const parsed=parsePrequeueStyles(b.styles??b.text??'');
+      if(!parsed.styles.length){
+        return json(res,400,{error:'유효한 6자리 품번을 한 개 이상 입력해 주세요.',invalid:parsed.invalid});
+      }
+      const added=[],skipped=[];
+      for(const style of parsed.styles){
+        const r=await newProductPrequeue.enqueueOne({style});
+        if(r?.queued||r?.ok)added.push(style);
+        else skipped.push({style,reason:r?.reason||'already'});
+      }
+      return json(res,200,{
+        ok:true,
+        added,
+        skipped,
+        invalid:parsed.invalid,
+        duplicateCount:parsed.duplicateCount,
+        truncatedCount:parsed.truncatedCount,
+        state:newProductPrequeue.state,
+      });
     }
     if(req.method==='POST'&&url.pathname==='/api/prequeue/dismiss'){
       const b=await body(req);
@@ -1488,9 +1511,9 @@ const server=http.createServer(async(req,res)=>{
       res.writeHead(200,{'Content-Type':'font/woff2','Cache-Control':'public, max-age=86400'});
       return res.end(font);
     }
-    if(req.method==='GET'&&['/','/keyword-finder','/keyword-finder.html','/keyword-finder.js','/keyword-finder.css','/app.js','/mybox-deploy.js','/remote-browser.js','/assistant-chat.js','/lotte-seo.js','/smartstore-progress.js','/smartstore-template-headline.js','/website-daily.js','/detail-preview.js','/two-choice.js','/smartstore-photo-review.js','/smartstore-photo-review.css','/lotte-category-picker.js','/style.css','/mobile-remote.css','/mollie-editorial.css'].includes(url.pathname)){
+    if(req.method==='GET'&&['/','/keyword-finder','/keyword-finder.html','/keyword-finder.js','/keyword-finder.css','/app.js','/mybox-deploy.js','/prequeue-panel.js','/remote-browser.js','/assistant-chat.js','/lotte-seo.js','/smartstore-progress.js','/smartstore-template-headline.js','/website-daily.js','/detail-preview.js','/two-choice.js','/smartstore-photo-review.js','/smartstore-photo-review.css','/lotte-category-picker.js','/style.css','/mobile-remote.css','/mollie-editorial.css'].includes(url.pathname)){
       const name=url.pathname==='/'?'index.html':(url.pathname==='/keyword-finder'?'keyword-finder.html':url.pathname.slice(1));
-      const types={'index.html':'text/html','keyword-finder.html':'text/html','keyword-finder.js':'text/javascript','keyword-finder.css':'text/css','app.js':'text/javascript','mybox-deploy.js':'text/javascript','remote-browser.js':'text/javascript','assistant-chat.js':'text/javascript','lotte-seo.js':'text/javascript','smartstore-progress.js':'text/javascript','smartstore-template-headline.js':'text/javascript','website-daily.js':'text/javascript','detail-preview.js':'text/javascript','two-choice.js':'text/javascript','smartstore-photo-review.js':'text/javascript','smartstore-photo-review.css':'text/css','lotte-category-picker.js':'text/javascript','style.css':'text/css','mobile-remote.css':'text/css','mollie-editorial.css':'text/css'};
+      const types={'index.html':'text/html','keyword-finder.html':'text/html','keyword-finder.js':'text/javascript','keyword-finder.css':'text/css','app.js':'text/javascript','mybox-deploy.js':'text/javascript','prequeue-panel.js':'text/javascript','remote-browser.js':'text/javascript','assistant-chat.js':'text/javascript','lotte-seo.js':'text/javascript','smartstore-progress.js':'text/javascript','smartstore-template-headline.js':'text/javascript','website-daily.js':'text/javascript','detail-preview.js':'text/javascript','two-choice.js':'text/javascript','smartstore-photo-review.js':'text/javascript','smartstore-photo-review.css':'text/css','lotte-category-picker.js':'text/javascript','style.css':'text/css','mobile-remote.css':'text/css','mollie-editorial.css':'text/css'};
       res.writeHead(200,{'Content-Type':types[name]+'; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'"});return res.end(await readFile(path.join(root,'public',name)));
     }
     json(res,404,{error:'없는 경로'});
