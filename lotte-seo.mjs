@@ -1273,6 +1273,85 @@ export function extractVerifiedMarketModifiers(product,factProfile,searchAdRows=
   return [...byMod.values()].sort((a,b)=>b.opportunityScore-a.opportunityScore||b.total-a.total);
 }
 
+// 카테고리 100% 일치 실측 검색어(검색광고 + 쇼핑인사이트 미탈락)를 토큰 단위로 분해해
+// 해당 카테고리에서 실제 검색·클릭되는 검증 단어 랭킹표를 생성 (고정 채우기 대체용)
+const KIND_ONLY_TOKENS=new Set([
+  '윈드브레이커','스웨트셔츠','스웻셔츠','트라우저','카디건','가디건','블라우스','맨투맨','티셔츠','후드티','반바지','청바지','슬랙스','바람막이','베스트','스웨터','풀오버','머플러','목도리','허리띠','블루종','아우터','레깅스','원피스','스커트','조끼','패딩','점퍼','자켓','재킷','코트','니트','셔츠','남방','바지','팬츠','쇼츠','후디','후드','벨트','치마','긴팔티','반팔티','이너티','기본티','라운드티','나시티','슬리브리스','브라탑','나시','진',
+  '남성용','여성용','남녀공용','남성','여성','남자','여자','공용','기본','베이직','코디',
+]);
+
+export function extractCategoryVerifiedTitleTokens(product,factProfile,searchAdRows=[],shopAuditMap=new Map(),kind=''){
+  const resolvedKind=kind||detectKind(product);
+  const f=factProfile||extractProductFactProfile(product,resolvedKind);
+  const byToken=new Map();
+
+  for(const row of searchAdRows){
+    const rawKw=String(row?.keyword||'').trim();
+    const nk=normalizeShoppingKeyword(rawKw);
+    if(!nk||(row?.total||0)<30)continue;
+    const shop=shopAuditMap.get(nk)||null;
+    if(shop?.status==='excluded')continue;
+    const opp=scoreKeywordOpportunity(row,shop);
+    const verifiedBonus=shop?.status==='verified'?25:(shop?.status==='mixed'?10:0);
+    const score=verifiedBonus+opp.opportunityScore+Math.log10((row.total||0)+10)*15;
+
+    // 허용 의류 사전 기준으로 실제 검색어를 의미 토큰으로 분해
+    let rem=normalizeToken(rawKw);
+    const pieces=[];
+    let changed=true;
+    while(rem.length>0&&changed){
+      changed=false;
+      for(const tok of ALLOWED_APPAREL_DICT){
+        if(rem.startsWith(tok)){
+          pieces.push(tok);
+          rem=rem.slice(tok.length);
+          changed=true;
+          break;
+        }
+      }
+    }
+    if(rem.length>0)continue;
+
+    for(const rawTok of pieces){
+      let tok=rawTok;
+      if(tok==='코튼')tok='면';
+      if(tok==='크루넥'&&resolvedKind!=='베스트')tok='라운드';
+      if(tok==='하프집업')tok='반집업';
+      if(tok==='히든밴딩')tok='밴딩';
+      if(tok==='쿨링')tok='냉감';
+      if(tok==='솔리드')tok='무지';
+      if(tok==='목넥')tok=['패딩','점퍼','자켓','베스트','바람막이','코트'].includes(resolvedKind)?'하이넥':'모크넥';
+
+      const nt=normalizeToken(tok);
+      if(!nt)continue;
+      if(nt.length<2&&!['면','울','롱','숏','봄'].includes(nt))continue;
+      if(KIND_ONLY_TOKENS.has(tok)||KIND_ONLY_TOKENS.has(nt))continue;
+      if(FORBIDDEN_TITLE_ADJECTIVES_RE.test(tok))continue;
+      if(DROP_ZERO_EFFICIENCY_TOKENS.has(tok)||DROP_ZERO_EFFICIENCY_TOKENS.has(nt))continue;
+      // 패딩 토큰은 비패딩 베스트/아우터 오탐 방지
+      if(nt==='패딩'&&!(f.hasPaddingFill&&!f.hasKnit&&!f.hasFleece&&!f.hasCorduroy&&!f.hasDenim&&!f.hasLinen))continue;
+      // 분해된 단일 토큰이 상품 팩트와 충돌하지 않는지 한 번 더 확인
+      if(resolvedKind&&!isKeywordConsistentWithFacts(`${tok}${resolvedKind}`,product,resolvedKind,f.hasDown,f))continue;
+
+      const prev=byToken.get(nt);
+      if(!prev||score>prev.score||(score===prev.score&&(row.total||0)>prev.total)){
+        byToken.set(nt,{
+          token:tok,
+          sourceKeyword:rawKw,
+          total:row.total||0,
+          compIdx:row.compIdx||'',
+          plAvgDepth:opp.plAvgDepth,
+          opportunityScore:opp.opportunityScore,
+          verified:shop?.status==='verified',
+          score,
+        });
+      }
+    }
+  }
+
+  return [...byToken.values()].sort((a,b)=>b.score-a.score||b.total-a.total);
+}
+
 export function rankTitleTokensByMarketData(tokens,searchAdRows=[],shopAuditMap=new Map()){
   if(!Array.isArray(tokens)||tokens.length<=1){
     return {ordered:[...(tokens||[])],reordered:false,promoted:[],demoted:[]};
