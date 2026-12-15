@@ -324,8 +324,7 @@ function extractOfficialFeatureTokens(product,kind){
   if(/겨울|보온|방한|기모|패딩|다운|플리스|코듀로이/.test(seasonCheckText)||isWoolMat)push('겨울');
   else if(/여름|린넨|리넨|반팔|민소매|나시|반바지|버뮤다|냉감|쿨링|쿨맥스|시어서커|아이스/.test(seasonCheckText))push('여름');
   else if(/가을|플란넬/.test(titleText))push('가을');
-  else if(/봄|트렌치|바람막이|간절기/.test(seasonCheckText))push('봄');
-  else if(['자켓','점퍼','바람막이','가디건','셔츠','블라우스','맨투맨','후드티','바지','슬랙스','청바지'].includes(kind))push('간절기');
+  else if(/봄|트렌치|바람막이/.test(seasonCheckText))push('봄');
 
   return features;
 }
@@ -1134,10 +1133,8 @@ export function rewriteLowEfficiencyTitleText(text,{kind='',primaryKind='',factP
   }else{
     out=out.replace(/프렌치\s*테리|프렌치|(?<![가-힣])테리(?=\s|$|맨투맨|후드|풀오버|팬츠|바지)/g,' ');
   }
-  // 6) 코튼 -> 바지·반바지·니트·가디건은 면(면바지 8,310 vs 코튼바지 210, 39.6배), 티셔츠는 코튼 유지(5,640 vs 610)
-  if(['바지','반바지','니트','가디건'].includes(kind)){
-    out=out.replace(/코튼(?=(?:\s|$|바지|팬츠|반바지|니트|가디건|치노|트윌))/g,'면 ');
-  }
+  // 6) 코튼 -> 전 품목 공통 '면'으로 치환 (사용자 불변 규칙: 상품명에 '코튼' 영구 금지, 면/면100% 사용)
+  out=out.replace(/코튼/g,'면 ');
   // 7) 울 블렌드 / 울혼방 -> 울 (울니트 4,440 vs 울블렌드니트 65, 68배 / 블렌드 단독어 제거)
   if(factProfile?.hasWool||/울\s*(?:블렌드|혼방)/.test(out)){
     out=out.replace(/울\s*(?:블렌드|혼방)/g,'울 ');
@@ -1182,8 +1179,9 @@ export function rewriteLowEfficiencyTitleText(text,{kind='',primaryKind='',factP
   return out.replace(/\s+/g,' ').trim();
 }
 
-// 사용자 불변 규칙: 상품명에 주관적·구어체 형용사 영구 금지 (명사·스펙·카테고리/용도어만 허용)
-export const FORBIDDEN_TITLE_ADJECTIVES_RE=/두꺼운|얇은|도톰한|가벼운|따뜻한|편한|편안한|시원한|부드러운|포근한|예쁜|이쁜|멋진|좋은/;
+// 사용자 불변 규칙: 상품명에 주관적·구어체 형용사 및 금지 일반어(코튼·데일리·간절기·커플·캐주얼·오피스룩) 영구 금지
+export const FORBIDDEN_TITLE_ADJECTIVES_RE=/두꺼운|얇은|도톰한|가벼운|따뜻한|편한|편안한|시원한|부드러운|포근한|예쁜|이쁜|멋진|좋은|코튼|데일리|간절기|커플|캐주얼|오피스룩/;
+export const SEASON_TOKEN_IN_TITLE_RE=/초겨울|한겨울|봄가을|겨울|가을|여름|봄/;
 
 const HIGH_INTENT_TITLE_TOKENS=new Set([
   '패딩','기모','경량','초경량','구스다운','덕다운','오리털','캐시미어','코듀로이','골덴','플리스','후리스','보아',
@@ -1226,20 +1224,15 @@ const VERIFIED_MARKET_MODIFIER_RULES=[
   {modifier:'코듀로이',track:'fact',pattern:/코듀로이|골덴/,check:(p,f)=>f.hasCorduroy},
   {modifier:'반집업',track:'fact',pattern:/반집업/,check:(p,f)=>f.hasHalfZip},
   {modifier:'면100%',track:'fact',pattern:/면100|순면/,check:(p,f)=>f.hasCotton&&/^(?:면|코튼)\s*100\s*%$/i.test(String(p?.material||'').trim())},
-  {modifier:'커플',track:'fact',pattern:/커플/,check:(p,f)=>/공용|유니섹스|커플/.test(f.fullText)},
   // [Track 2: 카테고리·계절·용도 인기 수식어 (상세 본문에 글자가 없어도 카테고리 일치 시 적극 반영)]
   {modifier:'봄',track:'category',pattern:/^봄|봄(?:가디건|니트|맨투맨|후드|셔츠|자켓|바지|슬랙스|원피스|스커트|코트|긴팔|블라우스|바람막이)/,check:(p,f,k)=>!f.isWinter&&!f.isSummer&&!['패딩','머플러','레깅스','반바지'].includes(k)},
   {modifier:'여름',track:'category',pattern:/여름|썸머/,check:(p,f,k)=>(f.isSummer||f.hasLinen||f.hasCool||f.hasShortSleeve||k==='반바지'||k==='카라티')&&!f.isWinter},
   {modifier:'가을',track:'category',pattern:/가을/,check:(p,f,k)=>!f.hasGimo&&!f.hasDown&&!f.hasFleece&&!f.isSummer&&!['패딩','반바지','머플러'].includes(k)},
   {modifier:'겨울',track:'category',pattern:/겨울/,check:(p,f,k)=>(f.isWinter||['패딩','코트','머플러'].includes(k))&&!f.hasShortSleeve&&!f.hasLinen&&!f.hasCool},
   {modifier:'초겨울',track:'category',pattern:/초겨울/,check:(p,f,k)=>(f.isWinter||f.hasLight||['베스트','가디건','자켓','점퍼','니트','코트'].includes(k))&&!f.hasShortSleeve&&!f.hasLinen&&!f.hasCool},
-  {modifier:'간절기',track:'category',pattern:/간절기/,check:(p,f,k)=>!f.isHeavyPuffer&&!f.hasGimo&&!f.hasFleece&&!f.hasShortSleeve&&(f.hasLight||['베스트','가디건','자켓','점퍼','바람막이','셔츠','블라우스','니트','맨투맨','후드티','티셔츠','코트'].includes(k)||/간절기|봄|가을/.test(f.safeDetail))},
   {modifier:'이너',track:'category',pattern:/이너/,check:(p,f,k)=>['베스트','니트','가디건','티셔츠','레깅스'].includes(k)||/이너|레이어드/.test(f.safeDetail)},
   {modifier:'레이어드',track:'category',pattern:/레이어드/,check:(p,f,k)=>['베스트','니트','가디건','티셔츠','셔츠','블라우스'].includes(k)||/이너|레이어드/.test(f.safeDetail)},
-  {modifier:'오피스룩',track:'category',pattern:/오피스|정장/,check:(p,f,k)=>['슬랙스','셔츠','블라우스','가디건','니트','코트','자켓','스커트','원피스','카라티'].includes(k)||/오피스|출근|정장|포멀/.test(f.safeDetail)},
   {modifier:'출근룩',track:'category',pattern:/출근룩|출근/,check:(p,f,k)=>['슬랙스','셔츠','블라우스','가디건','니트','코트','자켓','스커트','원피스','카라티'].includes(k)||/오피스|출근|정장|포멀/.test(f.safeDetail)},
-  {modifier:'데일리',track:'category',pattern:/데일리/,check:(p,f,k)=>Boolean(k)&&k!=='벨트'},
-  {modifier:'캐주얼',track:'category',pattern:/캐주얼/,check:(p,f,k)=>Boolean(k)&&!f.hasSlacks},
   {modifier:'기본',track:'category',pattern:/기본/,check:(p,f,k)=>['티셔츠','맨투맨','후드티','니트','가디건','셔츠','바지','청바지','슬랙스','베스트'].includes(k)&&!f.hasCharacter&&!f.hasStripe&&!f.hasCheck},
 ];
 
@@ -1368,9 +1361,11 @@ export async function optimizeLotteSeo(product,{currentTitle,naverCredentials,se
   const canAddTitleToken=(word,currentTokens=bodyTokens)=>{
     const w=String(word||'').replace(/[-–—]+/g,'').trim();
     if(!w||w===style||w===sex||/지오다노/i.test(w))return false;
-    // 사용자 불변 규칙: 상품명에 주관적·구어체 형용사 영구 금지
+    // 사용자 불변 규칙: 상품명에 금지 형용사·금지 일반어(코튼·데일리·간절기·커플·캐주얼·오피스룩) 영구 금지
     if(FORBIDDEN_TITLE_ADJECTIVES_RE.test(w))return false;
     const nw=normalizeToken(w);
+    // 사용자 불변 규칙: 한 상품명에 계절 단어 2개 동시 금지 (예: 가을 겨울, 봄 가을, 겨울 초겨울)
+    if(SEASON_TOKEN_IN_TITLE_RE.test(nw)&&currentTokens.some(t=>SEASON_TOKEN_IN_TITLE_RE.test(normalizeToken(t))))return false;
     if(DROP_ZERO_EFFICIENCY_TOKENS.has(nw)||DROP_ZERO_EFFICIENCY_TOKENS.has(w))return false;
     if(kindAliases.has(nw))return false;
     // 단독 '면'/'코튼'과 '면100%' 동시 중복 차단 + '메리노울/울캐시미어'와 단독 '울' 중복 차단 ('겨울'은 제외)
