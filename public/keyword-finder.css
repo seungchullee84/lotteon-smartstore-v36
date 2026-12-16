@@ -517,6 +517,7 @@ body {
   border: 1px solid var(--is-border);
   border-radius: 10px;
   max-height: 640px;
+  scrollbar-gutter: stable;
 }
 .is-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .is-table thead th {

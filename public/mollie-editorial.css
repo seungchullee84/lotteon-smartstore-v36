@@ -1334,11 +1334,60 @@ dialog {
   background: var(--me-canvas) !important;
   color: var(--me-ink) !important;
   box-shadow: 0 24px 64px rgba(28, 18, 11, 0.24) !important;
+  opacity: 0;
+  transition-property: opacity, translate, display, overlay;
+  transition-duration: 0.18s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog {
+    translate: 0 8px;
+  }
+}
+
+dialog[open] {
+  opacity: 1;
+  translate: none;
+}
+
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog[open] {
+      translate: 0 8px;
+    }
+  }
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
 }
 
 dialog::backdrop {
+  background: rgba(28, 18, 11, 0) !important;
+  backdrop-filter: blur(0px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.18s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog[open]::backdrop {
   background: rgba(28, 18, 11, 0.48) !important;
   backdrop-filter: blur(4px);
+}
+
+@starting-style {
+  dialog[open]::backdrop {
+    background: rgba(28, 18, 11, 0) !important;
+    backdrop-filter: blur(0px);
+  }
 }
 
 /* Hide redundant "상품등록" dock button on both PC and mobile */
@@ -2018,4 +2067,86 @@ dialog::backdrop {
 .prequeue-chip-retry:hover {
   background: rgba(0, 0, 0, 0.06) !important;
   color: #111 !important;
+}
+
+/* ── Modern Web Guidance 개선 레이어 (레이아웃 안정화·자동 높이·전환·경량화) ── */
+:root {
+  interpolate-size: allow-keywords;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+/* 내용 길이에 맞춘 입력칸 자동 높이 조절 (고정 width 유지 + 최소/최대 높이 제한) */
+#form textarea[name="colors"],
+#form textarea[name="washing"],
+#form textarea[name="keywords"],
+#templateHeadline,
+.prequeue-batch-input-row textarea,
+.ac-input-shell textarea {
+  field-sizing: content;
+  height: auto;
+}
+
+#form textarea[name="colors"] {
+  min-block-size: 142px;
+  max-block-size: 340px;
+}
+
+#form textarea[name="washing"] {
+  min-block-size: 72px;
+  max-block-size: 280px;
+}
+
+#form textarea[name="keywords"] {
+  min-block-size: 56px;
+  max-block-size: 160px;
+}
+
+#templateHeadline {
+  min-block-size: 76px;
+  max-block-size: 200px;
+}
+
+.prequeue-batch-input-row textarea {
+  min-block-size: 46px;
+  max-block-size: 180px;
+}
+
+/* 접이식 패널(<details>) 부드러운 전개 (지원 브라우저 전용 점진적 향상) */
+@supports (interpolate-size: allow-keywords) {
+  main details::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    opacity: 0;
+    transition-property: block-size, opacity, content-visibility;
+    transition-duration: 0.22s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+
+  main details[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+}
+
+/* 스크롤 영역 내부 반복 이미지·카드 렌더링 경량화 (예상 높이와 쌍으로 지정) */
+#detailPreview > :not(.smartstore-template-preview) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 420px;
+}
+
+#photoImportCandidates > * {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 300px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  main details::details-content,
+  dialog,
+  dialog::backdrop {
+    transition: none !important;
+  }
 }

@@ -30,7 +30,7 @@
 #photoPointCandidates strong,#photoPointCandidates span span,#photoPointCandidates small{display:block;margin-bottom:3px;line-height:1.45}
 #photoPointCandidates small{color:#607065;font-size:12px}
 #manualPhotoReviewGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
-#manualPhotoReviewGrid>.photo-review-card{min-width:0;padding:10px;border:1px solid #d5ded7;border-radius:10px;background:#fff}
+#manualPhotoReviewGrid>.photo-review-card{min-width:0;padding:10px;border:1px solid #d5ded7;border-radius:10px;background:#fff;content-visibility:auto;contain-intrinsic-size:auto none auto 360px}
 #manualPhotoReviewGrid>.photo-review-card[data-main="true"]{border-color:#37865b;box-shadow:0 0 0 1px #37865b}
 #manualPhotoReviewGrid .photo-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px;margin-bottom:8px}
 #manualPhotoReviewGrid .photo-color-badge,#manualPhotoReviewLegend .photo-color-badge{display:inline-block;margin:0 0 10px;padding:6px 12px;border-radius:7px;background:var(--photo-accent,#59665f);color:#fff;font-size:15px;font-weight:700;line-height:1.3}
