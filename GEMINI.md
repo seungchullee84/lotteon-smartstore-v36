@@ -131,6 +131,9 @@
   - **3번 다중 품번 미리 준비 & 스마트스토어 사전 워밍업 (`prequeue-batch.mjs`, `new-product-prequeue.mjs`, `server.mjs`, `public/prequeue-panel.js`)**:
     - 기존 검증된 `newProductPrequeue`(`Google Drive 신상품_보관함`) 위에 다중 품번 일괄 예약 API(`/api/prequeue/enqueue-batch`, 최대 20개)와 접이식 UI(`⚡ 다중 품번 미리 준비`) 연결.
     - 백그라운드 준비 시 `warmSmartstore`로 공식 소구점 OCR 프리페치 + `상품등록기사진폴더` 매장사진 색상 초안을 사전 워밍업하고, 스마트스토어 탭에서 보관본 불러오기 시 즉시 사진 초안·소구점·소재 검토를 연결. 핵심 회귀 테스트 **79/79 통과**.
+  - **2026-12-16 내부 서버 구조 정리 (`server.mjs` → 코어 + 기능별 라우터 4종 분리)**:
+    - 기존 포터블판 무중단 패치(`mybox-apply-update.mjs` 루트 `.mjs` 화이트리스트) 100% 호환을 유지하면서, 거대 단일 파일 `server.mjs`(126.7KB)를 코어(60.8KB) + `server-routes-ops.mjs`(운영·원격·AI채팅), `server-routes-seo.mjs`(SEO·키워드·보관함·매장학습), `server-routes-background.mjs`(배경 합성), `server-routes-smartstore.mjs`(스마트스토어 전용) 4개로 분리.
+    - 재시작/종료 백그라운드 정리 누락을 `stopAllBackgroundServices()`로 통일하고, 중복 블록 3종(`setLotteSeoInsights`, `extractSmartstoreEdits`, `STATIC_PUBLIC_FILES`) 통합 및 미사용 `optimizeKeywords` 제거. 핵심 호환·배포 테스트 **40/40 통과** 및 라이브 서버 22개 라우트+정상 종료(`exitCode: 0`) 검증 완료.
   - **앞으로의 운영 초점**: 기능 추가보다 **① 실제 롯데ON·스마트스토어 업로드 무오류 유지**와 **② 상품명·키워드 실전 정확도 보정**에 집중.
 
 
