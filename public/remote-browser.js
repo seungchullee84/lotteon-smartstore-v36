@@ -313,7 +313,7 @@
     const res=await fetch('/api/remote-browser/status?channel='+encodeURIComponent(activeChannel()));
     if(!res.ok)throw Error('연결 실패');
     const data=await res.json();
-    tabSelect.innerHTML='';
+    tabSelect.replaceChildren();
     if(!data.connected||!data.tabs.length){
       screenWrap.hidden=true;
       emptyBox.hidden=false;

@@ -693,11 +693,10 @@
       applyDetail(detail);
     } catch (err) {
       if (seq !== state.insightRequestSeq) return;
-      $('monthlyChartWrap').innerHTML = '';
       const box = document.createElement('div');
       box.className = 'is-loading-box';
       box.textContent = err.message || '쇼핑인사이트 데이터를 불러오지 못했습니다.';
-      $('monthlyChartWrap').appendChild(box);
+      $('monthlyChartWrap').replaceChildren(box);
     }
   }
 

@@ -395,7 +395,7 @@
     if(rows.length)noteParts.push(`상위 ${rows.length}개 실측 검증`);
     benchNote.textContent=noteParts.join(' · ')||'검색광고 + 쇼핑인사이트 실측 데이터';
 
-    modChips.innerHTML='';
+    modChips.replaceChildren();
     if(mods.length){
       modSection.hidden=false;
       for(const m of mods){
@@ -415,7 +415,7 @@
       modSection.hidden=true;
     }
 
-    benchTableWrap.innerHTML='';
+    benchTableWrap.replaceChildren();
     if(!rows.length){
       const empty=document.createElement('p');
       empty.className='lotte-seo-bench-empty';
@@ -521,7 +521,7 @@
       ...audit.issues.map(t=>({type:'error',text:'⛔ '+t})),
       ...audit.warnings.map(t=>({type:'warn',text:'⚠️ '+t})),
     ];
-    list.innerHTML='';
+    list.replaceChildren();
     list.hidden=!alerts.length;
     for(const row of alerts){
       const li=document.createElement('li');

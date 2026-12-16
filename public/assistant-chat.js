@@ -116,6 +116,11 @@
   }
 
   function autoResizeInput(){
+    if(window.CSS?.supports?.('field-sizing','content')){
+      input.style.height='';
+      updateSendButtonState();
+      return;
+    }
     input.style.height='auto';
     const next=Math.min(Math.max(input.scrollHeight,24),116);
     input.style.height=next+'px';
@@ -254,7 +259,7 @@
     if(sig===lastSignature)return;
     const atBottom=messagesBox.scrollHeight-messagesBox.scrollTop-messagesBox.clientHeight<80;
     lastSignature=sig;
-    messagesBox.innerHTML='';
+    messagesBox.replaceChildren();
 
     if(!state.messages.length){
       messagesBox.appendChild(buildWelcomeCard());
