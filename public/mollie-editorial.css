@@ -1334,22 +1334,12 @@ dialog {
   background: var(--me-canvas) !important;
   color: var(--me-ink) !important;
   box-shadow: 0 24px 64px rgba(28, 18, 11, 0.24) !important;
-  opacity: 0;
-  transition-property: opacity, translate, display, overlay;
-  transition-duration: 0.18s;
-  transition-timing-function: ease-out;
-  transition-behavior: allow-discrete;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  dialog {
-    translate: 0 8px;
-  }
 }
 
 dialog[open] {
   opacity: 1;
   translate: none;
+  transition: opacity 0.16s ease-out, translate 0.16s ease-out;
 }
 
 @starting-style {
@@ -1368,19 +1358,14 @@ dialog:modal {
 }
 
 dialog::backdrop {
-  background: rgba(28, 18, 11, 0) !important;
-  backdrop-filter: blur(0px);
+  background: rgba(28, 18, 11, 0.48) !important;
+  backdrop-filter: blur(4px);
   overflow: hidden;
   overscroll-behavior: contain;
-  transition-property: background-color, backdrop-filter, display, overlay;
-  transition-duration: 0.18s;
-  transition-timing-function: ease-out;
-  transition-behavior: allow-discrete;
 }
 
 dialog[open]::backdrop {
-  background: rgba(28, 18, 11, 0.48) !important;
-  backdrop-filter: blur(4px);
+  transition: background-color 0.16s ease-out, backdrop-filter 0.16s ease-out;
 }
 
 @starting-style {
