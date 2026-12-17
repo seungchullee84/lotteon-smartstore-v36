@@ -209,7 +209,7 @@ export function buildSmartstoreSeoTopText(product){
   if(features.length>=4)break;
  }
  if(features.length){
-  lines.push(`특징: ${features.join(' · ')}`);
+  lines.push(`특징: ${features.join(', ')}`);
  }
 
  // 3줄: 공식 정보고시 소재
@@ -240,7 +240,7 @@ export function buildSmartstoreSeoTopText(product){
   optionBits.push(`사이즈 ${uniqueSizes.join(', ')}`);
  }
  if(optionBits.length){
-  lines.push(`옵션: ${optionBits.join(' / ')} · 롯데백화점 동탄점 정품 출고`);
+  lines.push(`옵션: ${optionBits.join(' / ')}, 롯데백화점 동탄점 정품 출고`);
  }else{
   lines.push('안내: 롯데백화점 동탄점 정품 출고');
  }
@@ -308,7 +308,7 @@ export function filterSeasonalKeywords(product,keywords){
  return list.filter(k=>{
   const name=cleanInline(typeof k==='string'?k:k?.name);
   if(!name)return false;
-  if(isWinterFact&&/봄|여름|냉감|린넨|시원|반팔/.test(name))return false;
+  if(isWinterFact&&/봄|여름|간절기|냉감|린넨|시원|반팔/.test(name))return false;
   if(isSummerFact&&/겨울|기모|패딩|방한|오리털|거위털/.test(name))return false;
   return true;
  });
@@ -422,7 +422,7 @@ export function buildSmartstoreSeoBottomText(product,keywords,{maxKeywords=4}={}
  }
 
  if(fragments.length<2)return '';
- const bodyJoined=fragments.join(' · ');
+ const bodyJoined=fragments.join(', ');
  const endingNoun=bodyJoined.includes(noun)?'아이템':noun;
  return `${bodyJoined} 스타일로 활용하기 좋은 정품 ${endingNoun}입니다.`;
 }
