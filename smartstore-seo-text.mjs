@@ -5,6 +5,7 @@ const URL_RE=/https?:\/\/\S+|(?:www\.)?(?:youtube\.com|youtu\.be)\S*/gi;
 const BRUSHED_RE=/브러쉬드|브러시드|brushed/gi;
 const FORBIDDEN_ADJECTIVE_RE=/(?:^|\s)(?:두꺼운|얇은|도톰한|가벼운|따뜻한|편한|편안한|시원한|부드러운|포근한|예쁜|이쁜|멋진|좋은|데일리|간절기|커플|캐주얼|오피스룩)(?=\s|$|[.,·/()])/g;
 const SNAPSHOT_RE=/^(\d{5,8})-(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z)$/;
+const SEASON_RE=/^(?:봄|여름|가을|겨울)$/;
 
 function cleanInline(value){
  return String(value||'')
@@ -16,12 +17,11 @@ function cleanInline(value){
 }
 
 function cleanFeatureTitle(value){
- const base=cleanInline(value)
+ return cleanInline(value)
   .replace(/코튼/g,'면')
   .replace(FORBIDDEN_ADJECTIVE_RE,' ')
   .replace(/\s+/g,' ')
   .trim();
- return base;
 }
 
 function cleanColorLabel(color){
@@ -34,6 +34,139 @@ export function normalizeSeoTextForCompare(text){
  return String(text||'').replace(/[\s\u200b\ufeff]+/g,'');
 }
 
+function hasAny(text,re){
+ return re.test(String(text||''));
+}
+
+function complementaryGender(title,gender){
+ if(title.includes('여성'))return '여자';
+ if(title.includes('여자'))return '여성';
+ if(title.includes('남성'))return '남자';
+ if(title.includes('남자'))return '남성';
+ if(String(gender||'').includes('여'))return '여자';
+ if(String(gender||'').includes('남'))return '남자';
+ return '';
+}
+
+export function buildComplementaryDetailTitle(product){
+ const style=cleanInline(product?.style);
+ const title=cleanInline(product?.smartstoreName||product?.name||product?.rawName);
+ const raw=cleanInline(product?.rawName||'');
+ const material=cleanInline(product?.material||'');
+ const pointsText=(Array.isArray(product?.smartstoreDetail?.sellingPoints)?product.smartstoreDetail.sellingPoints:(Array.isArray(product?.sellingPoints)?product.sellingPoints:[]))
+  .map(p=>cleanInline(p?.title)).join(' ');
+ const factPool=`${title} ${raw} ${material} ${pointsText}`;
+
+ const tokens=[];
+ let seasonCount=0;
+ const pushToken=tok=>{
+  const clean=cleanFeatureTitle(tok);
+  if(!clean)return;
+  if(SEASON_RE.test(clean)){
+   if(seasonCount>=1)return;
+   seasonCount++;
+  }
+  const low=clean.toLowerCase();
+  if(tokens.some(t=>t.toLowerCase()===low||t.toLowerCase().includes(low)))return;
+  tokens.push(clean);
+ };
+
+ // 1. 브랜드 + 성별 교차 보완 (여성↔여자, 남성↔남자)
+ pushToken('지오다노');
+ const genderTok=complementaryGender(title,product?.gender);
+ if(genderTok)pushToken(genderTok);
+
+ // 2. 상품명에 없는 공식 계절 1개 보완 (실제 팩트 근거 있을 때만)
+ const isWinterFact=hasAny(factPool,/기모|패딩|다운|플리스|후리스|코듀로이|골덴|캐시미어|메리노울|울\s*\d|모\s*\d/);
+ const isSummerFact=!isWinterFact&&hasAny(factPool,/반팔|민소매|나시|반바지|버뮤다|린넨|냉감|쿨/);
+ if(isWinterFact&&!title.includes('겨울'))pushToken('겨울');
+ else if(isSummerFact&&!title.includes('여름'))pushToken('여름');
+
+ // 3. 핵심 기능·소재·가공 1:1 검증 유의어 교차 보완
+ const modifierPairs=[
+  [/경량/,()=>'경량'],
+  [/기모/,()=>'기모'],
+  [/퀼팅/,()=>title.includes('퀼팅')?'누빔':'퀼팅'],
+  [/누빔/,()=>title.includes('누빔')?'퀼팅':'누빔'],
+  [/플리스/,()=>title.includes('플리스')?'후리스':'플리스'],
+  [/후리스/,()=>title.includes('후리스')?'플리스':'후리스'],
+  [/덕다운|오리털/,()=>title.includes('덕다운')?'오리털':'덕다운'],
+  [/구스다운|거위털/,()=>title.includes('구스다운')?'거위털':'구스다운'],
+  [/코듀로이|골덴/,()=>title.includes('코듀로이')?'골덴':'코듀로이'],
+  [/반집업|하프집업|하프집/,()=>title.includes('반집업')?'하프집업':'반집업'],
+  [/목폴라|터틀넥/,()=>title.includes('목폴라')?'터틀넥':'목폴라'],
+  [/브이넥/,()=>'브이넥'],
+  [/라운드|크루넥/,()=>title.includes('라운드')?'라운드넥':'라운드'],
+  [/와이드/,()=>title.includes('와이드')&&hasAny(factPool,/루즈/)?'루즈핏':'와이드'],
+  [/루즈핏/,()=>title.includes('루즈핏')&&hasAny(factPool,/와이드/)?'와이드핏':'루즈핏'],
+  [/밴딩/,()=>title.includes('밴딩')?'':'밴딩'],
+  [/후드/,()=>title.includes('후드')?'':'후드'],
+  [/린넨/,()=>'린넨'],
+  [/냉감/,()=>'냉감'],
+ ];
+ for(const [re,pick] of modifierPairs){
+  if(tokens.length>=5)break;
+  if(hasAny(factPool,re)){
+   const candidate=pick();
+   if(candidate)pushToken(candidate);
+  }
+ }
+
+ // 4. 품목 1:1 검증 유의어 교차 보완 (상품명과 다른 검색어 우선 배치)
+ const itemRules=[
+  [/트레이닝\s*팬츠|트레이닝\s*바지|스웻\s*팬츠|조거/,()=>{
+   const out=[];
+   if(!title.includes('트레이닝바지'))out.push('트레이닝바지');
+   if(!title.includes('스웻팬츠'))out.push('스웻팬츠');
+   if(!out.length)out.push('트레이닝팬츠');
+   return out;
+  }],
+  [/패딩|다운/,()=>{
+   const out=[];
+   if(hasAny(factPool,/조끼|베스트/)){
+    out.push(title.includes('베스트')?'패딩조끼':'패딩베스트');
+   }else{
+    out.push('패딩');
+    if(!title.includes('아우터'))out.push('아우터');
+   }
+   return out;
+  }],
+  [/조끼|베스트/,()=>[title.includes('베스트')?'조끼':'베스트']],
+  [/맨투맨|스웻셔츠/,()=>[title.includes('맨투맨')?'스웻셔츠':'맨투맨']],
+  [/니트|스웨터/,()=>[title.includes('니트')?'스웨터':'니트']],
+  [/가디건/,()=>['가디건']],
+  [/청바지|데님\s*팬츠|데님\s*진/,()=>[title.includes('청바지')?'데님팬츠':'청바지']],
+  [/슬랙스/,()=>[title.includes('슬랙스')?'정장바지':'슬랙스']],
+  [/반바지|쇼츠|버뮤다/,()=>[title.includes('반바지')?'쇼츠':'반바지']],
+  [/치마|스커트/,()=>[title.includes('스커트')?'치마':'스커트']],
+  [/원피스/,()=>['원피스']],
+  [/코트/,()=>['코트',...(title.includes('아우터')?[]:['아우터'])]],
+  [/자켓|점퍼|바람막이|집업/,()=>[hasAny(factPool,/바람막이/)?'바람막이':(title.includes('자켓')?'점퍼':'자켓'),...(title.includes('아우터')?[]:['아우터'])]],
+  [/카라티|폴로/,()=>['카라티셔츠']],
+  [/반팔/,()=>[title.includes('반팔티')?'반팔 티셔츠':'반팔티']],
+  [/긴팔/,()=>[title.includes('긴팔티')?'긴팔 티셔츠':'긴팔티']],
+  [/셔츠/,()=>['셔츠']],
+  [/바지|팬츠/,()=>[title.includes('바지')?'팬츠':'바지']],
+ ];
+ let matchedItem=false;
+ for(const [re,pick] of itemRules){
+  if(hasAny(factPool,re)){
+   for(const tok of pick())pushToken(tok);
+   matchedItem=true;
+   break;
+  }
+ }
+
+ // Fallback: 품목 매칭이 없을 때 기존 상품명 핵심어를 정제해 사용
+ if(!matchedItem&&title){
+  const fallback=cleanFeatureTitle(title.replace(/\b\d{6}\b/g,'').replace(/지오다노/g,''));
+  if(fallback)pushToken(fallback);
+ }
+
+ const body=tokens.join(' ').trim();
+ return style?`${body} (${style})`:body;
+}
+
 export function buildSmartstoreSeoTopText(product){
  if(!product||typeof product!=='object')return '';
  const style=cleanInline(product.style);
@@ -42,11 +175,8 @@ export function buildSmartstoreSeoTopText(product){
 
  const lines=[];
 
- // 1줄: 상품명 (+ 품번 누락 시 보강) + 공식 매장 정품 안내
- const hasStyle=style&&title.includes(style);
- const titlePart=title?(hasStyle?title:(style?`${title} (${style})`:title)):`지오다노 ${style}`;
- const storeLabel=titlePart.includes('지오다노')?'동탄롯데백화점 공식 매장 정품':'동탄롯데백화점 지오다노 공식 매장 정품';
- lines.push(`${titlePart} · ${storeLabel}`);
+ // 1줄: 상품명과 유의어 교차 보완된 핵심 SEO 제목 (매장명 제외, 품번 포함)
+ lines.push(buildComplementaryDetailTitle(product));
 
  // 2줄: 공식 검증 소구점 핵심 특징 (최대 4개, 중복/금지어 제거)
  const rawPoints=Array.isArray(product.smartstoreDetail?.sellingPoints)
@@ -123,7 +253,6 @@ export async function loadCachedProductForSeoText(dataRoot,style,{productEdits}=
  }
  if(!product)return null;
 
- // Enrich with verified selling points saved under smartstore-details/<style> if missing.
  const detailDir=path.join(dataRoot,'smartstore-details',cleanStyle);
  const hasPoints=Array.isArray(product.smartstoreDetail?.sellingPoints)&&product.smartstoreDetail.sellingPoints.length>0;
  if(!hasPoints){

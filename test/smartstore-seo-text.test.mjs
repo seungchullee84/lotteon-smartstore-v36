@@ -1,11 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildSmartstoreSeoTopText,normalizeSeoTextForCompare} from '../smartstore-seo-text.mjs';
+import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {
+ buildSmartstoreSeoTopText,
+ buildComplementaryDetailTitle,
+ normalizeSeoTextForCompare,
+ loadCachedProductForSeoText,
+} from '../smartstore-seo-text.mjs';
+import {insertSmartstoreTopSeoText} from '../smartstore-detail-upload.mjs';
+
+test('보완형 상단 SEO 제목: 매장명 없이 상품명과 유의어를 교차 보완한다 (여성↔여자, 퀼팅↔누빔, 점퍼→아우터)',()=>{
+ const title=buildComplementaryDetailTitle({
+  style:'375908',
+  smartstoreName:'지오다노 여성 경량 퀼팅 패딩 점퍼 자켓 겨울 375908',
+  material:'겉감 나일론 100%, 충전재 폴리에스터 100%',
+ });
+ assert.match(title,/지오다노/);
+ assert.match(title,/여자/);
+ assert.match(title,/누빔/);
+ assert.match(title,/아우터/);
+ assert.match(title,/\(375908\)$/);
+ assert.equal(/동탄롯데/.test(title),false);
+ assert.notEqual(title,'지오다노 여성 경량 퀼팅 패딩 점퍼 자켓 겨울 375908');
+});
 
 test('B안 상단 SEO 텍스트: 공식 팩트 기반 3~4줄 컴팩트 요약을 생성하고 금지어·브러시드·URL을 정제한다',()=>{
  const text=buildSmartstoreSeoTopText({
   style:'375908',
-  smartstoreName:'지오다노 여성 경량 패딩 조끼 베스트 375908',
+  smartstoreName:'지오다노 여성 경량 패딩 베스트 조끼 375908',
   material:'겉감 나일론 100%, 충전재 폴리에스터 100%',
   colors:['01블랙','02화이트','03베이지'],
   sizes:['S','M','L','XL'],
@@ -20,7 +44,8 @@ test('B안 상단 SEO 텍스트: 공식 팩트 기반 3~4줄 컴팩트 요약을
  });
  const lines=text.split('\n');
  assert.equal(lines.length,4);
- assert.match(lines[0],/^지오다노 여성 경량 패딩 조끼 베스트 375908 · 동탄롯데백화점 공식 매장 정품$/);
+ assert.match(lines[0],/^지오다노 여자 .*패딩조끼 \(375908\)$/);
+ assert.equal(/동탄롯데/.test(lines[0]),false);
  assert.match(lines[1],/^특징: 기모 안감 보온 · 발수 가공 경량 충전재 · 깔끔한 브이넥 레이어드$/);
  assert.match(lines[2],/^소재: 겉감 나일론 100%, 충전재 폴리에스터 100%$/);
  assert.match(lines[3],/^옵션: 색상 블랙, 화이트, 베이지 \/ 사이즈 S, M, L, XL$/);
@@ -28,17 +53,18 @@ test('B안 상단 SEO 텍스트: 공식 팩트 기반 3~4줄 컴팩트 요약을
  assert.equal(/브러시드|브러쉬드|가벼운/.test(text),false);
 });
 
-test('소구점이 없는 상품은 3줄로 깔끔하게 구성하고 품번이 상품명에 없으면 괄호로 보강한다',()=>{
+test('트레이닝팬츠 상품은 여자·겨울·트레이닝바지·스웻팬츠로 교차 보완하고 소구점 없으면 3줄로 구성한다',()=>{
  const text=buildSmartstoreSeoTopText({
   style:'416972',
-  name:'여성 기모 루즈핏 트레이닝 바지',
+  smartstoreName:'지오다노 여성 기모 트레이닝팬츠 원턱 와이드핏 바지 416972',
   material:'면 60%, 폴리에스터 40%',
   colors:['01블랙','02그레이'],
   sizes:['S','M','L'],
  });
  const lines=text.split('\n');
  assert.equal(lines.length,3);
- assert.match(lines[0],/여성 기모 루즈핏 트레이닝 바지 \(416972\) · 동탄롯데백화점 지오다노 공식 매장 정품/);
+ assert.match(lines[0],/지오다노 여자 겨울 기모 .*트레이닝바지 스웻팬츠 \(416972\)/);
+ assert.equal(/동탄롯데/.test(lines[0]),false);
  assert.match(lines[1],/^소재: 면 60%, 폴리에스터 40%$/);
  assert.match(lines[2],/^옵션: 색상 블랙, 그레이 \/ 사이즈 S, M, L$/);
 });
@@ -48,8 +74,6 @@ test('이어하기 비교용 정규화는 공백·줄바꿈·제로폭 문자를
  const b='지오다노   테스트\u200b\r\n 특징: 기모   보온\ufeff';
  assert.equal(normalizeSeoTextForCompare(a),normalizeSeoTextForCompare(b));
 });
-
-import {insertSmartstoreTopSeoText} from '../smartstore-detail-upload.mjs';
 
 test('insertSmartstoreTopSeoText는 줄마다 insertText + Shift+Enter로 한 블록 입력 후 Enter로 이미지 커서를 분리한다',async()=>{
  const actions=[];
@@ -83,11 +107,6 @@ test('insertSmartstoreTopSeoText는 줄마다 insertText + Shift+Enter로 한 �
  ]);
 });
 
-import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
-import {loadCachedProductForSeoText} from '../smartstore-seo-text.mjs';
-
 test('loadCachedProductForSeoText는 최신 스냅샷·소구점·사용자 수정 내역을 조합해 0.1초 만에 텍스트를 구성한다',async()=>{
  const tmp=await mkdtemp(path.join(os.tmpdir(),'seo-text-cache-'));
  try{
@@ -111,10 +130,10 @@ test('loadCachedProductForSeoText는 최신 스냅샷·소구점·사용자 수�
   }));
 
   const loaded=await loadCachedProductForSeoText(tmp,'375908',{
-   productEdits:{apply:async p=>({...p,smartstoreName:'지오다노 여성 경량 패딩 조끼 베스트 375908'})},
+   productEdits:{apply:async p=>({...p,smartstoreName:'지오다노 여성 경량 패딩 베스트 조끼 375908'})},
   });
   const text=buildSmartstoreSeoTopText(loaded);
-  assert.match(text,/지오다노 여성 경량 패딩 조끼 베스트 375908/);
+  assert.match(text,/지오다노 여자 겨울 경량 .*패딩조끼 \(375908\)/);
   assert.match(text,/특징: 경량 보온 충전재 · 깔끔한 브이넥 실루엣/);
   assert.match(text,/소재: 나일론 100%/);
   assert.match(text,/옵션: 색상 블랙, 베이지 \/ 사이즈 S, M, L/);
