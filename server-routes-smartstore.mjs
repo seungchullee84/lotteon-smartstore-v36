@@ -1,7 +1,7 @@
 // 스마트스토어 전용 GET/POST 라우터 및 업로드 파이프라인
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { readFile, writeFile, mkdir, mkdtemp, unlink, rmdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, mkdtemp, unlink, rmdir, rm } from 'node:fs/promises';
 import { pointPicker, savePointSelection } from './smartstore-point-picker.mjs';
 import { photoReview, savePhotoReview, photoReviewThumbnail, savePhotoReviewDraft } from './smartstore-photo-review.mjs';
 import { listTwoChoicePackages, readTwoChoicePackage, saveTwoChoicePackage, twoChoiceUploadParts } from './smartstore-two-choice-store.mjs';
@@ -21,7 +21,8 @@ import { readSmartstorePhoto } from './smartstore-photo-response.mjs';
 import { prepareSmartstoreWithColorRecovery, importSmartstoreColorPhotos } from './smartstore-color-recovery.mjs';
 import { saveSmartstoreAIKey } from './smartstore-ai-settings.mjs';
 import { smartstoreUploadParts } from './smartstore-detail-upload.mjs';
-import { buildSmartstoreSeoTopText } from './smartstore-seo-text.mjs';
+import { buildSmartstoreSeoTopText, loadCachedProductForSeoText } from './smartstore-seo-text.mjs';
+import { parsePrequeueStyles } from './prequeue-batch.mjs';
 import { listingPreview, originalListingMain, prepareListingImages } from './smartstore-listing-images.mjs';
 import { smartstorePreparationStatus } from './smartstore-preparation-status.mjs';
 import { reusableSmartstoreCollection } from './smartstore-resume-collection.mjs';
@@ -221,6 +222,31 @@ export function createSmartstoreRoutes({
   }
 
   async function handleGet(req, res, url) {
+    if (url.pathname === '/api/smartstore-seo-text') {
+      const product = state.product;
+      if (!product) {
+        json(res, 200, { ok: true, style: null, title: '', text: '' });
+        return true;
+      }
+      const enriched = await loadCachedProductForSeoText(dataRoot, product.style, { productEdits }).catch(() => null);
+      const merged = enriched
+        ? {
+            ...enriched,
+            ...product,
+            smartstoreDetail: product.smartstoreDetail?.sellingPoints?.length
+              ? product.smartstoreDetail
+              : (enriched.smartstoreDetail || product.smartstoreDetail),
+          }
+        : product;
+      const text = buildSmartstoreSeoTopText(merged);
+      json(res, 200, {
+        ok: true,
+        style: merged.style,
+        title: merged.smartstoreName || merged.name || merged.rawName || '',
+        text,
+      });
+      return true;
+    }
     if (req.method !== 'GET') return false;
 
     if (url.pathname === '/api/smartstore-point-picker') {
@@ -389,6 +415,88 @@ export function createSmartstoreRoutes({
   }
 
   async function handlePost(_req, res, url, b) {
+    if (url.pathname === '/api/smartstore-seo-text/batch') {
+      const parsed = parsePrequeueStyles(b.styles ?? b.text ?? '', { maxItems: 30 });
+      if (!parsed.styles.length) {
+        json(res, 400, { error: '유효한 6자리 품번을 한 개 이상 입력해 주세요.', invalid: parsed.invalid });
+        return true;
+      }
+      const results = [];
+      for (const style of parsed.styles) {
+        try {
+          let product = null;
+          let source = 'cache';
+          if (state.product?.style === style) {
+            const cached = await loadCachedProductForSeoText(dataRoot, style, { productEdits }).catch(() => null);
+            product = cached
+              ? {
+                  ...cached,
+                  ...state.product,
+                  smartstoreDetail: state.product.smartstoreDetail?.sellingPoints?.length
+                    ? state.product.smartstoreDetail
+                    : (cached.smartstoreDetail || state.product.smartstoreDetail),
+                }
+              : state.product;
+            source = 'current';
+          } else {
+            product = await loadCachedProductForSeoText(dataRoot, style, { productEdits });
+          }
+
+          if (!product) {
+            const tmpDir = await mkdtemp(path.join(dataRoot, `seo-text-${style}-`));
+            try {
+              product = await collect(style, tmpDir, () => {}, () => false, undefined, {
+                saveSmartstoreSource: true,
+                noticeCacheRoot: smartstoreCollectionOptions.noticeCacheRoot,
+                allowMissingDetail: true,
+              });
+              try {
+                const seo = await optimizeSmartstoreTitleSeo(product, {
+                  naverCredentials: naverState.get(),
+                  searchAdCredentials: searchAdState.get(),
+                  searchAdClient,
+                  shoppingClient,
+                  storeConversionMap: await storeConversionStore.getEntriesMap(),
+                });
+                if (seo?.title) product.smartstoreName = seo.title;
+              } catch {}
+              if (productEdits?.apply) {
+                try { product = await productEdits.apply(product); } catch {}
+              }
+              source = 'collected';
+            } finally {
+              await rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+            }
+          }
+
+          const text = buildSmartstoreSeoTopText(product);
+          if (!text) throw Error('요약 텍스트를 만들 상품 정보가 부족합니다.');
+          results.push({
+            style,
+            ok: true,
+            title: product.smartstoreName || product.name || product.rawName || style,
+            text,
+            source,
+          });
+        } catch (err) {
+          results.push({
+            style,
+            ok: false,
+            title: '',
+            text: '',
+            error: err?.message || '품번 정보 조회 실패',
+          });
+        }
+      }
+      json(res, 200, {
+        ok: true,
+        results,
+        invalid: parsed.invalid,
+        duplicateCount: parsed.duplicateCount,
+        truncatedCount: parsed.truncatedCount,
+      });
+      return true;
+    }
     if (url.pathname === '/api/smartstore-template-headline') {
       if (state.busy || b.channel !== 'smartstore' || !state.product || b.style !== state.product.style || b.sourceUrl !== state.product.sourceUrl) {
         throw Error('현재 스마트스토어 상품과 작업 상태를 확인해 주세요.');

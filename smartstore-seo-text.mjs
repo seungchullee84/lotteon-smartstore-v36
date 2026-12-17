@@ -1,6 +1,10 @@
+import {readdir,readFile} from 'node:fs/promises';
+import path from 'node:path';
+
 const URL_RE=/https?:\/\/\S+|(?:www\.)?(?:youtube\.com|youtu\.be)\S*/gi;
 const BRUSHED_RE=/브러쉬드|브러시드|brushed/gi;
 const FORBIDDEN_ADJECTIVE_RE=/(?:^|\s)(?:두꺼운|얇은|도톰한|가벼운|따뜻한|편한|편안한|시원한|부드러운|포근한|예쁜|이쁜|멋진|좋은|데일리|간절기|커플|캐주얼|오피스룩)(?=\s|$|[.,·/()])/g;
+const SNAPSHOT_RE=/^(\d{5,8})-(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z)$/;
 
 function cleanInline(value){
  return String(value||'')
@@ -95,4 +99,46 @@ export function buildSmartstoreSeoTopText(product){
  }
 
  return lines.slice(0,4).join('\n');
+}
+
+async function readJsonQuiet(filePath){
+ try{return JSON.parse(await readFile(filePath,'utf8'));}catch{return null;}
+}
+
+export async function loadCachedProductForSeoText(dataRoot,style,{productEdits}={}){
+ const cleanStyle=String(style||'').replace(/\D/g,'').slice(0,6);
+ if(cleanStyle.length!==6||!dataRoot)return null;
+
+ let entries=[];
+ try{entries=await readdir(dataRoot,{withFileTypes:true});}catch{return null;}
+ const dirs=entries
+  .filter(e=>e.isDirectory()&&SNAPSHOT_RE.test(e.name)&&e.name.startsWith(cleanStyle+'-'))
+  .map(e=>e.name)
+  .sort((a,b)=>b.localeCompare(a));
+
+ let product=null;
+ for(const dir of dirs){
+  const loaded=await readJsonQuiet(path.join(dataRoot,dir,'product.json'));
+  if(loaded&&String(loaded.style)===cleanStyle){product=loaded;break;}
+ }
+ if(!product)return null;
+
+ // Enrich with verified selling points saved under smartstore-details/<style> if missing.
+ const detailDir=path.join(dataRoot,'smartstore-details',cleanStyle);
+ const hasPoints=Array.isArray(product.smartstoreDetail?.sellingPoints)&&product.smartstoreDetail.sellingPoints.length>0;
+ if(!hasPoints){
+  const review=await readJsonQuiet(path.join(detailDir,'selling-point-review.json'));
+  const draft=await readJsonQuiet(path.join(detailDir,'draft.json'));
+  const points=Array.isArray(draft?.sellingPoints)&&draft.sellingPoints.length
+   ?draft.sellingPoints
+   :(Array.isArray(review?.points)&&review.points.length?review.points:[]);
+  if(points.length){
+   product={...product,smartstoreDetail:{...(product.smartstoreDetail||{}),sellingPoints:points}};
+  }
+ }
+
+ if(productEdits?.apply){
+  try{product=await productEdits.apply(product);}catch{}
+ }
+ return product;
 }
