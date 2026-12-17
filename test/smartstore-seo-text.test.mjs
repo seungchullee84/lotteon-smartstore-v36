@@ -143,3 +143,32 @@ test('loadCachedProductForSeoText는 최신 스냅샷·소구점·사용자 수�
   await rm(tmp,{recursive:true,force:true});
  }
 });
+
+import {optimizeSmartstoreTagsSeo} from '../smartstore-seo.mjs';
+
+test('optimizeSmartstoreTagsSeo는 excludeNames에 기존 태그를 넣으면 겹치지 않는 차별화 키워드를 우선 선별한다',async()=>{
+ const fakeTagIndex={
+  tags:Array.from({length:20},(_,i)=>({
+   id:String(1000+i),
+   name:`여성패딩후보${i+1}`,
+   kind:'패딩',
+   decision:'include',
+   conflict:false,
+   score:100-i,
+  })),
+ };
+ const existing=['여성패딩후보1','여성패딩후보2','여성패딩후보3','여성패딩후보4','여성패딩후보5'];
+ const res=await optimizeSmartstoreTagsSeo(
+  {style:'375908',name:'지오다노 여성 경량 패딩 375908',gender:'여성',material:'나일론 100%, 충전재 폴리에스터 100%'},
+  {
+   title:'지오다노 여성 경량 패딩 375908',
+   tagIndex:fakeTagIndex,
+   shoppingClient:null,
+   excludeNames:existing,
+  },
+ );
+ assert.equal(res.tags.length,10);
+ for(const ex of existing){
+  assert.equal(res.tags.some(t=>t.name===ex),false,`기존 태그 ${ex}가 우선 제외되어야 합니다`);
+ }
+});
