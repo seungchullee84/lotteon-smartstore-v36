@@ -740,10 +740,67 @@
     return filtered;
   }
 
+  const SEO_SYNC_STORAGE_KEY = 'giordano_ss_seo_text_sync';
+
+  async function sendKeywordsToSmartstoreSeo(keywords, target) {
+    const list = (Array.isArray(keywords) ? keywords : [keywords])
+      .map((k) => String(k || '').trim())
+      .filter(Boolean);
+    if (!list.length) return;
+    await copyText(list.join(', '), `복사 완료 (${list.length}개) · 상세 문구 반영 중…`);
+
+    let style = state.activeProduct?.style || '';
+    if (!style) {
+      try {
+        const activeRes = await fetch('/api/keyword-finder/active-product');
+        const activeData = await activeRes.json();
+        if (activeData?.hasProduct && activeData.style) {
+          state.activeProduct = activeData;
+          style = activeData.style;
+        }
+      } catch {}
+    }
+    if (!style) {
+      showToast('키워드를 복사했습니다. 상품등록기에서 품번을 먼저 조회하면 바로 반영됩니다.');
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/smartstore-seo-text', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          style,
+          appendKeywords: list,
+          target,
+          mode: 'append',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw Error(data.error || '상세 문구 반영에 실패했습니다.');
+      try {
+        localStorage.setItem(SEO_SYNC_STORAGE_KEY, JSON.stringify({ style, target, at: Date.now() }));
+      } catch {}
+      const where = target === 'top' ? '상단 4줄' : '최하단 1줄';
+      const addedCount = Array.isArray(data.added) ? data.added.length : 0;
+      showToast(
+        addedCount
+          ? `품번 ${style} 상세 ${where}에 ${addedCount}개 반영·저장 완료`
+          : `품번 ${style} 상세 ${where}에 이미 포함된 키워드입니다 (복사 완료)`,
+      );
+    } catch (err) {
+      showToast(err.message || '상세 문구 반영 실패 (클립보드 복사는 완료)');
+    }
+  }
+
   function updateBulkButtons() {
     const count = state.selectedKeywords.size;
+    $('sendSelectedSeoTopBtn').disabled = count === 0;
+    $('sendSelectedSeoBottomBtn').disabled = count === 0;
     $('copySelectedSpaceBtn').disabled = count === 0;
     $('copySelectedCommaBtn').disabled = count === 0;
+    $('sendSelectedSeoTopBtn').textContent = count ? `⬆ 선택 ${count}개 → 상단 4줄` : '⬆ 선택 → 상단 4줄';
+    $('sendSelectedSeoBottomBtn').textContent = count ? `⬇ 선택 ${count}개 → 최하단 1줄` : '⬇ 선택 → 최하단 1줄';
     $('copySelectedSpaceBtn').textContent = count ? `선택 ${count}개 복사 (띄어쓰기)` : '선택 복사 (띄어쓰기)';
     $('copySelectedCommaBtn').textContent = count ? `선택 ${count}개 복사 (쉼표)` : '선택 복사 (쉼표)';
   }
@@ -1055,6 +1112,12 @@
   $('ovCopyBtn').addEventListener('click', () => {
     if (state.activeItem) copyText(state.activeItem.keyword);
   });
+  $('ovSendSeoTopBtn').addEventListener('click', () => {
+    if (state.activeItem) void sendKeywordsToSmartstoreSeo([state.activeItem.keyword], 'top');
+  });
+  $('ovSendSeoBottomBtn').addEventListener('click', () => {
+    if (state.activeItem) void sendKeywordsToSmartstoreSeo([state.activeItem.keyword], 'bottom');
+  });
   $('closeStyleCompareBtn').addEventListener('click', () => {
     $('styleCompareBox').hidden = true;
   });
@@ -1195,6 +1258,14 @@
     renderRelatedTable();
   });
 
+  $('sendSelectedSeoTopBtn').addEventListener('click', () => {
+    const list = [...state.selectedKeywords];
+    if (list.length) void sendKeywordsToSmartstoreSeo(list, 'top');
+  });
+  $('sendSelectedSeoBottomBtn').addEventListener('click', () => {
+    const list = [...state.selectedKeywords];
+    if (list.length) void sendKeywordsToSmartstoreSeo(list, 'bottom');
+  });
   $('copySelectedSpaceBtn').addEventListener('click', () => {
     const text = [...state.selectedKeywords].join(' ');
     if (text) copyText(text, `선택 ${state.selectedKeywords.size}개 복사 완료 (띄어쓰기)`);
