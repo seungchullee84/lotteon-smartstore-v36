@@ -23,6 +23,7 @@ test('보완형 상단 SEO 제목: 매장명 없이 상품명과 유의어를 �
  assert.match(title,/아우터/);
  assert.match(title,/\(375908\)$/);
  assert.equal(/동탄롯데/.test(title),false);
+ assert.equal(/(?:^|\s)울(?=\s|$)/.test(title),false);
  assert.notEqual(title,'지오다노 여성 경량 퀼팅 패딩 점퍼 자켓 겨울 375908');
 });
 
