@@ -16,11 +16,18 @@ function cleanInline(value){
   .trim();
 }
 
-function cleanFeatureTitle(value){
+function cleanTitleToken(value){
  return cleanInline(value)
   .replace(/코튼/g,'면')
   .replace(FORBIDDEN_ADJECTIVE_RE,' ')
   .replace(/\s+/g,' ')
+  .trim();
+}
+
+function cleanFeatureTitle(value){
+ // Feature bullets are body copy, not product titles: keep natural Korean intact while removing URLs/brushed.
+ return cleanInline(value)
+  .replace(/코튼/g,'면')
   .trim();
 }
 
@@ -60,7 +67,7 @@ export function buildComplementaryDetailTitle(product){
  const tokens=[];
  let seasonCount=0;
  const pushToken=tok=>{
-  const clean=cleanFeatureTitle(tok);
+  const clean=cleanTitleToken(tok);
   if(!clean)return;
   if(SEASON_RE.test(clean)){
    if(seasonCount>=1)return;
@@ -93,6 +100,14 @@ export function buildComplementaryDetailTitle(product){
   [/덕다운|오리털/,()=>title.includes('덕다운')?'오리털':'덕다운'],
   [/구스다운|거위털/,()=>title.includes('구스다운')?'거위털':'구스다운'],
   [/코듀로이|골덴/,()=>title.includes('코듀로이')?'골덴':'코듀로이'],
+  [/메리노울/,()=>'메리노울'],
+  [/캐시미어/,()=>'캐시미어'],
+  [/케이블/,()=>'케이블'],
+  [/피셔맨/,()=>'피셔맨'],
+  [/아가일/,()=>'아가일'],
+  [/스웨이드/,()=>'스웨이드'],
+  [/발마칸/,()=>'발마칸'],
+  [/울\s*\d|모\s*\d|\b울\b|울\s*니트|울\s*케이블|울\s*스웨터/,()=>'울'],
   [/반집업|하프집업|하프집/,()=>title.includes('반집업')?'하프집업':'반집업'],
   [/목폴라|터틀넥/,()=>title.includes('목폴라')?'터틀넥':'목폴라'],
   [/브이넥/,()=>'브이넥'],

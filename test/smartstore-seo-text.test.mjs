@@ -46,11 +46,12 @@ test('B안 상단 SEO 텍스트: 공식 팩트 기반 3~4줄 컴팩트 요약을
  assert.equal(lines.length,4);
  assert.match(lines[0],/^지오다노 여자 .*패딩조끼 \(375908\)$/);
  assert.equal(/동탄롯데/.test(lines[0]),false);
- assert.match(lines[1],/^특징: 기모 안감 보온 · 발수 가공 경량 충전재 · 깔끔한 브이넥 레이어드$/);
+ assert.equal(/가벼운/.test(lines[0]),false);
+ assert.match(lines[1],/^특징: 가벼운 기모 안감 보온 · 발수 가공 경량 충전재 · 깔끔한 브이넥 레이어드$/);
  assert.match(lines[2],/^소재: 겉감 나일론 100%, 충전재 폴리에스터 100%$/);
  assert.match(lines[3],/^옵션: 색상 블랙, 화이트, 베이지 \/ 사이즈 S, M, L, XL$/);
  assert.equal(/youtu\.be|https?:\/\//i.test(text),false);
- assert.equal(/브러시드|브러쉬드|가벼운/.test(text),false);
+ assert.equal(/브러시드|브러쉬드/.test(text),false);
 });
 
 test('트레이닝팬츠 상품은 여자·겨울·트레이닝바지·스웻팬츠로 교차 보완하고 소구점 없으면 3줄로 구성한다',()=>{
