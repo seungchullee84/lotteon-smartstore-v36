@@ -15,6 +15,7 @@ import {STORE_BANNER_URL} from './smartstore-store-banner.mjs';
 import {normalizeSmartstoreProductLink} from './smartstore-product-link.mjs';
 import {isSmartstoreDetailEditUrl} from './smartstore-detail-only.mjs';
 import {bindSmartstoreDraft} from './smartstore-upload-recovery.mjs';
+import {normalizeSeoTextForCompare} from './smartstore-seo-text.mjs';
 export async function waitForSmartstoreEditorInput(editor,{check=()=>{}}={}){
  check();
  await editor.locator('iframe[id^="input_buffer"]').waitFor({state:'attached',timeout:30000});
@@ -354,6 +355,23 @@ async function detailPrefix(editor,tasks,{parts,resume,check}){
  if(resume){delete resume.pendingImage;resume.confirmedCount=media.length;}
  return media.length;
 }
+export async function insertSmartstoreTopSeoText(editor,text,{check=()=>{},log=()=>{}}={}){
+ const lines=String(text||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+ if(!lines.length)return false;
+ check();
+ await focusSmartstoreEditorInput(editor,{check});
+ for(let i=0;i<lines.length;i++){
+  check();
+  await editor.keyboard.insertText(lines[i]);
+  if(i<lines.length-1)await editor.keyboard.press('Shift+Enter');
+ }
+ check();
+ await editor.keyboard.press('Enter');
+ await editor.evaluate(()=>new Promise(requestAnimationFrame));
+ log(`상세 상단 SEO 요약 텍스트 ${lines.length}줄 입력 완료`);
+ return true;
+}
+
 export async function uploadSmartstoreDetail(page,parts,{check:checkForm=()=>{},log=()=>{},mode='copy',applyEditor=false,measure=(_,fn)=>fn(),resume}={}){
  const allowed=mode==='edit'?isSmartstoreDetailEditUrl(page.url()):mode==='copy'&&/^https:\/\/sell\.smartstore\.naver\.com\/#\/products\/copy\/\d+(?:\?|$)/.test(page.url());
  if(!allowed)throw Error(mode==='edit'?'상세설명만 교체는 조회/수정 화면에서 실행해 주세요.':'상세페이지는 스마트스토어 복사등록 화면에서만 교체합니다.');
@@ -369,7 +387,11 @@ export async function uploadSmartstoreDetail(page,parts,{check:checkForm=()=>{},
   if(resume&&!existing)resume.binding=await bindSmartstoreDraft(editor,'html');
   check();await waitForSmartstoreEditorInput(editor,{check});
   if(resume?.cleared||resume?.clearing){
-   if(await editor.locator('.se-component.se-text').evaluateAll(nodes=>nodes.some(n=>n.innerText.replace(/[\s\u200b\ufeff]/g,''))))throw Error('편집기에서 추가된 문구를 확인했습니다. 입력된 상세를 그대로 두었습니다.');
+   const existingText=await editor.locator('.se-component.se-text').evaluateAll(nodes=>nodes.map(n=>n.innerText||'').join(''));
+   const normalizedExisting=normalizeSeoTextForCompare(existingText);
+   const normalizedExpected=normalizeSeoTextForCompare(parts.seoTopText||'');
+   if(normalizedExisting&&(!normalizedExpected||normalizedExisting!==normalizedExpected))throw Error('편집기에서 추가된 문구를 확인했습니다. 입력된 상세를 그대로 두었습니다.');
+   if(normalizedExisting&&normalizedExpected&&normalizedExisting===normalizedExpected&&resume)resume.seoTopTextInserted=true;
    const from=await detailPrefix(editor,tasks,{parts,resume,check});
    if(!resume.cleared&&from)throw Error('기존 상세가 남아 있습니다. 편집기 내용을 확인해 주세요.');
    resume.cleared=true;
@@ -392,6 +414,15 @@ export async function uploadSmartstoreDetail(page,parts,{check:checkForm=()=>{},
   await editor.waitForFunction(()=>document.querySelectorAll('.se-component').length<=1);
   if(await editor.locator(detailMediaSelector).count())throw Error('기존 상세설명이 남아 있어 새 이미지를 올리지 않았습니다.');
   if(resume)resume.cleared=true;
+  if(parts.seoTopText&&!resume?.seoTopTextInserted){
+   try{
+    const inserted=await insertSmartstoreTopSeoText(editor,parts.seoTopText,{check,log});
+    if(inserted&&resume)resume.seoTopTextInserted=true;
+   }catch(e){
+    check();
+    log('상세 상단 SEO 텍스트 입력 건너뜀 (이미지·영상 업로드는 정상 진행): '+(e?.message||e));
+   }
+  }
   return {editor,from:0};
  });
  for(const task of tasks.slice(from)){

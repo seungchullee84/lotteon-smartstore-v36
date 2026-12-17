@@ -48,3 +48,31 @@ test('이어하기 비교용 정규화는 공백·줄바꿈·제로폭 문자를
  const b='지오다노   테스트\u200b\r\n 특징: 기모   보온\ufeff';
  assert.equal(normalizeSeoTextForCompare(a),normalizeSeoTextForCompare(b));
 });
+
+import {insertSmartstoreTopSeoText} from '../smartstore-detail-upload.mjs';
+
+test('insertSmartstoreTopSeoText는 줄마다 insertText + Shift+Enter로 한 블록 입력 후 Enter로 이미지 커서를 분리한다',async()=>{
+ const actions=[];
+ const mockEditor={
+  locator:()=>({filter:()=>({last:()=>({click:async()=>{actions.push(['focus']);}})})}),
+  waitForFunction:async()=>{actions.push(['waitFocus']);},
+  keyboard:{
+   insertText:async t=>{actions.push(['insertText',t]);},
+   press:async k=>{actions.push(['press',k]);},
+  },
+  evaluate:async()=>{actions.push(['raf']);},
+ };
+ const ok=await insertSmartstoreTopSeoText(mockEditor,'첫줄\n둘째줄\n셋째줄');
+ assert.equal(ok,true);
+ assert.deepEqual(actions,[
+  ['focus'],
+  ['waitFocus'],
+  ['insertText','첫줄'],
+  ['press','Shift+Enter'],
+  ['insertText','둘째줄'],
+  ['press','Shift+Enter'],
+  ['insertText','셋째줄'],
+  ['press','Enter'],
+  ['raf'],
+ ]);
+});
