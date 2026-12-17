@@ -738,6 +738,8 @@ export async function optimizeSmartstoreTagsSeo(product,{
   searchAdClient=defaultSearchAdClient,
   shoppingClient=defaultShoppingClient,
   tagIndex=loadTagResearch(),
+  excludeNames=[],
+  allowSearchAdSupplement=false,
 }={}){
   const sex=resolveEffectiveGender(product);
   const baseProduct={...product,gender:sex||product?.gender};
@@ -809,23 +811,26 @@ export async function optimizeSmartstoreTagsSeo(product,{
     }catch{}
   }
 
-  // 5) 상품명 비중복 우선 + 메인4 / 상승3 / 선점3 균형 10개 선별
+  // 5) 상품명 비중복 + 제외 목록(기존 태그 등) 회피 우선 + 메인4 / 상승3 / 선점3 균형 10개 선별
   const titleNorm=normalizeToken(title||baseProduct.smartstoreName||baseProduct.name||'');
   const titlePieces=new Set((title||baseProduct.smartstoreName||baseProduct.name||'').split(/\s+/).map(normalizeToken).filter(Boolean));
+  const excludeSet=new Set((Array.isArray(excludeNames)?excludeNames:[]).map(normalizeShoppingKeyword).filter(Boolean));
   const isInTitle=name=>{
     const n=normalizeToken(name);
     return titlePieces.has(n)||titleNorm.includes(n);
   };
+  const isExcludedName=name=>excludeSet.has(normalizeShoppingKeyword(name));
 
   // excluded 탈락 + 비중복 우선 정렬
   const eligible=activePool.filter(t=>shopAuditMap.get(normalizeShoppingKeyword(t.name))?.status!=='excluded');
   const byName=new Map(eligible.map(t=>[normalizeShoppingKeyword(t.name),t]));
 
-  const nonDupNames=eligible.filter(t=>!isInTitle(t.name)).map(t=>t.name);
+  const freshNames=eligible.filter(t=>!isInTitle(t.name)&&!isExcludedName(t.name)).map(t=>t.name);
+  const nonDupNames=eligible.filter(t=>!isInTitle(t.name)&&isExcludedName(t.name)).map(t=>t.name);
   const dupNames=eligible.filter(t=>isInTitle(t.name)).map(t=>t.name);
 
   const portfolio=buildKeywordPortfolio({
-    candidates:[...nonDupNames,...dupNames],
+    candidates:[...freshNames,...nonDupNames,...dupNames],
     searchAdMap,
     shopAuditMap,
   });
@@ -855,17 +860,56 @@ export async function optimizeSmartstoreTagsSeo(product,{
         momentum:sh?.momentum||1,
         isRising:!!sh?.isRising,
         inTitle:isInTitle(tag.name),
+        fresh:!isExcludedName(tag.name),
       });
       count++;
     }
   };
 
-  // 비중복 우선 풀에서 메인4 -> 상승3 -> 선점3
+  // 비중복 + 기존 태그 제외 우선 풀에서 메인4 -> 상승3 -> 선점3
+  const onlyFresh=list=>list.filter(n=>!isInTitle(n)&&!isExcludedName(n));
   const onlyNonDup=list=>list.filter(n=>!isInTitle(n));
-  pickFrom(onlyNonDup(portfolio.main),'main',4);
-  pickFrom(onlyNonDup(portfolio.rising),'rising',3);
-  pickFrom(onlyNonDup(portfolio.niche),'niche',3);
-  // 10개 미만이면 남은 후보(비중복 -> 전체)에서 보충
+  pickFrom(onlyFresh(portfolio.main),'main',4);
+  pickFrom(onlyFresh(portfolio.rising),'rising',3);
+  pickFrom(onlyFresh(portfolio.niche),'niche',3);
+  pickFrom(onlyFresh(portfolio.ordered),'main',10-picked.length);
+
+  // 선택 옵션: 기존 태그와 완전히 다른 실측 검색광고 연관어로 부족분 보강 (팩트·품목 엄격 검문 통과어만)
+  if(allowSearchAdSupplement&&picked.length<10&&searchAdMap.size){
+    const adCandidates=[...searchAdMap.values()]
+      .filter(r=>{
+        const kw=String(r?.keyword||'').trim();
+        const nk=normalizeShoppingKeyword(kw);
+        if(!nk||nk.length<2||nk.length>12||!/^[가-힣a-zA-Z0-9]+$/.test(nk))return false;
+        if(pickedSet.has(nk)||isInTitle(kw)||isExcludedName(kw))return false;
+        if((r.total||0)<100)return false;
+        if(kind&&!isKeywordConsistentWithFacts(kw,baseProduct,kind,factProfile.hasDown,factProfile))return false;
+        if(kind&&!isSearchAdRelatedStrict(kw,baseProduct,kind,factProfile.hasDown,factProfile))return false;
+        return true;
+      })
+      .sort((a,b)=>(b.total||0)-(a.total||0));
+    for(const ad of adCandidates){
+      if(picked.length>=10)break;
+      const nk=normalizeShoppingKeyword(ad.keyword);
+      if(pickedSet.has(nk))continue;
+      pickedSet.add(nk);
+      picked.push({
+        id:'',
+        name:ad.keyword,
+        role:'niche',
+        roleLabel:'실측확장',
+        monthlySearch:ad.total||0,
+        compIdx:ad.compIdx||'',
+        shopStatus:'searchad',
+        momentum:1,
+        isRising:false,
+        inTitle:false,
+        fresh:true,
+      });
+    }
+  }
+
+  // 10개 미만이면 남은 공식 후보(비중복 -> 전체)에서 보충
   pickFrom(onlyNonDup(portfolio.ordered),'main',10-picked.length);
   pickFrom(portfolio.ordered,'main',10-picked.length);
 
