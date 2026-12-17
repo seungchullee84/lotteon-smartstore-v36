@@ -2,7 +2,7 @@
   const collectionCard = document.getElementById('collectionCard');
   if (!collectionCard) return;
 
-  const STORAGE_KEY = 'giordano_ss_seo_text_batch_v1';
+  const STORAGE_KEY = 'giordano_ss_seo_text_batch_v2';
 
   const panel = document.createElement('details');
   panel.id = 'seoTextExtractorPanel';
@@ -11,21 +11,23 @@
 
   panel.innerHTML = `
     <summary class="seo-text-summary">
-      <span class="seo-text-title">📝 상단 SEO 텍스트만 추출·복사</span>
+      <span class="seo-text-title">📝 상단 SEO 텍스트 · 차별화 키워드 10개 추출</span>
       <span id="seoTextBadge" class="seo-text-badge">기존 상품 빠른 복붙용</span>
     </summary>
     <div class="seo-text-body">
-      <p class="seo-text-hint">이미 등록된 상품의 상세 상단에 붙여넣을 3~4줄 SEO 요약 텍스트만 추출합니다. 작업이 끝나면 <b>목록 리셋</b>을 누르세요. (신상품 업로드 시에는 상단 텍스트가 이미지·영상과 함께 자동 업로드됩니다.)</p>
+      <p class="seo-text-hint">상세 최상단용 3~4줄 요약 텍스트와 <b>상품명·기존 태그와 겹치지 않는 차별화 상품키워드 10개</b>를 분리 추출합니다. 작업이 끝나면 <b>목록 리셋</b>을 누르세요. (신상품 업로드 시에는 상단 텍스트가 이미지·영상과 함께 자동 업로드됩니다.)</p>
 
       <div class="seo-text-section">
         <div class="seo-text-sec-head">
           <strong>현재 조회 품번</strong>
           <div class="seo-text-sec-actions">
             <button id="seoTextRefreshCurrent" type="button" class="secondary">↻ 불러오기</button>
-            <button id="seoTextCopyCurrent" type="button">📋 현재 품번 복사</button>
+            <button id="seoTextCopyCurrent" type="button">📋 상세 텍스트 복사</button>
+            <button id="seoTextCopyCurrentKw" type="button" class="secondary">🏷️ 키워드 10개 복사</button>
           </div>
         </div>
         <textarea id="seoTextCurrentBox" rows="4" placeholder="위에서 품번을 조회하거나 [↻ 불러오기]를 누르면 3~4줄 요약 텍스트가 표시됩니다."></textarea>
+        <div id="seoTextCurrentKeywords" class="seo-kw-row" hidden></div>
         <p id="seoTextCurrentMsg" class="seo-text-msg" role="status" aria-live="polite"></p>
       </div>
 
@@ -38,7 +40,7 @@
         </div>
         <div class="seo-text-input-row">
           <textarea id="seoTextBatchInput" rows="2" placeholder="품번 여러 개 붙여넣기 (공백·쉼표·줄바꿈 구분) 예: 375908 026982 416972" spellcheck="false"></textarea>
-          <button id="seoTextBatchRun" type="button">📝 텍스트 일괄 추출</button>
+          <button id="seoTextBatchRun" type="button">📝 텍스트·키워드 일괄 추출</button>
         </div>
         <p id="seoTextBatchMsg" class="seo-text-msg" role="status" aria-live="polite"></p>
         <div id="seoTextBatchResults" class="seo-text-results"></div>
@@ -58,9 +60,11 @@
 
   const badgeEl = panel.querySelector('#seoTextBadge');
   const currentBox = panel.querySelector('#seoTextCurrentBox');
+  const currentKwEl = panel.querySelector('#seoTextCurrentKeywords');
   const currentMsg = panel.querySelector('#seoTextCurrentMsg');
   const refreshCurBtn = panel.querySelector('#seoTextRefreshCurrent');
   const copyCurBtn = panel.querySelector('#seoTextCopyCurrent');
+  const copyCurKwBtn = panel.querySelector('#seoTextCopyCurrentKw');
 
   const batchInput = panel.querySelector('#seoTextBatchInput');
   const batchRunBtn = panel.querySelector('#seoTextBatchRun');
@@ -70,6 +74,7 @@
 
   let batchItems = [];
   let copiedStyles = new Set();
+  let currentKeywords = [];
   let lastLoadedStyle = '';
 
   function escapeHtml(s) {
@@ -83,7 +88,7 @@
 
   async function copyTextSafe(text) {
     const clean = String(text || '').trim();
-    if (!clean) throw Error('복사할 텍스트가 없습니다.');
+    if (!clean) throw Error('복사할 내용이 없습니다.');
     if (navigator.clipboard?.writeText) {
       try {
         await navigator.clipboard.writeText(clean);
@@ -99,6 +104,23 @@
     const ok = document.execCommand('copy');
     ta.remove();
     if (!ok) throw Error('클립보드 복사에 실패했습니다. 텍스트를 직접 선택해 Ctrl+C 해 주세요.');
+  }
+
+  function formatKeywordChips(keywords) {
+    if (!Array.isArray(keywords) || !keywords.length) return '';
+    return keywords.map(k => {
+      const name = typeof k === 'string' ? k : k.name;
+      const searchLabel = k?.monthlySearch ? ` (${Number(k.monthlySearch).toLocaleString()})` : '';
+      const freshCls = k?.fresh === false ? ' is-overlap' : '';
+      return `<button type="button" class="seo-kw-chip${freshCls}" data-single-kw="${escapeHtml(name)}" title="클릭하면 '${escapeHtml(name)}' 1개 복사${escapeHtml(searchLabel)}">#${escapeHtml(name)}</button>`;
+    }).join('');
+  }
+
+  function keywordsToCsv(keywords) {
+    return (Array.isArray(keywords) ? keywords : [])
+      .map(k => (typeof k === 'string' ? k : k?.name || '').trim())
+      .filter(Boolean)
+      .join(', ');
   }
 
   function persistState() {
@@ -152,18 +174,24 @@
           </div>`;
       }
       const isDone = copiedStyles.has(item.style);
+      const kws = Array.isArray(item.keywords) ? item.keywords : [];
+      const existingNote = item.existingTags?.length ? ` · 기존 태그 ${item.existingTags.length}개 제외` : '';
       return `
         <div class="seo-text-card ${isDone ? 'is-copied' : ''}" data-idx="${idx}">
           <div class="seo-text-card-head">
             <div>
               <strong>${escapeHtml(item.style)}</strong>
-              <span class="seo-text-meta">${escapeHtml(sourceLabel(item.source))}</span>
+              <span class="seo-text-meta">${escapeHtml(sourceLabel(item.source))}${escapeHtml(existingNote)}</span>
             </div>
-            <button type="button" class="seo-text-copy-btn ${isDone ? 'secondary' : ''}" data-copy-idx="${idx}">
-              ${isDone ? '✓ 복사 완료 (다시 복사)' : '📋 복사'}
-            </button>
+            <div class="seo-text-sec-actions">
+              <button type="button" class="seo-text-copy-btn ${isDone ? 'secondary' : ''}" data-copy-idx="${idx}">
+                ${isDone ? '✓ 텍스트 복사됨' : '📋 텍스트 복사'}
+              </button>
+              ${kws.length ? `<button type="button" class="secondary seo-kw-copy-btn" data-copy-kw-idx="${idx}">🏷️ 키워드 ${kws.length}개 복사</button>` : ''}
+            </div>
           </div>
           <textarea class="seo-text-card-box" rows="4" data-edit-idx="${idx}">${escapeHtml(item.text)}</textarea>
+          ${kws.length ? `<div class="seo-kw-row"><span class="seo-kw-label">차별화 태그:</span>${formatKeywordChips(kws)}</div>` : ''}
         </div>`;
     }).join('');
   }
@@ -174,12 +202,24 @@
       if (!r.ok) return;
       const data = await r.json();
       if (!data.style || !data.text) {
+        currentKeywords = [];
+        currentKwEl.hidden = true;
         if (!quiet) setMsg(currentMsg, '현재 조회된 상품이 없습니다. 위에서 품번을 먼저 조회해 주세요.');
         return;
       }
       currentBox.value = data.text;
+      currentKeywords = Array.isArray(data.keywords) ? data.keywords : [];
       lastLoadedStyle = data.style;
-      if (!quiet) setMsg(currentMsg, `${data.style} 상단 SEO 텍스트 준비 완료 (${data.text.split('\n').length}줄)`);
+      if (currentKeywords.length) {
+        currentKwEl.innerHTML = `<span class="seo-kw-label">차별화 태그 ${currentKeywords.length}개:</span>${formatKeywordChips(currentKeywords)}`;
+        currentKwEl.hidden = false;
+      } else {
+        currentKwEl.hidden = true;
+      }
+      if (!quiet) {
+        const ex = data.existingTags?.length ? ` (기존 태그 ${data.existingTags.length}개 제외)` : '';
+        setMsg(currentMsg, `${data.style} 준비 완료 · 상세 ${data.text.split('\n').length}줄 + 차별화 키워드 ${currentKeywords.length}개${ex}`);
+      }
     } catch {
       if (!quiet) setMsg(currentMsg, '현재 품번 텍스트를 불러오지 못했습니다.', true);
     }
@@ -190,11 +230,31 @@
   copyCurBtn.onclick = async () => {
     try {
       await copyTextSafe(currentBox.value);
-      setMsg(currentMsg, `✓ ${lastLoadedStyle || '현재 품번'} 텍스트를 복사했습니다. 스마트스토어 상세 최상단에 Ctrl+V로 붙여넣으세요.`);
+      setMsg(currentMsg, `✓ ${lastLoadedStyle || '현재 품번'} 상세 상단 텍스트를 복사했습니다.`);
     } catch (e) {
       setMsg(currentMsg, e.message, true);
     }
   };
+
+  copyCurKwBtn.onclick = async () => {
+    try {
+      await copyTextSafe(keywordsToCsv(currentKeywords));
+      setMsg(currentMsg, `✓ ${lastLoadedStyle || '현재 품번'} 차별화 키워드 ${currentKeywords.length}개를 쉼표 구분으로 복사했습니다. (스마트스토어 태그 칸에 붙여넣기)`);
+    } catch (e) {
+      setMsg(currentMsg, e.message, true);
+    }
+  };
+
+  currentKwEl.addEventListener('click', async e => {
+    const chip = e.target.closest('[data-single-kw]');
+    if (!chip) return;
+    try {
+      await copyTextSafe(chip.dataset.singleKw);
+      setMsg(currentMsg, `✓ 키워드 "${chip.dataset.singleKw}" 복사 완료`);
+    } catch (err) {
+      setMsg(currentMsg, err.message, true);
+    }
+  });
 
   batchRunBtn.onclick = async () => {
     const text = batchInput.value.trim();
@@ -204,7 +264,7 @@
       return;
     }
     batchRunBtn.disabled = true;
-    setMsg(batchMsg, '품번별 공식 정보 확인 및 SEO 요약 텍스트 추출 중… (새 품번은 건당 몇 초 걸릴 수 있습니다)');
+    setMsg(batchMsg, '품번별 공식 정보·차별화 키워드 10개 추출 중…');
     try {
       const r = await fetch('/api/smartstore-seo-text/batch', {
         method: 'POST',
@@ -250,6 +310,31 @@
   });
 
   resultsEl.addEventListener('click', async e => {
+    const singleChip = e.target.closest('[data-single-kw]');
+    if (singleChip) {
+      try {
+        await copyTextSafe(singleChip.dataset.singleKw);
+        setMsg(batchMsg, `✓ 키워드 "${singleChip.dataset.singleKw}" 1개 복사 완료`);
+      } catch (err) {
+        setMsg(batchMsg, err.message, true);
+      }
+      return;
+    }
+
+    const kwBtn = e.target.closest('[data-copy-kw-idx]');
+    if (kwBtn) {
+      const idx = Number(kwBtn.dataset.copyKwIdx);
+      const item = batchItems[idx];
+      if (!item?.ok) return;
+      try {
+        await copyTextSafe(keywordsToCsv(item.keywords));
+        setMsg(batchMsg, `✓ ${item.style} 차별화 키워드 ${item.keywords.length}개 복사 완료 · 스마트스토어 태그 칸에 붙여넣으세요.`);
+      } catch (err) {
+        setMsg(batchMsg, err.message, true);
+      }
+      return;
+    }
+
     const btn = e.target.closest('[data-copy-idx]');
     if (!btn) return;
     const idx = Number(btn.dataset.copyIdx);
@@ -262,7 +347,7 @@
       copiedStyles.add(item.style);
       persistState();
       renderBatch();
-      setMsg(batchMsg, `✓ ${item.style} 복사 완료 · 스마트스토어 상세 상단에 Ctrl+V로 붙여넣으세요.`);
+      setMsg(batchMsg, `✓ ${item.style} 상세 상단 텍스트 복사 완료 · 스마트스토어 상세 최상단에 Ctrl+V로 붙여넣으세요.`);
     } catch (err) {
       setMsg(batchMsg, err.message, true);
     }

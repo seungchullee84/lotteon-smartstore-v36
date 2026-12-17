@@ -221,11 +221,49 @@ export function createSmartstoreRoutes({
     uploadWarmup?.controller.abort();
   }
 
+  async function readExistingTagNames(style) {
+    const cleanStyle = String(style || '').replace(/\D/g, '').slice(0, 6);
+    if (cleanStyle.length !== 6) return [];
+    try {
+      const saved = JSON.parse(await readFile(path.join(dataRoot, 'smartstore-tag-selections', `${cleanStyle}.json`), 'utf8'));
+      return Array.isArray(saved?.tags) ? saved.tags.map(t => String(t?.name || t || '').trim()).filter(Boolean) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async function buildSeoTextAndKeywords(product) {
+    const text = buildSmartstoreSeoTopText(product);
+    const topLine = text.split('\n')[0] || '';
+    const existingTags = await readExistingTagNames(product?.style);
+    let keywords = [];
+    let keywordSource = '';
+    try {
+      const tagRes = await optimizeSmartstoreTagsSeo(product, {
+        title: `${product.smartstoreName || product.name || ''} ${topLine}`.trim(),
+        naverCredentials: naverState.credentials,
+        searchAdCredentials: searchAdState.credentials,
+        searchAdClient,
+        shoppingClient,
+        excludeNames: existingTags,
+        allowSearchAdSupplement: true,
+      });
+      keywords = (tagRes?.tags || []).map(t => ({
+        name: t.name,
+        roleLabel: t.roleLabel || '메인',
+        monthlySearch: t.monthlySearch || 0,
+        fresh: t.fresh !== false,
+      }));
+      keywordSource = tagRes?.source || '';
+    } catch {}
+    return { text, keywords, existingTags, keywordSource };
+  }
+
   async function handleGet(req, res, url) {
     if (url.pathname === '/api/smartstore-seo-text') {
       const product = state.product;
       if (!product) {
-        json(res, 200, { ok: true, style: null, title: '', text: '' });
+        json(res, 200, { ok: true, style: null, title: '', text: '', keywords: [], existingTags: [] });
         return true;
       }
       const enriched = await loadCachedProductForSeoText(dataRoot, product.style, { productEdits }).catch(() => null);
@@ -238,12 +276,15 @@ export function createSmartstoreRoutes({
               : (enriched.smartstoreDetail || product.smartstoreDetail),
           }
         : product;
-      const text = buildSmartstoreSeoTopText(merged);
+      const { text, keywords, existingTags, keywordSource } = await buildSeoTextAndKeywords(merged);
       json(res, 200, {
         ok: true,
         style: merged.style,
         title: merged.smartstoreName || merged.name || merged.rawName || '',
         text,
+        keywords,
+        existingTags,
+        keywordSource,
       });
       return true;
     }
@@ -452,8 +493,8 @@ export function createSmartstoreRoutes({
               });
               try {
                 const seo = await optimizeSmartstoreTitleSeo(product, {
-                  naverCredentials: naverState.get(),
-                  searchAdCredentials: searchAdState.get(),
+                  naverCredentials: naverState.credentials,
+                  searchAdCredentials: searchAdState.credentials,
                   searchAdClient,
                   shoppingClient,
                   storeConversionMap: await storeConversionStore.getEntriesMap(),
@@ -469,13 +510,16 @@ export function createSmartstoreRoutes({
             }
           }
 
-          const text = buildSmartstoreSeoTopText(product);
+          const { text, keywords, existingTags, keywordSource } = await buildSeoTextAndKeywords(product);
           if (!text) throw Error('요약 텍스트를 만들 상품 정보가 부족합니다.');
           results.push({
             style,
             ok: true,
             title: product.smartstoreName || product.name || product.rawName || style,
             text,
+            keywords,
+            existingTags,
+            keywordSource,
             source,
           });
         } catch (err) {
