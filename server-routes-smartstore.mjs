@@ -21,6 +21,7 @@ import { readSmartstorePhoto } from './smartstore-photo-response.mjs';
 import { prepareSmartstoreWithColorRecovery, importSmartstoreColorPhotos } from './smartstore-color-recovery.mjs';
 import { saveSmartstoreAIKey } from './smartstore-ai-settings.mjs';
 import { smartstoreUploadParts } from './smartstore-detail-upload.mjs';
+import { buildSmartstoreSeoTopText } from './smartstore-seo-text.mjs';
 import { listingPreview, originalListingMain, prepareListingImages } from './smartstore-listing-images.mjs';
 import { smartstorePreparationStatus } from './smartstore-preparation-status.mjs';
 import { reusableSmartstoreCollection } from './smartstore-resume-collection.mjs';
@@ -196,6 +197,8 @@ export function createSmartstoreRoutes({
       renderCacheBase: path.join(workRoot, 'render'),
     });
     const parts = await prepareSmartstoreParts(output, folder, detail, workRoot, { signal, log, style: product.style });
+    const seoTopText = buildSmartstoreSeoTopText(product);
+    if (seoTopText) parts.seoTopText = seoTopText;
     return { detail, parts };
   }
 

@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {buildSmartstoreSeoTopText,normalizeSeoTextForCompare} from '../smartstore-seo-text.mjs';
+
+test('B안 상단 SEO 텍스트: 공식 팩트 기반 3~4줄 컴팩트 요약을 생성하고 금지어·브러시드·URL을 정제한다',()=>{
+ const text=buildSmartstoreSeoTopText({
+  style:'375908',
+  smartstoreName:'지오다노 여성 경량 패딩 조끼 베스트 375908',
+  material:'겉감 나일론 100%, 충전재 폴리에스터 100%',
+  colors:['01블랙','02화이트','03베이지'],
+  sizes:['S','M','L','XL'],
+  smartstoreDetail:{
+   sellingPoints:[
+    {title:'가벼운 브러시드 안감 보온'},
+    {title:'발수 가공 경량 충전재'},
+    {title:'깔끔한 브이넥 레이어드 https://youtu.be/abc123'},
+    {title:'가벼운 브러시드 안감 보온'},
+   ],
+  },
+ });
+ const lines=text.split('\n');
+ assert.equal(lines.length,4);
+ assert.match(lines[0],/^지오다노 여성 경량 패딩 조끼 베스트 375908 · 동탄롯데백화점 공식 매장 정품$/);
+ assert.match(lines[1],/^특징: 기모 안감 보온 · 발수 가공 경량 충전재 · 깔끔한 브이넥 레이어드$/);
+ assert.match(lines[2],/^소재: 겉감 나일론 100%, 충전재 폴리에스터 100%$/);
+ assert.match(lines[3],/^옵션: 색상 블랙, 화이트, 베이지 \/ 사이즈 S, M, L, XL$/);
+ assert.equal(/youtu\.be|https?:\/\//i.test(text),false);
+ assert.equal(/브러시드|브러쉬드|가벼운/.test(text),false);
+});
+
+test('소구점이 없는 상품은 3줄로 깔끔하게 구성하고 품번이 상품명에 없으면 괄호로 보강한다',()=>{
+ const text=buildSmartstoreSeoTopText({
+  style:'416972',
+  name:'여성 기모 루즈핏 트레이닝 바지',
+  material:'면 60%, 폴리에스터 40%',
+  colors:['01블랙','02그레이'],
+  sizes:['S','M','L'],
+ });
+ const lines=text.split('\n');
+ assert.equal(lines.length,3);
+ assert.match(lines[0],/여성 기모 루즈핏 트레이닝 바지 \(416972\) · 동탄롯데백화점 지오다노 공식 매장 정품/);
+ assert.match(lines[1],/^소재: 면 60%, 폴리에스터 40%$/);
+ assert.match(lines[2],/^옵션: 색상 블랙, 그레이 \/ 사이즈 S, M, L$/);
+});
+
+test('이어하기 비교용 정규화는 공백·줄바꿈·제로폭 문자를 제거해 일관되게 비교한다',()=>{
+ const a='지오다노 테스트\n특징: 기모 보온';
+ const b='지오다노   테스트\u200b\r\n 특징: 기모   보온\ufeff';
+ assert.equal(normalizeSeoTextForCompare(a),normalizeSeoTextForCompare(b));
+});
