@@ -407,12 +407,14 @@
   }
 
   async function refresh(){
+    if(document.hidden)return;
     try{
       updateContextChip();
       const res=await fetch('/api/assistant/state',{cache:'no-store'});
       if(!res.ok)return;
       const state=await res.json();
       const online=!!state.listener?.connected;
+      hasActiveJob=Array.isArray(state.jobs)&&state.jobs.some(j=>j.status==='queued'||j.status==='running');
       dockDot.classList.toggle('online',online);
       headerDot.classList.toggle('online',online);
       listenerText.textContent=online?'0.04초 리스너 연결됨':'리스너 대기 중';
@@ -465,8 +467,8 @@
     lastSignature='';
     await refresh();
   };
-  overlay.querySelector('#acCloseBtn').onclick=()=>{overlay.hidden=true;};
-  overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.hidden=true;});
+  overlay.querySelector('#acCloseBtn').onclick=()=>{overlay.hidden=true;schedulePoll();};
+  overlay.addEventListener('click',e=>{if(e.target===overlay){overlay.hidden=true;schedulePoll();}});
 
   chatBtn.onclick=async()=>{
     overlay.hidden=false;
@@ -474,6 +476,7 @@
     updateContextChip();
     autoResizeInput();
     await refresh();
+    schedulePoll();
     messagesBox.scrollTop=messagesBox.scrollHeight;
   };
 
@@ -485,9 +488,27 @@
     });
   }
 
+  let hasActiveJob=false;
+  function schedulePoll(){
+    if(pollTimer){clearTimeout(pollTimer);pollTimer=null;}
+    if(document.hidden)return;
+    const delay=(!overlay.hidden||hasActiveJob)?2200:12000;
+    pollTimer=setTimeout(async()=>{
+      await refresh();
+      schedulePoll();
+    },delay);
+  }
+
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){
+      if(pollTimer){clearTimeout(pollTimer);pollTimer=null;}
+    }else{
+      void refresh().then(schedulePoll);
+    }
+  });
+
   updateContextChip();
   autoResizeInput();
-  void refresh();
-  pollTimer=setInterval(()=>{void refresh();},2200);
-  window.addEventListener('beforeunload',()=>{if(pollTimer)clearInterval(pollTimer);});
+  void refresh().then(schedulePoll);
+  window.addEventListener('beforeunload',()=>{if(pollTimer)clearTimeout(pollTimer);});
 })();

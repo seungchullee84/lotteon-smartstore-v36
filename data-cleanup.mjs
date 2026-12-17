@@ -210,7 +210,7 @@ export async function runDataCleanupOnce({
  return summary;
 }
 
-export function createDataCleanup({dataRoot,isBusy=()=>false,getActiveFolder=()=>null,intervalMs=6*HOUR_MS,initialDelayMs=15000}={}){
+export function createDataCleanup({dataRoot,isBusy=()=>false,getActiveFolder=()=>null,intervalMs=2*HOUR_MS,initialDelayMs=15000}={}){
  let timer=null,startupTimer=null,activePromise=null;
  const state={
   running:false,

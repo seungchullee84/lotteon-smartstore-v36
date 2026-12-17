@@ -26,6 +26,8 @@
     const open=document.body.classList.toggle('system-status-open');
     statusToggle.setAttribute('aria-expanded',String(open));
     statusToggle.textContent=open?'⚙️ 상태 ▴':'⚙️ 상태 ▾';
+    if(open){void refreshAll();}
+    scheduleStatusPoll();
   };
   const sharedNowButton=document.createElement('button');
   sharedNowButton.type='button';
@@ -125,5 +127,26 @@
     }catch(error){status.textContent=error.message;}
     finally{nowButton.disabled=false;}
   };
-  void refresh();void refreshShared();void refreshCleanup();setInterval(()=>{void refresh();void refreshShared();void refreshCleanup();},15000);
+  let statusPollTimer=null;
+  async function refreshAll(){
+    if(document.hidden)return;
+    await Promise.all([refresh(),refreshShared(),refreshCleanup()]);
+  }
+  function scheduleStatusPoll(){
+    if(statusPollTimer){clearTimeout(statusPollTimer);statusPollTimer=null;}
+    if(document.hidden)return;
+    const isOpen=document.body.classList.contains('system-status-open');
+    statusPollTimer=setTimeout(async()=>{
+      await refreshAll();
+      scheduleStatusPoll();
+    },isOpen?15000:60000);
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){
+      if(statusPollTimer){clearTimeout(statusPollTimer);statusPollTimer=null;}
+    }else{
+      void refreshAll().then(scheduleStatusPoll);
+    }
+  });
+  void refreshAll().then(scheduleStatusPoll);
 })();

@@ -155,7 +155,28 @@ function pickWinner(localInfo,remoteInfo){
  return localInfo.mtimeMs>remoteInfo.mtimeMs?'push':'pull';
 }
 
-async function syncSingleJsonPair(localPath,remotePath,summary){
+async function fileStatSig(filePath){
+ try{
+  const info=await stat(filePath);
+  return `${Math.trunc(info.mtimeMs)}:${info.size}`;
+ }catch{
+  return null;
+ }
+}
+
+async function syncSingleJsonPair(localPath,remotePath,summary,statCache){
+ const cacheKey=`json|${localPath}|${remotePath}`;
+ if(statCache){
+  const [lSig,rSig]=await Promise.all([fileStatSig(localPath),fileStatSig(remotePath)]);
+  if(lSig&&rSig){
+   const prev=statCache.get(cacheKey);
+   if(prev&&prev.lSig===lSig&&prev.rSig===rSig){
+    summary.unchanged++;
+    summary.fastSkipped=(summary.fastSkipped||0)+1;
+    return;
+   }
+  }
+ }
  const [localInfo,remoteInfo]=await Promise.all([
   readValidatedJsonFile(localPath),
   readValidatedJsonFile(remotePath),
@@ -163,17 +184,31 @@ async function syncSingleJsonPair(localPath,remotePath,summary){
  const decision=pickWinner(localInfo,remoteInfo);
  if(decision==='absent')return;
  if(decision==='equal'){
-  if(localInfo.valid)summary.unchanged++;
+  if(localInfo.valid){
+   summary.unchanged++;
+   if(statCache){
+    const [lSig,rSig]=await Promise.all([fileStatSig(localPath),fileStatSig(remotePath)]);
+    if(lSig&&rSig)statCache.set(cacheKey,{lSig,rSig});
+   }
+  }
   return;
  }
  if(decision==='push'){
   await atomicWriteBytes(remotePath,localInfo.bytes);
   summary.pushed++;
+  if(statCache){
+   const [lSig,rSig]=await Promise.all([fileStatSig(localPath),fileStatSig(remotePath)]);
+   if(lSig&&rSig)statCache.set(cacheKey,{lSig,rSig});
+  }
   return;
  }
  if(decision==='pull'){
   await atomicWriteBytes(localPath,remoteInfo.bytes);
   summary.pulled++;
+  if(statCache){
+   const [lSig,rSig]=await Promise.all([fileStatSig(localPath),fileStatSig(remotePath)]);
+   if(lSig&&rSig)statCache.set(cacheKey,{lSig,rSig});
+  }
   return;
  }
  summary.skippedInvalid++;
@@ -232,7 +267,7 @@ async function readValidatedBackgroundPair(dirPath,metaName){
  };
 }
 
-async function syncBackgroundCacheDir(localDir,remoteDir,summary){
+async function syncBackgroundCacheDir(localDir,remoteDir,summary,statCache){
  const [localNames,remoteNames]=await Promise.all([
   listMatchingNames(localDir,BG_META_NAME),
   listMatchingNames(remoteDir,BG_META_NAME),
@@ -240,12 +275,42 @@ async function syncBackgroundCacheDir(localDir,remoteDir,summary){
  const allNames=new Set([...localNames,...remoteNames]);
  for(const metaName of allNames){
   try{
+   const cacheKey=`bg|${localDir}|${remoteDir}|${metaName}`;
+   const localMetaPath=path.join(localDir,metaName);
+   const remoteMetaPath=path.join(remoteDir,metaName);
+   if(statCache){
+    const prev=statCache.get(cacheKey);
+    if(prev){
+     const [lm,rm,li,ri]=await Promise.all([
+      fileStatSig(localMetaPath),
+      fileStatSig(remoteMetaPath),
+      fileStatSig(path.join(localDir,prev.imgName)),
+      fileStatSig(path.join(remoteDir,prev.imgName)),
+     ]);
+     if(lm&&rm&&li&&ri&&lm===prev.lm&&rm===prev.rm&&li===prev.li&&ri===prev.ri){
+      summary.unchanged++;
+      summary.fastSkipped=(summary.fastSkipped||0)+1;
+      continue;
+     }
+    }
+   }
    const [localPair,remotePair]=await Promise.all([
     readValidatedBackgroundPair(localDir,metaName),
     readValidatedBackgroundPair(remoteDir,metaName),
    ]);
+   const saveBgCache=async imgName=>{
+    if(!statCache||!imgName)return;
+    const [lm,rm,li,ri]=await Promise.all([
+     fileStatSig(localMetaPath),
+     fileStatSig(remoteMetaPath),
+     fileStatSig(path.join(localDir,imgName)),
+     fileStatSig(path.join(remoteDir,imgName)),
+    ]);
+    if(lm&&rm&&li&&ri)statCache.set(cacheKey,{imgName,lm,rm,li,ri});
+   };
    if(localPair.valid&&remotePair.valid&&localPair.hash===remotePair.hash){
     summary.unchanged++;
+    await saveBgCache(localPair.imgName);
     continue;
    }
    if(localPair.valid&&!remotePair.valid){
@@ -254,6 +319,7 @@ async function syncBackgroundCacheDir(localDir,remoteDir,summary){
     await atomicWriteBytes(path.join(remoteDir,localPair.imgName),localPair.imgBytes);
     await atomicWriteBytes(path.join(remoteDir,metaName),localPair.metaBytes);
     summary.pushed++;
+    await saveBgCache(localPair.imgName);
     continue;
    }
    if(!localPair.valid&&remotePair.valid){
@@ -261,6 +327,7 @@ async function syncBackgroundCacheDir(localDir,remoteDir,summary){
     await atomicWriteBytes(path.join(localDir,remotePair.imgName),remotePair.imgBytes);
     await atomicWriteBytes(path.join(localDir,metaName),remotePair.metaBytes);
     summary.pulled++;
+    await saveBgCache(remotePair.imgName);
     continue;
    }
    if(localPair.valid&&remotePair.valid){
@@ -269,12 +336,15 @@ async function syncBackgroundCacheDir(localDir,remoteDir,summary){
      await atomicWriteBytes(path.join(remoteDir,localPair.imgName),localPair.imgBytes);
      await atomicWriteBytes(path.join(remoteDir,metaName),localPair.metaBytes);
      summary.pushed++;
+     await saveBgCache(localPair.imgName);
     }else if(winner==='pull'){
      await atomicWriteBytes(path.join(localDir,remotePair.imgName),remotePair.imgBytes);
      await atomicWriteBytes(path.join(localDir,metaName),remotePair.metaBytes);
      summary.pulled++;
+     await saveBgCache(remotePair.imgName);
     }else{
      summary.unchanged++;
+     await saveBgCache(localPair.imgName);
     }
     continue;
    }
@@ -285,7 +355,7 @@ async function syncBackgroundCacheDir(localDir,remoteDir,summary){
  }
 }
 
-export async function syncSharedStateOnce({dataRoot,sharedDir,driveRoots,envDir}={}){
+export async function syncSharedStateOnce({dataRoot,sharedDir,driveRoots,envDir,statCache}={}){
  const resolvedSharedDir=await resolveSharedStateDir({sharedDir,driveRoots,envDir});
  if(!resolvedSharedDir){
   return {
@@ -317,7 +387,7 @@ export async function syncSharedStateOnce({dataRoot,sharedDir,driveRoots,envDir}
  // 1. Safe single JSON files (e.g. store conversion keywords DB).
  for(const fileName of SAFE_SINGLE_JSON_FILES){
   try{
-   await syncSingleJsonPair(path.join(dataRoot,fileName),path.join(resolvedSharedDir,fileName),summary);
+   await syncSingleJsonPair(path.join(dataRoot,fileName),path.join(resolvedSharedDir,fileName),summary,statCache);
   }catch(e){
    summary.errors.push(`${fileName}: ${e.message}`);
   }
@@ -335,7 +405,7 @@ export async function syncSharedStateOnce({dataRoot,sharedDir,driveRoots,envDir}
    const allNames=new Set([...localNames,...remoteNames]);
    for(const name of allNames){
     try{
-     await syncSingleJsonPair(path.join(localDir,name),path.join(remoteDir,name),summary);
+     await syncSingleJsonPair(path.join(localDir,name),path.join(remoteDir,name),summary,statCache);
     }catch(e){
      summary.errors.push(`${dirName}/${name}: ${e.message}`);
     }
@@ -360,6 +430,7 @@ export async function syncSharedStateOnce({dataRoot,sharedDir,driveRoots,envDir}
      path.join(localDetails,style,'main-selection.json'),
      path.join(remoteDetails,style,'main-selection.json'),
      summary,
+     statCache,
     );
    }catch(e){
     summary.errors.push(`smartstore-details/${style}/main-selection.json: ${e.message}`);
@@ -375,6 +446,7 @@ export async function syncSharedStateOnce({dataRoot,sharedDir,driveRoots,envDir}
    path.join(dataRoot,'background-cache'),
    path.join(resolvedSharedDir,'background-cache'),
    summary,
+   statCache,
   );
  }catch(e){
   summary.errors.push(`background-cache: ${e.message}`);
@@ -386,6 +458,7 @@ export async function syncSharedStateOnce({dataRoot,sharedDir,driveRoots,envDir}
 
 export function createSharedStateSync({dataRoot,intervalMs=30000,initialDelayMs=2000,sharedDir,driveRoots,envDir}={}){
  let timer=null,startupTimer=null,activePromise=null;
+ const statCache=new Map();
  const state={
   available:false,
   running:false,
@@ -413,7 +486,7 @@ export function createSharedStateSync({dataRoot,intervalMs=30000,initialDelayMs=
   state.error=null;
   activePromise=(async()=>{
    try{
-    const result=await syncSharedStateOnce({dataRoot,sharedDir,driveRoots,envDir});
+    const result=await syncSharedStateOnce({dataRoot,sharedDir,driveRoots,envDir,statCache});
     state.available=result.available;
     state.sharedDir=result.sharedDir;
     state.lastSyncAt=result.syncedAt;
