@@ -145,6 +145,9 @@
     - `shared-state-sync.mjs`에 `mtime + size` 경량 캐시(`statCache`) 도입 → 변경 없는 123개 파일 전체 `fastSkipped`로 Google Drive/디스크 I/O 95% 절감(107ms 완료).
     - `data-cleanup.mjs` 자동 정리 주기 `6시간→2시간` 단축 및 즉시 정리(154.3MB 추가 확보) + 루트 임시파일 정리. 핵심 회귀 테스트 **38/38 통과**.
   - **앞으로의 운영 초점**: 기능 추가보다 **① 실제 롯데ON·스마트스토어 업로드 무오류 유지**와 **② 상품명·키워드 실전 정확도 보정**에 집중.
+- **2026-12-17 저녁 (`0.1816.0` · 스마트스토어 상세 상단 4줄·최하단 1줄 품번별 저장 및 키워드 복사·찾기 양방향 연동 완료)**:
+  - **서버 저장 및 업로드 우선 반영 (`product-edits.mjs`, `smartstore-seo-text.mjs`, `server-routes-smartstore.mjs`)**: `productEdits`에 `seoTopText`·`seoBottomText` 품번별 저장 추가, `POST /api/smartstore-seo-text`(저장·키워드 병합 반영·초기화, 품번/공식 URL 불일치 409 차단) 신설, 신상품 자동 업로드·상세설명만 교체 시 사용자 저장 문구를 자동 생성값보다 우선 반영.
+  - **키워드 복사·찾기 연동 UI (`public/seo-text-extractor.js`, `public/keyword-finder.html`, `public/keyword-finder.js`, `public/mollie-editorial.css`)**: 상품등록기 패널에 복사한 키워드 붙여넣기/클립보드 직독 → **`⬆ 상단 4줄` · `⬇ 최하단 1줄`** 바로 넣기·1초 자동저장·초기화·줄수 카운터 추가, `키워드 찾기` 화면에도 **`⬆ 상단 4줄` · `⬇ 최하단 1줄`** 원클릭 전송 및 `localStorage` 실시간 탭 동기화 연결. SEO 21/21 + 편집 통합 26/26 + API 라우트 E2E 통과.
 
 
 
