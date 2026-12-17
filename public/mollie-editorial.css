@@ -2191,12 +2191,14 @@ html {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 8px;
   font-size: 12.5px;
 }
 .seo-text-sec-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 .seo-text-input-row {
