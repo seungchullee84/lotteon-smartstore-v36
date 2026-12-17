@@ -573,6 +573,7 @@ const STATIC_PUBLIC_FILES = {
   'app.js': 'text/javascript',
   'mybox-deploy.js': 'text/javascript',
   'prequeue-panel.js': 'text/javascript',
+  'seo-text-extractor.js': 'text/javascript',
   'remote-browser.js': 'text/javascript',
   'assistant-chat.js': 'text/javascript',
   'lotte-seo.js': 'text/javascript',

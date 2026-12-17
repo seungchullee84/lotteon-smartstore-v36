@@ -82,3 +82,43 @@ test('insertSmartstoreTopSeoText는 줄마다 insertText + Shift+Enter로 한 �
   ['raf'],
  ]);
 });
+
+import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {loadCachedProductForSeoText} from '../smartstore-seo-text.mjs';
+
+test('loadCachedProductForSeoText는 최신 스냅샷·소구점·사용자 수정 내역을 조합해 0.1초 만에 텍스트를 구성한다',async()=>{
+ const tmp=await mkdtemp(path.join(os.tmpdir(),'seo-text-cache-'));
+ try{
+  const oldDir=path.join(tmp,'375908-2026-12-10T01-00-00-000Z');
+  const newDir=path.join(tmp,'375908-2026-12-15T01-00-00-000Z');
+  const detailDir=path.join(tmp,'smartstore-details','375908');
+  await mkdir(oldDir,{recursive:true});
+  await mkdir(newDir,{recursive:true});
+  await mkdir(detailDir,{recursive:true});
+
+  await writeFile(path.join(oldDir,'product.json'),JSON.stringify({style:'375908',name:'구버전'}));
+  await writeFile(path.join(newDir,'product.json'),JSON.stringify({
+   style:'375908',
+   name:'여성 경량 패딩 베스트 375908',
+   material:'나일론 100%',
+   colors:['01블랙','02베이지'],
+   sizes:['S','M','L'],
+  }));
+  await writeFile(path.join(detailDir,'selling-point-review.json'),JSON.stringify({
+   points:[{title:'경량 보온 충전재'},{title:'깔끔한 브이넥 실루엣'}],
+  }));
+
+  const loaded=await loadCachedProductForSeoText(tmp,'375908',{
+   productEdits:{apply:async p=>({...p,smartstoreName:'지오다노 여성 경량 패딩 조끼 베스트 375908'})},
+  });
+  const text=buildSmartstoreSeoTopText(loaded);
+  assert.match(text,/지오다노 여성 경량 패딩 조끼 베스트 375908/);
+  assert.match(text,/특징: 경량 보온 충전재 · 깔끔한 브이넥 실루엣/);
+  assert.match(text,/소재: 나일론 100%/);
+  assert.match(text,/옵션: 색상 블랙, 베이지 \/ 사이즈 S, M, L/);
+ }finally{
+  await rm(tmp,{recursive:true,force:true});
+ }
+});
