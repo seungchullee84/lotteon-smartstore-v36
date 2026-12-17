@@ -200,6 +200,65 @@
     topLineCountEl.dataset.over = lines.length > 4 ? 'true' : 'false';
   }
 
+  // 상세이미지 미리보기(#detailPreview) 위·아래에 실제 업로드될 네이티브 SEO 텍스트 미리보기 박스 표시 (PNG 미포함)
+  const detailPreviewEl = document.getElementById('detailPreview');
+  let topPreviewBox = null;
+  let topPreviewText = null;
+  let bottomPreviewBox = null;
+  let bottomPreviewText = null;
+  if (detailPreviewEl && detailPreviewEl.parentNode) {
+    topPreviewBox = document.createElement('div');
+    topPreviewBox.id = 'detailSeoTopPreview';
+    topPreviewBox.className = 'detail-seo-preview';
+    topPreviewBox.dataset.channelOnly = 'smartstore';
+    topPreviewBox.hidden = true;
+    topPreviewBox.innerHTML = `
+      <div class="detail-seo-preview-head">
+        <span class="detail-seo-preview-badge">📝 최상단 자동 입력 · 네이버 SEO 텍스트</span>
+        <span class="detail-seo-preview-note">PNG 미포함 · 편집기 텍스트로 직접 삽입</span>
+      </div>
+      <pre class="detail-seo-preview-body"></pre>
+    `;
+    topPreviewText = topPreviewBox.querySelector('.detail-seo-preview-body');
+
+    bottomPreviewBox = document.createElement('div');
+    bottomPreviewBox.id = 'detailSeoBottomPreview';
+    bottomPreviewBox.className = 'detail-seo-preview is-bottom';
+    bottomPreviewBox.dataset.channelOnly = 'smartstore';
+    bottomPreviewBox.hidden = true;
+    bottomPreviewBox.innerHTML = `
+      <div class="detail-seo-preview-head">
+        <span class="detail-seo-preview-badge">📝 최하단 자동 입력 · 네이버 SEO 문장</span>
+        <span class="detail-seo-preview-note">PNG 미포함 · 편집기 텍스트로 직접 삽입</span>
+      </div>
+      <pre class="detail-seo-preview-body"></pre>
+    `;
+    bottomPreviewText = bottomPreviewBox.querySelector('.detail-seo-preview-body');
+
+    detailPreviewEl.before(topPreviewBox);
+    detailPreviewEl.after(bottomPreviewBox);
+  }
+
+  function updateDetailSeoPreview(topText, bottomText) {
+    const cleanTop = String(topText || '').trim();
+    const cleanBottom = String(bottomText || '').trim();
+    if (topPreviewBox && topPreviewText) {
+      topPreviewText.textContent = cleanTop;
+      topPreviewBox.hidden = !cleanTop;
+    }
+    if (bottomPreviewBox && bottomPreviewText) {
+      bottomPreviewText.textContent = cleanBottom;
+      bottomPreviewBox.hidden = !cleanBottom;
+    }
+  }
+
+  currentBox.addEventListener('input', () => {
+    updateDetailSeoPreview(currentBox.value, currentBottomBox.value);
+  });
+  currentBottomBox.addEventListener('input', () => {
+    updateDetailSeoPreview(currentBox.value, currentBottomBox.value);
+  });
+
   function applyCurrentPayload(data, { quiet = false, customMsg = '' } = {}) {
     currentBox.value = data.text || '';
     currentBottomBox.value = data.bottomText || '';
@@ -214,6 +273,7 @@
     else if (data.isCustomBottom) customStateEl.textContent = '최하단 1줄 직접 저장됨';
     updateLineCounter();
     updateBadge();
+    updateDetailSeoPreview(currentBox.value, currentBottomBox.value);
 
     if (currentKeywords.length) {
       currentKwEl.innerHTML = `<span class="seo-kw-label">추천 키워드 ${currentKeywords.length}개 (클릭 시 복사 · Shift+클릭 시 하단 1줄 추가):</span>${formatKeywordChips(currentKeywords)}`;
@@ -291,6 +351,7 @@
         customStateEl.hidden = true;
         updateLineCounter();
         updateBadge();
+        updateDetailSeoPreview('', '');
         if (!quiet) setMsg(currentMsg, '현재 조회된 상품이 없습니다. 위에서 품번을 먼저 조회해 주세요.');
         return;
       }
@@ -613,9 +674,13 @@
 
   document.addEventListener('register-state', e => {
     const style = e.detail?.productStyle || '';
-    if (style && style !== lastLoadedStyle && !dirtyCurrent) {
-      if (panel.open) void refreshCurrent(true);
-      else lastLoadedStyle = '';
+    if (!style) {
+      lastLoadedStyle = '';
+      updateDetailSeoPreview('', '');
+      return;
+    }
+    if (style !== lastLoadedStyle && !dirtyCurrent) {
+      void refreshCurrent(true);
     }
   });
 
@@ -626,11 +691,12 @@
   });
 
   window.addEventListener('focus', () => {
-    if (panel.open && !dirtyCurrent && lastLoadedStyle) {
+    if (!dirtyCurrent && lastLoadedStyle) {
       void refreshCurrent(true);
     }
   });
 
   restoreState();
   renderBatch();
+  void refreshCurrent(true);
 })();
