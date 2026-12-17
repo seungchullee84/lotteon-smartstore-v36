@@ -50,7 +50,7 @@ test('B안 상단 SEO 텍스트: 공식 팩트 기반 3~4줄 컴팩트 요약을
  assert.equal(/가벼운/.test(lines[0]),false);
  assert.match(lines[1],/^특징: 가벼운 기모 안감 보온 · 발수 가공 경량 충전재 · 깔끔한 브이넥 레이어드$/);
  assert.match(lines[2],/^소재: 겉감 나일론 100%, 충전재 폴리에스터 100%$/);
- assert.match(lines[3],/^옵션: 색상 블랙, 화이트, 베이지 \/ 사이즈 S, M, L, XL$/);
+ assert.match(lines[3],/^옵션: 색상 블랙, 화이트, 베이지 \/ 사이즈 S, M, L, XL · 롯데백화점 동탄점 정품 출고$/);
  assert.equal(/youtu\.be|https?:\/\//i.test(text),false);
  assert.equal(/브러시드|브러쉬드/.test(text),false);
 });
@@ -68,7 +68,7 @@ test('트레이닝팬츠 상품은 여자·겨울·트레이닝바지·스웻팬
  assert.match(lines[0],/지오다노 여자 겨울 기모 .*트레이닝바지 스웻팬츠 \(416972\)/);
  assert.equal(/동탄롯데/.test(lines[0]),false);
  assert.match(lines[1],/^소재: 면 60%, 폴리에스터 40%$/);
- assert.match(lines[2],/^옵션: 색상 블랙, 그레이 \/ 사이즈 S, M, L$/);
+ assert.match(lines[2],/^옵션: 색상 블랙, 그레이 \/ 사이즈 S, M, L · 롯데백화점 동탄점 정품 출고$/);
 });
 
 test('이어하기 비교용 정규화는 공백·줄바꿈·제로폭 문자를 제거해 일관되게 비교한다',()=>{
@@ -138,7 +138,7 @@ test('loadCachedProductForSeoText는 최신 스냅샷·소구점·사용자 수�
   assert.match(text,/지오다노 여자 겨울 경량 .*패딩조끼 \(375908\)/);
   assert.match(text,/특징: 경량 보온 충전재 · 깔끔한 브이넥 실루엣/);
   assert.match(text,/소재: 나일론 100%/);
-  assert.match(text,/옵션: 색상 블랙, 베이지 \/ 사이즈 S, M, L/);
+  assert.match(text,/옵션: 색상 블랙, 베이지 \/ 사이즈 S, M, L · 롯데백화점 동탄점 정품 출고/);
  }finally{
   await rm(tmp,{recursive:true,force:true});
  }

@@ -240,7 +240,9 @@ export function buildSmartstoreSeoTopText(product){
   optionBits.push(`사이즈 ${uniqueSizes.join(', ')}`);
  }
  if(optionBits.length){
-  lines.push(`옵션: ${optionBits.join(' / ')}`);
+  lines.push(`옵션: ${optionBits.join(' / ')} · 롯데백화점 동탄점 정품 출고`);
+ }else{
+  lines.push('안내: 롯데백화점 동탄점 정품 출고');
  }
 
  return lines.slice(0,4).join('\n');
