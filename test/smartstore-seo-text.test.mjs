@@ -218,3 +218,22 @@ test('insertSmartstoreBottomSeoText는 마지막 빈 줄로 이동해 Enter 후 
   ['raf'],
  ]);
 });
+
+import {pickDistinctTopKeywords} from '../smartstore-seo-text.mjs';
+
+test('pickDistinctTopKeywords는 어순 중복(여자경량패딩↔경량패딩여자)·성별 중복(여성겨울바지↔여자겨울바지)을 걸러내고 알짜 3~4개만 선별한다',()=>{
+ const product={style:'375908',smartstoreName:'지오다노 여성 경량 퀼팅 패딩 점퍼 자켓 겨울 375908',material:'나일론 100%, 충전재 폴리에스터 100%'};
+ const picked=pickDistinctTopKeywords(product,[
+  {name:'여자경량패딩',monthlySearch:10470},
+  {name:'경량패딩여자',monthlySearch:5770},
+  {name:'경량패딩여성',monthlySearch:5090},
+  {name:'겨울패딩',monthlySearch:9830},
+  {name:'여자겨울패딩',monthlySearch:5730},
+  {name:'여성겨울패딩',monthlySearch:4760},
+  {name:'누빔점퍼',monthlySearch:2100},
+  {name:'경량점퍼',monthlySearch:1900},
+ ],{maxCount:4});
+ assert.equal(picked.length,4);
+ const names=picked.map(x=>x.name);
+ assert.deepEqual(names,['여자경량패딩','겨울패딩','누빔점퍼','경량점퍼']);
+});

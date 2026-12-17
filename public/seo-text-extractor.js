@@ -11,11 +11,11 @@
 
   panel.innerHTML = `
     <summary class="seo-text-summary">
-      <span class="seo-text-title">📝 상단 SEO 텍스트 · 차별화 키워드 10개 추출</span>
+      <span class="seo-text-title">📝 상단 SEO 텍스트 · 핵심 키워드 3~4개 추출</span>
       <span id="seoTextBadge" class="seo-text-badge">기존 상품 빠른 복붙용</span>
     </summary>
     <div class="seo-text-body">
-      <p class="seo-text-hint">상세 최상단용 3~4줄 요약 텍스트와 <b>상품명·기존 태그와 겹치지 않는 차별화 상품키워드 10개</b>를 분리 추출합니다. 작업이 끝나면 <b>목록 리셋</b>을 누르세요. (신상품 업로드 시에는 상단 텍스트가 이미지·영상과 함께 자동 업로드됩니다.)</p>
+      <p class="seo-text-hint">상세 최상단 3~4줄 요약 텍스트, 최하단 1줄 문장, 그리고 <b>중복 없이 엄선한 핵심 키워드 3~4개</b>를 분리 추출합니다. 작업이 끝나면 <b>목록 리셋</b>을 누르세요. (신상품 업로드 시에는 상단·하단 텍스트가 이미지·영상과 함께 자동 업로드됩니다.)</p>
 
       <div class="seo-text-section">
         <div class="seo-text-sec-head">
@@ -24,7 +24,7 @@
             <button id="seoTextRefreshCurrent" type="button" class="secondary">↻ 불러오기</button>
             <button id="seoTextCopyCurrent" type="button">📋 상단 4줄 복사</button>
             <button id="seoTextCopyCurrentBottom" type="button" class="secondary">📋 하단 1줄 복사</button>
-            <button id="seoTextCopyCurrentKw" type="button" class="secondary">🏷️ 키워드 복사</button>
+            <button id="seoTextCopyCurrentKw" type="button" class="secondary">🏷️ 핵심 키워드 복사</button>
           </div>
         </div>
         <textarea id="seoTextCurrentBox" rows="4" placeholder="위에서 품번을 조회하거나 [↻ 불러오기]를 누르면 상단 3~4줄 요약 텍스트가 표시됩니다."></textarea>
@@ -197,7 +197,7 @@
           </div>
           <textarea class="seo-text-card-box" rows="4" data-edit-idx="${idx}">${escapeHtml(item.text)}</textarea>
           ${item.bottomText ? `<input type="text" class="seo-bottom-input" data-edit-bottom-idx="${idx}" value="${escapeHtml(item.bottomText)}" />` : ''}
-          ${kws.length ? `<div class="seo-kw-row"><span class="seo-kw-label">차별화 태그:</span>${formatKeywordChips(kws)}</div>` : ''}
+          ${kws.length ? `<div class="seo-kw-row"><span class="seo-kw-label">핵심 키워드 ${kws.length}개:</span>${formatKeywordChips(kws)}</div>` : ''}
         </div>`;
     }).join('');
   }
@@ -218,7 +218,7 @@
       currentKeywords = Array.isArray(data.keywords) ? data.keywords : [];
       lastLoadedStyle = data.style;
       if (currentKeywords.length) {
-        currentKwEl.innerHTML = `<span class="seo-kw-label">차별화 태그 ${currentKeywords.length}개:</span>${formatKeywordChips(currentKeywords)}`;
+        currentKwEl.innerHTML = `<span class="seo-kw-label">핵심 키워드 ${currentKeywords.length}개:</span>${formatKeywordChips(currentKeywords)}`;
         currentKwEl.hidden = false;
       } else {
         currentKwEl.hidden = true;
@@ -280,7 +280,7 @@
       return;
     }
     batchRunBtn.disabled = true;
-    setMsg(batchMsg, '품번별 공식 정보·차별화 키워드 10개 추출 중…');
+    setMsg(batchMsg, '품번별 공식 정보·핵심 키워드 3~4개 추출 중…');
     try {
       const r = await fetch('/api/smartstore-seo-text/batch', {
         method: 'POST',

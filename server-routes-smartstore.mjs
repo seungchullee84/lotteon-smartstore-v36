@@ -21,7 +21,7 @@ import { readSmartstorePhoto } from './smartstore-photo-response.mjs';
 import { prepareSmartstoreWithColorRecovery, importSmartstoreColorPhotos } from './smartstore-color-recovery.mjs';
 import { saveSmartstoreAIKey } from './smartstore-ai-settings.mjs';
 import { smartstoreUploadParts } from './smartstore-detail-upload.mjs';
-import { buildSmartstoreSeoTopText, buildSmartstoreSeoBottomText, filterSeasonalKeywords, loadCachedProductForSeoText } from './smartstore-seo-text.mjs';
+import { buildSmartstoreSeoTopText, buildSmartstoreSeoBottomText, pickDistinctTopKeywords, loadCachedProductForSeoText } from './smartstore-seo-text.mjs';
 import { parsePrequeueStyles } from './prequeue-batch.mjs';
 import { listingPreview, originalListingMain, prepareListingImages } from './smartstore-listing-images.mjs';
 import { smartstorePreparationStatus } from './smartstore-preparation-status.mjs';
@@ -254,15 +254,15 @@ export function createSmartstoreRoutes({
         excludeNames: existingTags,
         allowSearchAdSupplement: true,
       });
-      keywords = filterSeasonalKeywords(product, (tagRes?.tags || []).map(t => ({
+      keywords = pickDistinctTopKeywords(product, (tagRes?.tags || []).map(t => ({
         name: t.name,
         roleLabel: t.roleLabel || '메인',
         monthlySearch: t.monthlySearch || 0,
         fresh: t.fresh !== false,
-      })));
+      })), { maxCount: 4 });
       keywordSource = tagRes?.source || '';
     } catch {}
-    const bottomText = buildSmartstoreSeoBottomText(product, keywords);
+    const bottomText = buildSmartstoreSeoBottomText(product, keywords, { maxKeywords: 4 });
     return { text, bottomText, keywords, existingTags, keywordSource };
   }
 

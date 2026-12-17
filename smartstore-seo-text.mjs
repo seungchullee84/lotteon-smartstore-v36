@@ -314,25 +314,65 @@ export function filterSeasonalKeywords(product,keywords){
  });
 }
 
-export function buildSmartstoreSeoBottomText(product,keywords,{maxKeywords=5}={}){
- if(!product||typeof product!=='object')return '';
+function canonicalKeywordSignature(name){
+ let s=normalizeSeoTextForCompare(name).toLowerCase();
+ s=s.replace(/여자/g,'여성').replace(/남자/g,'남성').replace(/여성용/g,'여성').replace(/남성용/g,'남성');
+ // Split common apparel morphemes so word-order permutations collapse (e.g. 여자경량패딩 === 경량패딩여자).
+ const stems=[];
+ const vocab=['여성','남성','경량','기모','겨울','여름','가을','봄','누빔','퀼팅','트레이닝','스웻','밴딩','와이드','루즈핏','라운드','브이넥','꽈배기','케이블','피셔맨','풀오버','패딩','점퍼','자켓','조끼','베스트','코트','바지','팬츠','니트','스웨터','맨투맨','후드','셔츠','티셔츠','면','울'];
+ let rest=s;
+ for(const v of vocab){
+  if(rest.includes(v)){
+   stems.push(v);
+   rest=rest.split(v).join('');
+  }
+ }
+ if(rest)stems.push(rest);
+ return stems.sort().join('|');
+}
+
+export function pickDistinctTopKeywords(product,keywords,{maxCount=4}={}){
+ if(!product||typeof product!=='object')return [];
  const filtered=filterSeasonalKeywords(product,keywords);
  const titleNorm=normalizeSeoTextForCompare(product.smartstoreName||product.name||'').toLowerCase();
+ const topLineNorm=normalizeSeoTextForCompare(buildComplementaryDetailTitle(product)).toLowerCase();
  const picked=[];
- const seen=new Set();
- for(const k of filtered){
-  const name=cleanInline(typeof k==='string'?k:k?.name);
-  if(!name||name.length<2)continue;
-  const low=normalizeSeoTextForCompare(name).toLowerCase();
-  if(seen.has(low))continue;
+ const seenNorm=new Set();
+ const seenSig=new Set();
+
+ // Prefer higher monthlySearch first, keeping original order as tie-breaker.
+ const ranked=filtered
+  .map((item,idx)=>({
+   raw:item,
+   name:cleanInline(typeof item==='string'?item:item?.name),
+   monthlySearch:Number(item?.monthlySearch||0),
+   idx,
+  }))
+  .filter(x=>x.name&&x.name.length>=2)
+  .sort((a,b)=>(b.monthlySearch-a.monthlySearch)||(a.idx-b.idx));
+
+ for(const item of ranked){
+  const low=normalizeSeoTextForCompare(item.name).toLowerCase();
+  const sig=canonicalKeywordSignature(item.name);
+  if(seenNorm.has(low)||seenSig.has(sig))continue;
   if(titleNorm&&titleNorm.includes(low))continue;
-  // Avoid near-duplicate substring clutter inside the single bottom sentence.
-  if(picked.some(p=>{const pl=normalizeSeoTextForCompare(p).toLowerCase();return pl.includes(low)||low.includes(pl);}))continue;
-  seen.add(low);
-  picked.push(name);
-  if(picked.length>=maxKeywords)break;
+  if(topLineNorm&&topLineNorm.includes(low))continue;
+  if(picked.some(p=>{
+   const pl=normalizeSeoTextForCompare(p.name).toLowerCase();
+   return pl.includes(low)||low.includes(pl);
+  }))continue;
+  seenNorm.add(low);
+  seenSig.add(sig);
+  picked.push(typeof item.raw==='string'?{name:item.name,monthlySearch:0,fresh:true}:{...item.raw,name:item.name});
+  if(picked.length>=maxCount)break;
  }
+ return picked;
+}
+
+export function buildSmartstoreSeoBottomText(product,keywords,{maxKeywords=4}={}){
+ if(!product||typeof product!=='object')return '';
+ const picked=pickDistinctTopKeywords(product,keywords,{maxCount:maxKeywords});
  if(picked.length<2)return '';
  const noun=inferCategoryNoun(product);
- return `함께 찾는 스타일: ${picked.join(' · ')} 스타일로 활용하기 좋은 지오다노 정품 ${noun}입니다.`;
+ return `함께 찾는 스타일: ${picked.map(x=>x.name).join(' · ')} 스타일로 활용하기 좋은 지오다노 정품 ${noun}입니다.`;
 }
