@@ -21,7 +21,7 @@ import { readSmartstorePhoto } from './smartstore-photo-response.mjs';
 import { prepareSmartstoreWithColorRecovery, importSmartstoreColorPhotos } from './smartstore-color-recovery.mjs';
 import { saveSmartstoreAIKey } from './smartstore-ai-settings.mjs';
 import { smartstoreUploadParts } from './smartstore-detail-upload.mjs';
-import { buildSmartstoreSeoTopText, loadCachedProductForSeoText } from './smartstore-seo-text.mjs';
+import { buildSmartstoreSeoTopText, buildSmartstoreSeoBottomText, filterSeasonalKeywords, loadCachedProductForSeoText } from './smartstore-seo-text.mjs';
 import { parsePrequeueStyles } from './prequeue-batch.mjs';
 import { listingPreview, originalListingMain, prepareListingImages } from './smartstore-listing-images.mjs';
 import { smartstorePreparationStatus } from './smartstore-preparation-status.mjs';
@@ -198,8 +198,14 @@ export function createSmartstoreRoutes({
       renderCacheBase: path.join(workRoot, 'render'),
     });
     const parts = await prepareSmartstoreParts(output, folder, detail, workRoot, { signal, log, style: product.style });
-    const seoTopText = buildSmartstoreSeoTopText(product);
-    if (seoTopText) parts.seoTopText = seoTopText;
+    try {
+      const { text: seoTopText, bottomText: seoBottomText } = await buildSeoTextAndKeywords(product);
+      if (seoTopText) parts.seoTopText = seoTopText;
+      if (seoBottomText) parts.seoBottomText = seoBottomText;
+    } catch {
+      const fallbackTop = buildSmartstoreSeoTopText(product);
+      if (fallbackTop) parts.seoTopText = fallbackTop;
+    }
     return { detail, parts };
   }
 
@@ -248,22 +254,23 @@ export function createSmartstoreRoutes({
         excludeNames: existingTags,
         allowSearchAdSupplement: true,
       });
-      keywords = (tagRes?.tags || []).map(t => ({
+      keywords = filterSeasonalKeywords(product, (tagRes?.tags || []).map(t => ({
         name: t.name,
         roleLabel: t.roleLabel || '메인',
         monthlySearch: t.monthlySearch || 0,
         fresh: t.fresh !== false,
-      }));
+      })));
       keywordSource = tagRes?.source || '';
     } catch {}
-    return { text, keywords, existingTags, keywordSource };
+    const bottomText = buildSmartstoreSeoBottomText(product, keywords);
+    return { text, bottomText, keywords, existingTags, keywordSource };
   }
 
   async function handleGet(req, res, url) {
     if (url.pathname === '/api/smartstore-seo-text') {
       const product = state.product;
       if (!product) {
-        json(res, 200, { ok: true, style: null, title: '', text: '', keywords: [], existingTags: [] });
+        json(res, 200, { ok: true, style: null, title: '', text: '', bottomText: '', keywords: [], existingTags: [] });
         return true;
       }
       const enriched = await loadCachedProductForSeoText(dataRoot, product.style, { productEdits }).catch(() => null);
@@ -276,12 +283,13 @@ export function createSmartstoreRoutes({
               : (enriched.smartstoreDetail || product.smartstoreDetail),
           }
         : product;
-      const { text, keywords, existingTags, keywordSource } = await buildSeoTextAndKeywords(merged);
+      const { text, bottomText, keywords, existingTags, keywordSource } = await buildSeoTextAndKeywords(merged);
       json(res, 200, {
         ok: true,
         style: merged.style,
         title: merged.smartstoreName || merged.name || merged.rawName || '',
         text,
+        bottomText,
         keywords,
         existingTags,
         keywordSource,
@@ -510,13 +518,14 @@ export function createSmartstoreRoutes({
             }
           }
 
-          const { text, keywords, existingTags, keywordSource } = await buildSeoTextAndKeywords(product);
+          const { text, bottomText, keywords, existingTags, keywordSource } = await buildSeoTextAndKeywords(product);
           if (!text) throw Error('요약 텍스트를 만들 상품 정보가 부족합니다.');
           results.push({
             style,
             ok: true,
             title: product.smartstoreName || product.name || product.rawName || style,
             text,
+            bottomText,
             keywords,
             existingTags,
             keywordSource,

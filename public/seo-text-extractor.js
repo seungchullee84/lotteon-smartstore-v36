@@ -22,11 +22,13 @@
           <strong>현재 조회 품번</strong>
           <div class="seo-text-sec-actions">
             <button id="seoTextRefreshCurrent" type="button" class="secondary">↻ 불러오기</button>
-            <button id="seoTextCopyCurrent" type="button">📋 상세 텍스트 복사</button>
-            <button id="seoTextCopyCurrentKw" type="button" class="secondary">🏷️ 키워드 10개 복사</button>
+            <button id="seoTextCopyCurrent" type="button">📋 상단 4줄 복사</button>
+            <button id="seoTextCopyCurrentBottom" type="button" class="secondary">📋 하단 1줄 복사</button>
+            <button id="seoTextCopyCurrentKw" type="button" class="secondary">🏷️ 키워드 복사</button>
           </div>
         </div>
-        <textarea id="seoTextCurrentBox" rows="4" placeholder="위에서 품번을 조회하거나 [↻ 불러오기]를 누르면 3~4줄 요약 텍스트가 표시됩니다."></textarea>
+        <textarea id="seoTextCurrentBox" rows="4" placeholder="위에서 품번을 조회하거나 [↻ 불러오기]를 누르면 상단 3~4줄 요약 텍스트가 표시됩니다."></textarea>
+        <input id="seoTextCurrentBottomBox" type="text" class="seo-bottom-input" placeholder="최하단 1줄 추가 키워드 자연 문장" />
         <div id="seoTextCurrentKeywords" class="seo-kw-row" hidden></div>
         <p id="seoTextCurrentMsg" class="seo-text-msg" role="status" aria-live="polite"></p>
       </div>
@@ -60,10 +62,12 @@
 
   const badgeEl = panel.querySelector('#seoTextBadge');
   const currentBox = panel.querySelector('#seoTextCurrentBox');
+  const currentBottomBox = panel.querySelector('#seoTextCurrentBottomBox');
   const currentKwEl = panel.querySelector('#seoTextCurrentKeywords');
   const currentMsg = panel.querySelector('#seoTextCurrentMsg');
   const refreshCurBtn = panel.querySelector('#seoTextRefreshCurrent');
   const copyCurBtn = panel.querySelector('#seoTextCopyCurrent');
+  const copyCurBottomBtn = panel.querySelector('#seoTextCopyCurrentBottom');
   const copyCurKwBtn = panel.querySelector('#seoTextCopyCurrentKw');
 
   const batchInput = panel.querySelector('#seoTextBatchInput');
@@ -185,12 +189,14 @@
             </div>
             <div class="seo-text-sec-actions">
               <button type="button" class="seo-text-copy-btn ${isDone ? 'secondary' : ''}" data-copy-idx="${idx}">
-                ${isDone ? '✓ 텍스트 복사됨' : '📋 텍스트 복사'}
+                ${isDone ? '✓ 상단 복사됨' : '📋 상단 4줄 복사'}
               </button>
-              ${kws.length ? `<button type="button" class="secondary seo-kw-copy-btn" data-copy-kw-idx="${idx}">🏷️ 키워드 ${kws.length}개 복사</button>` : ''}
+              ${item.bottomText ? `<button type="button" class="secondary seo-bottom-copy-btn" data-copy-bottom-idx="${idx}">📋 하단 1줄 복사</button>` : ''}
+              ${kws.length ? `<button type="button" class="secondary seo-kw-copy-btn" data-copy-kw-idx="${idx}">🏷️ 키워드 ${kws.length}개</button>` : ''}
             </div>
           </div>
           <textarea class="seo-text-card-box" rows="4" data-edit-idx="${idx}">${escapeHtml(item.text)}</textarea>
+          ${item.bottomText ? `<input type="text" class="seo-bottom-input" data-edit-bottom-idx="${idx}" value="${escapeHtml(item.bottomText)}" />` : ''}
           ${kws.length ? `<div class="seo-kw-row"><span class="seo-kw-label">차별화 태그:</span>${formatKeywordChips(kws)}</div>` : ''}
         </div>`;
     }).join('');
@@ -208,6 +214,7 @@
         return;
       }
       currentBox.value = data.text;
+      currentBottomBox.value = data.bottomText || '';
       currentKeywords = Array.isArray(data.keywords) ? data.keywords : [];
       lastLoadedStyle = data.style;
       if (currentKeywords.length) {
@@ -230,7 +237,16 @@
   copyCurBtn.onclick = async () => {
     try {
       await copyTextSafe(currentBox.value);
-      setMsg(currentMsg, `✓ ${lastLoadedStyle || '현재 품번'} 상세 상단 텍스트를 복사했습니다.`);
+      setMsg(currentMsg, `✓ ${lastLoadedStyle || '현재 품번'} 상단 4줄 텍스트를 복사했습니다.`);
+    } catch (e) {
+      setMsg(currentMsg, e.message, true);
+    }
+  };
+
+  copyCurBottomBtn.onclick = async () => {
+    try {
+      await copyTextSafe(currentBottomBox.value);
+      setMsg(currentMsg, `✓ ${lastLoadedStyle || '현재 품번'} 최하단 1줄 문장을 복사했습니다.`);
     } catch (e) {
       setMsg(currentMsg, e.message, true);
     }
@@ -301,15 +317,40 @@
 
   resultsEl.addEventListener('input', e => {
     const ta = e.target.closest('[data-edit-idx]');
-    if (!ta) return;
-    const idx = Number(ta.dataset.editIdx);
-    if (batchItems[idx]) {
-      batchItems[idx].text = ta.value;
-      persistState();
+    if (ta) {
+      const idx = Number(ta.dataset.editIdx);
+      if (batchItems[idx]) {
+        batchItems[idx].text = ta.value;
+        persistState();
+      }
+      return;
+    }
+    const bi = e.target.closest('[data-edit-bottom-idx]');
+    if (bi) {
+      const idx = Number(bi.dataset.editBottomIdx);
+      if (batchItems[idx]) {
+        batchItems[idx].bottomText = bi.value;
+        persistState();
+      }
     }
   });
 
   resultsEl.addEventListener('click', async e => {
+    const bottomBtn = e.target.closest('[data-copy-bottom-idx]');
+    if (bottomBtn) {
+      const idx = Number(bottomBtn.dataset.copyBottomIdx);
+      const item = batchItems[idx];
+      if (!item?.ok) return;
+      const bi = resultsEl.querySelector(`[data-edit-bottom-idx="${idx}"]`);
+      const content = bi ? bi.value : item.bottomText;
+      try {
+        await copyTextSafe(content);
+        setMsg(batchMsg, `✓ ${item.style} 최하단 1줄 문장 복사 완료 · 상세 맨 아래에 Ctrl+V로 붙여넣으세요.`);
+      } catch (err) {
+        setMsg(batchMsg, err.message, true);
+      }
+      return;
+    }
     const singleChip = e.target.closest('[data-single-kw]');
     if (singleChip) {
       try {

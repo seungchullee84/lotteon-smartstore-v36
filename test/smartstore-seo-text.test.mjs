@@ -172,3 +172,49 @@ test('optimizeSmartstoreTagsSeo는 excludeNames에 기존 태그를 넣으면 �
   assert.equal(res.tags.some(t=>t.name===ex),false,`기존 태그 ${ex}가 우선 제외되어야 합니다`);
  }
 });
+
+import {buildSmartstoreSeoBottomText,filterSeasonalKeywords} from '../smartstore-seo-text.mjs';
+import {insertSmartstoreBottomSeoText} from '../smartstore-detail-upload.mjs';
+
+test('filterSeasonalKeywords와 buildSmartstoreSeoBottomText는 겨울 상품에서 봄/여름 비계절어를 차단하고 자연스러운 최하단 1줄을 생성한다',()=>{
+ const product={style:'056940',smartstoreName:'지오다노 남성 겨울 케이블 니트 스웨터 056940',material:'나일론 49%, 모 47%, 아크릴 4%'};
+ const filtered=filterSeasonalKeywords(product,[
+  {name:'꽈배기니트'},{name:'남자겨울니트'},{name:'라운드니트'},{name:'남자봄니트'},{name:'여름니트'},{name:'풀오버'},
+ ]);
+ assert.equal(filtered.some(x=>/봄|여름/.test(x.name)),false);
+ const bottom=buildSmartstoreSeoBottomText(product,filtered);
+ assert.match(bottom,/^함께 찾는 스타일: /);
+ assert.match(bottom,/꽈배기니트/);
+ assert.match(bottom,/라운드니트/);
+ assert.match(bottom,/지오다노 정품 니트입니다\.$/);
+ assert.equal(/봄|여름/.test(bottom),false);
+});
+
+test('insertSmartstoreBottomSeoText는 마지막 빈 줄로 이동해 Enter 후 최하단 1줄 문장을 입력한다',async()=>{
+ const actions=[];
+ const mockEditor={
+  locator:()=>({
+   filter:()=>({last:()=>({click:async()=>{actions.push(['focus']);}})}),
+   focus:async()=>{actions.push(['bufferFocus']);},
+  }),
+  waitForFunction:async()=>{actions.push(['waitFocus']);},
+  keyboard:{
+   insertText:async t=>{actions.push(['insertText',t]);},
+   press:async k=>{actions.push(['press',k]);},
+  },
+  evaluate:async fn=>{
+   if(String(fn).includes('activeElement'))return true;
+   actions.push(['raf']);
+  },
+ };
+ const ok=await insertSmartstoreBottomSeoText(mockEditor,'함께 찾는 스타일: 테스트 문장입니다.');
+ assert.equal(ok,true);
+ assert.deepEqual(actions,[
+  ['focus'],
+  ['waitFocus'],
+  ['press','End'],
+  ['press','Enter'],
+  ['insertText','함께 찾는 스타일: 테스트 문장입니다.'],
+  ['raf'],
+ ]);
+});
