@@ -121,3 +121,30 @@ test('Google Drive 미연결 PC에서도 오류 없이 로컬 단독 동작 상�
   await rm(tmp,{recursive:true,force:true});
  }
 });
+
+test('statCache를 전달하면 변경 없는 파일은 readFile·SHA256 없이 fastSkipped 처리하고, 파일이 변경되면 즉시 재동기화한다',async()=>{
+ const tmp=await mkdtemp(path.join(os.tmpdir(),'shared-state-fast-'));
+ try{
+  const local=path.join(tmp,'local','data');
+  const shared=path.join(tmp,'shared');
+  await mkdir(path.join(local,'product-edits'),{recursive:true});
+  await writeFile(path.join(local,'product-edits','375908.json'),JSON.stringify({style:'375908',fields:{name:'v1'},updatedAt:'2026-12-17T01:00:00.000Z'}));
+
+  const statCache=new Map();
+  const r1=await syncSharedStateOnce({dataRoot:local,sharedDir:shared,statCache});
+  assert.equal(r1.pushed,1);
+
+  const r2=await syncSharedStateOnce({dataRoot:local,sharedDir:shared,statCache});
+  assert.equal(r2.pushed,0);
+  assert.equal(r2.pulled,0);
+  assert.equal(r2.fastSkipped,1);
+
+  // 로컬 파일이 변경되면 mtime/size가 달라져 캐시 우회 후 즉시 push
+  await writeFile(path.join(local,'product-edits','375908.json'),JSON.stringify({style:'375908',fields:{name:'v2-updated'},updatedAt:'2026-12-17T02:00:00.000Z'}));
+  const r3=await syncSharedStateOnce({dataRoot:local,sharedDir:shared,statCache});
+  assert.equal(r3.pushed,1);
+  assert.equal(JSON.parse(await readFile(path.join(shared,'product-edits','375908.json'),'utf8')).fields.name,'v2-updated');
+ }finally{
+  await rm(tmp,{recursive:true,force:true});
+ }
+});
