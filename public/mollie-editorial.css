@@ -2307,11 +2307,88 @@ html {
 
 .seo-bottom-input {
   width: 100%;
-  margin-top: 6px;
+  margin-top: 4px;
   padding: 6px 10px;
   font-size: 12px;
   border-radius: 8px;
   border: 1px solid #d6cfc4;
   background: #fffdf9;
   box-sizing: border-box;
+}
+.seo-sec-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.seo-custom-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: #1d4ed8;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.seo-kw-paste-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  background: #f4f1ea;
+  border: 1px dashed #d6cfc4;
+}
+.seo-kw-paste-input {
+  flex: 1 1 220px;
+  min-width: 180px;
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 7px;
+  border: 1px solid #d6cfc4;
+  background: #fff;
+  box-sizing: border-box;
+}
+.seo-kw-paste-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.seo-link-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #15803d;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.seo-link-btn:hover {
+  background: #dcfce7;
+}
+.seo-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 0 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--me-ink-soft, #5f574d);
+}
+.seo-line-count {
+  font-size: 11px;
+  font-weight: 600;
+  color: #6e655b;
+}
+.seo-line-count[data-over="true"] {
+  color: #b91c1c;
+  font-weight: 700;
 }

@@ -3,6 +3,7 @@
   if (!collectionCard) return;
 
   const STORAGE_KEY = 'giordano_ss_seo_text_batch_v2';
+  const SYNC_STORAGE_KEY = 'giordano_ss_seo_text_sync';
 
   const panel = document.createElement('details');
   panel.id = 'seoTextExtractorPanel';
@@ -11,23 +12,47 @@
 
   panel.innerHTML = `
     <summary class="seo-text-summary">
-      <span class="seo-text-title">📝 상단 SEO 텍스트 · 핵심 키워드 3~4개 추출</span>
-      <span id="seoTextBadge" class="seo-text-badge">기존 상품 빠른 복붙용</span>
+      <span class="seo-text-title">📝 상세 상단 4줄 · 최하단 1줄 (키워드 넣기 · 업로드 반영)</span>
+      <span id="seoTextBadge" class="seo-text-badge">업로드 자동 반영</span>
     </summary>
     <div class="seo-text-body">
-      <p class="seo-text-hint">상세 최상단 3~4줄 요약 텍스트, 최하단 1줄 문장, 그리고 <b>중복 없이 엄선한 핵심 키워드 3~4개</b>를 분리 추출합니다. 작업이 끝나면 <b>목록 리셋</b>을 누르세요. (신상품 업로드 시에는 상단·하단 텍스트가 이미지·영상과 함께 자동 업로드됩니다.)</p>
+      <p class="seo-text-hint">상세페이지 PNG <b>이미지 위 상단 4줄</b>과 <b>이미지 아래 최하단 1줄</b> 텍스트를 직접 수정하거나, <b>키워드 찾기에서 복사한 키워드</b>를 바로 넣어 품번별로 저장합니다. 저장한 문구는 신상품 자동 업로드·상세설명만 교체 시 우선 적용됩니다.</p>
 
       <div class="seo-text-section">
         <div class="seo-text-sec-head">
-          <strong>현재 조회 품번</strong>
+          <div class="seo-sec-title-wrap">
+            <strong>현재 조회 품번</strong>
+            <span id="seoTextCustomState" class="seo-custom-pill" hidden>직접 저장 반영 중</span>
+          </div>
           <div class="seo-text-sec-actions">
             <button id="seoTextRefreshCurrent" type="button" class="secondary">↻ 불러오기</button>
-            <button id="seoTextCopyCurrent" type="button">📋 상단 4줄 복사</button>
+            <button id="seoTextSaveCurrent" type="button">💾 업로드 문구 저장</button>
+            <button id="seoTextResetCurrent" type="button" class="secondary">↺ 자동 문구로 초기화</button>
+            <button id="seoTextCopyCurrent" type="button" class="secondary">📋 상단 4줄 복사</button>
             <button id="seoTextCopyCurrentBottom" type="button" class="secondary">📋 하단 1줄 복사</button>
             <button id="seoTextCopyCurrentKw" type="button" class="secondary">🏷️ 핵심 키워드 복사</button>
           </div>
         </div>
+
+        <div class="seo-kw-paste-bar">
+          <input id="seoKwPasteInput" type="text" class="seo-kw-paste-input" placeholder="키워드 찾기에서 복사한 키워드 붙여넣기 (비워 두면 클립보드에서 바로 가져옴)" spellcheck="false" />
+          <div class="seo-kw-paste-actions">
+            <button id="seoApplyKwTopBtn" type="button" class="secondary">⬆ 키워드 → 상단 4줄</button>
+            <button id="seoApplyKwBottomBtn" type="button" class="secondary">⬇ 키워드 → 최하단 1줄</button>
+            <a id="seoOpenKwFinderBtn" href="/keyword-finder.html?from=active" target="_blank" rel="noopener noreferrer" class="seo-link-btn">🔎 키워드 찾기 ↗</a>
+          </div>
+        </div>
+
+        <div class="seo-field-head">
+          <label for="seoTextCurrentBox">상단 4줄 (상세 이미지 위)</label>
+          <span id="seoTopLineCount" class="seo-line-count">0 / 4줄</span>
+        </div>
         <textarea id="seoTextCurrentBox" rows="4" placeholder="위에서 품번을 조회하거나 [↻ 불러오기]를 누르면 상단 3~4줄 요약 텍스트가 표시됩니다."></textarea>
+
+        <div class="seo-field-head">
+          <label for="seoTextCurrentBottomBox">최하단 1줄 (상세 이미지 아래)</label>
+          <span class="seo-line-count">1줄 고정</span>
+        </div>
         <input id="seoTextCurrentBottomBox" type="text" class="seo-bottom-input" placeholder="최하단 1줄 추가 키워드 자연 문장" />
         <div id="seoTextCurrentKeywords" class="seo-kw-row" hidden></div>
         <p id="seoTextCurrentMsg" class="seo-text-msg" role="status" aria-live="polite"></p>
@@ -61,14 +86,21 @@
   }
 
   const badgeEl = panel.querySelector('#seoTextBadge');
+  const customStateEl = panel.querySelector('#seoTextCustomState');
+  const topLineCountEl = panel.querySelector('#seoTopLineCount');
   const currentBox = panel.querySelector('#seoTextCurrentBox');
   const currentBottomBox = panel.querySelector('#seoTextCurrentBottomBox');
   const currentKwEl = panel.querySelector('#seoTextCurrentKeywords');
   const currentMsg = panel.querySelector('#seoTextCurrentMsg');
   const refreshCurBtn = panel.querySelector('#seoTextRefreshCurrent');
+  const saveCurBtn = panel.querySelector('#seoTextSaveCurrent');
+  const resetCurBtn = panel.querySelector('#seoTextResetCurrent');
   const copyCurBtn = panel.querySelector('#seoTextCopyCurrent');
   const copyCurBottomBtn = panel.querySelector('#seoTextCopyCurrentBottom');
   const copyCurKwBtn = panel.querySelector('#seoTextCopyCurrentKw');
+  const kwPasteInput = panel.querySelector('#seoKwPasteInput');
+  const applyKwTopBtn = panel.querySelector('#seoApplyKwTopBtn');
+  const applyKwBottomBtn = panel.querySelector('#seoApplyKwBottomBtn');
 
   const batchInput = panel.querySelector('#seoTextBatchInput');
   const batchRunBtn = panel.querySelector('#seoTextBatchRun');
@@ -80,6 +112,10 @@
   let copiedStyles = new Set();
   let currentKeywords = [];
   let lastLoadedStyle = '';
+  let lastLoadedSourceUrl = '';
+  let currentIsCustom = false;
+  let dirtyCurrent = false;
+  let saveTimer = null;
 
   function escapeHtml(s) {
     return String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -146,12 +182,53 @@
 
   function updateBadge() {
     const okItems = batchItems.filter(x => x.ok);
-    if (!okItems.length) {
-      badgeEl.textContent = '기존 상품 빠른 복붙용';
+    if (okItems.length) {
+      const done = okItems.filter(x => copiedStyles.has(x.style)).length;
+      badgeEl.textContent = `복사 완료 ${done} / ${okItems.length}건`;
       return;
     }
-    const done = okItems.filter(x => copiedStyles.has(x.style)).length;
-    badgeEl.textContent = `복사 완료 ${done} / ${okItems.length}건`;
+    badgeEl.textContent = currentIsCustom ? '직접 수정 반영됨' : '업로드 자동 반영';
+  }
+
+  function updateLineCounter() {
+    const lines = String(currentBox.value || '')
+      .replace(/\r\n?/g, '\n')
+      .split('\n')
+      .map(s => s.trim())
+      .filter(Boolean);
+    topLineCountEl.textContent = `${lines.length} / 4줄`;
+    topLineCountEl.dataset.over = lines.length > 4 ? 'true' : 'false';
+  }
+
+  function applyCurrentPayload(data, { quiet = false, customMsg = '' } = {}) {
+    currentBox.value = data.text || '';
+    currentBottomBox.value = data.bottomText || '';
+    currentKeywords = Array.isArray(data.keywords) ? data.keywords : [];
+    lastLoadedStyle = data.style || '';
+    lastLoadedSourceUrl = data.sourceUrl || '';
+    currentIsCustom = Boolean(data.isCustomTop || data.isCustomBottom);
+    dirtyCurrent = false;
+    customStateEl.hidden = !currentIsCustom;
+    if (data.isCustomTop && data.isCustomBottom) customStateEl.textContent = '상단·하단 직접 저장됨';
+    else if (data.isCustomTop) customStateEl.textContent = '상단 4줄 직접 저장됨';
+    else if (data.isCustomBottom) customStateEl.textContent = '최하단 1줄 직접 저장됨';
+    updateLineCounter();
+    updateBadge();
+
+    if (currentKeywords.length) {
+      currentKwEl.innerHTML = `<span class="seo-kw-label">추천 키워드 ${currentKeywords.length}개 (클릭 시 복사 · Shift+클릭 시 하단 1줄 추가):</span>${formatKeywordChips(currentKeywords)}`;
+      currentKwEl.hidden = false;
+    } else {
+      currentKwEl.hidden = true;
+    }
+
+    if (customMsg) {
+      setMsg(currentMsg, customMsg);
+    } else if (!quiet) {
+      const ex = data.existingTags?.length ? ` (기존 태그 ${data.existingTags.length}개 제외)` : '';
+      const modeTag = currentIsCustom ? ' [저장 문구 적용 중]' : '';
+      setMsg(currentMsg, `${data.style} 준비 완료 · 상단 ${currentBox.value ? currentBox.value.split('\n').length : 0}줄 + 추천 키워드 ${currentKeywords.length}개${ex}${modeTag}`);
+    }
   }
 
   function sourceLabel(src) {
@@ -207,32 +284,164 @@
       const r = await fetch('/api/smartstore-seo-text');
       if (!r.ok) return;
       const data = await r.json();
-      if (!data.style || !data.text) {
+      if (!data.style) {
         currentKeywords = [];
         currentKwEl.hidden = true;
+        currentIsCustom = false;
+        customStateEl.hidden = true;
+        updateLineCounter();
+        updateBadge();
         if (!quiet) setMsg(currentMsg, '현재 조회된 상품이 없습니다. 위에서 품번을 먼저 조회해 주세요.');
         return;
       }
-      currentBox.value = data.text;
-      currentBottomBox.value = data.bottomText || '';
-      currentKeywords = Array.isArray(data.keywords) ? data.keywords : [];
-      lastLoadedStyle = data.style;
-      if (currentKeywords.length) {
-        currentKwEl.innerHTML = `<span class="seo-kw-label">핵심 키워드 ${currentKeywords.length}개:</span>${formatKeywordChips(currentKeywords)}`;
-        currentKwEl.hidden = false;
-      } else {
-        currentKwEl.hidden = true;
-      }
-      if (!quiet) {
-        const ex = data.existingTags?.length ? ` (기존 태그 ${data.existingTags.length}개 제외)` : '';
-        setMsg(currentMsg, `${data.style} 준비 완료 · 상세 ${data.text.split('\n').length}줄 + 차별화 키워드 ${currentKeywords.length}개${ex}`);
-      }
+      applyCurrentPayload(data, { quiet });
     } catch {
       if (!quiet) setMsg(currentMsg, '현재 품번 텍스트를 불러오지 못했습니다.', true);
     }
   }
 
+  async function readKeywordsFromInputOrClipboard() {
+    const typed = kwPasteInput.value.trim();
+    if (typed) return typed;
+    if (navigator.clipboard?.readText) {
+      try {
+        const clip = (await navigator.clipboard.readText()).trim();
+        if (clip) {
+          kwPasteInput.value = clip;
+          return clip;
+        }
+      } catch {}
+    }
+    throw Error('키워드를 입력칸에 붙여넣거나(Ctrl+V) 먼저 복사해 주세요.');
+  }
+
+  async function saveCurrentSeoText({ silent = false } = {}) {
+    if (!lastLoadedStyle) {
+      if (!silent) setMsg(currentMsg, '먼저 위에서 품번을 조회해 주세요.', true);
+      return;
+    }
+    clearTimeout(saveTimer);
+    saveCurBtn.disabled = true;
+    try {
+      const r = await fetch('/api/smartstore-seo-text', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          style: lastLoadedStyle,
+          sourceUrl: lastLoadedSourceUrl,
+          topText: currentBox.value,
+          bottomText: currentBottomBox.value,
+        }),
+      });
+      const data = await r.json();
+      if (!r.ok) throw Error(data.error || '문구 저장에 실패했습니다.');
+      applyCurrentPayload(data, {
+        customMsg: `✓ ${data.style} 상단 4줄·최하단 1줄 저장 완료 (상세페이지 업로드 시 자동 반영됩니다)`,
+      });
+    } catch (e) {
+      setMsg(currentMsg, e.message || '문구 저장 중 오류가 발생했습니다.', true);
+    } finally {
+      saveCurBtn.disabled = false;
+    }
+  }
+
+  async function applyPastedKeywords(target, explicitKeywords = null) {
+    if (!lastLoadedStyle) {
+      await refreshCurrent(true);
+      if (!lastLoadedStyle) {
+        setMsg(currentMsg, '먼저 위에서 품번을 조회해 주세요.', true);
+        return;
+      }
+    }
+    clearTimeout(saveTimer);
+    const btn = target === 'top' ? applyKwTopBtn : applyKwBottomBtn;
+    btn.disabled = true;
+    try {
+      const rawKeywords = explicitKeywords !== null ? explicitKeywords : await readKeywordsFromInputOrClipboard();
+      const r = await fetch('/api/smartstore-seo-text', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          style: lastLoadedStyle,
+          sourceUrl: lastLoadedSourceUrl,
+          appendKeywords: rawKeywords,
+          target,
+          mode: 'append',
+          topText: currentBox.value,
+          bottomText: currentBottomBox.value,
+        }),
+      });
+      const data = await r.json();
+      if (!r.ok) throw Error(data.error || '키워드 반영에 실패했습니다.');
+      if (explicitKeywords === null) kwPasteInput.value = '';
+      const targetLabel = target === 'top' ? '상단 4줄' : '최하단 1줄';
+      const addedInfo = data.added?.length
+        ? `추가된 키워드(${data.added.length}개): ${data.added.join(', ')}`
+        : '이미 포함된 키워드이거나 중복 어근만 있어 기존 문구를 유지했습니다.';
+      applyCurrentPayload(data, {
+        customMsg: `✓ ${data.style} ${targetLabel} 반영·저장 완료 · ${addedInfo}`,
+      });
+    } catch (e) {
+      setMsg(currentMsg, e.message || '키워드 반영에 실패했습니다.', true);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function resetCurrentSeoText() {
+    if (!lastLoadedStyle) {
+      setMsg(currentMsg, '초기화할 조회 품번이 없습니다.', true);
+      return;
+    }
+    clearTimeout(saveTimer);
+    resetCurBtn.disabled = true;
+    try {
+      const r = await fetch('/api/smartstore-seo-text', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          style: lastLoadedStyle,
+          sourceUrl: lastLoadedSourceUrl,
+          reset: true,
+        }),
+      });
+      const data = await r.json();
+      if (!r.ok) throw Error(data.error || '초기화에 실패했습니다.');
+      applyCurrentPayload(data, {
+        customMsg: `↺ ${data.style} 기본 자동 생성 문구로 초기화했습니다.`,
+      });
+    } catch (e) {
+      setMsg(currentMsg, e.message || '초기화에 실패했습니다.', true);
+    } finally {
+      resetCurBtn.disabled = false;
+    }
+  }
+
+  function scheduleAutoSave() {
+    dirtyCurrent = true;
+    updateLineCounter();
+    if (!lastLoadedStyle) return;
+    setMsg(currentMsg, '수정 중… 잠시 후 자동 저장됩니다 (또는 [💾 업로드 문구 저장] 클릭)');
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      if (dirtyCurrent) void saveCurrentSeoText({ silent: true });
+    }, 1000);
+  }
+
+  currentBox.addEventListener('input', scheduleAutoSave);
+  currentBottomBox.addEventListener('input', scheduleAutoSave);
+
   refreshCurBtn.onclick = () => { void refreshCurrent(false); };
+  saveCurBtn.onclick = () => { void saveCurrentSeoText({ silent: false }); };
+  resetCurBtn.onclick = () => { void resetCurrentSeoText(); };
+  applyKwTopBtn.onclick = () => { void applyPastedKeywords('top'); };
+  applyKwBottomBtn.onclick = () => { void applyPastedKeywords('bottom'); };
+  kwPasteInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      void applyPastedKeywords('bottom');
+    }
+  });
 
   copyCurBtn.onclick = async () => {
     try {
@@ -264,9 +473,13 @@
   currentKwEl.addEventListener('click', async e => {
     const chip = e.target.closest('[data-single-kw]');
     if (!chip) return;
+    if (e.shiftKey) {
+      await applyPastedKeywords('bottom', chip.dataset.singleKw);
+      return;
+    }
     try {
       await copyTextSafe(chip.dataset.singleKw);
-      setMsg(currentMsg, `✓ 키워드 "${chip.dataset.singleKw}" 복사 완료`);
+      setMsg(currentMsg, `✓ 키워드 "${chip.dataset.singleKw}" 복사 완료 (Shift+클릭 시 최하단 1줄에 바로 추가)`);
     } catch (err) {
       setMsg(currentMsg, err.message, true);
     }
@@ -400,7 +613,20 @@
 
   document.addEventListener('register-state', e => {
     const style = e.detail?.productStyle || '';
-    if (panel.open && style && style !== lastLoadedStyle) {
+    if (style && style !== lastLoadedStyle && !dirtyCurrent) {
+      if (panel.open) void refreshCurrent(true);
+      else lastLoadedStyle = '';
+    }
+  });
+
+  window.addEventListener('storage', e => {
+    if (e.key === SYNC_STORAGE_KEY && !dirtyCurrent) {
+      void refreshCurrent(true);
+    }
+  });
+
+  window.addEventListener('focus', () => {
+    if (panel.open && !dirtyCurrent && lastLoadedStyle) {
       void refreshCurrent(true);
     }
   });
