@@ -369,10 +369,60 @@ export function pickDistinctTopKeywords(product,keywords,{maxCount=4}={}){
  return picked;
 }
 
+const DEDUP_STRIP_ROOTS=['여성용','남성용','여자','여성','남자','남성','트레이닝','패딩','점퍼','자켓','조끼','베스트','코트','팬츠','바지','스웨터','니트','맨투맨','후드','티셔츠','셔츠','스커트','치마','원피스','기모','경량','겨울','여름'];
+
 export function buildSmartstoreSeoBottomText(product,keywords,{maxKeywords=4}={}){
  if(!product||typeof product!=='object')return '';
- const picked=pickDistinctTopKeywords(product,keywords,{maxCount:maxKeywords});
+ const picked=pickDistinctTopKeywords(product,keywords,{maxCount:Math.max(maxKeywords,6)});
  if(picked.length<2)return '';
+
  const noun=inferCategoryNoun(product);
- return `함께 찾는 스타일: ${picked.map(x=>x.name).join(' · ')} 스타일로 활용하기 좋은 지오다노 정품 ${noun}입니다.`;
+ const usedRoots=new Set([noun]);
+ // Avoid repeating gender words already present in top line / product title.
+ for(const g of ['여성용','남성용','여자','여성','남자','남성'])usedRoots.add(g);
+
+ const fragments=[];
+ const seenFrag=new Set();
+
+ for(const item of picked){
+  if(fragments.length>=maxKeywords)break;
+  let frag=cleanInline(item.name);
+  if(!frag)continue;
+
+  // Strip already-used roots from front/back only when a clean >=2-char fragment remains.
+  let changed=true;
+  while(changed){
+   changed=false;
+   for(const root of DEDUP_STRIP_ROOTS){
+    if(!usedRoots.has(root))continue;
+    if(frag.startsWith(root)&&frag.length-root.length>=2){
+     frag=frag.slice(root.length).trim();
+     changed=true;
+    }else if(frag.endsWith(root)&&frag.length-root.length>=2){
+     frag=frag.slice(0,frag.length-root.length).trim();
+     changed=true;
+    }
+   }
+  }
+
+  frag=frag.trim();
+  if(!frag||frag.length<2)continue;
+  const low=normalizeSeoTextForCompare(frag).toLowerCase();
+  if(seenFrag.has(low))continue;
+  if(fragments.some(f=>{
+   const fl=normalizeSeoTextForCompare(f).toLowerCase();
+   return fl.includes(low)||low.includes(fl);
+  }))continue;
+
+  seenFrag.add(low);
+  fragments.push(frag);
+  for(const root of DEDUP_STRIP_ROOTS){
+   if(frag.includes(root))usedRoots.add(root);
+  }
+ }
+
+ if(fragments.length<2)return '';
+ const bodyJoined=fragments.join(' · ');
+ const endingNoun=bodyJoined.includes(noun)?'아이템':noun;
+ return `${bodyJoined} 스타일로 활용하기 좋은 정품 ${endingNoun}입니다.`;
 }

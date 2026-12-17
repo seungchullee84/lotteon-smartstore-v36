@@ -183,11 +183,11 @@ test('filterSeasonalKeywords와 buildSmartstoreSeoBottomText는 겨울 상품에
  ]);
  assert.equal(filtered.some(x=>/봄|여름/.test(x.name)),false);
  const bottom=buildSmartstoreSeoBottomText(product,filtered);
- assert.match(bottom,/^함께 찾는 스타일: /);
- assert.match(bottom,/꽈배기니트/);
- assert.match(bottom,/라운드니트/);
- assert.match(bottom,/지오다노 정품 니트입니다\.$/);
- assert.equal(/봄|여름/.test(bottom),false);
+ assert.match(bottom,/꽈배기/);
+ assert.match(bottom,/라운드/);
+ assert.match(bottom,/정품 니트입니다\.$/);
+ assert.equal((bottom.match(/니트/g)||[]).length,1,'니트가 문장에 1회만 등장해야 합니다');
+ assert.equal(/봄|여름|지오다노/.test(bottom),false);
 });
 
 test('insertSmartstoreBottomSeoText는 마지막 빈 줄로 이동해 Enter 후 최하단 1줄 문장을 입력한다',async()=>{
