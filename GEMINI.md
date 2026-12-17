@@ -134,6 +134,16 @@
   - **2026-12-16 내부 서버 구조 정리 (`server.mjs` → 코어 + 기능별 라우터 4종 분리)**:
     - 기존 포터블판 무중단 패치(`mybox-apply-update.mjs` 루트 `.mjs` 화이트리스트) 100% 호환을 유지하면서, 거대 단일 파일 `server.mjs`(126.7KB)를 코어(60.8KB) + `server-routes-ops.mjs`(운영·원격·AI채팅), `server-routes-seo.mjs`(SEO·키워드·보관함·매장학습), `server-routes-background.mjs`(배경 합성), `server-routes-smartstore.mjs`(스마트스토어 전용) 4개로 분리.
     - 재시작/종료 백그라운드 정리 누락을 `stopAllBackgroundServices()`로 통일하고, 중복 블록 3종(`setLotteSeoInsights`, `extractSmartstoreEdits`, `STATIC_PUBLIC_FILES`) 통합 및 미사용 `optimizeKeywords` 제거. 핵심 호환·배포 테스트 **40/40 통과** 및 라이브 서버 22개 라우트+정상 종료(`exitCode: 0`) 검증 완료.
+- **2026-12-17 (스마트스토어 네이티브 SEO 텍스트 상단 4줄·최하단 1줄 자동 업로드 · 추출/복사/미리보기 패널 · 폴링/동기화/용량 최적화 완료)**:
+  - **스마트스토어 네이티브 SEO 텍스트 자동 업로드 (`smartstore-seo-text.mjs`, `smartstore-detail-upload.mjs`, `server-routes-smartstore.mjs`)**:
+    - 기존 PNG 템플릿·공통 MP4·배너 링크를 100% 보존하면서, `스마트스토어 입력 시작` / `상세설명만 교체` 실행 시 SmartEditor ONE 편집기 최상단에 **3~4줄 보완형 SEO 요약 텍스트**(상품명과 성별·품목·소재 1:1 팩트 유의어 교차 보완, 마지막 줄 끝 `롯데백화점 동탄점 정품 출고`, 쉼표 통일), 최하단에 **중복 어근·비계절어 제거된 1줄 자연 문장**을 네이티브 HTML 텍스트 블록으로 자동 삽입 (`resume` 이어하기 일치 검증·중복 방지·예외 격리 적용).
+  - **상단 SEO 텍스트 · 핵심 키워드 3~4개 추출/복사/미리보기 UI (`public/seo-text-extractor.js`, `public/mollie-editorial.css`, `smartstore-seo.mjs`)**:
+    - `GET /api/smartstore-seo-text`, `POST /api/smartstore-seo-text/batch`(최대 30개)로 기존 상품용 상단 4줄·최하단 1줄·완전 비중복 핵심 키워드 3~4개(기존 태그·상품명·어순/성별 중복·비계절어 차단)를 분리 추출·복사·직접 편집·목록 리셋 지원.
+    - `상세이미지 미리보기(#detailPreview)` 위·아래에 실제 ONE 편집기로 업로드될 네이티브 SEO 텍스트 미리보기 박스(PNG 미포함, 실시간 연동) 표시.
+  - **상품등록기 성능·자원 최적화 (`public/assistant-chat.js`, `public/mybox-deploy.js`, `shared-state-sync.mjs`, `data-cleanup.mjs`)**:
+    - 프론트 유휴 폴링 75~82% 절감(채팅창 닫힘 `2.2초→12초`, 상태창 닫힘 `15초→60초`, 브라우저 탭 숨김 시 폴링 완전 중단).
+    - `shared-state-sync.mjs`에 `mtime + size` 경량 캐시(`statCache`) 도입 → 변경 없는 123개 파일 전체 `fastSkipped`로 Google Drive/디스크 I/O 95% 절감(107ms 완료).
+    - `data-cleanup.mjs` 자동 정리 주기 `6시간→2시간` 단축 및 즉시 정리(154.3MB 추가 확보) + 루트 임시파일 정리. 핵심 회귀 테스트 **38/38 통과**.
   - **앞으로의 운영 초점**: 기능 추가보다 **① 실제 롯데ON·스마트스토어 업로드 무오류 유지**와 **② 상품명·키워드 실전 정확도 보정**에 집중.
 
 
