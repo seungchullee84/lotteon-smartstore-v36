@@ -238,3 +238,92 @@ test('pickDistinctTopKeywords는 어순 중복(여자경량패딩↔경량패딩
  const names=picked.map(x=>x.name);
  assert.deepEqual(names,['여자경량패딩','겨울패딩','누빔점퍼','경량점퍼']);
 });
+
+import {
+ parsePastedKeywords,
+ applyKeywordsToSeoTopText,
+ buildSmartstoreSeoBottomTextFromKeywords,
+ sanitizeCustomSeoTopText,
+ resolveSmartstoreSeoText,
+} from '../smartstore-seo-text.mjs';
+import {createProductEditStore} from '../product-edits.mjs';
+
+test('parsePastedKeywords는 쉼표·줄바꿈·띄어쓰기·해시태그를 정리하고 중복을 제거한다',()=>{
+ assert.deepEqual(
+  parsePastedKeywords('#여자경량패딩, 경량 조끼\n#여자경량패딩, 누빔조끼'),
+  ['여자경량패딩','경량 조끼','누빔조끼'],
+ );
+ assert.deepEqual(
+  parsePastedKeywords('여자경량패딩 누빔조끼 겨울베스트 누빔조끼'),
+  ['여자경량패딩','누빔조끼','겨울베스트'],
+ );
+});
+
+test('applyKeywordsToSeoTopText는 상단 4줄의 첫 줄 (품번) 앞에 중복 없는 키워드만 추가한다',()=>{
+ const product={
+  style:'375908',
+  smartstoreName:'지오다노 여성 경량 패딩 베스트 조끼 375908',
+  material:'겉감 나일론 100%',
+  colors:['01블랙'],
+  sizes:['S','M'],
+ };
+ const base=buildSmartstoreSeoTopText(product);
+ const res=applyKeywordsToSeoTopText(base,product,'누빔조끼, 경량베스트, 지오다노');
+ const lines=res.text.split('\n');
+ assert.equal(lines.length,base.split('\n').length);
+ assert.match(lines[0],/누빔조끼 경량베스트 \(375908\)$/);
+ assert.deepEqual(res.added,['누빔조끼','경량베스트']);
+});
+
+test('buildSmartstoreSeoBottomTextFromKeywords는 1개 키워드와 append 누적 추가 모두 자연스러운 1줄 문장으로 조립한다',()=>{
+ const product={
+  style:'056940',
+  smartstoreName:'지오다노 남성 겨울 케이블 니트 스웨터 056940',
+  material:'모 47%, 나일론 49%',
+ };
+ const first=buildSmartstoreSeoBottomTextFromKeywords(product,'꽈배기니트',{mode:'replace'});
+ assert.equal(first.bottomText,'꽈배기 스타일로 활용하기 좋은 정품 니트입니다.');
+ const second=buildSmartstoreSeoBottomTextFromKeywords(product,'라운드니트, 겨울스웨터',{
+  currentBottomText:first.bottomText,
+  mode:'append',
+ });
+ assert.equal(second.bottomText,'꽈배기, 라운드, 겨울스웨터 스타일로 활용하기 좋은 정품 니트입니다.');
+ assert.deepEqual(second.added,['라운드니트','겨울스웨터']);
+});
+
+test('sanitizeCustomSeoTopText는 4줄을 넘지 않게 정리하고 productEdits와 resolveSmartstoreSeoText가 저장·초기화를 우선 반영한다',async()=>{
+ assert.equal(sanitizeCustomSeoTopText('1줄\n2줄\n3줄\n4줄\n5줄'),'1줄\n2줄\n3줄\n4줄 5줄');
+
+ const tmp=await mkdtemp(path.join(os.tmpdir(),'seo-text-edits-'));
+ try{
+  const edits=createProductEditStore(tmp);
+  const baseProduct={
+   style:'375908',
+   smartstoreName:'지오다노 여성 경량 패딩 베스트 375908',
+   material:'나일론 100%',
+  };
+  await edits.save({
+   style:'375908',
+   fields:{
+    seoTopText:'직접 저장 1줄 (375908)\n특징: 경량 보온\n소재: 나일론 100%\n옵션: 블랙',
+    seoBottomText:'누빔, 경량 스타일로 활용하기 좋은 정품 조끼입니다.',
+   },
+  },'375908');
+  const applied=await edits.apply(baseProduct);
+  const resolved=resolveSmartstoreSeoText(applied,{text:'자동 상단',bottomText:'자동 하단'});
+  assert.equal(resolved.isCustomTop,true);
+  assert.equal(resolved.isCustomBottom,true);
+  assert.match(resolved.text,/^직접 저장 1줄/);
+  assert.equal(resolved.bottomText,'누빔, 경량 스타일로 활용하기 좋은 정품 조끼입니다.');
+
+  await edits.clearFields('375908',['seoTopText','seoBottomText']);
+  const resetApplied=await edits.apply(baseProduct);
+  const afterReset=resolveSmartstoreSeoText(resetApplied,{text:'자동 상단',bottomText:'자동 하단'});
+  assert.equal(afterReset.isCustomTop,false);
+  assert.equal(afterReset.isCustomBottom,false);
+  assert.equal(afterReset.text,'자동 상단');
+  assert.equal(afterReset.bottomText,'자동 하단');
+ }finally{
+  await rm(tmp,{recursive:true,force:true});
+ }
+});
