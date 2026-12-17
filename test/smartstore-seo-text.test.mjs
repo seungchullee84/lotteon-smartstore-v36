@@ -54,13 +54,19 @@ import {insertSmartstoreTopSeoText} from '../smartstore-detail-upload.mjs';
 test('insertSmartstoreTopSeoText는 줄마다 insertText + Shift+Enter로 한 블록 입력 후 Enter로 이미지 커서를 분리한다',async()=>{
  const actions=[];
  const mockEditor={
-  locator:()=>({filter:()=>({last:()=>({click:async()=>{actions.push(['focus']);}})})}),
+  locator:()=>({
+   filter:()=>({last:()=>({click:async()=>{actions.push(['focus']);}})}),
+   focus:async()=>{actions.push(['bufferFocus']);},
+  }),
   waitForFunction:async()=>{actions.push(['waitFocus']);},
   keyboard:{
    insertText:async t=>{actions.push(['insertText',t]);},
    press:async k=>{actions.push(['press',k]);},
   },
-  evaluate:async()=>{actions.push(['raf']);},
+  evaluate:async fn=>{
+   if(String(fn).includes('activeElement'))return true;
+   actions.push(['raf']);
+  },
  };
  const ok=await insertSmartstoreTopSeoText(mockEditor,'첫줄\n둘째줄\n셋째줄');
  assert.equal(ok,true);
