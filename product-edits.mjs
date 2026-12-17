@@ -4,7 +4,7 @@ import {channelCategoryPath} from './category.mjs';
 import {validateTemplateHeadline} from './smartstore-template-headline.mjs';
 import {readManualLotteCategory} from './lotte-category-choice.mjs';
 
-const strings=['name','gender','material','country','washing','manufactured','keywords','smartstoreName','templateHeadline','templateHeadline1','templateHeadline2'];
+const strings=['name','gender','material','country','washing','manufactured','keywords','smartstoreName','templateHeadline','templateHeadline1','templateHeadline2','seoTopText','seoBottomText'];
 const categories=['commonMiddle','commonSmall','channelMiddle','channelSmall'];
 const allowed=new Set([...strings,...categories,'consumerPrice','colors','sizes','lotteCategorySelection']);
 export function validateProductEdits(record,expectedStyle=record?.style){

@@ -426,3 +426,165 @@ export function buildSmartstoreSeoBottomText(product,keywords,{maxKeywords=4}={}
  const endingNoun=bodyJoined.includes(noun)?'아이템':noun;
  return `${bodyJoined} 스타일로 활용하기 좋은 정품 ${endingNoun}입니다.`;
 }
+
+export function sanitizeCustomSeoTopText(raw){
+ const lines=String(raw??'')
+  .replace(/\r\n?/g,'\n')
+  .split('\n')
+  .map(line=>cleanInline(line))
+  .filter(Boolean);
+ if(!lines.length)return '';
+ if(lines.length<=4)return lines.join('\n');
+ return [...lines.slice(0,3),lines.slice(3).join(' ')].join('\n');
+}
+
+export function sanitizeCustomSeoBottomText(raw){
+ return cleanInline(String(raw??'').replace(/\r?\n/g,' '));
+}
+
+export function parsePastedKeywords(raw){
+ const list=Array.isArray(raw)?raw:[raw];
+ const tokens=[];
+ const seen=new Set();
+ for(const entry of list){
+  const text=String(entry??'').replace(/\r\n?/g,'\n').trim();
+  if(!text)continue;
+  const hasExplicitSep=/[,\n;·/|]/.test(text);
+  const parts=hasExplicitSep?text.split(/[,\n;·/|]+/):text.split(/\s+/);
+  for(const part of parts){
+   const cleaned=cleanInline(part.replace(/^#+/,'').replace(/^['"`]+|['"`]+$/g,''));
+   if(!cleaned||cleaned.length<2)continue;
+   const key=normalizeSeoTextForCompare(cleaned).toLowerCase();
+   if(!key||seen.has(key))continue;
+   seen.add(key);
+   tokens.push(cleaned);
+  }
+ }
+ return tokens;
+}
+
+export function applyKeywordsToSeoTopText(currentTopText,product,rawKeywords){
+ const keywords=parsePastedKeywords(rawKeywords);
+ const baseText=sanitizeCustomSeoTopText(currentTopText)||buildSmartstoreSeoTopText(product);
+ if(!keywords.length)return {text:baseText,added:[]};
+ const lines=baseText?baseText.split('\n'):[];
+ if(!lines.length){
+  const style=cleanInline(product?.style);
+  const joined=keywords.join(' ');
+  const firstLine=style?`${joined} (${style})`:joined;
+  return {text:firstLine,added:keywords};
+ }
+ let firstLine=lines[0];
+ const styleMatch=firstLine.match(/\s*(\(\d{6}\))$/);
+ const styleSuffix=styleMatch?styleMatch[1]:'';
+ let head=styleSuffix?firstLine.slice(0,styleMatch.index).trim():firstLine.trim();
+ const headNorm=normalizeSeoTextForCompare(head).toLowerCase();
+ const added=[];
+ const usedNorm=new Set();
+ for(const kw of keywords){
+  const kwNorm=normalizeSeoTextForCompare(kw).toLowerCase();
+  if(!kwNorm||usedNorm.has(kwNorm))continue;
+  if(headNorm.includes(kwNorm))continue;
+  if(added.some(prev=>{
+   const pl=normalizeSeoTextForCompare(prev).toLowerCase();
+   return pl.includes(kwNorm)||kwNorm.includes(pl);
+  }))continue;
+  usedNorm.add(kwNorm);
+  added.push(kw);
+ }
+ if(added.length){
+  head=[head,...added].filter(Boolean).join(' ').trim();
+  lines[0]=styleSuffix?`${head} ${styleSuffix}`:head;
+ }
+ return {text:sanitizeCustomSeoTopText(lines.join('\n')),added};
+}
+
+export function buildSmartstoreSeoBottomTextFromKeywords(product,rawKeywords,{currentBottomText='',mode='replace',maxKeywords=6}={}){
+ const pasted=parsePastedKeywords(rawKeywords);
+ if(!pasted.length)return {bottomText:sanitizeCustomSeoBottomText(currentBottomText),added:[]};
+
+ const existingFragments=[];
+ const curClean=sanitizeCustomSeoBottomText(currentBottomText);
+ if(mode==='append'&&curClean){
+  const match=curClean.match(/^(.+?)\s*스타일로 활용하기 좋은 정품\s+.+입니다\.?$/);
+  if(match){
+   for(const frag of parsePastedKeywords(match[1]))existingFragments.push(frag);
+  }
+ }
+
+ const noun=inferCategoryNoun(product||{});
+ const usedRoots=new Set([noun,'여성용','남성용','여자','여성','남자','남성']);
+ const fragments=[];
+ const seenFrag=new Set();
+
+ const pushFragment=(raw,allowOriginalFallback=true)=>{
+  let frag=cleanInline(raw);
+  if(!frag)return false;
+  let changed=true;
+  while(changed){
+   changed=false;
+   for(const root of DEDUP_STRIP_ROOTS){
+    if(!usedRoots.has(root))continue;
+    if(frag.startsWith(root)&&frag.length-root.length>=2){
+     frag=frag.slice(root.length).trim();
+     changed=true;
+    }else if(frag.endsWith(root)&&frag.length-root.length>=2){
+     frag=frag.slice(0,frag.length-root.length).trim();
+     changed=true;
+    }
+   }
+  }
+  frag=frag.trim();
+  if((!frag||frag.length<2)&&allowOriginalFallback)frag=cleanInline(raw);
+  if(!frag||frag.length<2)return false;
+  const low=normalizeSeoTextForCompare(frag).toLowerCase();
+  if(seenFrag.has(low))return false;
+  if(fragments.some(f=>{
+   const fl=normalizeSeoTextForCompare(f).toLowerCase();
+   return fl.includes(low)||low.includes(fl);
+  }))return false;
+  seenFrag.add(low);
+  fragments.push(frag);
+  for(const root of DEDUP_STRIP_ROOTS){
+   if(frag.includes(root))usedRoots.add(root);
+  }
+  return true;
+ };
+
+ for(const ex of existingFragments){
+  if(fragments.length>=maxKeywords)break;
+  pushFragment(ex,true);
+ }
+ const added=[];
+ for(const kw of pasted){
+  if(fragments.length>=maxKeywords)break;
+  if(pushFragment(kw,true))added.push(kw);
+ }
+
+ if(!fragments.length){
+  return {bottomText:curClean,added:[]};
+ }
+ const bodyJoined=fragments.join(', ');
+ const endingNoun=bodyJoined.includes(noun)?'아이템':noun;
+ return {
+  bottomText:`${bodyJoined} 스타일로 활용하기 좋은 정품 ${endingNoun}입니다.`,
+  added,
+ };
+}
+
+export function resolveSmartstoreSeoText(product,autoResult={}){
+ const autoText=sanitizeCustomSeoTopText(autoResult.text??buildSmartstoreSeoTopText(product));
+ const autoBottomText=sanitizeCustomSeoBottomText(autoResult.bottomText||'');
+ const rawCustomTop=product?.userEditedFields?.seoTopText??product?.seoTopText??'';
+ const rawCustomBottom=product?.userEditedFields?.seoBottomText??product?.seoBottomText??'';
+ const customTop=sanitizeCustomSeoTopText(rawCustomTop);
+ const customBottom=sanitizeCustomSeoBottomText(rawCustomBottom);
+ return {
+  text:customTop||autoText,
+  bottomText:customBottom||autoBottomText,
+  autoText,
+  autoBottomText,
+  isCustomTop:Boolean(customTop),
+  isCustomBottom:Boolean(customBottom),
+ };
+}
