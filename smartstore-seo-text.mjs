@@ -288,3 +288,51 @@ export async function loadCachedProductForSeoText(dataRoot,style,{productEdits}=
  }
  return product;
 }
+
+function inferCategoryNoun(product){
+ const pool=cleanInline(`${product?.smartstoreName||''} ${product?.name||''} ${product?.rawName||''}`);
+ if(/패딩|다운|코트|자켓|점퍼|바람막이|베스트|조끼|플리스|후리스|아우터/.test(pool))return '아우터';
+ if(/트레이닝|스웻팬츠|조거|슬랙스|청바지|데님|반바지|쇼츠|바지|팬츠|레깅스/.test(pool))return '팬츠';
+ if(/니트|스웨터|가디건/.test(pool))return '니트';
+ if(/맨투맨|후드|스웻셔츠|티셔츠|반팔|긴팔|카라티|셔츠/.test(pool))return '상의';
+ if(/원피스/.test(pool))return '원피스';
+ if(/스커트|치마/.test(pool))return '스커트';
+ return '아이템';
+}
+
+export function filterSeasonalKeywords(product,keywords){
+ const list=Array.isArray(keywords)?keywords:[];
+ const factPool=cleanInline(`${product?.smartstoreName||''} ${product?.name||''} ${product?.rawName||''} ${product?.material||''}`);
+ const isWinterFact=/기모|패딩|다운|플리스|후리스|코듀로이|골덴|캐시미어|메리노울|(?<![가-힣])울\s*\d|(?<![가-힣])모\s*\d|(?:^|\s)울(?=\s|$)/.test(factPool);
+ const isSummerFact=!isWinterFact&&/반팔|민소매|나시|반바지|버뮤다|린넨|냉감|쿨/.test(factPool);
+ return list.filter(k=>{
+  const name=cleanInline(typeof k==='string'?k:k?.name);
+  if(!name)return false;
+  if(isWinterFact&&/봄|여름|냉감|린넨|시원|반팔/.test(name))return false;
+  if(isSummerFact&&/겨울|기모|패딩|방한|오리털|거위털/.test(name))return false;
+  return true;
+ });
+}
+
+export function buildSmartstoreSeoBottomText(product,keywords,{maxKeywords=5}={}){
+ if(!product||typeof product!=='object')return '';
+ const filtered=filterSeasonalKeywords(product,keywords);
+ const titleNorm=normalizeSeoTextForCompare(product.smartstoreName||product.name||'').toLowerCase();
+ const picked=[];
+ const seen=new Set();
+ for(const k of filtered){
+  const name=cleanInline(typeof k==='string'?k:k?.name);
+  if(!name||name.length<2)continue;
+  const low=normalizeSeoTextForCompare(name).toLowerCase();
+  if(seen.has(low))continue;
+  if(titleNorm&&titleNorm.includes(low))continue;
+  // Avoid near-duplicate substring clutter inside the single bottom sentence.
+  if(picked.some(p=>{const pl=normalizeSeoTextForCompare(p).toLowerCase();return pl.includes(low)||low.includes(pl);}))continue;
+  seen.add(low);
+  picked.push(name);
+  if(picked.length>=maxKeywords)break;
+ }
+ if(picked.length<2)return '';
+ const noun=inferCategoryNoun(product);
+ return `함께 찾는 스타일: ${picked.join(' · ')} 스타일로 활용하기 좋은 지오다노 정품 ${noun}입니다.`;
+}
