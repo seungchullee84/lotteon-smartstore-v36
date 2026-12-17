@@ -21,7 +21,17 @@ import { readSmartstorePhoto } from './smartstore-photo-response.mjs';
 import { prepareSmartstoreWithColorRecovery, importSmartstoreColorPhotos } from './smartstore-color-recovery.mjs';
 import { saveSmartstoreAIKey } from './smartstore-ai-settings.mjs';
 import { smartstoreUploadParts } from './smartstore-detail-upload.mjs';
-import { buildSmartstoreSeoTopText, buildSmartstoreSeoBottomText, pickDistinctTopKeywords, loadCachedProductForSeoText } from './smartstore-seo-text.mjs';
+import {
+  buildSmartstoreSeoTopText,
+  buildSmartstoreSeoBottomText,
+  buildSmartstoreSeoBottomTextFromKeywords,
+  applyKeywordsToSeoTopText,
+  sanitizeCustomSeoTopText,
+  sanitizeCustomSeoBottomText,
+  resolveSmartstoreSeoText,
+  pickDistinctTopKeywords,
+  loadCachedProductForSeoText,
+} from './smartstore-seo-text.mjs';
 import { parsePrequeueStyles } from './prequeue-batch.mjs';
 import { listingPreview, originalListingMain, prepareListingImages } from './smartstore-listing-images.mjs';
 import { smartstorePreparationStatus } from './smartstore-preparation-status.mjs';
@@ -203,8 +213,9 @@ export function createSmartstoreRoutes({
       if (seoTopText) parts.seoTopText = seoTopText;
       if (seoBottomText) parts.seoBottomText = seoBottomText;
     } catch {
-      const fallbackTop = buildSmartstoreSeoTopText(product);
-      if (fallbackTop) parts.seoTopText = fallbackTop;
+      const resolved = resolveSmartstoreSeoText(product, { text: buildSmartstoreSeoTopText(product), bottomText: '' });
+      if (resolved.text) parts.seoTopText = resolved.text;
+      if (resolved.bottomText) parts.seoBottomText = resolved.bottomText;
     }
     return { detail, parts };
   }
@@ -239,8 +250,8 @@ export function createSmartstoreRoutes({
   }
 
   async function buildSeoTextAndKeywords(product) {
-    const text = buildSmartstoreSeoTopText(product);
-    const topLine = text.split('\n')[0] || '';
+    const autoText = buildSmartstoreSeoTopText(product);
+    const topLine = autoText.split('\n')[0] || '';
     const existingTags = await readExistingTagNames(product?.style);
     let keywords = [];
     let keywordSource = '';
@@ -262,34 +273,68 @@ export function createSmartstoreRoutes({
       })), { maxCount: 4 });
       keywordSource = tagRes?.source || '';
     } catch {}
-    const bottomText = buildSmartstoreSeoBottomText(product, keywords, { maxKeywords: 4 });
-    return { text, bottomText, keywords, existingTags, keywordSource };
+    const autoBottomText = buildSmartstoreSeoBottomText(product, keywords, { maxKeywords: 4 });
+    const resolved = resolveSmartstoreSeoText(product, { text: autoText, bottomText: autoBottomText });
+    return {
+      text: resolved.text,
+      bottomText: resolved.bottomText,
+      autoText: resolved.autoText,
+      autoBottomText: resolved.autoBottomText,
+      isCustomTop: resolved.isCustomTop,
+      isCustomBottom: resolved.isCustomBottom,
+      keywords,
+      existingTags,
+      keywordSource,
+    };
+  }
+
+  async function enrichCurrentProductForSeo(product) {
+    const enriched = await loadCachedProductForSeoText(dataRoot, product.style, { productEdits }).catch(() => null);
+    if (!enriched) return product;
+    const merged = {
+      ...enriched,
+      ...product,
+      userEditedFields: { ...(enriched.userEditedFields || {}), ...(product.userEditedFields || {}) },
+      smartstoreDetail: product.smartstoreDetail?.sellingPoints?.length
+        ? product.smartstoreDetail
+        : (enriched.smartstoreDetail || product.smartstoreDetail),
+    };
+    return merged;
   }
 
   async function handleGet(req, res, url) {
-    if (url.pathname === '/api/smartstore-seo-text') {
+    if (req.method === 'GET' && url.pathname === '/api/smartstore-seo-text') {
       const product = state.product;
       if (!product) {
-        json(res, 200, { ok: true, style: null, title: '', text: '', bottomText: '', keywords: [], existingTags: [] });
+        json(res, 200, {
+          ok: true,
+          style: null,
+          sourceUrl: '',
+          title: '',
+          text: '',
+          bottomText: '',
+          autoText: '',
+          autoBottomText: '',
+          isCustomTop: false,
+          isCustomBottom: false,
+          keywords: [],
+          existingTags: [],
+        });
         return true;
       }
-      const enriched = await loadCachedProductForSeoText(dataRoot, product.style, { productEdits }).catch(() => null);
-      const merged = enriched
-        ? {
-            ...enriched,
-            ...product,
-            smartstoreDetail: product.smartstoreDetail?.sellingPoints?.length
-              ? product.smartstoreDetail
-              : (enriched.smartstoreDetail || product.smartstoreDetail),
-          }
-        : product;
-      const { text, bottomText, keywords, existingTags, keywordSource } = await buildSeoTextAndKeywords(merged);
+      const merged = await enrichCurrentProductForSeo(product);
+      const { text, bottomText, autoText, autoBottomText, isCustomTop, isCustomBottom, keywords, existingTags, keywordSource } = await buildSeoTextAndKeywords(merged);
       json(res, 200, {
         ok: true,
         style: merged.style,
+        sourceUrl: merged.sourceUrl || '',
         title: merged.smartstoreName || merged.name || merged.rawName || '',
         text,
         bottomText,
+        autoText,
+        autoBottomText,
+        isCustomTop,
+        isCustomBottom,
         keywords,
         existingTags,
         keywordSource,
@@ -464,6 +509,120 @@ export function createSmartstoreRoutes({
   }
 
   async function handlePost(_req, res, url, b) {
+    if (url.pathname === '/api/smartstore-seo-text') {
+      const current = state.product;
+      const folder = state.folder;
+      if (!current || !current.style) {
+        json(res, 400, { error: '현재 조회된 상품이 없습니다. 품번을 먼저 조회해 주세요.' });
+        return true;
+      }
+      if (b.style && String(b.style).trim() !== current.style) {
+        json(res, 409, { error: `현재 작업 중인 품번(${current.style})과 요청 품번(${b.style})이 다릅니다.` });
+        return true;
+      }
+      if (b.sourceUrl && current.sourceUrl && String(b.sourceUrl) !== String(current.sourceUrl)) {
+        json(res, 409, { error: '현재 상품의 공식 URL이 변경되었습니다. 새로고침 후 다시 저장해 주세요.' });
+        return true;
+      }
+
+      const style = current.style;
+      let added = [];
+
+      if (b.reset === true) {
+        const dropKeys = b.target === 'top'
+          ? ['seoTopText']
+          : b.target === 'bottom'
+            ? ['seoBottomText']
+            : ['seoTopText', 'seoBottomText'];
+        await productEdits.clearFields(style, dropKeys);
+        if (state.product !== current || state.folder !== folder) throw Error('저장 중 상품이 변경되었습니다.');
+        const nextUserEdits = { ...(current.userEditedFields || {}) };
+        for (const k of dropKeys) {
+          delete current[k];
+          delete nextUserEdits[k];
+        }
+        current.userEditedFields = nextUserEdits;
+      } else {
+        const merged = await enrichCurrentProductForSeo(current);
+        const autoTop = buildSmartstoreSeoTopText(merged);
+        const existingResolved = resolveSmartstoreSeoText(merged, { text: autoTop, bottomText: '' });
+
+        const fieldsToSave = {};
+        const fieldsToClear = [];
+
+        if (b.appendKeywords !== undefined) {
+          const target = ['top', 'bottom', 'both'].includes(b.target) ? b.target : 'bottom';
+          const mode = b.mode === 'replace' ? 'replace' : 'append';
+          const baseTop = typeof b.topText === 'string' && b.topText.trim()
+            ? sanitizeCustomSeoTopText(b.topText)
+            : existingResolved.text;
+          const baseBottom = typeof b.bottomText === 'string'
+            ? sanitizeCustomSeoBottomText(b.bottomText)
+            : existingResolved.bottomText;
+
+          if (target === 'top' || target === 'both') {
+            const topRes = applyKeywordsToSeoTopText(baseTop, merged, b.appendKeywords);
+            if (topRes.text) fieldsToSave.seoTopText = topRes.text;
+            added = [...added, ...topRes.added];
+          }
+          if (target === 'bottom' || target === 'both') {
+            const bottomRes = buildSmartstoreSeoBottomTextFromKeywords(merged, b.appendKeywords, {
+              currentBottomText: baseBottom,
+              mode,
+              maxKeywords: 6,
+            });
+            if (bottomRes.bottomText) fieldsToSave.seoBottomText = bottomRes.bottomText;
+            added = [...added, ...bottomRes.added];
+          }
+        } else {
+          if (Object.hasOwn(b, 'topText') || Object.hasOwn(b, 'text')) {
+            const cleanTop = sanitizeCustomSeoTopText(b.topText ?? b.text ?? '');
+            if (cleanTop) fieldsToSave.seoTopText = cleanTop;
+            else fieldsToClear.push('seoTopText');
+          }
+          if (Object.hasOwn(b, 'bottomText')) {
+            const cleanBottom = sanitizeCustomSeoBottomText(b.bottomText ?? '');
+            if (cleanBottom) fieldsToSave.seoBottomText = cleanBottom;
+            else fieldsToClear.push('seoBottomText');
+          }
+        }
+
+        if (Object.keys(fieldsToSave).length) {
+          await productEdits.save({ style, fields: fieldsToSave }, style);
+        }
+        if (fieldsToClear.length) {
+          await productEdits.clearFields(style, fieldsToClear);
+        }
+        if (state.product !== current || state.folder !== folder) throw Error('저장 중 상품이 변경되었습니다.');
+
+        const nextUserEdits = { ...(current.userEditedFields || {}), ...fieldsToSave };
+        for (const [k, v] of Object.entries(fieldsToSave)) current[k] = v;
+        for (const k of fieldsToClear) {
+          delete current[k];
+          delete nextUserEdits[k];
+        }
+        current.userEditedFields = nextUserEdits;
+      }
+
+      if (folder) {
+        await writeFile(path.join(folder, 'product.json'), JSON.stringify(current, null, 2)).catch(() => {});
+        if (state.phase !== 'smartstore-auto') warmSmartstoreUpload(current, folder);
+      }
+      state.revision++;
+
+      const refreshed = await enrichCurrentProductForSeo(current);
+      const result = await buildSeoTextAndKeywords(refreshed);
+      json(res, 200, {
+        ok: true,
+        style: refreshed.style,
+        sourceUrl: refreshed.sourceUrl || '',
+        title: refreshed.smartstoreName || refreshed.name || refreshed.rawName || '',
+        ...result,
+        added: [...new Set(added)],
+      });
+      return true;
+    }
+
     if (url.pathname === '/api/smartstore-seo-text/batch') {
       const parsed = parsePrequeueStyles(b.styles ?? b.text ?? '', { maxItems: 30 });
       if (!parsed.styles.length) {
