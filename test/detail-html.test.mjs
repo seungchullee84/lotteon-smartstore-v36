@@ -33,3 +33,27 @@ test('중복 사진은 한 번만 넣고 주소 속성은 이스케이프',()=>{
   const result=buildDetailContent({main:'a.jpg?x=1&y="2"',extra1:'a.jpg?x=1&y="2"',info:'info.jpg'});
   assert.equal(result.sources.length,2);assert.match(result.html,/&amp;y=&quot;2&quot;/);
 });
+test('롯데ON 상품 정보 전달 시 이미지 alt·최상단 공식 매장 바·최하단 스펙 및 Q&A를 추가하고 이미지 개수는 유지한다',()=>{
+  const images={detail:'detail.jpg',info:'info.jpg'};
+  const product={
+    style:'375908',
+    name:'여성 패딩 경량 퀼팅 라운드 자켓 겨울 375908',
+    rawName:'여성 경량 패딩 자켓',
+    material:'겉감: 나일론 100% / 충전재: 폴리에스터 100%',
+    colors:['09블랙','01아이보리'],
+    sizes:['XS','S','M','L'],
+    country:'미얀마',
+    manufactured:'2026-09',
+    washing:'손세탁, 표백제 금지',
+  };
+  const result=buildDetailContent(images,product.colors,{},'detail.jpg',[],product);
+  assert.deepEqual(result.sources,['detail.jpg','info.jpg']);
+  assert.equal((result.html.match(/<img /g)||[]).length,2,'추가 이미지 태그가 생기지 않아야 합니다');
+  assert.match(result.html,/alt="지오다노 여성 패딩 경량 퀼팅 라운드 자켓 겨울 375908 공식 상세 이미지"/);
+  assert.match(result.html,/data-lotte-top-banner="1"/);
+  assert.match(result.html,/롯데백화점 동탄점 · 지오다노 공식 매장 검수 출고/);
+  assert.match(result.html,/data-lotte-bottom-seo="1"/);
+  assert.match(result.html,/공식 상품 스펙/);
+  assert.match(result.html,/자주 묻는 질문/);
+  assert.equal(result.html.split('자주 묻는 질문')[1].includes('375908'),false,'Q&A 영역에는 품번이 노출되지 않아야 합니다');
+});

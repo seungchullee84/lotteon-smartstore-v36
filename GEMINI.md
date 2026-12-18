@@ -186,6 +186,10 @@
   - **3. 상품명 → 태그 10개 → 상세 상·하단 3단 비중복 롱테일 연계 (`server-routes-smartstore.mjs`, `smartstore-seo-text.mjs`)**: 태그 미저장 상태에서도 예정 황금 태그 10개를 먼저 계산해 상세 키워드와의 중복을 차단하고, 최하단 Q&A에 차별화 롱테일 키워드 2~3개를 녹인 자연 코디/활용 문항 1건 보강(품번 미노출).
   - **4. 복사등록 카테고리 불일치 자동 경고 (`smartstore-form.mjs`)**: `detectSmartstoreCategoryMismatch`로 현재 화면 선택 카테고리와 수집 상품의 성별·대분류 품목(아우터/하의/상의) 충돌을 읽기 전용 감지해 즉시 경고 로그 및 리포트 반환. (대표사진 클린이미지는 `smartstore-listing-images.mjs`에서 이미 매장 원본·공식 `main.jpg` 보장 확인)
   - **검증**: 신규 단위 테스트 포함 관련 10개 스위트 **73/73 전부 통과**.
+- **2026-12-18 심야 2차 (자연 띄어쓰기 Q&A · 태그 입력 단어 단독 수집 · 롯데ON 상세 1+2+3 백화점 HTML 보강 완료)**:
+  - **최하단 Q&A 자연 띄어쓰기 보정 (`smartstore-seo-text.mjs`)**: `formatNaturalKoreanKeyword`로 붙여쓰기 검색어를 자연 띄어쓰기 문체(`여자 경량 패딩, 겨울 패딩, 경량 점퍼 등으로 ...`)로 보정하고 기계적 `여성용/남성용` 접두어 후순위 처리.
+  - **태그 사전 확장 학습 입력 단어 단독 수집 (`smartstore-tag-harvester.mjs`, `server-routes-smartstore.mjs`, `public/smartstore-tag-harvest.js`)**: 계절 체크박스 5개 모두 해제 후 직접 입력한 씨앗어(`후드` 등)만 몇 초 만에 빠르게 수집되도록 수정.
+  - **롯데ON 상세 HTML 1+2+3 백화점 보강 (`detail-html.mjs`, `automation.mjs`)**: 기존 5인자 호출(스마트스토어 템플릿·기존 테스트) 100% 하위 호환을 유지하면서, 롯데ON 자동입력 시 ① 이미지 `alt` 텍스트 자동 기입, ② 최상단 초슬림 공식 매장 안내 바, ③ 최하단 공식 상품 스펙 테이블 & 백화점 Q&A(품번 미노출, SmartEditor2 호환 인라인 HTML, 추가 `<img>` 0개·지연 0초) 자동 적용.
 
 
 
