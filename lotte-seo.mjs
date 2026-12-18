@@ -1,5 +1,5 @@
 import {garmentSynonyms,featureSynonyms,titleCategoryAliases} from './apparel-title-synonyms.mjs';
-import {buildKeywords,koreanTitle,SEARCH_KEYWORDS_MAX_LENGTH} from './product.mjs';
+import {buildKeywords,koreanTitle,SEARCH_KEYWORDS_MAX_LENGTH,SEARCH_KEYWORDS_MAX_BYTES,utf8ByteLength} from './product.mjs';
 import {keywordCandidates,queryNaver} from './naver-keywords.mjs';
 import {trendPeriod,interpretTrend} from './naver-title.mjs';
 import {auditItemscoutKeywords} from './itemscout-categories.mjs';
@@ -185,15 +185,16 @@ export function auditLotteSeo({name='',keywords='',product=null}={}){
 
   const kwList=kwText?kwText.split(',').map(s=>s.trim()).filter(Boolean):[];
   const uniqueKw=[...new Set(kwList.map(normalizeToken))];
+  const kwBytes=utf8ByteLength(kwText);
   if(!kwText){
     issues.push('검색키워드가 비어 있습니다.');
   }else{
-    if(kwText.length>SEARCH_KEYWORDS_MAX_LENGTH){
-      issues.push(`검색키워드가 ${kwText.length}자로 40자 제한을 초과했습니다.`);
-    }else if(kwText.length>=34){
-      goods.push(`검색키워드 40자 한도 최적화 (${kwText.length}/40자)`);
+    if(kwText.length>SEARCH_KEYWORDS_MAX_LENGTH||kwBytes>SEARCH_KEYWORDS_MAX_BYTES){
+      issues.push(`검색키워드가 ${kwText.length}자(${kwBytes}바이트)로 롯데ON 한도(40자·100바이트)를 초과했습니다.`);
+    }else if(kwBytes>=85||kwText.length>=30){
+      goods.push(`검색키워드 한도 최적화 (${kwText.length}자 · ${kwBytes}/100B)`);
     }else{
-      warnings.push(`검색키워드가 ${kwText.length}/40자입니다. 비중복 확장 키워드를 더 채워 유입을 넓힐 수 있습니다.`);
+      warnings.push(`검색키워드가 ${kwText.length}자(${kwBytes}/100B)입니다. 비중복 확장 키워드를 더 채워 유입을 넓힐 수 있습니다.`);
     }
     if(kwList[0]!=='지오다노'){
       warnings.push('첫 번째 검색키워드가 "지오다노"가 아닙니다. (1-B 정책: 지오다노 유지)');
@@ -229,6 +230,7 @@ export function auditLotteSeo({name='',keywords='',product=null}={}){
     score,
     titleLength:title.length,
     keywordLength:kwText.length,
+    keywordBytes:kwBytes,
     keywordCount:kwList.length,
     expandedKeywordCount:expandedKw.length,
     issues,
@@ -330,17 +332,20 @@ function extractOfficialFeatureTokens(product,kind){
   return features;
 }
 
-// 부분문자열 중복 제거 + 1-B(지오다노 첫 고정) 40자 정밀 팩커
-export function packDistinctKeywords(ranked,max=SEARCH_KEYWORDS_MAX_LENGTH){
+// 부분문자열 중복 제거 + 1-B(지오다노 첫 고정) 40자 · UTF-8 100바이트 정밀 팩커
+export function packDistinctKeywords(ranked,max=SEARCH_KEYWORDS_MAX_LENGTH,maxBytes=SEARCH_KEYWORDS_MAX_BYTES){
   const brand='지오다노';
+  const brandBytes=utf8ByteLength(brand);
   const cleaned=[];
   for(const raw of ranked){
     const k=String(raw||'').replace(/\s+/g,'').trim();
-    if(!k||k===brand||brand.length+1+k.length>max)continue;
+    const kBytes=utf8ByteLength(k);
+    if(!k||k===brand||brand.length+1+k.length>max||brandBytes+1+kBytes>maxBytes)continue;
     if(!cleaned.includes(k))cleaned.push(k);
   }
   const picked=[brand];
   let len=brand.length;
+  let bytes=brandBytes;
 
   const stripSex=s=>s.replace(/^(?:남성용|여성용|남성|여성|남자|여자)/,'');
   const sexGroupOf=s=>/^(?:남성|남자)/.test(s)?'M':(/^(?:여성|여자)/.test(s)?'F':'');
@@ -365,29 +370,33 @@ export function packDistinctKeywords(ranked,max=SEARCH_KEYWORDS_MAX_LENGTH){
     return false;
   };
 
-  // 1패스: 부분문자열 중복 0%로 최우선 채우기
+  // 1패스: 부분문자열 중복 0%로 최우선 채우기 (40자 + UTF-8 100바이트 동시 준수 — 끝 단어 잘림 0%)
   for(const cand of cleaned){
     if(overlapsPicked(cand))continue;
-    if(len+1+cand.length<=max){
+    const candBytes=utf8ByteLength(cand);
+    if(len+1+cand.length<=max&&bytes+1+candBytes<=maxBytes){
       picked.push(cand);
       len+=1+cand.length;
+      bytes+=1+candBytes;
     }
-    if(len>=37)break;
+    if(bytes>=maxBytes-4||len>=max)break;
   }
 
-  // 2패스: 아직 34자 미만으로 너무 짧으면 짧은 비중복 후보 1개 보충
-  if(len<34){
+  // 2패스: 아직 바이트 여유(90B 미만)가 충분하면 짧은 비중복 후보 1개 보충
+  if(bytes<maxBytes-10&&len<34){
     for(const cand of cleaned){
       if(picked.includes(cand))continue;
-      if(len+1+cand.length<=max){
+      const candBytes=utf8ByteLength(cand);
+      if(len+1+cand.length<=max&&bytes+1+candBytes<=maxBytes){
         const c=normalizeToken(cand);
         const alreadyExact=picked.slice(1).some(p=>normalizeToken(p)===c);
         if(!alreadyExact&&!overlapsPicked(cand)){
           picked.push(cand);
           len+=1+cand.length;
+          bytes+=1+candBytes;
         }
       }
-      if(len>=37)break;
+      if(bytes>=maxBytes-4||len>=max)break;
     }
   }
 

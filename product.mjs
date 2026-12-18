@@ -155,11 +155,15 @@ export function cleanMarketingText(value) {
   return String(value).replace(/\[[^\]]*\]/g,'').replace(/변우석|문가영|박현지/g,'').replace(/[\[\]]/g,'').replace(/\s+/g,' ').trim();
 }
 export const SEARCH_KEYWORDS_MAX_LENGTH=40;
-export function buildKeywords(p,maxLength=37) {
+export const SEARCH_KEYWORDS_MAX_BYTES=100;
+export function utf8ByteLength(value){
+  return Buffer.byteLength(String(value??''),'utf8');
+}
+export function buildKeywords(p,maxLength=37,maxBytes=SEARCH_KEYWORDS_MAX_BYTES) {
   const name=easyProductName(String(p.name||'').trim()||p.rawName||'');
   const sex=['남성','여성'].includes(p.gender)?p.gender:'';
   const words=['지오다노'];
-  const add=s=>{s=s.replace(/\s+/g,'');if(s&&!words.includes(s)&&[...words,s].join(',').length<=maxLength)words.push(s);};
+  const add=s=>{s=s.replace(/\s+/g,'');const next=[...words,s].join(',');if(s&&!words.includes(s)&&next.length<=maxLength&&utf8ByteLength(next)<=maxBytes)words.push(s);};
   // Product types precede fabrics/details: e.g. 니트 배색 패딩 and 스웨트 바지.
   // Rules use only supplied text, never search-volume or sales-effect assumptions.
   const rules=[

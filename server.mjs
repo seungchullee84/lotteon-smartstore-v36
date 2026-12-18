@@ -1021,7 +1021,7 @@ const server = http.createServer(async (req, res) => {
                 product.name = savedSeo.title;
                 product.keywords = savedSeo.keywords || product.keywords;
                 setLotteSeoInsights(state, product.style, savedSeo);
-                log(`롯데ON SEO 보관본 적용 · 상품명 ${savedSeo.title.length}자 · 키워드 ${(product.keywords || '').length}/40자 (${savedSeo.audit?.score ?? '-'}점)`);
+                log(`롯데ON SEO 보관본 적용 · 상품명 ${savedSeo.title.length}자 · 키워드 ${(product.keywords || '').length}자/${Buffer.byteLength(product.keywords || '', 'utf8')}B (${savedSeo.audit?.score ?? '-'}점)`);
               } else {
                 const storeConversionMap = await storeConversionStore.getEntriesMap();
                 const seo = await optimizeLotteSeo(product, {
@@ -1064,7 +1064,7 @@ const server = http.createServer(async (req, res) => {
               const shopTag = seo.usedShoppingApi
                 ? ` · 쇼핑인사이트 검증(통과 ${seo.shoppingVerifiedCount}·차단 ${seo.shoppingExcludedCount}·누적 ${seo.shoppingCachedTotal})${roleTag}`
                 : (seo.shoppingVerifiedCount > 0 ? ` · 누적 쇼핑인사이트 검증(${seo.shoppingVerifiedCount})${roleTag}` : roleTag);
-              log(`롯데ON SEO 자동 적용 · 상품명 ${seo.title.length}자 · 키워드 ${seo.keywords.length}/40자 (${seo.audit.score}점${adTag}${storeTag}${shopTag})`);
+              log(`롯데ON SEO 자동 적용 · 상품명 ${seo.title.length}자 · 키워드 ${seo.keywords.length}자/${Buffer.byteLength(seo.keywords || '', 'utf8')}B (${seo.audit.score}점${adTag}${storeTag}${shopTag})`);
             } else {
               setLotteSeoInsights(state, product.style, null);
               product.keywords = buildKeywords(product);

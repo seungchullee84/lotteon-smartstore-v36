@@ -245,7 +245,8 @@
       }));
       renderAudit(data.audit);
       const kwStatus=document.getElementById('keywordStatus');
-      if(kwStatus)kwStatus.textContent=`최신 SEO 적용 완료 · ${data.keywords.length}/40자`;
+      const kwBytes=new TextEncoder().encode(data.keywords||'').length;
+      if(kwStatus)kwStatus.textContent=`최신 SEO 적용 완료 · ${data.keywords.length}자 (${kwBytes}/100B)`;
     }catch{
       summary.textContent='최신 SEO 적용 중 통신 오류가 발생했습니다.';
     }finally{
@@ -514,7 +515,8 @@
     if(!audit)return;
     badge.textContent=audit.ok?`SEO ${audit.score}점`:`SEO ${audit.score}점 · 확인`;
     badge.dataset.status=audit.ok?(audit.score>=85?'good':'warn'):'error';
-    summary.textContent=`상품명 ${audit.titleLength}자 · 키워드 ${audit.keywordLength}/40자 · 비중복 확장 ${audit.expandedKeywordCount}개`;
+    const kwBytesText=Number.isFinite(audit.keywordBytes)?` · ${audit.keywordBytes}/100B`:'';
+    summary.textContent=`상품명 ${audit.titleLength}자 · 키워드 ${audit.keywordLength}자${kwBytesText} · 비중복 확장 ${audit.expandedKeywordCount}개`;
 
     // 평소(통과)에는 초록 체크리스트를 숨기고, 오류·경고가 생겼을 때만 경고 표시!
     const alerts=[
