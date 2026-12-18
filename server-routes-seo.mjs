@@ -393,6 +393,27 @@ export function createSeoRoutes({
       json(res, 200, nextState);
       return true;
     }
+    if (req.method === 'POST' && url.pathname === '/api/store-sales-diagnostics/done') {
+      const b = await body(req);
+      if (!storeSalesDiagnostics) {
+        json(res, 503, { error: '매장 SALES 진단 모듈이 초기화되지 않았습니다.' });
+        return true;
+      }
+      const nextState = await storeSalesDiagnostics.setRevisionDone({
+        done: b.done !== false,
+        key: b.key || '',
+        channelProductId: b.channelProductId || '',
+        style: b.style || '',
+        name: b.name || '',
+        category: b.category || '',
+        updatedTitle: b.updatedTitle || '',
+        metrics: b.metrics && typeof b.metrics === 'object' ? b.metrics : {},
+        periodLabel: b.periodLabel || '',
+      });
+      log(`매장 SALES ${b.done === false ? '미완료 복원' : '수정 완료 처리'} · ${b.style || b.name || b.channelProductId || '상품'}`);
+      json(res, 200, nextState);
+      return true;
+    }
     if (req.method === 'POST' && url.pathname === '/api/store-sales-diagnostics/revision') {
       const b = await body(req);
       const cleanStyle = String(b.style || '').replace(/\D/g, '').slice(0, 6);

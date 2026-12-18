@@ -3397,6 +3397,61 @@ body[data-channel="smartstore"] .sales-diag-tab.is-active {
   color: #9ca3af;
   font-size: 12px;
 }
+.sales-diag-item.is-done {
+  border-left: 4px solid #059669;
+  background: #fafefc;
+}
+.sales-diag-pill.is-done {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #166534;
+}
+.sales-diag-done-btn,
+.sales-diag-alias-btn {
+  min-height: 30px !important;
+  padding: 0 10px !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  border-radius: 8px !important;
+  white-space: nowrap !important;
+}
+.sales-diag-done-title {
+  font-size: 11.5px;
+  color: #166534;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 7px;
+  padding: 4px 8px;
+}
+.sales-diag-done-note {
+  font-size: 11px;
+  color: #6b7280;
+}
+.sales-diag-compare-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #374151;
+}
+.sales-diag-compare-bar .cmp-chip {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+.sales-diag-compare-bar .cmp-chip.is-up {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #166534;
+}
+.sales-diag-compare-bar .cmp-chip.is-down {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
 @media (max-width: 720px) {
   .sales-rev-seo-grid { grid-template-columns: 1fr; }
 }

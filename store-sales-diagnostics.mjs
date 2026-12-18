@@ -14,6 +14,7 @@ import {
 
 export const STORE_SALES_DIAGNOSTICS_FILENAME = 'store-sales-diagnostics.json';
 export const STORE_STYLE_ALIASES_FILENAME = 'sales-style-aliases.json';
+export const STORE_REVISION_DONE_FILENAME = 'sales-revision-done.json';
 
 const SALES_HEADER_PATTERNS = {
   date: /^(?:날짜|일자|기간|date)$/i,
@@ -895,11 +896,147 @@ export function analyzeSalesRows(rows, { filename = '', knownStyles = null, user
   };
 }
 
+function buildDoneItemKey({ channelProductId = '', style = '', name = '' } = {}) {
+  const pid = String(channelProductId || '').trim();
+  if (pid && pid !== '-') return 'pid:' + pid;
+  const st = String(style || '').replace(/\D/g, '').slice(0, 6);
+  if (st.length === 6) return 'style:' + st;
+  const norm = normalizeStoreKeyword(name);
+  return norm ? 'name:' + norm : '';
+}
+
+function findDoneRecord(item, doneItems) {
+  if (!doneItems || typeof doneItems !== 'object') return null;
+  const pid = String(item?.channelProductId || '').trim();
+  if (pid && pid !== '-' && doneItems['pid:' + pid]) return doneItems['pid:' + pid];
+  const st = String(item?.style || '').replace(/\D/g, '').slice(0, 6);
+  if (st.length === 6) {
+    if (doneItems['style:' + st]) return doneItems['style:' + st];
+    for (const rec of Object.values(doneItems)) {
+      if (rec?.style === st && (!pid || !rec.channelProductId || rec.channelProductId === pid)) return rec;
+    }
+  }
+  const norm = normalizeStoreKeyword(item?.name || '');
+  if (norm && doneItems['name:' + norm]) return doneItems['name:' + norm];
+  return null;
+}
+
+function buildRevisionCompare(currentItem, doneRec, currentPeriodLabel) {
+  const base = doneRec?.baseline;
+  if (!base || !currentItem) return null;
+  const basePeriod = String(base.periodLabel || '').trim();
+  const curPeriod = String(currentPeriodLabel || '').trim();
+  // 같은 엑셀 기간이면 전후 비교를 띄우지 않고, 새로운 기간 엑셀이 올라왔을 때만 자동 비교
+  if (!curPeriod || !basePeriod || curPeriod === basePeriod) return null;
+  const curCvr = Number(currentItem.cvr || 0);
+  const baseCvr = Number(base.cvr || 0);
+  const curRefund = Number(currentItem.refundRate || 0);
+  const baseRefund = Number(base.refundRate || 0);
+  const curVisits = Number(currentItem.visits || 0);
+  const baseVisits = Number(base.visits || 0);
+  return {
+    beforePeriod: basePeriod,
+    afterPeriod: curPeriod,
+    beforeCvr: baseCvr,
+    afterCvr: curCvr,
+    cvrDelta: round1(curCvr - baseCvr),
+    beforeRefundRate: baseRefund,
+    afterRefundRate: curRefund,
+    refundDelta: round1(curRefund - baseRefund),
+    beforeVisits: baseVisits,
+    afterVisits: curVisits,
+    visitsDelta: curVisits - baseVisits,
+  };
+}
+
+function applyDoneStatusToDiagnostics(diag, doneItems) {
+  if (!diag || !diag.buckets) return diag;
+  const itemsMap = doneItems && typeof doneItems === 'object' ? doneItems : {};
+  const currentPeriodLabel = diag.period?.label || '';
+  const pendingCounts = {};
+  const currentByDoneKey = new Map();
+  const nextBuckets = {};
+
+  for (const [key, list] of Object.entries(diag.buckets)) {
+    let pending = 0;
+    nextBuckets[key] = (Array.isArray(list) ? list : []).map(item => {
+      const doneRec = findDoneRecord(item, itemsMap);
+      if (doneRec) {
+        const compare = buildRevisionCompare(item, doneRec, currentPeriodLabel);
+        const enriched = {
+          ...item,
+          revisionDone: true,
+          revisionDoneKey: doneRec.key,
+          revisionDoneAt: doneRec.completedAt || '',
+          revisionUpdatedTitle: doneRec.updatedTitle || '',
+          revisionBaseline: doneRec.baseline || null,
+          revisionCompare: compare,
+        };
+        if (!currentByDoneKey.has(doneRec.key)) currentByDoneKey.set(doneRec.key, enriched);
+        return enriched;
+      }
+      pending++;
+      return { ...item, revisionDone: false };
+    });
+    pendingCounts[key] = pending;
+  }
+
+  // 수정완료 전용 목록 구성 (현재 엑셀에 있으면 최신 수치+전후비교 포함, 점검에서 벗어났으면 완료 스냅샷 유지)
+  const doneList = Object.values(itemsMap)
+    .filter(rec => rec && rec.key)
+    .map(rec => {
+      const live = currentByDoneKey.get(rec.key);
+      if (live) return live;
+      const base = rec.baseline || {};
+      return {
+        channelProductId: rec.channelProductId || '',
+        name: rec.name || '',
+        category: rec.category || '',
+        style: rec.style || '',
+        styleExact: /^\d{6}$/.test(rec.style || ''),
+        styleHint: rec.style || '',
+        inferredStyle: rec.style || '',
+        styleMatchSource: /^\d{6}$/.test(rec.style || '') ? 'exact' : 'none',
+        visits: Number(base.visits || 0),
+        orders: Number(base.orders || 0),
+        netOrders: Number(base.netOrders || 0),
+        cvr: Number(base.cvr || 0),
+        refundRate: Number(base.refundRate || 0),
+        netSales: Number(base.netSales || 0),
+        quadrant: 'done',
+        hints: [],
+        revisionDone: true,
+        revisionDoneKey: rec.key,
+        revisionDoneAt: rec.completedAt || '',
+        revisionUpdatedTitle: rec.updatedTitle || '',
+        revisionBaseline: base,
+        revisionCompare: null,
+        resolvedOutOfAlerts: Boolean(currentPeriodLabel && base.periodLabel && currentPeriodLabel !== base.periodLabel),
+      };
+    })
+    .sort((a, b) => String(b.revisionDoneAt || '').localeCompare(String(a.revisionDoneAt || '')));
+
+  return {
+    ...diag,
+    summary: {
+      ...(diag.summary || {}),
+      pendingCounts,
+      doneCount: doneList.length,
+    },
+    buckets: {
+      ...nextBuckets,
+      done: doneList,
+    },
+  };
+}
+
 export function createStoreSalesDiagnostics({ dataRoot = '', storeConversionStore = null, photoParents = null, clock = () => Date.now() } = {}) {
   const dbFile = dataRoot ? path.join(dataRoot, STORE_SALES_DIAGNOSTICS_FILENAME) : '';
   const aliasFile = dataRoot ? path.join(dataRoot, STORE_STYLE_ALIASES_FILENAME) : '';
+  const doneFile = dataRoot ? path.join(dataRoot, STORE_REVISION_DONE_FILENAME) : '';
   let state = null;
   let aliases = { schema: 'sales-style-aliases/1', byProductId: {}, byHint: {} };
+  let doneStore = { schema: 'sales-revision-done/1', items: {} };
   let loaded = false;
 
   async function ensureLoaded() {
@@ -931,6 +1068,17 @@ export function createStoreSalesDiagnostics({ dataRoot = '', storeConversionStor
         if (e.code !== 'ENOENT') { /* ignore corrupt local file */ }
       }
     }
+    if (doneFile) {
+      try {
+        const raw = stripBom(await readFile(doneFile, 'utf8'));
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && parsed.items && typeof parsed.items === 'object') {
+          doneStore = { schema: 'sales-revision-done/1', items: parsed.items };
+        }
+      } catch (e) {
+        if (e.code !== 'ENOENT') { /* ignore corrupt local file */ }
+      }
+    }
   }
 
   async function persistAliases() {
@@ -939,6 +1087,14 @@ export function createStoreSalesDiagnostics({ dataRoot = '', storeConversionStor
     const tmp = aliasFile + '.tmp';
     await writeFile(tmp, JSON.stringify(aliases, null, 2), 'utf8');
     await rename(tmp, aliasFile);
+  }
+
+  async function persistDone() {
+    if (!doneFile) return;
+    await mkdir(path.dirname(doneFile), { recursive: true });
+    const tmp = doneFile + '.tmp';
+    await writeFile(tmp, JSON.stringify(doneStore, null, 2), 'utf8');
+    await rename(tmp, doneFile);
   }
 
   async function persist() {
@@ -989,10 +1145,15 @@ export function createStoreSalesDiagnostics({ dataRoot = '', storeConversionStor
       state = savedRecord;
       await persist();
 
+      const view = applyDoneStatusToDiagnostics(
+        applyKnownStylesToDiagnostics(state, knownStyles, aliases),
+        doneStore.items,
+      );
+
       return {
         kind: 'sales-diagnostics',
         duplicate: Boolean(learningResult?.duplicate),
-        diagnostics: state,
+        diagnostics: view,
         learning: learningResult,
         storeLearningSummary: storeConversionStore ? await storeConversionStore.getSummary() : null,
       };
@@ -1018,13 +1179,66 @@ export function createStoreSalesDiagnostics({ dataRoot = '', storeConversionStor
     let diagnosticsView = state;
     if (state) {
       const knownStyles = await collectKnownSixDigitStyles({ dataRoot, photoParents });
-      diagnosticsView = applyKnownStylesToDiagnostics(state, knownStyles, aliases);
+      diagnosticsView = applyDoneStatusToDiagnostics(
+        applyKnownStylesToDiagnostics(state, knownStyles, aliases),
+        doneStore.items,
+      );
     }
     return {
       hasData: Boolean(diagnosticsView),
       diagnostics: diagnosticsView,
       storeLearningSummary: storeConversionStore ? await storeConversionStore.getSummary() : null,
     };
+  }
+
+  async function setRevisionDone({
+    done = true,
+    key = '',
+    channelProductId = '',
+    style = '',
+    name = '',
+    category = '',
+    updatedTitle = '',
+    metrics = {},
+    periodLabel = '',
+  } = {}) {
+    await ensureLoaded();
+    const cleanStyle = String(style || '').replace(/\D/g, '').slice(0, 6);
+    const resolvedKey = String(key || '').trim() || buildDoneItemKey({ channelProductId, style: cleanStyle, name });
+    if (!resolvedKey) {
+      throw Error('완료 처리할 상품 식별 정보가 없습니다.');
+    }
+    if (!done) {
+      delete doneStore.items[resolvedKey];
+      // 동일 품번/상품번호 보조 키도 정리
+      const pid = String(channelProductId || '').trim();
+      if (pid) delete doneStore.items['pid:' + pid];
+      if (cleanStyle.length === 6) delete doneStore.items['style:' + cleanStyle];
+      await persistDone();
+      return getState();
+    }
+
+    const nowIso = new Date(clock()).toISOString();
+    doneStore.items[resolvedKey] = {
+      key: resolvedKey,
+      channelProductId: String(channelProductId || '').trim(),
+      style: cleanStyle,
+      name: String(name || '').trim(),
+      category: String(category || '').trim(),
+      updatedTitle: String(updatedTitle || '').trim(),
+      completedAt: nowIso,
+      baseline: {
+        periodLabel: String(periodLabel || state?.period?.label || '').trim(),
+        visits: Number(metrics?.visits || 0),
+        orders: Number(metrics?.orders || 0),
+        netOrders: Number(metrics?.netOrders || 0),
+        cvr: Number(metrics?.cvr || 0),
+        refundRate: Number(metrics?.refundRate || 0),
+        netSales: Number(metrics?.netSales || 0),
+      },
+    };
+    await persistDone();
+    return getState();
   }
 
   async function setStyleAlias({ channelProductId = '', styleHint = '', name = '', category = '', style = '' } = {}) {
@@ -1045,10 +1259,14 @@ export function createStoreSalesDiagnostics({ dataRoot = '', storeConversionStor
     return getState();
   }
 
-  async function clear({ clearKeywords = false } = {}) {
+  async function clear({ clearKeywords = false, clearDone = false } = {}) {
     await ensureLoaded();
     state = null;
     if (dbFile) await unlink(dbFile).catch(() => {});
+    if (clearDone) {
+      doneStore = { schema: 'sales-revision-done/1', items: {} };
+      if (doneFile) await unlink(doneFile).catch(() => {});
+    }
     let storeLearningSummary = null;
     if (clearKeywords && storeConversionStore) {
       storeLearningSummary = await storeConversionStore.clear();
@@ -1058,7 +1276,7 @@ export function createStoreSalesDiagnostics({ dataRoot = '', storeConversionStor
     return { ok: true, hasData: false, diagnostics: null, storeLearningSummary };
   }
 
-  return { importFileBuffer, getState, setStyleAlias, clear };
+  return { importFileBuffer, getState, setStyleAlias, setRevisionDone, clear };
 }
 
 function splitTitle22(text) {

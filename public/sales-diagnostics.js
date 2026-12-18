@@ -85,6 +85,11 @@
       label: '📉 최근 14일 급락',
       desc: '직전 구간 대비 최근 14일 일평균 방문수가 40% 이상 하락한 상품입니다. 시즌 변화·품절 옵션·경쟁 가격을 점검하세요.',
     },
+    {
+      key: 'done',
+      label: '✅ 수정완료',
+      desc: '수정 완료 처리해 목록에서 정리한 상품입니다. 다음 엑셀을 올리면 수정 전/후 전환율·환불율 변화가 자동으로 비교됩니다.',
+    },
   ];
 
   let activeTab = 'expand';
@@ -163,10 +168,13 @@
 
   function renderTabs() {
     if (!currentDiagnostics) return;
-    const counts = currentDiagnostics.summary?.counts || {};
+    const summary = currentDiagnostics.summary || {};
+    const pendingCounts = summary.pendingCounts || summary.counts || {};
     tabsEl.replaceChildren();
     for (const tab of TAB_META) {
-      const cnt = Number(counts[tab.key] || 0);
+      const cnt = tab.key === 'done'
+        ? Number(summary.doneCount || 0)
+        : Number(pendingCounts[tab.key] ?? summary.counts?.[tab.key] ?? 0);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.role = 'tab';
@@ -185,13 +193,61 @@
     tabDescEl.textContent = meta ? meta.desc : '';
   }
 
+  async function toggleRevisionDone(productItem, { done = true, updatedTitle = '' } = {}) {
+    try {
+      const res = await fetch('/api/store-sales-diagnostics/done', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          done,
+          key: productItem.revisionDoneKey || '',
+          channelProductId: productItem.channelProductId || '',
+          style: productItem.style || '',
+          name: productItem.name || '',
+          category: productItem.category || '',
+          updatedTitle: updatedTitle || productItem.revisionUpdatedTitle || '',
+          periodLabel: currentDiagnostics?.period?.label || '',
+          metrics: {
+            visits: productItem.visits,
+            orders: productItem.orders,
+            netOrders: productItem.netOrders,
+            cvr: productItem.cvr,
+            refundRate: productItem.refundRate,
+            netSales: productItem.netSales,
+          },
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMessage(data.error || '완료 상태 저장에 실패했습니다.', 'error');
+        return false;
+      }
+      renderState(data);
+      const label = productItem.style || productItem.name?.slice(0, 20) || '상품';
+      setMessage(
+        done
+          ? `'${label}' 수정 완료 처리 — 목록에서 숨기고 [✅ 수정완료] 탭으로 옮겼습니다.`
+          : `'${label}' 미완료로 되돌렸습니다.`,
+        done ? 'good' : 'info',
+      );
+      return true;
+    } catch {
+      setMessage('완료 상태 저장 중 통신 오류가 발생했습니다.', 'error');
+      return false;
+    }
+  }
+
   function renderList() {
     if (!currentDiagnostics) return;
-    const rawItems = currentDiagnostics.buckets?.[activeTab] || [];
+    const bucketItems = currentDiagnostics.buckets?.[activeTab] || [];
+    const rawItems = activeTab === 'done'
+      ? bucketItems
+      : bucketItems.filter(p => !p.revisionDone);
     const query = (searchEl.value || '').trim().toLowerCase();
     const items = query
       ? rawItems.filter(p => (
         (p.name || '').toLowerCase().includes(query)
+        || (p.revisionUpdatedTitle || '').toLowerCase().includes(query)
         || (p.style || '').includes(query)
         || (p.inferredStyle || '').includes(query)
         || (p.styleHint || '').includes(query)
@@ -203,9 +259,15 @@
     if (!items.length) {
       const empty = document.createElement('p');
       empty.className = 'sales-diag-empty';
-      empty.textContent = query
-        ? `'${searchEl.value.trim()}' 검색 조건에 맞는 상품이 없습니다.`
-        : '이 분류에 해당하는 상품이 없습니다.';
+      if (query) {
+        empty.textContent = `'${searchEl.value.trim()}' 검색 조건에 맞는 상품이 없습니다.`;
+      } else if (activeTab === 'done') {
+        empty.textContent = '아직 수정 완료 처리한 상품이 없습니다. 수정이 끝난 카드에서 [✅ 수정 완료]를 눌러 정리하세요.';
+      } else if (bucketItems.length > 0) {
+        empty.textContent = '이 분류의 모든 상품을 수정 완료했습니다. 완료 내역은 [✅ 수정완료] 탭에서 확인할 수 있습니다.';
+      } else {
+        empty.textContent = '이 분류에 해당하는 상품이 없습니다.';
+      }
       listEl.appendChild(empty);
       return;
     }
@@ -228,6 +290,10 @@
         ? `<span class="sales-diag-pill is-drop">📉 최근14일 -${p.dropPct}% (${p.prevVisitsPerDay}→${p.recentVisitsPerDay}/일)</span>`
         : '';
 
+      const doneDateBadge = p.revisionDone && p.revisionDoneAt
+        ? `<span class="sales-diag-pill is-done">✅ 완료 ${escapeHtml(String(p.revisionDoneAt).slice(0, 10))}</span>`
+        : '';
+
       const refundCls = p.refundRate >= 25 ? ' is-warn' : '';
       const cvrCls = p.cvr >= (currentDiagnostics.summary?.avgCvr || 0) ? ' is-good' : ' is-low';
 
@@ -235,24 +301,62 @@
         ? `<ul class="sales-diag-hints">${p.hints.map(h => `<li>${escapeHtml(h)}</li>`).join('')}</ul>`
         : '';
 
+      let doneMetaHtml = '';
+      if (activeTab === 'done') {
+        const parts = [];
+        if (p.revisionUpdatedTitle) {
+          parts.push(`<div class="sales-diag-done-title">적용 상품명: <strong>${escapeHtml(p.revisionUpdatedTitle)}</strong></div>`);
+        }
+        if (p.revisionCompare) {
+          const cmp = p.revisionCompare;
+          const cvrSign = cmp.cvrDelta >= 0 ? '+' : '';
+          const refSign = cmp.refundDelta >= 0 ? '+' : '';
+          const cvrTone = cmp.cvrDelta >= 0 ? 'is-up' : 'is-down';
+          const refTone = cmp.refundDelta <= 0 ? 'is-up' : 'is-down';
+          parts.push(`
+            <div class="sales-diag-compare-bar">
+              <span>수정 전(${escapeHtml(cmp.beforePeriod)}) → 현재(${escapeHtml(cmp.afterPeriod)}):</span>
+              <span class="cmp-chip ${cvrTone}">전환 ${cmp.beforeCvr}% → ${cmp.afterCvr}% (${cvrSign}${cmp.cvrDelta}%p)</span>
+              <span class="cmp-chip ${refTone}">환불 ${cmp.beforeRefundRate}% → ${cmp.afterRefundRate}% (${refSign}${cmp.refundDelta}%p)</span>
+            </div>
+          `);
+        } else if (p.resolvedOutOfAlerts) {
+          parts.push('<div class="sales-diag-compare-bar"><span class="cmp-chip is-up">🎉 새 엑셀에서 점검/급락 대상에서 해소되었습니다</span></div>');
+        } else {
+          parts.push('<div class="sales-diag-done-note">다음 새 엑셀을 업로드하면 수정 전/후 전환율·환불율 변화가 자동 비교됩니다.</div>');
+        }
+        doneMetaHtml = parts.join('');
+      }
+
       let actionBtnHtml = '';
-      if (p.styleExact && p.style) {
+      if (activeTab === 'done') {
+        actionBtnHtml = `
+          ${p.styleExact && p.style ? `<button type="button" class="sales-diag-rev-btn" data-style="${escapeHtml(p.style)}">🛠️ 수정본 다시보기</button>` : ''}
+          <button type="button" class="sales-diag-done-btn secondary" data-done="false">↩️ 미완료로 되돌리기</button>
+        `;
+      } else if (p.styleExact && p.style) {
         actionBtnHtml = `
           <button type="button" class="sales-diag-rev-btn" data-style="${escapeHtml(p.style)}">🛠️ 수정본 생성</button>
+          <button type="button" class="sales-diag-done-btn secondary" data-done="true">✅ 수정 완료</button>
           <button type="button" class="sales-diag-open-btn secondary" data-action="exact" data-style="${escapeHtml(p.style)}">🔍 품번 수집</button>
         `;
       } else if (p.inferredStyle) {
         actionBtnHtml = `
           <button type="button" class="sales-diag-alias-btn secondary">🔗 원번호 연결</button>
+          <button type="button" class="sales-diag-done-btn secondary" data-done="true">✅ 수정 완료</button>
           <button type="button" class="sales-diag-open-btn secondary" data-action="guess" data-style="${escapeHtml(p.inferredStyle)}" data-hint="${escapeHtml(p.styleHint)}">✏️ ${escapeHtml(p.inferredStyle)}? 채우기</button>
         `;
       } else if (p.styleHint) {
         actionBtnHtml = `
           <button type="button" class="sales-diag-alias-btn secondary">🔗 원번호 연결</button>
+          <button type="button" class="sales-diag-done-btn secondary" data-done="true">✅ 수정 완료</button>
           <button type="button" class="sales-diag-open-btn secondary" data-action="copy" data-hint="${escapeHtml(p.styleHint)}">📋 ${escapeHtml(p.styleHint)} 복사</button>
         `;
       } else {
-        actionBtnHtml = '<button type="button" class="sales-diag-alias-btn secondary">🔗 원번호 연결</button>';
+        actionBtnHtml = `
+          <button type="button" class="sales-diag-alias-btn secondary">🔗 원번호 연결</button>
+          <button type="button" class="sales-diag-done-btn secondary" data-done="true">✅ 수정 완료</button>
+        `;
       }
 
       card.innerHTML = `
@@ -260,6 +364,7 @@
           <div class="sales-diag-item-top">
             <strong class="sales-diag-item-name">${escapeHtml(p.name)}</strong>
             <div class="sales-diag-item-pills">
+              ${doneDateBadge}
               ${styleBadge}
               ${p.category ? `<span class="sales-diag-pill">${escapeHtml(p.category)}</span>` : ''}
               ${dropBadge}
@@ -272,6 +377,7 @@
             <span class="metric-refund${refundCls}">환불 <b>${p.refundRate}%</b></span>
             <span>순매출 <b>${formatWonShort(p.netSales)}</b></span>
           </div>
+          ${doneMetaHtml}
           ${hintsHtml}
         </div>
         <div class="sales-diag-item-actions">${actionBtnHtml}</div>
@@ -281,6 +387,14 @@
       if (revBtn) {
         revBtn.addEventListener('click', () => {
           void openRevisionModal(p);
+        });
+      }
+
+      const doneBtn = card.querySelector('.sales-diag-done-btn');
+      if (doneBtn) {
+        doneBtn.addEventListener('click', () => {
+          const markAsDone = doneBtn.dataset.done !== 'false';
+          void toggleRevisionDone(p, { done: markAsDone });
         });
       }
 
@@ -355,6 +469,7 @@
       <div class="sales-rev-footer">
         <span id="salesRevCopyStatus" class="sales-rev-copy-status" role="status" aria-live="polite"></span>
         <div class="sales-rev-footer-actions">
+          <button type="button" id="salesRevMarkDoneBtn" class="secondary" hidden>✅ 수정 완료 처리</button>
           <button type="button" id="salesRevCopyAllBtn" class="secondary" hidden>📦 전체 수정본 한 번에 복사</button>
           <button type="button" id="salesRevOpenCollectorBtn" hidden>🔍 등록기(스마트스토어)에서 열기</button>
         </div>
@@ -367,14 +482,17 @@
   const revCloseBtn = revOverlay.querySelector('#salesRevCloseBtn');
   const revBodyEl = revOverlay.querySelector('#salesRevBody');
   const revCopyStatusEl = revOverlay.querySelector('#salesRevCopyStatus');
+  const revMarkDoneBtn = revOverlay.querySelector('#salesRevMarkDoneBtn');
   const revCopyAllBtn = revOverlay.querySelector('#salesRevCopyAllBtn');
   const revOpenCollectorBtn = revOverlay.querySelector('#salesRevOpenCollectorBtn');
 
   let activeRevisionPkg = null;
+  let activeRevisionSourceItem = null;
 
   function closeRevisionModal() {
     revOverlay.hidden = true;
     activeRevisionPkg = null;
+    activeRevisionSourceItem = null;
   }
 
   revCloseBtn.addEventListener('click', closeRevisionModal);
@@ -428,6 +546,8 @@
 
     revTitleEl.textContent = `🛠️ SEO 수정본 패키지 · 품번 ${pkg.style}`;
     revCopyStatusEl.textContent = '';
+    revMarkDoneBtn.hidden = false;
+    revMarkDoneBtn.textContent = activeRevisionSourceItem?.revisionDone ? '↩️ 미완료로 되돌리기' : '✅ 수정 완료 처리';
     revCopyAllBtn.hidden = false;
     revOpenCollectorBtn.hidden = false;
 
@@ -564,6 +684,17 @@
     });
   }
 
+  revMarkDoneBtn.addEventListener('click', async () => {
+    if (!activeRevisionSourceItem) return;
+    const isAlreadyDone = Boolean(activeRevisionSourceItem.revisionDone);
+    const titleVal = revBodyEl.querySelector('#salesRevTitleInput')?.value || activeRevisionPkg?.titleRecommendation?.primaryTitle || '';
+    const ok = await toggleRevisionDone(activeRevisionSourceItem, {
+      done: !isAlreadyDone,
+      updatedTitle: titleVal,
+    });
+    if (ok) closeRevisionModal();
+  });
+
   revCopyAllBtn.addEventListener('click', () => {
     if (!activeRevisionPkg) return;
     const titleVal = revBodyEl.querySelector('#salesRevTitleInput')?.value || activeRevisionPkg.titleRecommendation?.primaryTitle || '';
@@ -601,9 +732,11 @@
   async function openRevisionModal(productItem) {
     const style = productItem?.style || '';
     if (!/^\d{6}$/.test(style)) return;
+    activeRevisionSourceItem = productItem;
     revOverlay.hidden = false;
     revTitleEl.textContent = `🛠️ SEO 수정본 생성 중 · 품번 ${style}`;
     revCopyStatusEl.textContent = '';
+    revMarkDoneBtn.hidden = true;
     revCopyAllBtn.hidden = true;
     revOpenCollectorBtn.hidden = true;
     revBodyEl.innerHTML = `
@@ -679,10 +812,11 @@
     }
 
     const s = currentDiagnostics.summary || {};
-    const c = s.counts || {};
+    const c = s.pendingCounts || s.counts || {};
+    const doneCnt = Number(s.doneCount || 0);
     const period = currentDiagnostics.period || {};
 
-    badgeEl.textContent = `${s.productCount || 0}상품 · 확장 ${c.expand || 0} · 점검 ${c.inspect || 0} · 급락 ${c.dropping || 0}${kwCount ? ` · 학습 ${kwCount}어` : ''}`;
+    badgeEl.textContent = `${s.productCount || 0}상품 · 확장 ${c.expand || 0} · 점검 ${c.inspect || 0} · 급락 ${c.dropping || 0}${doneCnt ? ` · 완료 ${doneCnt}` : ''}${kwCount ? ` · 학습 ${kwCount}어` : ''}`;
     clearBtn.hidden = false;
 
     kpisEl.hidden = false;

@@ -325,3 +325,57 @@ test('엑셀 내부 성별·카테고리 안전 상호매칭 및 수동 원번�
     await rm(tmpRoot, { recursive: true, force: true });
   }
 });
+
+test('수정 완료 숨김 · 완료 탭 이동 · 다음 기간 엑셀 업로드 시 수정 전/후 전환율 자동 비교', async () => {
+  assert.equal(publishable('data/sales-revision-done.json'), false);
+  assert.equal(updatePath('data/sales-revision-done.json'), false);
+
+  const tmpRoot = await mkdtemp(path.join(os.tmpdir(), 'sales-done-'));
+  try {
+    const store = createStoreSalesDiagnostics({ dataRoot: tmpRoot, photoParents: [] });
+    const csv1 = Buffer.from(
+      '날짜,채널상품명,채널상품번호,중 카테고리,소 카테고리,상품결제건수,환불건수,판매금액(총),판매금액(순),방문수\n'
+      + '2026-11-01~2026-11-30,전체,전체,전체,전체,100,10,3000000,2700000,2000\n'
+      + '2026-11-15,지오다노 경량패딩 여성 퀼팅 점퍼 375908,5001,여성의류,아우터,10,3,500000,350000,500\n',
+      'utf8',
+    );
+    await store.importFileBuffer(csv1, { filename: 'nov.csv' });
+
+    // 1) 수정 완료 처리 → 미완료 건수 0, 완료 탭 1건
+    const afterDone = await store.setRevisionDone({
+      done: true,
+      channelProductId: '5001',
+      style: '375908',
+      name: '지오다노 경량패딩 여성 퀼팅 점퍼 375908',
+      updatedTitle: '지오다노 여성 경량 퀼팅 패딩 자켓 겨울 무지 375908',
+      metrics: { visits: 500, orders: 10, netOrders: 7, cvr: 2.0, refundRate: 30.0, netSales: 350000 },
+      periodLabel: '2026-11-01~2026-11-30',
+    });
+    assert.equal(afterDone.diagnostics.summary.doneCount, 1);
+    assert.equal(afterDone.diagnostics.summary.pendingCounts.inspect, 0);
+    assert.equal(afterDone.diagnostics.buckets.done.length, 1);
+    assert.equal(afterDone.diagnostics.buckets.done[0].revisionCompare, null);
+
+    // 2) 다음 기간(12월) 새 엑셀 업로드 → 전환율 2.0% → 4.0% (+2.0%p), 환불율 30% → 10% (-20%p) 자동 비교
+    const csv2 = Buffer.from(
+      '날짜,채널상품명,채널상품번호,중 카테고리,소 카테고리,상품결제건수,환불건수,판매금액(총),판매금액(순),방문수\n'
+      + '2026-12-01~2026-12-30,전체,전체,전체,전체,150,15,4500000,4050000,2000\n'
+      + '2026-12-15,지오다노 여성 경량 퀼팅 패딩 자켓 겨울 무지 375908,5001,여성의류,아우터,20,2,1000000,900000,500\n',
+      'utf8',
+    );
+    const afterNewExcel = await store.importFileBuffer(csv2, { filename: 'dec.csv' });
+    const doneEntry = afterNewExcel.diagnostics.buckets.done.find(p => p.channelProductId === '5001');
+    assert.ok(doneEntry);
+    assert.ok(doneEntry.revisionCompare, '새 기간 엑셀에서 전/후 비교 자동 생성');
+    assert.equal(doneEntry.revisionCompare.beforeCvr, 2);
+    assert.equal(doneEntry.revisionCompare.afterCvr, 4);
+    assert.equal(doneEntry.revisionCompare.cvrDelta, 2);
+    assert.equal(doneEntry.revisionCompare.refundDelta, -20);
+
+    // 3) 미완료로 되돌리기
+    const undone = await store.setRevisionDone({ done: false, channelProductId: '5001', style: '375908' });
+    assert.equal(undone.diagnostics.summary.doneCount, 0);
+  } finally {
+    await rm(tmpRoot, { recursive: true, force: true });
+  }
+});
