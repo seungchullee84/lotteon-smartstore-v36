@@ -410,6 +410,65 @@ export function pickDistinctTopKeywords(product,keywords,{maxCount=4}={}){
 
 const DEDUP_STRIP_ROOTS=['여성용','남성용','여자','여성','남자','남성','트레이닝','패딩','점퍼','자켓','조끼','베스트','코트','팬츠','바지','스웨터','니트','맨투맨','후드','티셔츠','셔츠','스커트','치마','원피스','기모','경량','겨울','여름'];
 
+function wrapCommaListForMobile(items,maxLineChars=26){
+ const cleanItems=(Array.isArray(items)?items:[]).map(cleanInline).filter(Boolean);
+ if(!cleanItems.length)return [];
+ const lines=[];
+ let current='';
+ for(let i=0;i<cleanItems.length;i++){
+  const item=cleanItems[i];
+  const isLast=i===cleanItems.length-1;
+  const suffix=isLast?'':',';
+  if(!current){
+   current=item+suffix;
+  }else if((current+' '+item+suffix).length<=maxLineChars){
+   current+=' '+item+suffix;
+  }else{
+   lines.push(current);
+   current=item+suffix;
+  }
+ }
+ if(current)lines.push(current);
+ return lines;
+}
+
+function formatMaterialLinesForMobile(material){
+ const clean=cleanInline(material);
+ if(!clean)return [];
+ if(/\s\/\s/.test(clean)){
+  return clean.split(/\s*\/\s*/).map(s=>s.trim()).filter(Boolean);
+ }
+ if(clean.length>30&&clean.includes(',')){
+  return wrapCommaListForMobile(clean.split(','),28);
+ }
+ return [clean];
+}
+
+function summarizeMaterialForQa(material){
+ const clean=cleanInline(material);
+ if(!clean)return '';
+ if(clean.length<=34)return `${clean} 소재`;
+ const fibers=[];
+ for(const [re,label] of [
+  [/캐시미어/,'캐시미어'],
+  [/메리노울/,'메리노울'],
+  [/(?<![가-힣])(?:울|모)(?:\s*\d|%|$|\s)/,'울'],
+  [/린넨|리넨/,'린넨'],
+  [/나일론/,'나일론'],
+  [/면|코튼/,'면'],
+  [/레이온/,'레이온'],
+  [/모달/,'모달'],
+  [/아크릴/,'아크릴'],
+  [/충전재|다운|오리털|거위털/,'충전재'],
+  [/폴리에스터/,'폴리에스터'],
+  [/폴리우레탄|스판/,'스판'],
+ ]){
+  if(re.test(clean)&&!fibers.includes(label))fibers.push(label);
+  if(fibers.length>=3)break;
+ }
+ return fibers.length?`${fibers.join('·')} 소재`:`${clean.slice(0,32).trimEnd()} 소재`;
+}
+
 export function buildSmartstoreSeoBottomText(product,_keywords=[],_opts={}){
  if(!product||typeof product!=='object')return '';
  const style=cleanInline(product.style);
@@ -428,48 +487,55 @@ export function buildSmartstoreSeoBottomText(product,_keywords=[],_opts={}){
 
  const blocks=[];
 
- // 2. 상품 핵심 포인트 (검증 소구점 제목 + 설명)
+ // 2. 상품 핵심 포인트 (모바일 가독성: 항목별 단락 분리)
  if(points.length){
-  const pointLines=['[상품 핵심 포인트]'];
+  blocks.push('■ 상품 핵심 포인트');
   for(const pt of points){
    if(pt.description&&pt.description!==pt.title){
-    pointLines.push(`- ${pt.title}: ${pt.description}`);
+    blocks.push(`• ${pt.title}\n${pt.description}`);
    }else{
-    pointLines.push(`- ${pt.title}`);
+    blocks.push(`• ${pt.title}`);
    }
   }
-  blocks.push(pointLines.join('\n'));
  }
 
- // 3. 공식 스펙 및 관리 안내 (잘림 없는 소재 전문 · 전체 색상/사이즈 · 제조 · 세탁)
- const specLines=[];
- if(material)specLines.push(`- 소재: ${material}`);
- const optParts=[];
+ // 3. 공식 스펙 및 관리 안내 (모바일 가독성: 항목 분리 + 긴 줄 자동 줄바꿈)
+ const specItems=[];
+ if(material){
+  const matLines=formatMaterialLinesForMobile(material);
+  specItems.push(['• 소재',...matLines].join('\n'));
+ }
  if(colors.length){
-  optParts.push(`색상 ${colors.length}종(${colors.join(', ')})`);
+  const colorLines=wrapCommaListForMobile(colors,26);
+  specItems.push([`• 색상 (총 ${colors.length}종)`,...colorLines].join('\n'));
  }
  if(sizes.length){
-  optParts.push(`사이즈 ${sizes.join(', ')}`);
+  specItems.push(`• 사이즈\n${sizes.join(', ')}`);
  }
- if(optParts.length)specLines.push(`- 옵션: ${optParts.join(' / ')}`);
  const mfgParts=[];
  if(country)mfgParts.push(`제조국 ${country}`);
  if(manufactured)mfgParts.push(`제조년월 ${manufactured}`);
- if(mfgParts.length)specLines.push(`- 제조 정보: ${mfgParts.join(' / ')}`);
- if(washing)specLines.push(`- 세탁·관리: ${washing}`);
- if(specLines.length){
-  blocks.push(['[공식 스펙 및 관리 안내]',...specLines].join('\n'));
+ if(mfgParts.length){
+  specItems.push(`• 제조 정보\n${mfgParts.join(' / ')}`);
+ }
+ if(washing){
+  const washLines=washing.includes(',')?wrapCommaListForMobile(washing.split(','),26):[washing];
+  specItems.push(['• 세탁·관리',...washLines].join('\n'));
+ }
+ if(specItems.length){
+  blocks.push('■ 공식 스펙 및 관리 안내');
+  blocks.push(...specItems);
  }
 
- // 4. 자주 묻는 질문 Q&A (품번 팩트 기반 동적 생성 2~3개)
- const qaLines=['[자주 묻는 질문 Q&A]'];
- qaLines.push('Q. 정품인가요? 어디에서 출고되나요?');
- qaLines.push(`A. 롯데백화점 동탄점 지오다노 공식 매장에서 검수 후 출고되는 정품입니다.${style?` (품번 ${style})`:''}`);
+ // 4. 자주 묻는 질문 (Q&A) — 문답 1건마다 단락 분리, 품번 표기 제거
+ blocks.push('■ 자주 묻는 질문 (Q&A)');
+ blocks.push('Q. 정품인가요? 어디에서 출고되나요?\nA. 롯데백화점 동탄점 지오다노 공식 매장에서 검수 후 출고되는 정품입니다.');
 
  const factPool=`${title} ${raw} ${material} ${points.map(p=>`${p.title} ${p.description}`).join(' ')}`;
  const isWinterFact=hasAny(factPool,/기모|패딩|다운|플리스|후리스|코듀로이|골덴|캐시미어|메리노울|(?<![가-힣])울\s*\d|(?<![가-힣])모\s*\d/);
  const isSummerFact=!isWinterFact&&hasAny(factPool,/반팔|민소매|나시|반바지|버뮤다|린넨|냉감|쿨/);
  if(material){
+  const matShort=summarizeMaterialForQa(material);
   const featureHint=hasAny(factPool,/기모/)
    ?'에 기모 가공을 더해'
    :hasAny(factPool,/경량/)
@@ -484,18 +550,19 @@ export function buildSmartstoreSeoBottomText(product,_keywords=[],_opts={}){
    :isSummerFact
     ?'여름철 쾌적하게 착용하기 좋습니다.'
     :'일상에서 편안하게 활용하기 좋습니다.';
-  qaLines.push('Q. 어떤 계절과 소재의 상품인가요?');
-  qaLines.push(`A. ${material} 소재${featureHint} ${seasonHint}`);
+  blocks.push(`Q. 어떤 계절과 소재의 상품인가요?\nA. ${matShort}${featureHint} ${seasonHint}`);
  }
 
  if(colors.length||sizes.length){
   const parts=[];
-  if(colors.length)parts.push(`${colors.join(', ')} 총 ${colors.length}가지 색상`);
+  if(colors.length){
+   parts.push(colors.length>=5
+    ?`총 ${colors.length}가지 색상(${colors[0]} 외 ${colors.length-1}종)`
+    :`${colors.join(', ')} 총 ${colors.length}가지 색상`);
+  }
   if(sizes.length)parts.push(`${sizes.join(', ')} 사이즈`);
-  qaLines.push('Q. 색상과 사이즈 구성은 어떻게 되나요?');
-  qaLines.push(`A. ${parts.join('과 ')}로 구성되어 있습니다.`);
+  blocks.push(`Q. 색상과 사이즈 구성은 어떻게 되나요?\nA. ${parts.join('과 ')}로 구성되어 있습니다.`);
  }
- blocks.push(qaLines.join('\n'));
 
  return sanitizeCustomSeoBottomText(blocks.join('\n\n'));
 }
@@ -529,7 +596,7 @@ export function sanitizeCustomSeoBottomText(raw){
  }
  while(cleaned.length&&cleaned.at(-1)==='')cleaned.pop();
  if(!cleaned.length)return '';
- return cleaned.slice(0,28).join('\n').slice(0,1500).trim();
+ return cleaned.slice(0,60).join('\n').slice(0,2000).trim();
 }
 
 const STYLE_LINE_RE=/^(.+?)\s*(?:등 다양하게 매치하기 좋은|스타일로 활용하기 좋은(?:\s+정품)?)\s+.+입니다\.?$/;
@@ -682,7 +749,7 @@ export function buildSmartstoreSeoBottomTextFromKeywords(product,rawKeywords,{cu
  // 기존 여러 줄(배치 ② 2·3·4번) 구조가 있으면 본문을 보존하고 스타일 문장 줄만 갱신/추가
  const curLines=curClean?curClean.split('\n'):[];
  const styleIdx=curLines.findIndex(line=>STYLE_LINE_RE.test(line));
- const isStructured=curLines.some(line=>/^\[.+\]$/.test(line))||curLines.length>1;
+ const isStructured=curLines.some(line=>/^(\[.+\]|■\s)/.test(line))||curLines.length>1;
 
  if(!isStructured){
   const res=mergeStyleLineKeywords(product,pasted,{

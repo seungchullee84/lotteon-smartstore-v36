@@ -204,7 +204,7 @@
       const botChars = botRaw.trim().length;
       const totalChars = topChars + botChars;
       bottomLineCountEl.textContent = `${botLines.length}줄 · ${botChars}자 (상·하단 합계 ${totalChars}자)`;
-      bottomLineCountEl.dataset.over = botChars > 1500 ? 'true' : 'false';
+      bottomLineCountEl.dataset.over = botChars > 2000 ? 'true' : 'false';
     }
   }
 

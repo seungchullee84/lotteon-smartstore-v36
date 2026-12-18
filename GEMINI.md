@@ -149,10 +149,10 @@
   - **서버 저장 및 업로드 우선 반영 (`product-edits.mjs`, `smartstore-seo-text.mjs`, `server-routes-smartstore.mjs`)**: `productEdits`에 `seoTopText`·`seoBottomText` 품번별 저장 추가, `POST /api/smartstore-seo-text`(저장·키워드 병합 반영·초기화, 품번/공식 URL 불일치 409 차단) 신설, 신상품 자동 업로드·상세설명만 교체 시 사용자 저장 문구를 자동 생성값보다 우선 반영.
   - **키워드 복사·찾기 연동 UI (`public/seo-text-extractor.js`, `public/keyword-finder.html`, `public/keyword-finder.js`, `public/mollie-editorial.css`)**: 상품등록기 패널에 복사한 키워드 붙여넣기/클립보드 직독 → **`⬆ 상단 4줄` · `⬇ 최하단 1줄`** 바로 넣기·1초 자동저장·초기화·줄수 카운터 추가, `키워드 찾기` 화면에도 **`⬆ 상단 4줄` · `⬇ 최하단 1줄`** 원클릭 전송 및 `localStorage` 실시간 탭 동기화 연결. SEO 21/21 + 편집 통합 26/26 + API 라우트 E2E 통과.
 - **2026-12-18 (스마트스토어 네이티브 SEO 텍스트 배치 ② 전환 · 텍스트 색인량 3배 확대 · `후드티` 중복 버그 수정 완료)**:
-  - **배치 ② 구조 전환 (`smartstore-seo-text.mjs`, `smartstore-detail-upload.mjs`, `server-routes-smartstore.mjs`)**: 상·하단 중복을 없애고 모바일 첫 화면 사진 노출과 네이버 텍스트 색인량을 동시에 개선(총 약 200자 → **600~750자**).
-    - **최상단 슬림 2줄**: 1줄 유의어 교차 보완 제목(`후드티/후드집업` 품목 규칙 추가해 `026982` 성별·기모·내부어 중복 버그 해결) + 2줄 스타일·활용 문장.
-    - **최하단 구조화 상세 SEO**: `[상품 핵심 포인트]`(검증 소구점 제목+설명) + `[공식 스펙 및 관리 안내]`(잘림 없는 소재 전문·전체 색상/사이즈·제조국/제조년월·세탁관리) + `[자주 묻는 질문 Q&A]`(품번 팩트 기반 2~3개 동적 생성).
-    - `insertSmartstoreBottomSeoText` 여러 줄(`Shift+Enter`) 단일 블록 입력 지원 및 `resume` 이어하기 일치 검증 100% 호환.
+  - **배치 ② 구조 전환 (`smartstore-seo-text.mjs`, `smartstore-detail-upload.mjs`, `server-routes-smartstore.mjs`)**: 상·하단 중복을 없애고 모바일 첫 화면 사진 노출과 네이버 텍스트 색인량을 동시에 개선(총 약 200자 → **600~700자**).
+    - **최상단 슬림 2줄**: 1줄 유의어 교차 보완 제목(`후드티/후드집업` 품목 규칙 추가해 `026982` 성별·기모·내부어 중복 버그 해결) + 2줄 자연 매치 문장(`~ 등 다양하게 매치하기 좋은 아우터입니다.`, 불필요한 `"정품"` 제거).
+    - **최하단 모바일 단락 분리형 상세 SEO**: `■ 상품 핵심 포인트`(제목·설명 줄 분리) + `■ 공식 스펙 및 관리 안내`(소재 `/` 줄바꿈 · 색상/사이즈 분리 · 세탁 줄바꿈) + `■ 자주 묻는 질문 (Q&A)`(문답별 단락 분리, 정품 안내에서 품번 표기 제거).
+    - `insertSmartstoreBottomSeoText`는 같은 단락 내 `Shift+Enter`, 단락 사이 `Enter` 문단 분리 입력 지원 및 `resume` 이어하기 일치 검증 100% 호환.
   - **편집·미리보기 UI 보완 (`public/seo-text-extractor.js`, `public/mollie-editorial.css`, `public/keyword-finder.{html,js}`)**: 최하단 입력/일괄 추출 칸을 여러 줄 `<textarea>`로 확장, 상·하단 줄/글자 수 합계 카운터 추가, 키워드 추가 시 최하단 2·3·4번 본문을 보존하면서 병합. 관련 테스트 **25/25 통과** 및 `026982`(636자)·`375908`(756자) 실데이터 출력 검수 완료.
 
 

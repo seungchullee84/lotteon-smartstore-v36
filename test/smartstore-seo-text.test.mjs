@@ -94,15 +94,17 @@ test('트레이닝팬츠 상품은 상단 2줄 + 최하단 2·3·4번(포인트�
  assert.match(topLines[0],/지오다노 여자 겨울 기모 .*트레이닝바지 스웻팬츠 \(416972\)/);
 
  const bottom=buildSmartstoreSeoBottomText(product);
- assert.match(bottom,/\[상품 핵심 포인트\]/);
- assert.match(bottom,/- 부드러운 기모 안감: 기모 가공으로 보온성을 높였습니다\./);
- assert.match(bottom,/\[공식 스펙 및 관리 안내\]/);
- assert.match(bottom,/- 소재: 면 60%, 폴리에스터 40%/);
- assert.match(bottom,/- 옵션: 색상 2종\(블랙, 그레이\) \/ 사이즈 S, M, L/);
- assert.match(bottom,/- 제조 정보: 제조국 베트남 \/ 제조년월 2026-08/);
- assert.match(bottom,/- 세탁·관리: 찬물 단독 손세탁, 건조기 금지/);
- assert.match(bottom,/\[자주 묻는 질문 Q&A\]/);
- assert.match(bottom,/롯데백화점 동탄점 지오다노 공식 매장에서 검수 후 출고되는 정품입니다\. \(품번 416972\)/);
+ assert.match(bottom,/■ 상품 핵심 포인트/);
+ assert.match(bottom,/• 부드러운 기모 안감\n기모 가공으로 보온성을 높였습니다\./);
+ assert.match(bottom,/■ 공식 스펙 및 관리 안내/);
+ assert.match(bottom,/• 소재\n면 60%, 폴리에스터 40%/);
+ assert.match(bottom,/• 색상 \(총 2종\)\n블랙, 그레이/);
+ assert.match(bottom,/• 사이즈\nS, M, L/);
+ assert.match(bottom,/• 제조 정보\n제조국 베트남 \/ 제조년월 2026-08/);
+ assert.match(bottom,/• 세탁·관리\n찬물 단독 손세탁, 건조기 금지/);
+ assert.match(bottom,/■ 자주 묻는 질문 \(Q&A\)/);
+ assert.match(bottom,/롯데백화점 동탄점 지오다노 공식 매장에서 검수 후 출고되는 정품입니다\./);
+ assert.equal(/\(품번 416972\)/.test(bottom),false,'Q&A 정품 안내에 품번을 넣지 않아야 합니다');
 });
 
 test('이어하기 비교용 정규화는 공백·줄바꿈·제로폭 문자를 제거해 일관되게 비교한다',()=>{
@@ -172,8 +174,9 @@ test('loadCachedProductForSeoText는 최신 스냅샷·소구점·사용자 수�
   const bottom=buildSmartstoreSeoBottomText(loaded);
   assert.match(text,/지오다노 여자 겨울 경량 .*패딩조끼 \(375908\)/);
   assert.match(text,/경량 보온 충전재, 깔끔한 브이넥 실루엣/);
-  assert.match(bottom,/소재: 나일론 100%/);
-  assert.match(bottom,/색상 2종\(블랙, 베이지\) \/ 사이즈 S, M, L/);
+  assert.match(bottom,/• 소재\n나일론 100%/);
+  assert.match(bottom,/• 색상 \(총 2종\)\n블랙, 베이지/);
+  assert.match(bottom,/• 사이즈\nS, M, L/);
   assert.match(bottom,/롯데백화점 동탄점 지오다노 공식 매장/);
  }finally{
   await rm(tmp,{recursive:true,force:true});
@@ -227,7 +230,7 @@ test('filterSeasonalKeywords와 buildSmartstoreStyleLine은 겨울 상품에서 
  assert.equal(/봄|여름|지오다노|정품/.test(styleLine),false);
 });
 
-test('insertSmartstoreBottomSeoText는 1줄 및 여러 줄(빈 줄 섹션 포함)을 Shift+Enter로 한 블록에 깔끔히 입력한다',async()=>{
+test('insertSmartstoreBottomSeoText는 같은 단락 내 줄바꿈은 Shift+Enter, 단락 사이는 Enter로 모바일 여백 있게 입력한다',async()=>{
  const actions=[];
  const mockEditor={
   locator:()=>({
@@ -244,21 +247,24 @@ test('insertSmartstoreBottomSeoText는 1줄 및 여러 줄(빈 줄 섹션 포함
    actions.push(['raf']);
   },
  };
- const ok=await insertSmartstoreBottomSeoText(mockEditor,'[포인트]\n- 보온성\n\n[스펙]\n- 면 100%');
+ const ok=await insertSmartstoreBottomSeoText(mockEditor,'■ 포인트\n\n• 보온성\n기모 안감\n\n■ 스펙\n\n• 소재\n면 100%');
  assert.equal(ok,true);
  assert.deepEqual(actions,[
   ['focus'],
   ['waitFocus'],
   ['press','End'],
   ['press','Enter'],
-  ['insertText','[포인트]'],
+  ['insertText','■ 포인트'],
+  ['press','Enter'],
+  ['insertText','• 보온성'],
   ['press','Shift+Enter'],
-  ['insertText','- 보온성'],
+  ['insertText','기모 안감'],
+  ['press','Enter'],
+  ['insertText','■ 스펙'],
+  ['press','Enter'],
+  ['insertText','• 소재'],
   ['press','Shift+Enter'],
-  ['press','Shift+Enter'],
-  ['insertText','[스펙]'],
-  ['press','Shift+Enter'],
-  ['insertText','- 면 100%'],
+  ['insertText','면 100%'],
   ['raf'],
  ]);
 });
@@ -343,8 +349,8 @@ test('buildSmartstoreSeoBottomTextFromKeywords는 단일 줄 병합과 여러 �
   currentBottomText:structured,
   mode:'append',
  });
- assert.match(mergedStructured.bottomText,/^꽈배기, 겨울스웨터 등 다양하게 매치하기 좋은 니트입니다\.\n\n\[공식 스펙 및 관리 안내\]/);
- assert.match(mergedStructured.bottomText,/\[자주 묻는 질문 Q&A\]/);
+ assert.match(mergedStructured.bottomText,/^꽈배기, 겨울스웨터 등 다양하게 매치하기 좋은 니트입니다\.\n\n■ 공식 스펙 및 관리 안내/);
+ assert.match(mergedStructured.bottomText,/■ 자주 묻는 질문 \(Q&A\)/);
 });
 
 test('sanitizeCustomSeoTopText는 4줄을 넘지 않게 정리하고 productEdits와 resolveSmartstoreSeoText가 저장·초기화를 우선 반영한다',async()=>{
