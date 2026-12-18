@@ -181,6 +181,7 @@ export async function fillSmartstore(tab,plan,assets,log=()=>{},check=()=>{},{me
   if(!assets?.detail)log('복사된 상세설명 유지 · 별도로 지시한 이미지 입력만 수행');
   const {origin,manufactureDate,sellerCode,tagReport}=await phase('productInfo',async()=>{
   await open(/^상품 주요정보/,page.getByRole('textbox',{name:'품번',exact:true}));
+  await fillSmartstoreProductIdentifiers(page,plan,{check,log});
   await fillProductAttributes(page,learned,log,check);
   const origin=await fillSmartstoreOrigin(page,plan.country,check);
   log('원산지 확인: '+origin.type+' · '+origin.country+(origin.importer?' · 수입사 '+origin.importer:''));
@@ -419,6 +420,45 @@ export async function uploadSmartstoreImageSlot(page,id,files,{replaceImages=fal
  if(receipt)receipt.attached=attached;
  await finish();
  log(`${label} ${attached.length}장 · 판매자 화면 첨부 확인`);
+}
+
+export async function fillSmartstoreProductIdentifiers(page,plan,{check=()=>{},log=()=>{}}={}){
+ if(!/^\d{6}$/.test(plan?.style||''))return {styleNumber:null,modelName:null};
+ const result={styleNumber:null,modelName:null};
+ const styleField=page.getByRole('textbox',{name:'품번',exact:true});
+ try{
+  check();
+  if(await styleField.count()&&await styleField.first().isVisible()&&await styleField.first().isEditable()){
+   await fillSmartstoreValue(styleField.first(),plan.style,check);
+   result.styleNumber=plan.style;
+  }
+ }catch(error){
+  check();
+  if(error.name==='AbortError')throw error;
+  log('상품 주요정보 품번 입력 건너뜀 · 최종 직접 확인: '+(error?.message||error));
+ }
+
+ const modelField=page.getByRole('textbox',{name:'모델명',exact:true});
+ const expectedModel=`지오다노 ${plan.style}`;
+ try{
+  check();
+  if(await modelField.count()&&await modelField.first().isVisible()&&await modelField.first().isEditable()){
+   await fillSmartstoreValue(modelField.first(),expectedModel,check);
+   result.modelName=expectedModel;
+  }
+ }catch(error){
+  check();
+  if(error.name==='AbortError')throw error;
+  log('상품 주요정보 모델명 입력 건너뜀 · 최종 직접 확인: '+(error?.message||error));
+ }
+
+ if(result.styleNumber||result.modelName){
+  const bits=[];
+  if(result.styleNumber)bits.push('품번 '+result.styleNumber);
+  if(result.modelName)bits.push('모델명 '+result.modelName);
+  log('상품 주요정보 '+bits.join(' · ')+' 반영 확인');
+ }
+ return result;
 }
 
 export async function fillSmartstoreSellerCode(page,plan,{check=()=>{},log=()=>{}}={}){

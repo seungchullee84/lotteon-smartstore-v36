@@ -67,9 +67,10 @@ test('배치 ② 상단 SEO 텍스트: 슬림 2줄(보완 제목 + 스타일 문
  const textFallback=buildSmartstoreSeoTopText(product);
  const linesFallback=textFallback.split('\n');
  assert.equal(linesFallback.length,2);
- assert.match(linesFallback[1],/가벼운 기모 안감 보온, 발수 가공 경량 충전재, 깔끔한 브이넥 레이어드 특징의 아우터입니다\.$/);
- assert.equal(/youtu\.be|https?:\/\//i.test(textFallback),false);
- assert.equal(/브러시드|브러쉬드/.test(textFallback),false);
+ assert.match(linesFallback[1],/^겨울철 다양하게 매치하기 좋은 지오다노 아우터입니다\.$/);
+ const bottomChecked=buildSmartstoreSeoBottomText(product);
+ assert.equal(/youtu\.be|https?:\/\//i.test(textFallback+'\n'+bottomChecked),false);
+ assert.equal(/브러시드|브러쉬드/.test(textFallback+'\n'+bottomChecked),false);
 });
 
 test('트레이닝팬츠 상품은 상단 2줄 + 최하단 2·3·4번(포인트·공식 스펙·Q&A)을 중복 없이 분리 생성한다',()=>{
@@ -173,7 +174,8 @@ test('loadCachedProductForSeoText는 최신 스냅샷·소구점·사용자 수�
   const text=buildSmartstoreSeoTopText(loaded);
   const bottom=buildSmartstoreSeoBottomText(loaded);
   assert.match(text,/지오다노 여자 겨울 경량 .*패딩조끼 \(375908\)/);
-  assert.match(text,/경량 보온 충전재, 깔끔한 브이넥 실루엣/);
+  assert.match(text,/겨울철 다양하게 매치하기 좋은 지오다노 아우터입니다\./);
+  assert.match(bottom,/경량 보온 충전재/);
   assert.match(bottom,/• 소재\n나일론 100%/);
   assert.match(bottom,/• 색상 \(총 2종\)\n블랙, 베이지/);
   assert.match(bottom,/• 사이즈\nS, M, L/);
@@ -388,4 +390,49 @@ test('sanitizeCustomSeoTopText는 4줄을 넘지 않게 정리하고 productEdit
  }finally{
   await rm(tmp,{recursive:true,force:true});
  }
+});
+
+import {fillSmartstoreProductIdentifiers} from '../smartstore-form.mjs';
+
+test('buildSmartstoreStyleLine은 성별·어근 제거 후 상품명이나 상단 1줄과 겹치는 조각을 자동 차단한다',()=>{
+ const product={
+  style:'026982',
+  rawName:'[변우석] 기모 테리 패치 후드티',
+  smartstoreName:'지오다노 남자 기모 후드티 면 겨울 후디 026982',
+  gender:'남성',
+  material:'면 60%, 폴리에스터 40%',
+ };
+ const line=buildSmartstoreStyleLine(product,[
+  {name:'남자후드티'},
+  {name:'남성티셔츠'},
+  {name:'기모티'},
+  {name:'루즈핏후드'},
+  {name:'캐주얼상의'},
+ ]);
+ assert.equal(/(?:^|,\s*)후드티(?=,|\s|$)/.test(line),false,'남자후드티에서 남자를 뗀 후드티가 1줄 후드티셔츠와 겹치지 않아야 합니다');
+ assert.equal(/(?:^|,\s*)티셔츠(?=,|\s|$)/.test(line),false,'남성티셔츠에서 남성을 뗀 티셔츠가 1줄 후드티셔츠와 겹치지 않아야 합니다');
+ assert.match(line,/기모티/);
+});
+
+test('fillSmartstoreProductIdentifiers는 상품 주요정보 품번과 모델명을 현재 품번으로 교체하고 미노출 칸은 안전하게 건너뛴다',async()=>{
+ const values={품번:'999999',모델명:'지오다노 999999'};
+ const makeField=key=>({
+  count:async()=>1,
+  first:()=>({
+   isVisible:async()=>true,
+   isEditable:async()=>true,
+   evaluate:async()=>values[key],
+   fill:async v=>{values[key]=v;},
+   press:async()=>{},
+  }),
+ });
+ const page={
+  getByRole:(_role,{name})=>makeField(name),
+ };
+ const logs=[];
+ const res=await fillSmartstoreProductIdentifiers(page,{style:'026982'},{log:m=>logs.push(m)});
+ assert.deepEqual(res,{styleNumber:'026982',modelName:'지오다노 026982'});
+ assert.equal(values['품번'],'026982');
+ assert.equal(values['모델명'],'지오다노 026982');
+ assert.ok(logs.some(m=>m.includes('품번 026982')&&m.includes('모델명 지오다노 026982')));
 });

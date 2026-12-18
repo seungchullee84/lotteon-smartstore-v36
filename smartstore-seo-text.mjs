@@ -211,10 +211,12 @@ function extractVerifiedSellingPoints(product,{maxCount=4}={}){
 
 export function buildSmartstoreStyleLine(product,keywords,{maxKeywords=4}={}){
  if(!product||typeof product!=='object')return '';
- const picked=pickDistinctTopKeywords(product,keywords,{maxCount:Math.max(maxKeywords,6)});
- if(picked.length<2)return '';
+ const picked=pickDistinctTopKeywords(product,keywords,{maxCount:Math.max(maxKeywords+4,8)});
+ if(!picked.length)return '';
 
  const noun=inferCategoryNoun(product);
+ const titleNorm=normalizeSeoTextForCompare(product.smartstoreName||product.name||'').toLowerCase();
+ const topLineNorm=normalizeSeoTextForCompare(buildComplementaryDetailTitle(product)).toLowerCase();
  const usedRoots=new Set([noun]);
  for(const g of ['여성용','남성용','여자','여성','남자','남성'])usedRoots.add(g);
 
@@ -245,6 +247,9 @@ export function buildSmartstoreStyleLine(product,keywords,{maxKeywords=4}={}){
   if(!frag||frag.length<2)continue;
   const low=normalizeSeoTextForCompare(frag).toLowerCase();
   if(seenFrag.has(low))continue;
+  // 성별·어근 제거 후 상품명이나 상단 1줄에 이미 들어 있는 단어와 겹치면 제외
+  if(titleNorm&&titleNorm.includes(low))continue;
+  if(topLineNorm&&topLineNorm.includes(low))continue;
   if(fragments.some(f=>{
    const fl=normalizeSeoTextForCompare(f).toLowerCase();
    return fl.includes(low)||low.includes(fl);
@@ -257,7 +262,7 @@ export function buildSmartstoreStyleLine(product,keywords,{maxKeywords=4}={}){
   }
  }
 
- if(fragments.length<2)return '';
+ if(!fragments.length)return '';
  const bodyJoined=fragments.join(', ');
  const endingNoun=bodyJoined.includes(noun)?'아이템':noun;
  return `${bodyJoined} 등 다양하게 매치하기 좋은 ${endingNoun}입니다.`;
@@ -269,18 +274,22 @@ export function buildSmartstoreSeoTopText(product,keywords=[]){
  const title=cleanInline(product.smartstoreName||product.name||product.rawName);
  if(!title&&!style)return '';
 
- // 배치 ② 슬림 최상단 2줄: 1줄 유의어 교차 보완 제목 + 2줄 스타일·활용 문장 (중복 0%)
+ // 배치 ② 슬림 최상단 2줄: 1줄 유의어 교차 보완 제목 + 2줄 자연 매치 문장 (상·하단 중복 0%)
  const lines=[buildComplementaryDetailTitle(product)];
  const styleLine=buildSmartstoreStyleLine(product,keywords,{maxKeywords:4});
  if(styleLine){
   lines.push(styleLine);
  }else{
-  const points=extractVerifiedSellingPoints(product,{maxCount:3});
   const noun=inferCategoryNoun(product);
-  if(points.length){
-   lines.push(`${points.map(p=>p.title).join(', ')} 특징의 ${noun}입니다.`);
+  const factPool=cleanInline(`${title} ${product.rawName||''} ${product.material||''}`);
+  const isWinter=hasAny(factPool,/기모|패딩|다운|플리스|후리스|코듀로이|골덴|캐시미어|메리노울|(?<![가-힣])울\s*\d|(?<![가-힣])모\s*\d/);
+  const isSummer=!isWinter&&hasAny(factPool,/반팔|민소매|나시|반바지|버뮤다|린넨|냉감|쿨/);
+  if(isWinter){
+   lines.push(`겨울철 다양하게 매치하기 좋은 지오다노 ${noun}입니다.`);
+  }else if(isSummer){
+   lines.push(`여름철 쾌적하게 매치하기 좋은 지오다노 ${noun}입니다.`);
   }else{
-   lines.push(`롯데백화점 동탄점 지오다노 공식 매장 출고 ${noun}입니다.`);
+   lines.push(`일상에서 다양하게 매치하기 좋은 지오다노 ${noun}입니다.`);
   }
  }
 
