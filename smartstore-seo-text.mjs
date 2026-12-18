@@ -478,6 +478,64 @@ function summarizeMaterialForQa(material){
  return fibers.length?`${fibers.join('·')} 소재`:`${clean.slice(0,32).trimEnd()} 소재`;
 }
 
+const NATURAL_SPACE_COMPOUNDS=[
+ '트레이닝팬츠','트레이닝바지','트렌치코트','발마칸코트','윈드브레이커','프렌치테리','세미와이드','후드티셔츠','카라티셔츠','긴팔티셔츠','반팔티셔츠',
+ '스웻팬츠','조거팬츠','카고팬츠','치노팬츠','스웻셔츠','후드집업','버튼다운','하이웨스트','오피스룩','남녀공용','폴리에스터','시어서커','리버시블',
+ '가을겨울','코듀로이','스웨이드','옥스포드','캐시미어','메리노울','블레이저','블라우스','바람막이','레이어드','스트라이프','라운드넥','지오다노',
+ '출근룩','하객룩','여행룩','데일리','캐주얼','간절기','한겨울','초겨울','초경량','양기모','오버핏','루즈핏','와이드','슬림핏','레귤러핏','반집업',
+ '터틀넥','목폴라','모크넥','하이넥','카라넥','헨리넥','브이넥','라운드','민소매','구스다운','덕다운','오리털','거위털','플리스','후리스','가디건',
+ '카디건','스웨터','맨투맨','후드티','카라티','티셔츠','원피스','스커트','슬랙스','레깅스','버뮤다','청바지','면바지','반바지','아우터','무스탕',
+ '머플러','여성용','남성용','나일론','아가일','케이블','꽈배기','피셔맨','봄가을','겨울철','여름철','여자','여성','남자','남성','커플','겨울','가을',
+ '여름','경량','기모','누빔','퀼팅','방풍','발수','냉감','쿨링','발열','보온','양면','이너','무지','체크','와플','헤비','일자','배럴','밴딩','크롭',
+ '미디','하프','긴팔','반팔','7부','5부','집업','후드','후디','단추','데님','린넨','코튼','모달','텐셀','레더','가죽','골덴','쭈리','트위드','패딩',
+ '점퍼','자켓','재킷','코트','조끼','베스트','니트','셔츠','바지','팬츠','쇼츠','치마','상의','하의','벨트','봄','울','면','숏','롱',
+];
+
+export function formatNaturalKoreanKeyword(keyword){
+ const raw=cleanInline(keyword);
+ if(!raw)return '';
+ // 이미 자연스러운 공백이 있는 구문은 그대로 유지
+ if(/\s/.test(raw))return raw;
+ const parts=[];
+ let rest=raw;
+ while(rest.length>0){
+  let matched='';
+  for(const token of NATURAL_SPACE_COMPOUNDS){
+   if(rest.startsWith(token)){
+    matched=token;
+    break;
+   }
+  }
+  if(matched){
+   parts.push(matched);
+   rest=rest.slice(matched.length);
+  }else{
+   // 미등록 조각은 앞 글자를 모아 자연스럽게 이어 붙임
+   const prev=parts.length?parts[parts.length-1]:'';
+   if(prev&&!NATURAL_SPACE_COMPOUNDS.includes(prev)){
+    parts[parts.length-1]=prev+rest[0];
+   }else{
+    parts.push(rest[0]);
+   }
+   rest=rest.slice(1);
+  }
+ }
+ // 1글자 조각이 고립되지 않게 뒤 단어와 결합(예: '울'·'면'·'봄'·'숏'·'롱' 제외)
+ const keepSingle=new Set(['울','면','봄','숏','롱']);
+ const merged=[];
+ for(let i=0;i<parts.length;i++){
+  const cur=parts[i];
+  if(cur.length===1&&!keepSingle.has(cur)){
+   if(merged.length)merged[merged.length-1]+=cur;
+   else if(i+1<parts.length){parts[i+1]=cur+parts[i+1];}
+   else merged.push(cur);
+  }else{
+   merged.push(cur);
+  }
+ }
+ return merged.join(' ').replace(/\s+/g,' ').trim();
+}
+
 export function buildSmartstoreSeoBottomText(product,keywords=[],_opts={}){
  if(!product||typeof product!=='object')return '';
  const style=cleanInline(product.style);
@@ -573,14 +631,32 @@ export function buildSmartstoreSeoBottomText(product,keywords=[],_opts={}){
   blocks.push(`Q. 색상과 사이즈 구성은 어떻게 되나요?\nA. ${parts.join('과 ')}로 구성되어 있습니다.`);
  }
 
- // 상품명·태그와 겹치지 않는 차별화 롱테일 키워드가 있으면 자연스러운 코디/활용 Q&A 1문항 보강
- const distinctLongtails=pickDistinctTopKeywords(product,keywords,{maxCount:3})
+ // 상품명·태그와 겹치지 않는 차별화 롱테일 키워드가 있으면 자연스러운 띄어쓰기 문체로 코디/활용 Q&A 1문항 보강
+ const distinctCandidates=pickDistinctTopKeywords(product,keywords,{maxCount:6})
   .map(k=>cleanInline(typeof k==='string'?k:k?.name))
   .filter(k=>k&&k.length>=2&&(!style||!k.includes(style)));
- if(distinctLongtails.length>=2){
+ // '여성용/남성용' 같은 기계적 접두어보다 자연스러운 표현 우선 선택
+ const prioritized=[
+  ...distinctCandidates.filter(k=>!/^(?:여성용|남성용)/.test(k)),
+  ...distinctCandidates.filter(k=>/^(?:여성용|남성용)/.test(k)),
+ ];
+ const naturalPhrases=[];
+ const seenNatural=new Set();
+ for(const kw of prioritized){
+  const spaced=formatNaturalKoreanKeyword(kw).replace(/^(여성용|남성용)\s+/,(_,g)=>g.slice(0,2)+' ');
+  const key=spaced.replace(/\s+/g,'').toLowerCase();
+  if(!spaced||seenNatural.has(key))continue;
+  seenNatural.add(key);
+  naturalPhrases.push(spaced);
+  if(naturalPhrases.length>=3)break;
+ }
+ if(naturalPhrases.length>=2){
   const noun=inferCategoryNoun(product);
   const seasonWord=isWinterFact?'겨울철 외출이나 일상에서':isSummerFact?'여름철 일상이나 외출 시':'일상이나 외출 시';
-  blocks.push(`Q. 어떤 스타일이나 코디에 활용하기 좋나요?\nA. ${distinctLongtails.join(', ')} 스타일로 ${seasonWord} 다양하게 매치하기 좋은 지오다노 ${noun}입니다.`);
+  const phraseList=naturalPhrases.length===2
+   ?`${naturalPhrases[0]}, ${naturalPhrases[1]} 등`
+   :`${naturalPhrases.join(', ')} 등`;
+  blocks.push(`Q. 어떤 스타일이나 코디에 활용하기 좋나요?\nA. ${phraseList}으로 ${seasonWord} 다양하게 매치하기 좋은 지오다노 ${noun}입니다.`);
  }
 
  return sanitizeCustomSeoBottomText(blocks.join('\n\n'));
