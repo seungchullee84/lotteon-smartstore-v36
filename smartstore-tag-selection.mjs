@@ -6,13 +6,18 @@ import {loadTagResearch,matchResearchTags,researchForProduct} from './apparel-ta
 const defaultRoot=path.join(path.dirname(fileURLToPath(import.meta.url)),'data');
 const normalize=s=>String(s||'').normalize('NFKC').replace(/[#\s]/g,'').toLowerCase();
 const file=(root,style)=>{if(!/^\d{6}$/.test(style||''))throw Error('태그 선택 품번을 확인해 주세요.');return path.join(root,'smartstore-tag-selections',style+'.json');};
-const manualTags=index=>new Map((index?.tags||[]).filter(t=>t.decision==='include'&&!t.conflict&&/^\d+$/.test(t.id)).map(t=>[t.id,t.name]));
+const isSelectableTag=t=>t&&!t.conflict&&/^\d+$/.test(t.id)&&(
+ t.decision==='include'
+ ||(t.decision==='review'&&['explicit_apparel_fit_attribute','standalone_trait_requires_product_evidence'].includes(t.reason))
+ ||(t.reason==='accessory_or_footwear_head'&&/벨트|허리띠|머플러|목도리|양말|모자|볼캡|비니|장갑|우산/.test(t.name||''))
+);
+const manualTags=index=>new Map((index?.tags||[]).filter(isSelectableTag).map(t=>[t.id,t.name]));
 export function searchProductTags(product,query,{index=loadTagResearch()}={}){
  const term=normalize(query);if(!term||term.length>40)throw Error('태그 검색어를 1~40자로 입력해 주세요.');
  const related=new Map(matchResearchTags(product,index,{limit:10000}).map(t=>[t.id,t]));
- const families=[['후드','후디'],['맨투맨','스웨트셔츠','스웻셔츠'],['바지','팬츠'],['코튼','면'],['카라','칼라'],['가디건','카디건']];
+ const families=[['후드','후디'],['맨투맨','스웨트셔츠','스웻셔츠'],['바지','팬츠'],['코튼','면'],['카라','칼라'],['가디건','카디건'],['벨트','허리띠'],['머플러','목도리']];
  const terms=[term,...(families.find(f=>f.includes(term))||[])];
- const tags=(index?.tags||[]).filter(t=>t.decision==='include'&&!t.conflict&&/^\d+$/.test(t.id)&&terms.some(q=>normalize(t.name).includes(q))).map(t=>({id:t.id,name:t.name,related:related.has(t.id),dictionaryObserved:true,searchVerified:false,score:related.get(t.id)?.score||0}));
+ const tags=(index?.tags||[]).filter(t=>isSelectableTag(t)&&terms.some(q=>normalize(t.name).includes(q))).map(t=>({id:t.id,name:t.name,related:related.has(t.id),dictionaryObserved:true,searchVerified:false,score:related.get(t.id)?.score||0}));
  tags.sort((a,b)=>Number(b.related)-Number(a.related)||b.score-a.score||a.name.length-b.name.length||Number(a.id)-Number(b.id));
  return {style:product.style,query,items:tags.slice(0,60),total:tags.length,source:'제공 조사자료의 사전 ID·명칭 · 실제 입력 시 네이버 검색 적용 재검증'};
 }

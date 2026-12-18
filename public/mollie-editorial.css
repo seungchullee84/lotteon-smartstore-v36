@@ -3455,3 +3455,129 @@ body[data-channel="smartstore"] .sales-diag-tab.is-active {
 @media (max-width: 720px) {
   .sales-rev-seo-grid { grid-template-columns: 1fr; }
 }
+
+/* ── 4계절 네이버 공식 태그 사전 확장 학습 패널 ─────────────────────────── */
+.tag-harvest-panel {
+  margin-top: 8px;
+  border: 1px solid #cde8d5;
+  border-radius: 12px;
+  background: #f6fcf8;
+  overflow: hidden;
+}
+.tag-harvest-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 14px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #14532d;
+}
+.tag-harvest-summary::-webkit-details-marker { display: none; }
+.tag-harvest-summary::before {
+  content: '▸';
+  font-size: 10px;
+  color: #15803d;
+  transition: transform 0.15s ease;
+}
+.tag-harvest-panel[open] > .tag-harvest-summary::before {
+  transform: rotate(90deg);
+}
+.tag-harvest-title { flex: 1; }
+.tag-harvest-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #bbf7d0;
+  color: #15803d;
+  white-space: nowrap;
+}
+.tag-harvest-body {
+  padding: 11px 14px 13px;
+  border-top: 1px solid #dcfce7;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.tag-harvest-guide {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--me-ink-soft, #4b423a);
+}
+.tag-harvest-seasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tag-harvest-chip {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 5px;
+  margin: 0 !important;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #d5ccc0;
+  background: #faf9f7;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  color: #374151 !important;
+  cursor: pointer;
+}
+.tag-harvest-chip input {
+  width: 14px !important;
+  height: 14px !important;
+  margin: 0 !important;
+}
+.tag-harvest-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.tag-harvest-input {
+  flex: 1 1 240px;
+  min-height: 36px !important;
+  padding: 5px 11px !important;
+  font-size: 12px !important;
+}
+.tag-harvest-row button {
+  min-height: 36px !important;
+  padding: 0 15px !important;
+  border-radius: 999px !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  background: #03a94d !important;
+  border: 1px solid #03a94d !important;
+  color: #ffffff !important;
+  white-space: nowrap !important;
+}
+.tag-harvest-row button:hover:not(:disabled) {
+  background: #028a3e !important;
+}
+.tag-harvest-msg {
+  margin: 0;
+  padding: 8px 11px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #f4f1ea;
+  border: 1px solid #dfd6c8;
+  color: #3b281d;
+}
+.tag-harvest-msg[data-type="good"] {
+  background: #edf9f1;
+  border-color: #a9dfba;
+  color: #14532d;
+}
+.tag-harvest-msg[data-type="error"] {
+  background: #fef2f2;
+  border-color: #f3b8b8;
+  color: #991b1b;
+}

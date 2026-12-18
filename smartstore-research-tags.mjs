@@ -1,4 +1,6 @@
 import {openTagVerification} from './smartstore-learned.mjs';
+import {mergeLearnedNaverTags} from './smartstore-tag-harvester.mjs';
+import {clearTagResearchCache} from './apparel-tag-research.mjs';
 
 const escape=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 export async function fillResearchTags(page,research,log=()=>{},check=()=>{},{verifySearch=true}={}){
@@ -24,6 +26,16 @@ export async function fillResearchTags(page,research,log=()=>{},check=()=>{},{ve
    await field.fill('');await field.pressSequentially(tag.name,{delay:0});await field.press('End');searches++;
    const option=control.locator('.selectize-dropdown-content [data-selectable][data-value="'+tag.id+'"]').filter({hasText:new RegExp('^'+escape(tag.name)+'$')});
    try{await option.waitFor({state:'visible',timeout:1500});}catch{check();rejected.add(tag.id);log('현재 사전 ID·명칭 확인 안 됨: '+tag.name);continue;}
+   // 실제 네이버 스마트스토어 판매자센터 도메인일 때만 자동완성 공식 태그 후보를 백그라운드로 자동 누적 학습 (테스트 페이지 오염 차단)
+   try{
+    const pageUrl=typeof page.url==='function'?String(page.url()||''):'';
+    if(/^https:\/\/sell\.smartstore\.naver\.com\//i.test(pageUrl)){
+     const dropdownItems=await control.locator('.selectize-dropdown-content [data-selectable][data-value]').evaluateAll(els=>els.map(el=>({id:el.getAttribute('data-value')||'',name:(el.textContent||'').trim()})));
+     if(dropdownItems.length){
+      mergeLearnedNaverTags(dropdownItems.map(it=>({...it,seed:tag.name}))).then(r=>{if(r?.added>0)clearTagResearchCache();}).catch(()=>{});
+     }
+    }
+   }catch{}
    check();await option.click();
    await page.waitForFunction(name=>[...document.querySelectorAll('span.choice-label strong')].some(e=>e.textContent.replace(/^#\s*/,'').trim()===name)||[...document.querySelectorAll('.modal-content')].some(e=>e.getBoundingClientRect().height&&e.textContent.includes('태그로 등록할 수 없는 단어')),tag.name,{timeout:5000});
    const modal=page.locator('.modal-content').filter({hasText:'태그로 등록할 수 없는 단어'});

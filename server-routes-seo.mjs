@@ -458,6 +458,7 @@ export function createSeoRoutes({
         searchAdCredentials: searchAdState.credentials,
         searchAdClient,
         shoppingClient,
+        storeConversionMap,
       });
       const topKeywords = pickDistinctTopKeywords(
         [

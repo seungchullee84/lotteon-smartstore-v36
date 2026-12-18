@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {explicitDetailFacts,explicitSeasonFacts} from './apparel-product-facts.mjs';
+import {loadLearnedNaverTagsSync,clearLearnedTagCache} from './smartstore-tag-harvester.mjs';
 
 export const RESEARCH_INDEX=path.join(path.dirname(fileURLToPath(import.meta.url)),'research/apparel-tags/index.json');
 const legacyResearchIndex=path.join(path.dirname(fileURLToPath(import.meta.url)),'data/apparel-tag-research/index.json');
@@ -29,12 +30,28 @@ export async function importTagResearch(source,destination=RESEARCH_INDEX){
  return {count:tags.length,sourceHash:index.sourceHash};
 }
 
-export function loadTagResearch(file=RESEARCH_INDEX){
+export function clearTagResearchCache(){
+ cached=null;stamp='';matches.clear();clearLearnedTagCache();
+}
+
+export function loadTagResearch(file=RESEARCH_INDEX,{includeLearned=true}={}){
  try{
-  const stat=statSync(file),key=file+':'+stat.mtimeMs+':'+stat.size;
-  if(key!==stamp){const d=JSON.parse(readFileSync(file,'utf8'));if(d.schema!=='apparel-tag-local-index/1'||!Array.isArray(d.tags))throw Error('태그 자료 형식을 확인해 주세요.');cached=d;stamp=key;matches.clear();}
+  const learned=includeLearned&&file===RESEARCH_INDEX?loadLearnedNaverTagsSync():[];
+  const stat=statSync(file),key=file+':'+stat.mtimeMs+':'+stat.size+':L'+learned.length;
+  if(key!==stamp){
+   const d=JSON.parse(readFileSync(file,'utf8'));
+   if(d.schema!=='apparel-tag-local-index/1'||!Array.isArray(d.tags))throw Error('태그 자료 형식을 확인해 주세요.');
+   let mergedTags=d.tags;
+   if(learned.length){
+    const existingIds=new Set(d.tags.map(t=>String(t.id)));
+    const extra=learned.filter(t=>!existingIds.has(String(t.id)));
+    if(extra.length)mergedTags=[...d.tags,...extra];
+   }
+   cached={...d,baseCount:d.tags.length,learnedCount:mergedTags.length-d.tags.length,tags:mergedTags};
+   stamp=key;matches.clear();
+  }
   return cached;
- }catch(e){if(e.code==='ENOENT')return file===RESEARCH_INDEX?loadTagResearch(legacyResearchIndex):null;throw e;}
+ }catch(e){if(e.code==='ENOENT')return file===RESEARCH_INDEX?loadTagResearch(legacyResearchIndex,{includeLearned}):null;throw e;}
 }
 
 function productDescription(text){
@@ -60,13 +77,14 @@ export function matchResearchTags(product,index,{limit=60}={}){
  const wool=material?/(?:울|양모|(?<![가-힣])모)\d/.test(material):/(?<![가-힣])(?:울|양모)(?=$|[\s,%)\d]|혼방|캐시미어|원단|원사|소재|니트|코트|자켓|가디건|스웨터)/.test(fabricText);
  const cashmere=material?/캐시미어\d/.test(material):/캐시미어(?!\s*(?:처럼|같은|느낌|터치|라이크|에\s*준|와\s*유사))(?=$|[\s,%)\d]|혼방|원단|원사|소재|니트|코트|자켓|가디건|스웨터)/.test(fabricText);
  const mixedStripe=/\bSLD\b/i.test(name)&&/\bSTR\b/i.test(name)||/솔리드(?:와|및|[,·/])\s*스트라이프/.test(description);
- const tokens=[];const add=(names,allowed,type='feature')=>{for(const name of names){const term=normalize(name),negative=new RegExp('(?:무|비|노)'+term+'|'+term+'(?:이|가|는|은)?(?:없|아님|아닌|미사용|불포함|제외)');tokens.push({name:term,allowed:!!allowed&&!negative.test(facts),type});}};
- const kinds=[['브리프',/브리프|삼각팬티/,['브리프','팬티','속옷']],['드로즈',/드로즈/,['드로즈','팬티','속옷']],['탱크탑',/탱크탑|머슬티|캐미솔|뷔스티에/,['탱크탑','캐미솔','뷔스티에','나시','나시티','나시티셔츠','티셔츠','티','상의']],['후드집업',/후드(?:풀)?집업|집업후드|후드지퍼|후디집업/,['후드집업','집업후드','집업후드티','자켓','재킷','점퍼']],['원피스',/원피스|드레스/,['원피스','드레스']],['스커트',/스커트|치마/,['스커트','치마']],['레깅스',/레깅스/,['레깅스','팬츠','바지']],['래쉬가드',/래쉬가드|래시가드/,['래쉬가드','래시가드','수영복']],['수영복',/수영복/,['수영복']],['잠옷',/잠옷|파자마/,['잠옷','파자마','홈웨어']],['블라우스',/블라우스/,['블라우스','셔츠','상의']],['바람막이',/바람막이|윈드브레이커/,['바람막이','윈드브레이커','자켓','재킷','점퍼','아우터']],['조거팬츠',/조거팬츠|조거바지/,['조거팬츠','조거바지','팬츠','바지']],['반바지',/반바지|쇼츠/,['반바지','쇼츠','팬츠','바지']],['슬랙스',/슬랙스/,['슬랙스','팬츠','바지']],['청바지',/청바지|데님팬츠|데님바지|데님(?=$|[（(])/,['청바지','데님팬츠','데님바지','팬츠','바지']],['맨투맨',/맨투맨|스웨트셔츠|스웻셔츠/,['맨투맨','스웨트셔츠','스웻셔츠','티셔츠','티']],['가디건',/가디건|카디건/,['가디건','카디건']],['조끼',/조끼|베스트/,['조끼','베스트']],['후드티',/후드티|후디/,['후드티','티셔츠','티']],['티셔츠',/티셔츠|긴팔티|반팔티|카라티|폴로티/,['티셔츠','티']],['니트',/니트(?!릴)|스웨터|풀오버/,['니트','스웨터','풀오버']],['셔츠',/(?<!티)셔츠|남방/,['셔츠','남방']],['패딩',/패딩|푸퍼|다운자켓|다운점퍼/,['패딩','푸퍼']],['코트',/코트/,['코트']],['자켓',/자켓|재킷|점퍼|블레이저|셔켓|파카|야상|(?:플리스|후리스)집업/,['자켓','재킷','점퍼','블레이저','야상']],['바지',/팬츠|바지/,['바지','팬츠']]];
+ const tokens=[];const add=(names,allowed,type='feature')=>{for(const name of names){const term=normalize(name),negative=new RegExp('(?:^|[^가-힣])(?:무|비|노)'+term+'|'+term+'(?:이|가|는|은)?(?:없|아님|아닌|미사용|불포함|제외)');tokens.push({name:term,allowed:!!allowed&&!negative.test(facts),type});}};
+ const kinds=[['벨트',/벨트|허리띠/,['벨트','허리띠']],['머플러',/머플러|목도리/,['머플러','목도리']],['양말',/양말|삭스/,['양말']],['모자',/모자|볼캡|비니|캡모자/,['모자','볼캡','비니']],['장갑',/(?<!니트릴)장갑|글러브/,['장갑']],['우산',/우산/,['우산']],['내의',/발열내의|보온내의|히트텍|내복|내의/,['내의','내복','이너웨어','티셔츠','상의']],['트렁크',/트렁크/,['트렁크','팬티','속옷']],['브리프',/브리프|삼각팬티/,['브리프','팬티','속옷']],['드로즈',/드로즈/,['드로즈','팬티','속옷']],['탱크탑',/탱크탑|머슬티|캐미솔|뷔스티에/,['탱크탑','캐미솔','뷔스티에','나시','나시티','나시티셔츠','티셔츠','티','상의']],['후드집업',/후드(?:풀)?집업|집업후드|후드지퍼|후디집업/,['후드집업','집업후드','집업후드티','자켓','재킷','점퍼']],['원피스',/원피스|드레스/,['원피스','드레스']],['스커트',/스커트|치마/,['스커트','치마']],['레깅스',/레깅스/,['레깅스','팬츠','바지']],['래쉬가드',/래쉬가드|래시가드/,['래쉬가드','래시가드','수영복']],['수영복',/수영복/,['수영복']],['잠옷',/잠옷|파자마/,['잠옷','파자마','홈웨어']],['블라우스',/블라우스/,['블라우스','셔츠','상의']],['바람막이',/바람막이|윈드브레이커/,['바람막이','윈드브레이커','자켓','재킷','점퍼','아우터']],['조거팬츠',/조거팬츠|조거바지/,['조거팬츠','조거바지','팬츠','바지']],['반바지',/반바지|쇼츠/,['반바지','쇼츠','팬츠','바지']],['슬랙스',/슬랙스/,['슬랙스','팬츠','바지']],['청바지',/청바지|데님팬츠|데님바지|데님(?=$|[（(])/,['청바지','데님팬츠','데님바지','팬츠','바지']],['맨투맨',/맨투맨|스웨트셔츠|스웻셔츠/,['맨투맨','스웨트셔츠','스웻셔츠','티셔츠','티']],['가디건',/가디건|카디건/,['가디건','카디건']],['조끼',/조끼|베스트/,['조끼','베스트']],['후드티',/후드티|후디/,['후드티','티셔츠','티']],['티셔츠',/티셔츠|긴팔티|반팔티|카라티|폴로티/,['티셔츠','티']],['니트',/니트(?!릴)|스웨터|풀오버/,['니트','스웨터','풀오버']],['셔츠',/(?<!티)셔츠|남방/,['셔츠','남방']],['패딩',/패딩|푸퍼|다운자켓|다운점퍼/,['패딩','푸퍼']],['코트',/코트/,['코트']],['자켓',/자켓|재킷|점퍼|블레이저|셔켓|파카|야상|블루종|(?:플리스|후리스)집업/,['자켓','재킷','점퍼','블레이저','야상','블루종','셔켓']],['바지',/팬츠|바지/,['바지','팬츠']]];
  const hoodPullover=/후드풀오버/.test(source)&&!/니트|스웨터/.test(source);
  const sweatshirtPullover=/풀오버/.test(source)&&/플리스|후리스|테리|쭈리/.test(source)&&!/니트|스웨터/.test(source)&&product.sourceCategory?.some?.(category=>/맨투맨/.test(category));
  const detectedKind=hoodPullover?'후드티':sweatshirtPullover?'맨투맨':null;
  const kind=detectedKind?kinds.find(([type])=>type===detectedKind):kinds.find(([,re])=>re.test(source));if(!kind)return [];
  const garments=new Set(kind[2]);
+ const isAccessoryKind=['벨트','머플러','양말','모자','장갑','우산'].includes(kind[0]);
  if(kind[0]==='가디건'&&/니트|스웨터/.test(source))garments.add('니트');
  if(['코트','자켓','가디건','후드집업'].includes(kind[0]))garments.add('아우터');
  if(['맨투맨','티셔츠','니트','가디건','셔츠','블라우스','후드티','후드집업'].includes(kind[0]))garments.add('상의');
@@ -78,18 +96,29 @@ export function matchResearchTags(product,index,{limit=60}={}){
   [['트레이닝'],/트레이닝/.test(facts)],[['오버사이즈'],/오버핏|루즈핏|오버사이즈/.test(facts)],
   [['반집업','하프집업'],/반집업|하프집|쿼터집/.test(facts)],[['크롭','크롭핏'],/크롭/.test(facts)],[['하이웨스트'],/하이웨스트/.test(facts)],[['부츠컷'],/부츠컷/.test(facts)],
   [['스키니','스키니핏'],/스키니/.test(facts)],[['배기','배기핏'],/배기/.test(facts)],[['스트레이트','스트레이트핏','일자'],/스트레이트|일자/.test(facts)],
-  [['퀼팅','누빔'],/퀼팅|누빔/.test(facts)],[['나일론'],/나일론/.test(facts+material)],[['폴리에스터','폴리에스테르'],/폴리에스터|폴리에스테르/.test(facts+material)],
+  [['배럴','배럴핏'],/배럴/.test(facts)],
+  [['퀼팅','누빔'],/퀼팅|누빔/.test(facts)],[['어니언'],/어니언/.test(facts)],
+  [['나일론'],/나일론/.test(facts+material)],[['폴리에스터','폴리에스테르'],/폴리에스터|폴리에스테르/.test(facts+material)],
   [['아크릴'],/아크릴/.test(facts+material)],[['레이온','인견'],/레이온|인견/.test(facts+material)],[['모달'],/모달/.test(facts+material)],
   [['실크'],/실크/.test(facts+material)],[['시폰'],/시폰/.test(facts)],[['새틴'],/새틴/.test(facts)],
-  [['인조가죽','합성피혁','합성가죽'],/인조가죽|합성피혁|합성가죽/.test(facts+material)],[['가죽','레더'],/가죽|레더/.test(facts+material)&&!/인조가죽|합성피혁|합성가죽|페이크레더/.test(facts+material)],
-  [['구스','구스다운','거위털'],/구스|거위털/.test(facts+material)],[['덕다운','오리털'],/덕다운|오리털/.test(facts+material)],[['코듀로이','골덴'],/코듀로이|골덴/.test(facts)],
-  [['쭈리'],/쭈리|프렌치테리|frenchterry/.test(facts)],[['기모'],/기모|브러시드/.test(facts)],[['양기모'],/양기모/.test(facts)],[['히든밴딩'],/히든밴딩/.test(facts)],[['밴딩'],/밴딩/.test(facts)],
+  [['인조가죽','합성피혁','합성가죽'],/인조가죽|합성피혁|합성가죽/.test(facts+material)],[['가죽','레더','소가죽'],/가죽|레더/.test(facts+material)&&!/인조가죽|합성피혁|합성가죽|페이크레더/.test(facts+material)],
+  [['구스','구스다운','거위털'],/구스|거위털/.test(facts+material)],[['덕다운','오리털'],/덕다운|오리털/.test(facts+material)],[['다운'],/구스|거위털|덕다운|오리털|다운\d/.test(facts+material)],
+  [['코듀로이','골덴'],/코듀로이|골덴/.test(facts)],[['메리노울'],/메리노/.test(facts+material)],
+  [['옥스포드'],/옥스포드/.test(facts)],[['포플린'],/포플린/.test(facts)],[['피케'],/피케/.test(facts)],[['시어서커'],/시어서커/.test(facts)],[['플란넬'],/플란넬/.test(facts)],
+  [['스웨이드'],/스웨이드/.test(facts)],[['트위드'],/트위드/.test(facts)],[['트러커'],/트러커/.test(facts)],
+  [['치노'],/치노/.test(facts)],[['카고'],/카고/.test(facts)],[['버뮤다'],/버뮤다/.test(facts)],
+  [['쭈리'],/쭈리|프렌치테리|frenchterry/.test(facts)],[['특양면'],/특양면/.test(facts)],[['기모'],/기모|브러시드/.test(facts)],[['양기모'],/양기모/.test(facts)],
+  [['히든밴딩'],/히든밴딩/.test(facts)],[['밴딩'],/밴딩/.test(facts)],
   [['테이퍼드','테이퍼드핏'],/테이퍼드/.test(facts)],[['레귤러핏','스탠다드핏'],/레귤러핏|스탠다드핏/.test(facts)],[['와이드','와이드핏'],/(?<!세미)와이드/.test(facts)],[['세미와이드'],/세미와이드/.test(facts)],[['슬림','슬림핏'],/슬림/.test(source)||/슬림핏|슬림한실루엣/.test(facts)],[['오버핏','루즈핏'],/오버핏|루즈핏|오버사이즈/.test(facts)],
   [['긴팔','긴소매'],/긴팔|긴소매/.test(facts)],[['반팔','반소매'],/반팔|반소매/.test(facts)],[['민소매','슬리브리스'],/민소매|슬리브리스/.test(facts)],
-  [['후드','후디'],/후드|후디/.test(facts)],[['집업','지퍼'],/집업|지퍼|풀집|하프집|쿼터집/.test(facts)],[['풀집업'],/풀집업|풀집|fullzip/.test(facts)],[['카라','칼라','폴로'],/카라|칼라|폴로/.test(facts)],
-  [['라운드','라운드넥','크루넥'],/라운드|크루넥/.test(facts)],[['브이넥','v넥'],/브이넥|v넥/.test(facts)],[['터틀넥','목폴라'],/터틀넥|목폴라/.test(facts)],
-  [['꽈배기','케이블'],/꽈배기|케이블/.test(facts)],[['골지','리브드'],/골지|리브드/.test(facts)],[['체크'],/체크/.test(facts)],[['스트라이프','단가라'],!mixedStripe&&/스트라이프|단가라/.test(facts)],
+  [['5부'],/5부|버뮤다/.test(facts)],[['7부'],/7부/.test(facts)],[['9부'],/9부/.test(facts)],[['미디'],/미디/.test(facts)],
+  [['후드','후디'],/후드|후디/.test(facts)],[['집업','지퍼'],/집업|지퍼|풀집|하프집|쿼터집/.test(facts)],[['풀집업'],/풀집업|풀집|fullzip/.test(facts)],[['카라','칼라','폴로'],/카라|칼라|폴로/.test(facts)],[['오픈카라'],/오픈카라/.test(facts)],
+  [['라운드','라운드넥','크루넥'],/라운드|크루넥/.test(facts)],[['브이넥','v넥'],/브이넥|v넥/.test(facts)],[['터틀넥','목폴라'],/터틀넥|목폴라/.test(facts)],[['모크넥','하이넥','반목'],/모크넥|목넥|하이넥|반목/.test(facts)],[['헨리넥'],/헨리넥/.test(facts)],
+  [['꽈배기','케이블'],/꽈배기|케이블/.test(facts)],[['골지','리브드'],/골지|리브드/.test(facts)],[['와플'],/와플/.test(facts)],[['아가일'],/아가일/.test(facts)],[['체크'],/체크/.test(facts)],[['스트라이프','단가라'],!mixedStripe&&/스트라이프|단가라/.test(facts)],
+  [['무지'],!mixedStripe&&/무지|솔리드/.test(facts)],
   [['숏','쇼트'],/숏|쇼트/.test(facts)],[['롱'],/롱/.test(facts)],[['경량'],/경량/.test(facts)],[['단추','버튼'],/단추|버튼/.test(facts)],[['빅사이즈'],/빅사이즈/.test(facts)],
+  [['발열'],/발열|히트텍/.test(facts)],[['보온','방한'],/보온|방한|발열|패딩|다운|기모/.test(facts)],[['방풍'],/방풍|바람막이|윈드브레이커/.test(facts)],[['발수'],/발수/.test(facts)],[['냉감','쿨'],/냉감|쿨링|쿨맥스|쿨(?=[가-힣]|$)/.test(facts)],
+  [['양면','리버시블'],/양면|리버시블/.test(facts)],[['핀버클'],/핀버클|버클/.test(facts)],[['자동'],/자동/.test(facts)],[['정장','오피스','출근'],/정장|오피스|출근|슬랙스|포멀|핀버클/.test(facts)],[['캐주얼'],/캐주얼|데일리|벨트|면바지|치노|맨투맨|후드/.test(facts)],[['이너','레이어드'],/이너|레이어드/.test(facts)],
   [['면','코튼'],/코튼(?!라이크)|면\d/.test(source)||(/코튼|면\d/.test(material))||(!verified&&/코튼(?:혼방|원단|소재)|면\d/.test(facts))],[['울','모직'],wool],[['캐시미어'],cashmere],[['린넨','리넨'],/린넨|리넨/.test(facts+material)],
   [['스판','스트레치'],/스판|스트레치/.test(facts)||/폴리우레탄[1-9]/.test(material)],[['데님'],/데님|청바지/.test(facts)],[['플리스','후리스'],/플리스|후리스/.test(facts)],
   [['봄'],seasons.has('봄')],[['여름','썸머'],seasons.has('여름')],[['가을'],seasons.has('가을')],[['겨울'],seasons.has('겨울')]
@@ -99,11 +128,15 @@ export function matchResearchTags(product,index,{limit=60}={}){
  const result=[];
  for(const tag of index.tags){
   const scopeException=tag.reason==='explicit_skirt_dress'&&['원피스','스커트'].includes(kind[0]);
-  if((tag.decision!=='include'&&!scopeException)||tag.conflict||!/^\d+$/.test(tag.id)||(!scopeException&&!['garment','conditional_attribute'].includes(tag.kind)))continue;
+  const accessoryException=tag.reason==='accessory_or_footwear_head'&&isAccessoryKind;
+  const unlockedAttrException=tag.decision==='review'&&['explicit_apparel_fit_attribute','standalone_trait_requires_product_evidence'].includes(tag.reason);
+  const effectiveKind=unlockedAttrException?'conditional_attribute':(accessoryException?'garment':tag.kind);
+  const allowedDecision=tag.decision==='include'||scopeException||accessoryException||unlockedAttrException;
+  if(!allowedDecision||tag.conflict||!/^\d+$/.test(tag.id)||(!scopeException&&!accessoryException&&!['garment','conditional_attribute'].includes(effectiveKind)))continue;
   let rest=normalize(tag.name),parts=[],valid=true;
   while(rest){const token=tokens.find(t=>rest.startsWith(t.name));if(!token||!token.allowed){valid=false;break;}parts.push(token);rest=rest.slice(token.name.length);}
   const garment=parts.some(t=>t.type==='garment');
-  if(!valid||!parts.length||((tag.kind==='garment'||scopeException)&&!garment)||(tag.kind==='conditional_attribute'&&(garment||!parts.some(t=>t.type==='feature'))))continue;
+  if(!valid||!parts.length||((effectiveKind==='garment'||scopeException||accessoryException)&&!garment)||(effectiveKind==='conditional_attribute'&&(garment||!parts.some(t=>t.type==='feature'))))continue;
   const features=parts.filter(t=>t.type==='feature').map(t=>t.name);
   // Fit, fabric and construction describe the item more precisely than a season.
   const featureScore=features.reduce((score,feature)=>score+(/^(?:봄|여름|썸머|가을|겨울)$/.test(feature)?1:10),0);

@@ -8,6 +8,8 @@ import path from 'node:path';
 import {researchForProduct} from './apparel-tag-research.mjs';
 import {selectedProductTagResearch} from './smartstore-tag-selection.mjs';
 import {fillResearchTags} from './smartstore-research-tags.mjs';
+import {harvestSmartstoreTagsFromPage} from './smartstore-tag-harvester.mjs';
+import {clearTagResearchCache} from './apparel-tag-research.mjs';
 import {bindSmartstoreDraft,createSmartstoreRecovery} from './smartstore-upload-recovery.mjs';
 export const SMARTSTORE_HOME='https://sell.smartstore.naver.com/';
 import {uploadSmartstoreDetail} from './smartstore-detail-upload.mjs';
@@ -176,6 +178,30 @@ export class SmartstoreAutomation extends BrowserAutomation{
       this.log(extraPhotosOnly?'수정 화면 추가사진 첨부 · 판매자 코드 '+this.originalSellerCode+' · 준비 품번 '+product.style:'수정 화면 전체 교체 · 기존 코드 '+this.originalSellerCode+' → 현재 품번 '+product.style+' · 상품 저장 안 함');
     }
     this.boundProductStyle=product?.style;this.copyFormUrl=this.page.url();
+  }
+  async harvestTagDictionary({seasons=['all'],extraSeeds=[],onProgress=()=>{}}={}){
+    this.stopped=false;
+    await this.connectChrome(SMARTSTORE_HOME);
+    const pages=this.context.pages().filter(p=>!p.isClosed());
+    const formPage=pages.find(p=>isSmartstoreInputUrl(p.url())&&(/\/products\/(?:create|copy\/\d+|edit\/\d+|origin-products\/\d+)/.test(p.url())||isSmartstoreDetailEditUrl(p.url())))
+      ||await selectSmartstorePage(pages,this.page);
+    if(!formPage)throw Error('전용 크롬에서 스마트스토어 상품 등록 또는 수정 화면을 먼저 열어 주세요.');
+    this.page=formPage;
+    this.page.setDefaultTimeout(8000);
+    await this.page.bringToFront();
+    await this.ensureLogin();
+    const url=this.page.url();
+    const check=()=>{this.check();if(this.page.isClosed())throw Error('스마트스토어 창이 닫혔습니다.');};
+    const report=await harvestSmartstoreTagsFromPage(this.page,{
+      dataRoot:this.root,
+      seasons,
+      extraSeeds,
+      log:this.log,
+      check,
+      onProgress,
+    });
+    clearTagResearchCache();
+    return {...report,sourceUrl:url};
   }
   async run(p,folder,salePrice,includeImages=false){
     this.stopped=false;const plan={...smartstorePlan(p,salePrice),tagResearch:selectedProductTagResearch(p,{dataRoot:this.root})};

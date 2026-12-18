@@ -42,6 +42,8 @@ import { hasDuplicateTitleMeaning } from './naver-smart-title.mjs';
 import { smartstoreTitle, applySelectedSmartstoreTitle, assertSmartstoreInputTitle } from './smartstore-title.mjs';
 import { validateTemplateHeadline, templateHeadlineEdits } from './smartstore-template-headline.mjs';
 import { searchProductTags, saveSelectedProductTags, selectedProductTagResearch, removeProductTag } from './smartstore-tag-selection.mjs';
+import { getLearnedTagSummary, SEASONAL_TAG_SEEDS } from './smartstore-tag-harvester.mjs';
+import { loadTagResearch } from './apparel-tag-research.mjs';
 import { optimizeSmartstoreTitleSeo, optimizeSmartstoreTagsSeo } from './smartstore-seo.mjs';
 import { collect, parseProductInput, buildKeywords } from './product.mjs';
 import { prepareMainImage } from './main-image.mjs';
@@ -259,12 +261,14 @@ export function createSmartstoreRoutes({
     let keywords = [];
     let keywordSource = '';
     try {
+      const storeConversionMap = storeConversionStore ? await storeConversionStore.getEntriesMap() : null;
       const tagRes = await optimizeSmartstoreTagsSeo(product, {
         title: `${product.smartstoreName || product.name || ''} ${topLine}`.trim(),
         naverCredentials: naverState.credentials,
         searchAdCredentials: searchAdState.credentials,
         searchAdClient,
         shoppingClient,
+        storeConversionMap,
         excludeNames: existingTags,
         allowSearchAdSupplement: true,
       });
@@ -342,6 +346,22 @@ export function createSmartstoreRoutes({
         keywords,
         existingTags,
         keywordSource,
+      });
+      return true;
+    }
+    if (req.method === 'GET' && url.pathname === '/api/smartstore-tags/harvest-status') {
+      const idx = loadTagResearch();
+      const learnedSummary = await getLearnedTagSummary(dataRoot);
+      const baseTotal = idx?.baseCount ?? idx?.tags?.length ?? 0;
+      const includeBase = (idx?.tags || []).filter(t => !t.learned && t.decision === 'include').length;
+      json(res, 200, {
+        baseTotal,
+        includeBase,
+        mergedTotal: idx?.tags?.length || 0,
+        ...learnedSummary,
+        running: state.phase === 'smartstore-tag-harvest' && state.busy,
+        progress: state.tagHarvestProgress || null,
+        seasons: Object.entries(SEASONAL_TAG_SEEDS).map(([key, arr]) => ({ key, count: arr.length })),
       });
       return true;
     }
@@ -849,12 +869,14 @@ export function createSmartstoreRoutes({
       if (state.busy) throw Error('진행 중인 작업이 끝난 뒤 실행해 주세요.');
       if (!state.product || b.style !== state.product.style) throw Error('현재 상품 품번을 확인해 주세요.');
       const current = state.product;
+      const storeConversionMap = storeConversionStore ? await storeConversionStore.getEntriesMap() : null;
       const result = await optimizeSmartstoreTagsSeo(current, {
         title: typeof b.title === 'string' ? b.title : current.smartstoreName || current.name,
         naverCredentials: naverState.credentials,
         searchAdCredentials: searchAdState.credentials,
         searchAdClient,
         shoppingClient,
+        storeConversionMap,
       });
       if (b.apply !== false && result.tags.length) {
         await saveSelectedProductTags(current, result.tags.map(({ id, name }) => ({ id, name })), { dataRoot });
@@ -863,6 +885,44 @@ export function createSmartstoreRoutes({
         state.revision++;
       }
       json(res, 200, result);
+      return true;
+    }
+
+    if (url.pathname === '/api/smartstore-tags/harvest') {
+      if (state.busy) throw Error('진행 중인 작업이 끝난 뒤 태그 사전 학습을 시작해 주세요.');
+      const seasons = Array.isArray(b.seasons) && b.seasons.length ? b.seasons : ['all'];
+      const extraSeeds = Array.isArray(b.extraSeeds)
+        ? b.extraSeeds
+        : String(b.extraSeeds || '').split(/[\s,/#\n]+/).map(s => s.trim()).filter(Boolean).slice(0, 40);
+      state.tagHarvestProgress = { status: 'running', current: 0, total: 0, observedCount: 0, message: '전용 크롬 연결 중…' };
+      job('smartstore-tag-harvest', async () => {
+        try {
+          const report = await smartBot.harvestTagDictionary({
+            seasons,
+            extraSeeds,
+            onProgress: p => {
+              state.tagHarvestProgress = {
+                status: 'running',
+                ...p,
+                message: `네이버 공식 태그 수집 중 (${p.current}/${p.total} · ${p.seed} · 관측 ${p.observedCount}건)`,
+              };
+            },
+          });
+          state.tagHarvestProgress = {
+            status: 'done',
+            ...report,
+            message: `완료 · 씨앗어 ${report.seedsQueried}개 조회 · 신규 ${report.added}개 추가 (누적 추가 학습 ${report.totalLearned}개)`,
+          };
+          state.revision++;
+        } catch (err) {
+          state.tagHarvestProgress = {
+            status: 'error',
+            message: err?.message || '태그 사전 학습 중 오류가 발생했습니다.',
+          };
+          throw err;
+        }
+      });
+      json(res, 202, { ok: true, progress: state.tagHarvestProgress });
       return true;
     }
 

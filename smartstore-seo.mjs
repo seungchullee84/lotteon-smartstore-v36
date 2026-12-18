@@ -737,6 +737,7 @@ export async function optimizeSmartstoreTagsSeo(product,{
   searchAdCredentials,
   searchAdClient=defaultSearchAdClient,
   shoppingClient=defaultShoppingClient,
+  storeConversionMap=null,
   tagIndex=loadTagResearch(),
   excludeNames=[],
   allowSearchAdSupplement=false,
@@ -833,12 +834,18 @@ export async function optimizeSmartstoreTagsSeo(product,{
     candidates:[...freshNames,...nonDupNames,...dupNames],
     searchAdMap,
     shopAuditMap,
+    storeConversionMap,
   });
 
-  // 10개 균형 슬롯: 메인 4 + 상승 3 + 저경쟁 선점 3 (부족분은 남은 순위에서 자동 보충)
+  // 10개 균형 슬롯: 메인 4 + 상승 3 + 저경쟁 선점 3 + 동일 어근(여성/여자 중복 변형) 최대 2개 다양성 가드
   const picked=[];
   const pickedSet=new Set();
-  const pickFrom=(list,role,limit)=>{
+  const stemCounts=new Map();
+  const stemKey=name=>{
+    const stripped=normalizeShoppingKeyword(name).replace(/^(?:남성용|남자용|여성용|여자용|남성|남자|여성|여자)/,'');
+    return stripped||normalizeShoppingKeyword(name);
+  };
+  const pickFrom=(list,role,limit,{enforceDiversity=true}={})=>{
     let count=0;
     for(const name of list){
       if(count>=limit||picked.length>=10)break;
@@ -846,9 +853,13 @@ export async function optimizeSmartstoreTagsSeo(product,{
       if(pickedSet.has(nk))continue;
       const tag=byName.get(nk);
       if(!tag)continue;
+      const st=stemKey(tag.name);
+      if(enforceDiversity&&(stemCounts.get(st)||0)>=2)continue;
       pickedSet.add(nk);
+      stemCounts.set(st,(stemCounts.get(st)||0)+1);
       const ad=searchAdMap.get(nk);
       const sh=shopAuditMap.get(nk);
+      const storeEntry=storeConversionMap?.get(normalizeStoreKeyword(tag.name))||null;
       picked.push({
         id:tag.id,
         name:tag.name,
@@ -859,6 +870,7 @@ export async function optimizeSmartstoreTagsSeo(product,{
         shopStatus:sh?.status||'unverified',
         momentum:sh?.momentum||1,
         isRising:!!sh?.isRising,
+        storeOrders:storeEntry?.orders||0,
         inTitle:isInTitle(tag.name),
         fresh:!isExcludedName(tag.name),
       });
@@ -866,13 +878,13 @@ export async function optimizeSmartstoreTagsSeo(product,{
     }
   };
 
-  // 비중복 + 기존 태그 제외 우선 풀에서 메인4 -> 상승3 -> 선점3
+  // 비중복 + 기존 태그 제외 우선 풀에서 메인4 -> 상승3 -> 선점3 (다양성 가드 적용)
   const onlyFresh=list=>list.filter(n=>!isInTitle(n)&&!isExcludedName(n));
   const onlyNonDup=list=>list.filter(n=>!isInTitle(n));
-  pickFrom(onlyFresh(portfolio.main),'main',4);
-  pickFrom(onlyFresh(portfolio.rising),'rising',3);
-  pickFrom(onlyFresh(portfolio.niche),'niche',3);
-  pickFrom(onlyFresh(portfolio.ordered),'main',10-picked.length);
+  pickFrom(onlyFresh(portfolio.main),'main',4,{enforceDiversity:true});
+  pickFrom(onlyFresh(portfolio.rising),'rising',3,{enforceDiversity:true});
+  pickFrom(onlyFresh(portfolio.niche),'niche',3,{enforceDiversity:true});
+  pickFrom(onlyFresh(portfolio.ordered),'main',10-picked.length,{enforceDiversity:true});
 
   // 선택 옵션: 기존 태그와 완전히 다른 실측 검색광고 연관어로 부족분 보강 (팩트·품목 엄격 검문 통과어만)
   if(allowSearchAdSupplement&&picked.length<10&&searchAdMap.size){
@@ -909,12 +921,18 @@ export async function optimizeSmartstoreTagsSeo(product,{
     }
   }
 
-  // 10개 미만이면 남은 공식 후보(비중복 -> 전체)에서 보충
-  pickFrom(onlyNonDup(portfolio.ordered),'main',10-picked.length);
-  pickFrom(portfolio.ordered,'main',10-picked.length);
+  // 10개 미만이면 남은 공식 후보(다양성 우선 -> 비중복 -> 전체)에서 보충
+  pickFrom(onlyNonDup(portfolio.ordered),'main',10-picked.length,{enforceDiversity:true});
+  pickFrom(onlyFresh(portfolio.ordered),'main',10-picked.length,{enforceDiversity:false});
+  pickFrom(onlyNonDup(portfolio.ordered),'main',10-picked.length,{enforceDiversity:false});
+  pickFrom(portfolio.ordered,'main',10-picked.length,{enforceDiversity:false});
 
   const roleCounts={main:0,rising:0,niche:0};
-  for(const t of picked)if(Object.hasOwn(roleCounts,t.role))roleCounts[t.role]++;
+  let storeMatchedCount=0;
+  for(const t of picked){
+    if(Object.hasOwn(roleCounts,t.role))roleCounts[t.role]++;
+    if((t.storeOrders||0)>0)storeMatchedCount++;
+  }
 
   return {
     style:baseProduct.style,
@@ -922,10 +940,12 @@ export async function optimizeSmartstoreTagsSeo(product,{
     tags:picked,
     count:picked.length,
     roleCounts,
+    storeMatchedCount,
     usedShoppingApi,
     usedSearchAdApi,
     excludedCount:portfolio.excluded.length,
-    source:(usedShoppingApi||shopAuditMap.size?`소분류 쇼핑인사이트(${categoryInfo.label})`:'공식 사전+팩트 규칙')
+    source:(storeMatchedCount>0?`매장 판매·유입 학습(${storeMatchedCount}개) + `:'')
+      +(usedShoppingApi||shopAuditMap.size?`소분류 쇼핑인사이트(${categoryInfo.label})`:'공식 사전+팩트 규칙')
       +(usedSearchAdApi?' + 검색광고 월간검색량':''),
   };
 }

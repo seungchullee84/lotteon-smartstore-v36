@@ -592,6 +592,7 @@ const STATIC_PUBLIC_FILES = {
   'mybox-deploy.js': 'text/javascript',
   'prequeue-panel.js': 'text/javascript',
   'sales-diagnostics.js': 'text/javascript',
+  'smartstore-tag-harvest.js': 'text/javascript',
   'seo-text-extractor.js': 'text/javascript',
   'smartstore-ctr-preview.js': 'text/javascript',
   'remote-browser.js': 'text/javascript',
