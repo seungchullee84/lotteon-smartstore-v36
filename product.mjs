@@ -433,6 +433,7 @@ async function tryFastFetchOfficialHtml({style,inputUrl,searchUrl,researchUrl,so
   const matchedUrl=await findAdultProductUrl(links,style,async candidate=>{
     const r=await fastOfficialGet(candidate,{timeout:10000,signal});
     if(!r.ok())return null;
+    try{if(new URL(r.url()).origin!==OFFICIAL)return null;}catch{return null;}
     const t=await r.text();
     htmlCache.set(candidate,{url:r.url(),html:t});
     return t;
@@ -478,8 +479,10 @@ export async function collect(style, folder, log, cancelled=()=>false,signal,opt
     }
   } catch (e) {
     if(e.code==='JUNIOR_PRODUCT')throw e;
+    if(cancelled())throw Error('사용자가 중단했습니다.');
     signal?.throwIfAborted();
   }
+  if(cancelled())throw Error('사용자가 중단했습니다.');
 
   // 2) 고속 직독 실패 시 공유 헤드리스 크롬 풀로 안전 폴백
   const ensureBrowserPage=async()=>{

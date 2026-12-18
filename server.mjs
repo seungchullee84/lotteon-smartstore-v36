@@ -61,7 +61,7 @@ import { validateLotteCategory } from './lotte-category-validation.mjs';
 import { bridgeLotteCategory, requireLotteCategoryBridge } from './lotte-category-bridge.mjs';
 import { lotteCategoryChoices, createManualLotteCategory, saveManualLotteCategory } from './lotte-category-choice.mjs';
 import { selectedProductTagResearch } from './smartstore-tag-selection.mjs';
-import { applyCollectedMaterial, assertAdultProduct, collect, parseProductInput, buildKeywords, repairCategoryFields } from './product.mjs';
+import { applyCollectedMaterial, assertAdultProduct, collect, parseProductInput, buildKeywords, repairCategoryFields, koreanTitle } from './product.mjs';
 import { LotteAutomation } from './automation.mjs';
 import { createBrowserLoginStore } from './browser-login-store.mjs';
 import { LOTTE_SESSION_EXPIRED } from './browser-login.mjs';
@@ -985,6 +985,13 @@ const server = http.createServer(async (req, res) => {
                 }
                 const loaded = JSON.parse(await readFile(pjPath, 'utf8'));
                 if (!loaded || String(loaded.style) !== style) continue;
+                // 이전 채널·편집 상태 오염을 막기 위해 파생 필드를 정리하고 공식 원본명으로 복원
+                delete loaded.prequeuedArchive;
+                delete loaded.photoSelectionPending;
+                delete loaded.userEditedFields;
+                delete loaded.smartstoreDetail;
+                if (loaded.rawName) loaded.name = koreanTitle(loaded.rawName, loaded.gender, loaded.style);
+                loaded.prequeuedArchive = { preparedAt: new Date(pjStat.mtimeMs).toISOString(), storage: 'local-cache', stale: false };
                 await mkdir(folder, { recursive: true });
                 const files = await readdir(srcDir, { withFileTypes: true });
                 await Promise.all(files.filter(f => f.isFile()).map(f => copyFile(path.join(srcDir, f.name), path.join(folder, f.name))));
@@ -1000,7 +1007,8 @@ const server = http.createServer(async (req, res) => {
             product = archived?.payload?.product || localSnapshot.product;
             assertAdultProduct(product);
             const savedAtMs = archived?.archive?.preparedAt ? Date.parse(archived.archive.preparedAt) : localSnapshot.savedAt;
-            const savedLabel = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(savedAtMs));
+            const safeSavedAt = Number.isFinite(savedAtMs) ? savedAtMs : Date.now();
+            const savedLabel = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(safeSavedAt));
             const storageLabel = archived
               ? (archived.archive.storage === 'google-drive' ? 'Google Drive 신상품 보관함' : '신상품 보관함')
               : '최근 로컬 수집본(12시간 이내)';

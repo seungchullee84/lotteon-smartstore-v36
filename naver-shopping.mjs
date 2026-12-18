@@ -293,7 +293,7 @@ export function createShoppingInsightClient({
         403:'NAVER API HUB 콘솔에서 [쇼핑 인사이트] API 사용 권한을 확인해 주세요.',
         429:'NAVER API HUB 일일 호출 한도를 초과했습니다.',
       })[response.status]||`NAVER API HUB 쇼핑 인사이트 조회 실패 (HTTP ${response.status})`;
-      throw Error(msg);
+      throw Object.assign(Error(msg),{status:response.status});
     }
 
     const payload=await response.json();
@@ -395,7 +395,16 @@ export function createShoppingInsightClient({
           try{
             const seriesMap=await queryBatch({categoryCode,keywords:batch,credentials,period});
             batchResults[idx]={batch,seriesMap};
-          }catch{
+          }catch(err){
+            const isRateLimit=err?.status===429||/\b429\b/.test(String(err?.message||''));
+            if(isRateLimit){
+              await new Promise(resolve=>setTimeout(resolve,400));
+              try{
+                const retryMap=await queryBatch({categoryCode,keywords:batch,credentials,period});
+                batchResults[idx]={batch,seriesMap:retryMap};
+                continue;
+              }catch{}
+            }
             batchResults[idx]=null;
           }
         }

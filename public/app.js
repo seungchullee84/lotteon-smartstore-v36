@@ -396,7 +396,7 @@ function renderDriveArchiveNotice(p){
   box.append(text,btn);summary.append(box);
  }
  const savedText=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(info.preparedAt));
- const label=info.storage==='google-drive'?'Google Drive 보관본 불러옴':'신상품 보관본 불러옴';
+ const label=info.storage==='google-drive'?'Google Drive 보관본 불러옴':info.storage==='local-cache'?'최근 로컬 수집본 불러옴':'신상품 보관본 불러옴';
  $('driveArchiveNoticeText').textContent=`📦 ${label} (${savedText} 저장${info.stale?' · 가격·품절 변동 확인 권장':''})`;
  box.dataset.stale=String(!!info.stale);
  box.hidden=false;

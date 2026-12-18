@@ -178,6 +178,7 @@
   - **3. 롯데ON 입력 고정 대기 다이어트 (`automation.mjs`)**: 안전 조건은 유지하면서 `pace(150ms→70ms)`, 스크롤/드래그(`smoothDrag`), `reveal`, `combo` 고정 대기와 표준카테고리 반영 폴링 간격(`200ms→80ms`) 단축.
   - **4. 스마트스토어 태그·상세·이미지 폼 폴링 경량화 (`smartstore-research-tags.mjs`, `smartstore-detail-upload.mjs`, `smartstore-form.mjs`)**: 태그 선택 수량 로컬 추적(불필요한 DOM `read()` 제거) 및 드롭다운 미일치 대기(`1500ms→1100ms`) 축소, 상세 업로드/파일 선택기/슬롯 반영 폴링 간격(`90~150ms→50~80ms`) 단축.
   - **검증**: 수정 9개 파일 구문 검사 통과, 핵심 12개 회귀 스위트 **122/122 통과**, 공식몰 2종(`375908`, `026982`) 실측 수집 및 데이터 무결성 확인 완료.
+  - **후속 점검·보완 4건 완료**: ① 12시간 로컬 스냅샷 재사용 시 `prequeuedArchive(storage:'local-cache')` 연동으로 화면에 `[공식몰 최신 재수집]` 버튼 표시(`server.mjs`, `public/app.js`), ② 스냅샷 로드 시 파생 필드(`photoSelectionPending`·`userEditedFields`·`smartstoreDetail`) 제거 및 원본명(`koreanTitle`) 복원으로 채널 간 상태 오염 차단(`server.mjs`), ③ HTTP 직독 중단(`cancelled()`) 시 크롬 폴백 진입 차단 및 검색 후보 리다이렉트 `OFFICIAL` 도메인 검증 추가(`product.mjs`), ④ 쇼핑인사이트 병렬 조회 HTTP 429 1회 안전 재시도 추가(`naver-shopping.mjs`). 429 재시도·즉시 중단·핵심 122/122 테스트 통과.
 
 
 
