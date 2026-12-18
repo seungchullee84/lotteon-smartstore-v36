@@ -1338,6 +1338,35 @@
       "jobId": "reg-1797599270877-5ab36a",
       "restartNeeded": false,
       "createdAt": "2026-12-18T13:10:14.515Z"
+    },
+    {
+      "id": "msg-1797599620992-aa70",
+      "role": "user",
+      "kind": "request",
+      "text": "속도가이전보다얼마나올라갔어?",
+      "jobId": "reg-1797599620991-250346",
+      "planJobId": null,
+      "context": {
+        "channel": "lotte",
+        "style": "375908",
+        "phase": "done",
+        "error": null,
+        "recentLogs": [
+          {
+            "time": "오후 10:09:55",
+            "message": "공식몰 품번 검색"
+          },
+          {
+            "time": "오후 10:09:55",
+            "message": "최근 로컬 수집본(12시간 이내)에서 즉시 불러옴 · 375908 (12. 18. 22:03 저장)"
+          },
+          {
+            "time": "오후 10:09:56",
+            "message": "수집 완료. 고시 이미지와 입력값을 검토해 주세요. · 직접 수정한 항목 유지"
+          }
+        ]
+      },
+      "createdAt": "2026-12-18T13:13:40.991Z"
     }
   ]
 }
