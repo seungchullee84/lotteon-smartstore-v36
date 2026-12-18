@@ -230,7 +230,10 @@ export async function mergeLearnedNaverTags(entries = [], { dataRoot = DEFAULT_D
 }
 
 export function resolveHarvestSeeds({ seasons = ['all'], extraSeeds = [] } = {}) {
-  const req = Array.isArray(seasons) && seasons.length ? seasons : ['all'];
+  const cleanExtra = (Array.isArray(extraSeeds) ? extraSeeds : []).map(cleanLearnedTagName).filter(Boolean);
+  const req = Array.isArray(seasons)
+    ? (seasons.length ? seasons : (cleanExtra.length ? [] : ['all']))
+    : ['all'];
   const list = [];
   const push = w => {
     const clean = cleanLearnedTagName(w);
@@ -245,7 +248,7 @@ export function resolveHarvestSeeds({ seasons = ['all'], extraSeeds = [] } = {})
       for (const w of (SEASONAL_TAG_SEEDS[s] || [])) push(w);
     }
   }
-  for (const w of (Array.isArray(extraSeeds) ? extraSeeds : [])) push(w);
+  for (const w of cleanExtra) push(w);
   return list;
 }
 

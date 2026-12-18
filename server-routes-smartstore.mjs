@@ -906,10 +906,12 @@ export function createSmartstoreRoutes({
 
     if (url.pathname === '/api/smartstore-tags/harvest') {
       if (state.busy) throw Error('진행 중인 작업이 끝난 뒤 태그 사전 학습을 시작해 주세요.');
-      const seasons = Array.isArray(b.seasons) && b.seasons.length ? b.seasons : ['all'];
       const extraSeeds = Array.isArray(b.extraSeeds)
         ? b.extraSeeds
         : String(b.extraSeeds || '').split(/[\s,/#\n]+/).map(s => s.trim()).filter(Boolean).slice(0, 40);
+      const seasons = Array.isArray(b.seasons)
+        ? (b.seasons.length ? b.seasons : (extraSeeds.length ? [] : ['all']))
+        : ['all'];
       state.tagHarvestProgress = { status: 'running', current: 0, total: 0, observedCount: 0, message: '전용 크롬 연결 중…' };
       job('smartstore-tag-harvest', async () => {
         try {

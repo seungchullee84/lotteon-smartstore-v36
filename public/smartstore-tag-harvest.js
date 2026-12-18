@@ -23,7 +23,7 @@
         <label class="tag-harvest-chip"><input type="checkbox" name="harvestSeason" value="acc" checked> 🧣 잡화(벨트·머플러·양말)</label>
       </div>
       <div class="tag-harvest-row">
-        <input type="text" id="tagHarvestExtraSeeds" class="tag-harvest-input" placeholder="직접 추가할 씨앗어 (선택 · 쉼표/공백 구분, 예: 어니언패딩, 배럴핏, 오피스룩)" autocomplete="off">
+        <input type="text" id="tagHarvestExtraSeeds" class="tag-harvest-input" placeholder="직접 추가할 씨앗어 (위 계절 체크를 다 풀면 입력한 단어만 빠르게 수집 · 예: 후드, 배럴핏)" autocomplete="off">
         <button type="button" id="tagHarvestStartBtn">▶ 네이버 공식 태그 수집 시작</button>
       </div>
       <p id="tagHarvestMsg" class="tag-harvest-msg" role="status" aria-live="polite" hidden></p>
