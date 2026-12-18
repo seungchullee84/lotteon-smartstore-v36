@@ -542,7 +542,7 @@ export class LotteAutomation extends BrowserAutomation {
   async fillHTML(p,folder){
     this.log('공식 상세 HTML 및 대표이미지 입력');
     const embedded=folder?await embeddedOfficialSections(p,folder):[];
-    const {html,sources}=buildDetailContent(p.images,p.colors,p.colorImages,p.originalDetailUrl,embedded);
+    const {html,sources}=buildDetailContent(p.images,p.colors,p.colorImages,p.originalDetailUrl,embedded,p);
     if(!p.images.detail)this.log('상세 이미지가 없어 대표컷·추가컷으로 상세페이지를 구성합니다.');
     // Resolve editor iframe from the actual document rather than global JS editor objects.
     let frame;
