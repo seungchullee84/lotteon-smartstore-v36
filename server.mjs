@@ -512,6 +512,21 @@ const seoRoutes = createSeoRoutes({
   newProductPrequeue,
   storeConversionStore,
   storeSalesDiagnostics,
+  collectProductForRevision: async style => {
+    const clean = String(style || '').replace(/\D/g, '').slice(0, 6);
+    const folder = path.join(dataRoot, `${clean}-${new Date().toISOString().replace(/[:.]/g, '-')}`);
+    await mkdir(folder, { recursive: true });
+    const collected = await collect(clean, folder, () => {}, () => false, undefined, {
+      saveSmartstoreSource: true,
+      noticeCacheRoot: smartstoreCollectionOptions.noticeCacheRoot,
+      recognizeMaterial: readRapidOcrMaterial,
+      prepareMain: false,
+      allowMissingDetail: true,
+    });
+    const edited = await productEdits.apply({ ...collected });
+    await writeFile(path.join(folder, 'product.json'), JSON.stringify(edited, null, 2)).catch(() => {});
+    return edited;
+  },
   productEdits,
   startNoticeMaterialReview,
   startPhotoColorDraft,

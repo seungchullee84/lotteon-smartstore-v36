@@ -235,7 +235,10 @@
 
       let actionBtnHtml = '';
       if (p.styleExact && p.style) {
-        actionBtnHtml = `<button type="button" class="sales-diag-open-btn" data-action="exact" data-style="${escapeHtml(p.style)}">🔍 품번 수집</button>`;
+        actionBtnHtml = `
+          <button type="button" class="sales-diag-rev-btn" data-style="${escapeHtml(p.style)}">🛠️ 수정본 생성</button>
+          <button type="button" class="sales-diag-open-btn secondary" data-action="exact" data-style="${escapeHtml(p.style)}">🔍 품번 수집</button>
+        `;
       } else if (p.inferredStyle) {
         actionBtnHtml = `<button type="button" class="sales-diag-open-btn secondary" data-action="guess" data-style="${escapeHtml(p.inferredStyle)}" data-hint="${escapeHtml(p.styleHint)}">✏️ ${escapeHtml(p.inferredStyle)}? 채우기</button>`;
       } else if (p.styleHint) {
@@ -264,6 +267,13 @@
         <div class="sales-diag-item-actions">${actionBtnHtml}</div>
       `;
 
+      const revBtn = card.querySelector('.sales-diag-rev-btn');
+      if (revBtn) {
+        revBtn.addEventListener('click', () => {
+          void openRevisionModal(p);
+        });
+      }
+
       const openBtn = card.querySelector('.sales-diag-open-btn');
       if (openBtn) {
         openBtn.addEventListener('click', () => {
@@ -276,6 +286,312 @@
       }
 
       listEl.appendChild(card);
+    }
+  }
+
+  // ── 수정본 패키지 비교·복사 모달 ──────────────────────────────────────────
+  const revOverlay = document.createElement('div');
+  revOverlay.id = 'salesRevisionOverlay';
+  revOverlay.className = 'remote-overlay sales-rev-overlay';
+  revOverlay.hidden = true;
+  revOverlay.innerHTML = `
+    <div class="remote-sheet sales-rev-sheet" role="dialog" aria-modal="true" aria-labelledby="salesRevModalTitle">
+      <div class="remote-sheet-header sales-rev-header">
+        <h3 id="salesRevModalTitle">🛠️ SEO 수정본 패키지</h3>
+        <div class="remote-sheet-actions">
+          <button type="button" id="salesRevCloseBtn" class="remote-mini-btn">닫기</button>
+        </div>
+      </div>
+      <div id="salesRevBody" class="sales-rev-body"></div>
+      <div class="sales-rev-footer">
+        <span id="salesRevCopyStatus" class="sales-rev-copy-status" role="status" aria-live="polite"></span>
+        <div class="sales-rev-footer-actions">
+          <button type="button" id="salesRevCopyAllBtn" class="secondary" hidden>📦 전체 수정본 한 번에 복사</button>
+          <button type="button" id="salesRevOpenCollectorBtn" hidden>🔍 등록기(스마트스토어)에서 열기</button>
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(revOverlay);
+
+  const revTitleEl = revOverlay.querySelector('#salesRevModalTitle');
+  const revCloseBtn = revOverlay.querySelector('#salesRevCloseBtn');
+  const revBodyEl = revOverlay.querySelector('#salesRevBody');
+  const revCopyStatusEl = revOverlay.querySelector('#salesRevCopyStatus');
+  const revCopyAllBtn = revOverlay.querySelector('#salesRevCopyAllBtn');
+  const revOpenCollectorBtn = revOverlay.querySelector('#salesRevOpenCollectorBtn');
+
+  let activeRevisionPkg = null;
+
+  function closeRevisionModal() {
+    revOverlay.hidden = true;
+    activeRevisionPkg = null;
+  }
+
+  revCloseBtn.addEventListener('click', closeRevisionModal);
+  revOverlay.addEventListener('click', e => {
+    if (e.target === revOverlay) closeRevisionModal();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !revOverlay.hidden) closeRevisionModal();
+  });
+
+  async function copyTextWithFeedback(text, label) {
+    const clean = String(text || '').trim();
+    if (!clean) return;
+    try {
+      await navigator.clipboard.writeText(clean);
+      revCopyStatusEl.textContent = `✓ ${label} 복사 완료`;
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = clean;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      revCopyStatusEl.textContent = `✓ ${label} 복사 완료`;
+    }
+  }
+
+  function render22SplitHtml(text) {
+    const chars = [...String(text || '').trim()];
+    const head = chars.slice(0, 22).join('');
+    const tail = chars.slice(22).join('');
+    if (!chars.length) return '<span class="sales-rev-muted">(비어 있음)</span>';
+    return tail
+      ? `<span class="sales-rev-head22">${escapeHtml(head)}</span><span class="sales-rev-cut22" title="모바일 22자 경계"></span><span class="sales-rev-tail22">${escapeHtml(tail)}</span>`
+      : `<span class="sales-rev-head22">${escapeHtml(head)}</span>`;
+  }
+
+  function renderRevisionPackage(pkg) {
+    activeRevisionPkg = pkg;
+    const quadrantLabels = {
+      expand: '🔥 SEO 확장 1순위',
+      inspect: '🚨 상세·환불 점검',
+      protect: '🏆 효자 보호',
+      normal: '일반 점검',
+    };
+    const qLabel = quadrantLabels[pkg.quadrant] || '점검';
+    const srcLabel = pkg.dataSource === 'collected' ? '공식몰 신규 수집' : '로컬 캐시 즉시 생성';
+    const m = pkg.metrics || {};
+
+    revTitleEl.textContent = `🛠️ SEO 수정본 패키지 · 품번 ${pkg.style}`;
+    revCopyStatusEl.textContent = '';
+    revCopyAllBtn.hidden = false;
+    revOpenCollectorBtn.hidden = false;
+
+    const beforeIssuesHtml = (pkg.before?.issues || []).length
+      ? `<div class="sales-rev-issue-chips">${pkg.before.issues.map(i => `<span class="sales-rev-issue-chip">⚠️ ${escapeHtml(i)}</span>`).join('')}</div>`
+      : '<span class="sales-rev-ok-chip">✓ 기본 형식 양호</span>';
+
+    const proposals = pkg.titleRecommendation?.proposals || [];
+    const firstTitle = proposals[0]?.title || pkg.titleRecommendation?.primaryTitle || '';
+
+    const proposalBtnsHtml = proposals.map((pr, idx) => `
+      <button type="button" class="sales-rev-plan-btn${idx === 0 ? ' is-active' : ''}" data-idx="${idx}">
+        <span class="plan-head"><strong>${escapeHtml(pr.label)}</strong><em>${pr.length}자</em></span>
+        <span class="plan-title">${render22SplitHtml(pr.title)}</span>
+        ${pr.reason ? `<span class="plan-reason">${escapeHtml(pr.reason)}</span>` : ''}
+      </button>
+    `).join('');
+
+    const tags = pkg.tagsRecommendation?.tags || [];
+    const tagsHtml = tags.length
+      ? tags.map(t => `<span class="sales-rev-tag-chip">#${escapeHtml(t.name)}</span>`).join('')
+      : '<span class="sales-rev-muted">추천 태그를 생성하지 못했습니다.</span>';
+
+    const checklistHtml = (pkg.checklist || []).map((item, idx) => `
+      <label class="sales-rev-check-item">
+        <input type="checkbox" data-check="${idx}">
+        <span>${escapeHtml(item)}</span>
+      </label>
+    `).join('');
+
+    revBodyEl.innerHTML = `
+      <div class="sales-rev-meta-bar">
+        <span class="sales-diag-pill">${escapeHtml(qLabel)}</span>
+        <span class="sales-diag-pill">${escapeHtml(srcLabel)}</span>
+        <span>방문 <b>${Number(m.visits || 0).toLocaleString()}</b></span>
+        <span>순결제 <b>${Number(m.netOrders || 0).toLocaleString()}건</b></span>
+        <span>전환 <b>${m.cvr ?? 0}%</b></span>
+        <span>환불 <b>${m.refundRate ?? 0}%</b></span>
+        <span>순매출 <b>${formatWonShort(m.netSales)}</b></span>
+      </div>
+      ${pkg.protectTitleWarning ? `<div class="sales-rev-protect-warn">⚠️ ${escapeHtml(pkg.protectTitleWarning)}</div>` : ''}
+
+      <section class="sales-rev-section">
+        <div class="sales-rev-sec-head">
+          <h4>1. 상품명 Before → After 비교 <small>(빨간 ｜ 표시가 모바일 첫 노출 22자 경계)</small></h4>
+          <button type="button" id="salesRevCopyTitleBtn" class="secondary sales-rev-copy-btn">📋 상품명 복사</button>
+        </div>
+        <div class="sales-rev-before-box">
+          <div class="sales-rev-box-label">현재 판매 중인 상품명 (Before · ${pkg.before?.length || 0}자)</div>
+          <div class="sales-rev-title-preview">${render22SplitHtml(pkg.before?.text || '')}</div>
+          ${beforeIssuesHtml}
+        </div>
+        <div class="sales-rev-after-box">
+          <div class="sales-rev-box-label">추천 수정안 선택 (After · ${escapeHtml(pkg.titleRecommendation?.source || '스마트스토어 SEO')})</div>
+          <div class="sales-rev-plans">${proposalBtnsHtml || '<span class="sales-rev-muted">추천안 없음</span>'}</div>
+          <div class="sales-rev-edit-row">
+            <input type="text" id="salesRevTitleInput" value="${escapeHtml(firstTitle)}" maxlength="50" aria-label="최종 복사할 상품명">
+            <span id="salesRevTitleLen" class="sales-rev-len">${[...firstTitle].length}자</span>
+          </div>
+          <div id="salesRevLive22" class="sales-rev-live22">${render22SplitHtml(firstTitle)}</div>
+        </div>
+      </section>
+
+      <section class="sales-rev-section">
+        <div class="sales-rev-sec-head">
+          <h4>2. 추천 황금 태그 ${tags.length}개</h4>
+          <button type="button" id="salesRevCopyTagsBtn" class="secondary sales-rev-copy-btn">📋 태그 ${tags.length}개 복사</button>
+        </div>
+        <div class="sales-rev-tag-list">${tagsHtml}</div>
+      </section>
+
+      <section class="sales-rev-section">
+        <div class="sales-rev-sec-head">
+          <h4>3. 상세 네이티브 SEO (배치 ② · 공백 제외 ${pkg.seoTextRecommendation?.totalChars || 0}자)</h4>
+          <div class="sales-rev-btn-pair">
+            <button type="button" id="salesRevCopyTopBtn" class="secondary sales-rev-copy-btn">📋 상단 2줄 복사</button>
+            <button type="button" id="salesRevCopyBottomBtn" class="secondary sales-rev-copy-btn">📋 최하단 복사</button>
+          </div>
+        </div>
+        <div class="sales-rev-seo-grid">
+          <div class="sales-rev-seo-col">
+            <label for="salesRevTopTa">최상단 슬림 2줄</label>
+            <textarea id="salesRevTopTa" rows="3" readonly>${escapeHtml(pkg.seoTextRecommendation?.topText || '')}</textarea>
+          </div>
+          <div class="sales-rev-seo-col">
+            <label for="salesRevBottomTa">최하단 상세 SEO (핵심 포인트 · 공식 스펙 · Q&amp;A)</label>
+            <textarea id="salesRevBottomTa" rows="8" readonly>${escapeHtml(pkg.seoTextRecommendation?.bottomText || '')}</textarea>
+          </div>
+        </div>
+      </section>
+
+      <section class="sales-rev-section">
+        <div class="sales-rev-sec-head">
+          <h4>4. 이 상품 맞춤 점검 체크리스트</h4>
+        </div>
+        <div class="sales-rev-checklist">${checklistHtml}</div>
+      </section>
+    `;
+
+    const titleInput = revBodyEl.querySelector('#salesRevTitleInput');
+    const titleLenEl = revBodyEl.querySelector('#salesRevTitleLen');
+    const live22El = revBodyEl.querySelector('#salesRevLive22');
+    const planBtns = [...revBodyEl.querySelectorAll('.sales-rev-plan-btn')];
+
+    const syncTitleInput = () => {
+      const val = titleInput.value || '';
+      titleLenEl.textContent = `${[...val].length}자`;
+      live22El.innerHTML = render22SplitHtml(val);
+    };
+    titleInput.addEventListener('input', syncTitleInput);
+
+    for (const btn of planBtns) {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.idx);
+        const picked = proposals[idx];
+        if (!picked) return;
+        for (const b of planBtns) b.classList.toggle('is-active', b === btn);
+        titleInput.value = picked.title;
+        syncTitleInput();
+      });
+    }
+
+    revBodyEl.querySelector('#salesRevCopyTitleBtn')?.addEventListener('click', () => {
+      void copyTextWithFeedback(titleInput.value, '수정 상품명');
+    });
+    revBodyEl.querySelector('#salesRevCopyTagsBtn')?.addEventListener('click', () => {
+      void copyTextWithFeedback(pkg.tagsRecommendation?.copyText || '', `태그 ${tags.length}개`);
+    });
+    revBodyEl.querySelector('#salesRevCopyTopBtn')?.addEventListener('click', () => {
+      void copyTextWithFeedback(pkg.seoTextRecommendation?.topText || '', '상단 2줄 SEO');
+    });
+    revBodyEl.querySelector('#salesRevCopyBottomBtn')?.addEventListener('click', () => {
+      void copyTextWithFeedback(pkg.seoTextRecommendation?.bottomText || '', '최하단 상세 SEO');
+    });
+  }
+
+  revCopyAllBtn.addEventListener('click', () => {
+    if (!activeRevisionPkg) return;
+    const titleVal = revBodyEl.querySelector('#salesRevTitleInput')?.value || activeRevisionPkg.titleRecommendation?.primaryTitle || '';
+    const bundle = [
+      `[품번 ${activeRevisionPkg.style} SEO 수정본]`,
+      '',
+      `1. 수정 상품명 (${[...titleVal].length}자)`,
+      titleVal,
+      '',
+      `2. 추천 태그 (${activeRevisionPkg.tagsRecommendation?.tags?.length || 0}개)`,
+      activeRevisionPkg.tagsRecommendation?.copyText || '',
+      '',
+      '3. 상세 최상단 2줄 SEO',
+      activeRevisionPkg.seoTextRecommendation?.topText || '',
+      '',
+      '4. 상세 최하단 SEO (포인트·스펙·Q&A)',
+      activeRevisionPkg.seoTextRecommendation?.bottomText || '',
+    ].join('\n');
+    void copyTextWithFeedback(bundle, '전체 수정본 패키지');
+  });
+
+  revOpenCollectorBtn.addEventListener('click', () => {
+    if (!activeRevisionPkg?.style) return;
+    const styleCode = activeRevisionPkg.style;
+    closeRevisionModal();
+    const ssBtn = document.getElementById('channelSmartstore');
+    if (ssBtn && document.body?.dataset?.channel !== 'smartstore') {
+      ssBtn.click();
+    }
+    setTimeout(() => {
+      openStyleInCollector(styleCode, { exact: true });
+    }, 120);
+  });
+
+  async function openRevisionModal(productItem) {
+    const style = productItem?.style || '';
+    if (!/^\d{6}$/.test(style)) return;
+    revOverlay.hidden = false;
+    revTitleEl.textContent = `🛠️ SEO 수정본 생성 중 · 품번 ${style}`;
+    revCopyStatusEl.textContent = '';
+    revCopyAllBtn.hidden = true;
+    revOpenCollectorBtn.hidden = true;
+    revBodyEl.innerHTML = `
+      <div class="sales-rev-loading">
+        <strong>품번 ${escapeHtml(style)} 수정본을 생성하고 있습니다…</strong>
+        <p>공식몰 상품 스펙 · 네이버 검색량 · 매장 학습 키워드를 조합해 상품명(Before/After), 태그 10개, 상·하단 상세 SEO를 만들고 있습니다.</p>
+      </div>
+    `;
+    try {
+      const res = await fetch('/api/store-sales-diagnostics/revision', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          style,
+          currentName: productItem.name || '',
+          quadrant: productItem.quadrant || 'normal',
+          hints: productItem.hints || [],
+          metrics: {
+            visits: productItem.visits,
+            orders: productItem.orders,
+            netOrders: productItem.netOrders,
+            cvr: productItem.cvr,
+            refundRate: productItem.refundRate,
+            netSales: productItem.netSales,
+            isDropping: productItem.isDropping,
+            dropPct: productItem.dropPct,
+          },
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        revBodyEl.innerHTML = `<div class="sales-rev-error">⛔ ${escapeHtml(data.error || '수정본을 생성하지 못했습니다.')}</div>`;
+        return;
+      }
+      renderRevisionPackage(data);
+    } catch {
+      revBodyEl.innerHTML = '<div class="sales-rev-error">⛔ 수정본 생성 중 통신 오류가 발생했습니다.</div>';
     }
   }
 

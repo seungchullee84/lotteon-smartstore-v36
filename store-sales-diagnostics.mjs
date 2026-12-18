@@ -883,3 +883,165 @@ export function createStoreSalesDiagnostics({ dataRoot = '', storeConversionStor
 
   return { importFileBuffer, getState, clear };
 }
+
+function splitTitle22(text) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  const chars = [...clean];
+  return {
+    text: clean,
+    head22: chars.slice(0, 22).join(''),
+    tail22: chars.slice(22).join(''),
+    length: chars.length,
+  };
+}
+
+function inspectBeforeTitleIssues(currentName, style) {
+  const clean = String(currentName || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return [];
+  const issues = [];
+  const { head22, length } = splitTitle22(clean);
+  if (!/남자|남성|여자|여성|남녀공용|공용/.test(head22)) {
+    issues.push('앞 22자 내 성별 표기 없음');
+  }
+  const month = new Date().getMonth() + 1;
+  if ([11, 12, 1, 2].includes(month)) {
+    if (/(?:^|\s)가을(?:\s|$)/.test(clean) && !/겨울|기모|패딩|후리스|발열/.test(clean)) {
+      issues.push("겨울철 단독 '가을' 비시즌어 포함");
+    }
+    if (/여름|반팔|냉감|린넨|썸머/.test(clean)) {
+      issues.push('겨울철 여름 비시즌어 포함');
+    }
+  } else if ([6, 7, 8].includes(month)) {
+    if (/겨울|기모|패딩|후리스|발열/.test(clean)) {
+      issues.push('여름철 겨울 비시즌어 포함');
+    }
+  }
+  if (length < 25) issues.push(`상품명 짧음 (${length}자)`);
+  else if (length > 42) issues.push(`상품명 과다 (${length}자)`);
+  if (style && !clean.includes(style)) {
+    issues.push(`품번 6자리(${style}) 미포함/축약 표기`);
+  }
+  return issues;
+}
+
+export function buildSalesRevisionPackage(product, {
+  currentName = '',
+  quadrant = 'normal',
+  hints = [],
+  metrics = {},
+  titleResult = null,
+  tagsResult = null,
+  topText = '',
+  bottomText = '',
+  dataSource = 'cache',
+} = {}) {
+  const style = String(product?.style || '').trim();
+  const before = splitTitle22(currentName || product?.smartstoreName || product?.name || '');
+  const beforeIssues = inspectBeforeTitleIssues(before.text, style);
+
+  const rawProposals = Array.isArray(titleResult?.proposals) && titleResult.proposals.length
+    ? titleResult.proposals
+    : (titleResult?.title
+      ? [{ id: 'recommended', label: '추천 수정안', title: titleResult.title, reason: titleResult.source || '스마트스토어 SEO 기준' }]
+      : []);
+
+  const proposals = rawProposals.slice(0, 3).map((p, idx) => {
+    const split = splitTitle22(p.title || '');
+    return {
+      id: p.id || `plan-${idx + 1}`,
+      label: p.label || `${idx + 1}안`,
+      title: split.text,
+      head22: split.head22,
+      tail22: split.tail22,
+      length: split.length,
+      reason: p.reason || p.summary || '',
+    };
+  });
+
+  const primaryTitle = proposals[0]?.title || String(titleResult?.title || product?.smartstoreName || product?.name || '').trim();
+
+  const rawTags = Array.isArray(tagsResult?.tags) ? tagsResult.tags : [];
+  const tags = rawTags
+    .map(t => (typeof t === 'string' ? { id: '', name: t } : { id: String(t?.id || ''), name: String(t?.name || '').trim() }))
+    .filter(t => t.name)
+    .slice(0, 10);
+
+  const cleanTop = String(topText || '').trim();
+  const cleanBottom = String(bottomText || '').trim();
+  const totalSeoChars = [...(cleanTop + cleanBottom).replace(/\s+/g, '')].length;
+
+  const visits = Number(metrics?.visits || 0);
+  const orders = Number(metrics?.orders || 0);
+  const netOrders = Number(metrics?.netOrders || 0);
+  const cvr = Number(metrics?.cvr || 0);
+  const refundRate = Number(metrics?.refundRate || 0);
+  const dropPct = Number(metrics?.dropPct || 0);
+  const isDropping = Boolean(metrics?.isDropping);
+
+  const checklist = [];
+  if (quadrant === 'protect') {
+    checklist.push('핵심 효자 상품: 현재 상위 노출 중인 상품명 핵심어는 유지하고, 태그·상세 하단 SEO 위주로 보강');
+  } else if (quadrant === 'expand') {
+    checklist.push('SEO 확장 1순위: 추천 수정안 중 검색량·앞 22자 핵심어가 뚜렷한 안을 선택해 상품명·태그·상세 SEO 반영');
+  } else if (quadrant === 'inspect') {
+    checklist.push('전환/환불 점검: 대표 썸네일(3:4 크롭 시 인물·밑단 잘림), 판매가·할인가, 상품명 앞 22자 핵심어를 우선 점검');
+  }
+  if (beforeIssues.some(i => i.includes('비시즌어'))) {
+    checklist.push('상품명에서 계절 불일치 단어를 제거하고 현재 시즌 키워드로 교체');
+  }
+  if (refundRate >= 25 && orders >= 5) {
+    checklist.push(`환불율 ${refundRate}% 높음 — 상세페이지 실측 사이즈표, 핏 설명, 실제 색상 안내 문구 보강`);
+  }
+  if (isDropping) {
+    checklist.push(`최근 14일 유입 -${dropPct}% 하락 — 주요 사이즈/색상 품절 여부 및 경쟁가 점검`);
+  }
+  if (tags.length) {
+    checklist.push(`황금 태그 ${tags.length}개 반영 (상품명과 겹치지 않는 연관 검색어 보강)`);
+  }
+  if (cleanTop || cleanBottom) {
+    checklist.push(`상세 네이티브 SEO(상단 2줄 + 최하단 포인트·스펙·Q&A, 공백 제외 ${totalSeoChars}자) 적용 후 최종 저장`);
+  }
+
+  return {
+    style,
+    rawName: String(product?.rawName || '').trim(),
+    gender: String(product?.gender || '').trim(),
+    consumerPrice: Number(product?.consumerPrice || 0),
+    dataSource,
+    quadrant,
+    protectTitleWarning: quadrant === 'protect'
+      ? '핵심 효자 보호 상품입니다. 기존 상품명의 상위 노출 키워드는 가급적 유지하고, 태그 10개와 상세 하단 SEO 보강 위주로 적용하는 것이 안전합니다.'
+      : '',
+    metrics: {
+      visits,
+      orders,
+      netOrders,
+      cvr,
+      refundRate,
+      netSales: Number(metrics?.netSales || 0),
+      isDropping,
+      dropPct,
+    },
+    hints: Array.isArray(hints) ? hints : [],
+    before: {
+      ...before,
+      issues: beforeIssues,
+    },
+    titleRecommendation: {
+      primaryTitle,
+      source: String(titleResult?.source || ''),
+      proposals,
+    },
+    tagsRecommendation: {
+      tags,
+      copyText: tags.map(t => t.name).join(', '),
+      source: String(tagsResult?.source || ''),
+    },
+    seoTextRecommendation: {
+      topText: cleanTop,
+      bottomText: cleanBottom,
+      totalChars: totalSeoChars,
+    },
+    checklist: checklist.slice(0, 6),
+  };
+}

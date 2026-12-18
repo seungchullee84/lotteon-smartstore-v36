@@ -9,6 +9,7 @@ import {
   collectKnownSixDigitStyles,
   analyzeSalesRows,
   createStoreSalesDiagnostics,
+  buildSalesRevisionPackage,
 } from '../store-sales-diagnostics.mjs';
 import { createStoreConversionStore, parseMetricNumber } from '../store-conversion-learning.mjs';
 import { publishable } from '../github-sync.mjs';
@@ -211,4 +212,45 @@ test('로컬 6자리 품번 카탈로그 매칭: 앞 1~2자리 축약 품번 자
   } finally {
     await rm(tmpRoot, { recursive: true, force: true });
   }
+});
+
+test('수정본 패키지 생성: Before/After 22자 비교 · 태그 · 상세 SEO · 효자 보호 경고 · 체크리스트', () => {
+  const pkg = buildSalesRevisionPackage(
+    { style: '375908', rawName: 'CLOUD LIGHT 경량 패딩 자켓', gender: '여성', consumerPrice: 59800 },
+    {
+      currentName: '지오다노 경량패딩 여성 퀼팅 어니언 점퍼 75908',
+      quadrant: 'inspect',
+      metrics: { visits: 19708, orders: 295, netOrders: 231, cvr: 1.5, refundRate: 26.2, netSales: 12330000, isDropping: true, dropPct: 45 },
+      titleResult: {
+        title: '지오다노 여자 경량패딩 퀼팅 어니언 점퍼 겨울 375908',
+        source: '네이버 실측 + 매장 학습',
+        proposals: [
+          { id: 'p1', label: '1안 정석', title: '지오다노 여자 경량패딩 퀼팅 어니언 점퍼 겨울 375908', reason: '핵심어 집중' },
+          { id: 'p2', label: '2안 실전확장', title: '지오다노 여성 경량 패딩 퀼팅 겨울 점퍼 아우터 375908', reason: '보조어 확장' },
+        ],
+      },
+      tagsResult: {
+        tags: [{ id: '1', name: '여자경량패딩' }, { id: '2', name: '퀼팅점퍼' }],
+        source: '공식 사전',
+      },
+      topText: '지오다노 여성 경량패딩 누빔 아우터\n겨울철 다양하게 매치하기 좋은 패딩입니다.',
+      bottomText: '■ 상품 핵심 포인트\n가볍고 보온성이 우수한 퀼팅 패딩',
+      dataSource: 'cache',
+    },
+  );
+  assert.equal(pkg.style, '375908');
+  assert.equal(pkg.protectTitleWarning, '');
+  assert.ok(pkg.before.issues.some(i => i.includes('375908')), JSON.stringify(pkg.before.issues));
+  assert.equal(pkg.titleRecommendation.proposals.length, 2);
+  assert.equal([...pkg.titleRecommendation.proposals[0].head22].length, 22);
+  assert.equal(pkg.tagsRecommendation.copyText, '여자경량패딩, 퀼팅점퍼');
+  assert.ok(pkg.seoTextRecommendation.totalChars > 30);
+  assert.ok(pkg.checklist.some(c => c.includes('환불율 26.2%')));
+  assert.ok(pkg.checklist.some(c => c.includes('-45%')));
+
+  const protectPkg = buildSalesRevisionPackage(
+    { style: '026980', rawName: '기모 맨투맨', gender: '남성' },
+    { currentName: '지오다노 맨투맨 남자 긴팔 기모 티셔츠 26980', quadrant: 'protect' },
+  );
+  assert.ok(protectPkg.protectTitleWarning.includes('효자 보호'));
 });

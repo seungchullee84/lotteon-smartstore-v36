@@ -20,6 +20,15 @@ import { verifyNaver } from './naver-keywords.mjs';
 import { createExpandedTitleOptimizer as createNaverTitleOptimizer } from './naver-smart-title.mjs';
 import { assertAdultProduct } from './product.mjs';
 import { applyExtraExclusions } from './main-image.mjs';
+import { optimizeSmartstoreTitleSeo, optimizeSmartstoreTagsSeo } from './smartstore-seo.mjs';
+import {
+  buildSmartstoreSeoTopText,
+  buildSmartstoreSeoBottomText,
+  resolveSmartstoreSeoText,
+  pickDistinctTopKeywords,
+  loadCachedProductForSeoText,
+} from './smartstore-seo-text.mjs';
+import { buildSalesRevisionPackage } from './store-sales-diagnostics.mjs';
 
 export function setLotteSeoInsights(state, style, seo) {
   if (!seo) {
@@ -51,6 +60,7 @@ export function createSeoRoutes({
   newProductPrequeue,
   storeConversionStore,
   storeSalesDiagnostics,
+  collectProductForRevision,
   productEdits,
   startNoticeMaterialReview,
   startPhotoColorDraft,
@@ -364,6 +374,77 @@ export function createSeoRoutes({
         return true;
       }
       json(res, 200, await storeSalesDiagnostics.clear({ clearKeywords: b.clearKeywords === true }));
+      return true;
+    }
+    if (req.method === 'POST' && url.pathname === '/api/store-sales-diagnostics/revision') {
+      const b = await body(req);
+      const cleanStyle = String(b.style || '').replace(/\D/g, '').slice(0, 6);
+      if (cleanStyle.length !== 6) {
+        json(res, 400, { error: '수정본 생성을 위해 6자리 품번을 확인해 주세요.' });
+        return true;
+      }
+      let product = null;
+      let dataSource = 'cache';
+      if (state.product && String(state.product.style) === cleanStyle) {
+        product = state.product;
+        dataSource = 'active';
+      } else {
+        product = await loadCachedProductForSeoText(dataRoot, cleanStyle, { productEdits });
+        dataSource = 'cache';
+      }
+      if (!product && typeof collectProductForRevision === 'function') {
+        if (state.busy) {
+          json(res, 409, { error: '현재 다른 작업이 진행 중입니다. 완료 후 수정본을 생성해 주세요.' });
+          return true;
+        }
+        product = await collectProductForRevision(cleanStyle);
+        dataSource = 'collected';
+      }
+      if (!product) {
+        json(res, 404, { error: `품번 ${cleanStyle}의 상품 정보를 찾지 못했습니다. 품번 앞자리를 확인해 주세요.` });
+        return true;
+      }
+      const storeConversionMap = await storeConversionStore.getEntriesMap();
+      const titleResult = await optimizeSmartstoreTitleSeo(product, {
+        naverCredentials: naverState.credentials,
+        searchAdCredentials: searchAdState.credentials,
+        searchAdClient,
+        shoppingClient,
+        storeConversionMap,
+      });
+      const recommendedTitle = titleResult?.title || product.smartstoreName || product.name || '';
+      const productWithTitle = { ...product, smartstoreName: recommendedTitle };
+      const tagsResult = await optimizeSmartstoreTagsSeo(productWithTitle, {
+        title: recommendedTitle,
+        naverCredentials: naverState.credentials,
+        searchAdCredentials: searchAdState.credentials,
+        searchAdClient,
+        shoppingClient,
+      });
+      const topKeywords = pickDistinctTopKeywords(
+        [
+          ...(tagsResult?.tags || []).map(t => t?.name || t),
+          ...(titleResult?.candidates || []).map(c => c?.keyword || ''),
+        ],
+        { title: recommendedTitle, product: productWithTitle, max: 4 },
+      );
+      const autoTop = buildSmartstoreSeoTopText(productWithTitle, topKeywords);
+      const autoBottom = buildSmartstoreSeoBottomText(productWithTitle, topKeywords);
+      const resolvedSeo = resolveSmartstoreSeoText(productWithTitle, { text: autoTop, bottomText: autoBottom });
+
+      const pkg = buildSalesRevisionPackage(productWithTitle, {
+        currentName: String(b.currentName || ''),
+        quadrant: String(b.quadrant || 'normal'),
+        hints: Array.isArray(b.hints) ? b.hints : [],
+        metrics: b.metrics && typeof b.metrics === 'object' ? b.metrics : {},
+        titleResult,
+        tagsResult,
+        topText: resolvedSeo.text,
+        bottomText: resolvedSeo.bottomText,
+        dataSource,
+      });
+      log(`매장 SALES 수정본 생성 완료 · ${cleanStyle} (${dataSource === 'collected' ? '공식몰 신규 수집' : '로컬 캐시'}) · 태그 ${pkg.tagsRecommendation.tags.length}개 · 상세 SEO ${pkg.seoTextRecommendation.totalChars}자`);
+      json(res, 200, pkg);
       return true;
     }
 
