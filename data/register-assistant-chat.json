@@ -1210,6 +1210,22 @@
       "jobId": "reg-1797313822768-79b7c2",
       "restartNeeded": false,
       "createdAt": "2026-12-15T05:52:24.646Z"
+    },
+    {
+      "id": "msg-1797597746600-c9b2",
+      "role": "user",
+      "kind": "request",
+      "text": "업데이트추가적으로할께없나?",
+      "jobId": "reg-1797597746599-930d34",
+      "planJobId": null,
+      "context": {
+        "channel": "smartstore",
+        "style": null,
+        "phase": "idle",
+        "error": null,
+        "recentLogs": []
+      },
+      "createdAt": "2026-12-18T12:42:26.599Z"
     }
   ]
 }
