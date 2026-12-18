@@ -190,7 +190,7 @@ export function auditLotteSeo({name='',keywords='',product=null}={}){
     issues.push('검색키워드가 비어 있습니다.');
   }else{
     if(kwText.length>SEARCH_KEYWORDS_MAX_LENGTH||kwBytes>SEARCH_KEYWORDS_MAX_BYTES){
-      issues.push(`검색키워드가 ${kwText.length}자(${kwBytes}바이트)로 롯데ON 한도(40자·100바이트)를 초과했습니다.`);
+      issues.push(`검색키워드가 ${kwText.length}자(${kwBytes}바이트)로 40자 제한(100바이트)을 초과했습니다.`);
     }else if(kwBytes>=85||kwText.length>=30){
       goods.push(`검색키워드 한도 최적화 (${kwText.length}자 · ${kwBytes}/100B)`);
     }else{
