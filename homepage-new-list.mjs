@@ -35,10 +35,11 @@ export function retryDelay(failures){return Math.min(NEW_LIST_INTERVAL,5*60*1000
 export async function checkNewListingWithRecovery(options){
  try{return await checkNewListing(options);}catch(error){
   if(!/공식몰 목록|fetch failed|timeout|aborted/i.test(error.message))throw error;
-  const {launchHeadlessChromium}=await import('./browser-connection.mjs');
-  const browser=await launchHeadlessChromium();
+  const {acquireSharedHeadlessBrowser,releaseSharedHeadlessBrowser}=await import('./browser-connection.mjs');
+  const browser=await acquireSharedHeadlessBrowser();
+  let page;
   try{
-   const page=await browser.newPage();
+   page=await browser.newPage();
    const fetchImpl=async url=>{
     const response=await page.goto(String(url),{waitUntil:'domcontentloaded',timeout:30000});
     if(!response)throw Error('공식몰 브라우저 응답 없음');
@@ -46,7 +47,7 @@ export async function checkNewListingWithRecovery(options){
     return {ok:response.ok(),status:response.status(),body:[body]};
    };
    return await checkNewListing({...options,fetchImpl,transport:'browser'});
-  }finally{await browser.close();}
+  }finally{await page?.close().catch(()=>{});releaseSharedHeadlessBrowser(browser);}
  }
 }
 export function startNewListingMonitor(root,{check=checkNewListingWithRecovery,clock=()=>Date.now(),onSnapshot=()=>{}}={}){

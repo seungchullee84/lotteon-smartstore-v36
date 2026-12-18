@@ -179,6 +179,7 @@
   - **4. 스마트스토어 태그·상세·이미지 폼 폴링 경량화 (`smartstore-research-tags.mjs`, `smartstore-detail-upload.mjs`, `smartstore-form.mjs`)**: 태그 선택 수량 로컬 추적(불필요한 DOM `read()` 제거) 및 드롭다운 미일치 대기(`1500ms→1100ms`) 축소, 상세 업로드/파일 선택기/슬롯 반영 폴링 간격(`90~150ms→50~80ms`) 단축.
   - **검증**: 수정 9개 파일 구문 검사 통과, 핵심 12개 회귀 스위트 **122/122 통과**, 공식몰 2종(`375908`, `026982`) 실측 수집 및 데이터 무결성 확인 완료.
   - **후속 점검·보완 4건 완료**: ① 12시간 로컬 스냅샷 재사용 시 `prequeuedArchive(storage:'local-cache')` 연동으로 화면에 `[공식몰 최신 재수집]` 버튼 표시(`server.mjs`, `public/app.js`), ② 스냅샷 로드 시 파생 필드(`photoSelectionPending`·`userEditedFields`·`smartstoreDetail`) 제거 및 원본명(`koreanTitle`) 복원으로 채널 간 상태 오염 차단(`server.mjs`), ③ HTTP 직독 중단(`cancelled()`) 시 크롬 폴백 진입 차단 및 검색 후보 리다이렉트 `OFFICIAL` 도메인 검증 추가(`product.mjs`), ④ 쇼핑인사이트 병렬 조회 HTTP 429 1회 안전 재시도 추가(`naver-shopping.mjs`). 429 재시도·즉시 중단·핵심 122/122 테스트 통과.
+  - **2차 병목 최적화 완료**: ① 고시 OCR 크롭 전처리·세탁아이콘 추출 병렬화(`notice.mjs`, 실측 `3.03초 → 2.17초`; 단 `tesseract.js` 워커 재사용은 `326903` 긴 이미지 오인식 부작용 확인 후 정확도 보존을 위해 폐기), ② 매장 사진 `sharp` 썸네일 분석 동시성 4 병렬화(`smartstore-photo-fast-draft.mjs`, 촬영 순서·연속성 보정 동일 유지), ③ 상세페이지 860px PNG 생성 에셋/폰트 메모리 캐시·이미지 병렬 준비·배너/하단 무손실 `compressionLevel: 6` 병렬 추출 및 미공유 크롬 기동 5곳(`smartstore-detail-files.mjs`, `smartstore-long-photo-import.mjs`, `keyword-finder.mjs`, `goodwear.mjs`, `homepage-new-list.mjs`)을 서버 전용 공유 크롬 풀(`enableSharedHeadlessPool(true)`)로 통합(`browser-connection.mjs`, `server.mjs`). 관련 13개 회귀 스위트 **107/107 통과**.
 
 
 

@@ -13,7 +13,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import sharp from 'sharp';
-import {launchHeadlessChromium} from './browser-connection.mjs';
+import {acquireSharedHeadlessBrowser,releaseSharedHeadlessBrowser} from './browser-connection.mjs';
 import {imageDownloadFolder} from './desktop-downloads.mjs';
 import {smartstoreDetailDocument,TEMPLATE_ASSET_NAMES,TEMPLATE_ASSET_BASE} from './smartstore-detail.mjs';
 import {exportBrandVideo,requireBrandVideo,productVideoOptions} from './smartstore-brand-video.mjs';
@@ -26,6 +26,22 @@ import * as cheerio from 'cheerio';
 import {styleFromDetail} from './product.mjs';
 const appRoot=path.dirname(fileURLToPath(import.meta.url));
 const assetsRoot=path.join(appRoot,'public/smartstore-template');
+let cachedTemplateAssetsPromise=null;
+function loadStaticTemplateAssets(){
+ if(!cachedTemplateAssetsPromise){
+  cachedTemplateAssetsPromise=(async()=>{
+   const entries=await Promise.all(
+    TEMPLATE_ASSET_NAMES.filter(n=>!n.endsWith('.ttf')).map(async name=>{
+     const b64=(await readFile(path.join(assetsRoot,name))).toString('base64');
+     return [TEMPLATE_ASSET_BASE+name,'data:image/'+(name.endsWith('.png')?'png':'jpeg')+';base64,'+b64];
+    })
+   );
+   const fontUrl='data:font/ttf;base64,'+(await readFile(path.join(assetsRoot,'GowunDodum-Regular.ttf'))).toString('base64');
+   return {assets:entries,fontUrl};
+  })().catch(err=>{cachedTemplateAssetsPromise=null;throw err;});
+ }
+ return cachedTemplateAssetsPromise;
+}
 const inside=(root,file)=>file.startsWith(root+path.sep);
 const normalize=s=>String(s).replace(/\s+/g,'').toLowerCase();
 const imageExtension=/\.(jpe?g|png|webp)$/i;
@@ -248,28 +264,42 @@ export async function renderPreparedSmartstoreDetail(p,folder,output,{signal,...
  await requireBrandVideo(options.dataRoot,videoOptions);
  assertRequiredSellingPoints(p.smartstoreDetail);const data=new Map();
  const check=()=>{if(signal?.aborted)throw Error('상세페이지 만들기를 중단했습니다.');};check();
- for(const name of TEMPLATE_ASSET_NAMES.filter(n=>!n.endsWith('.ttf'))){check();data.set(TEMPLATE_ASSET_BASE+name,'data:image/'+(name.endsWith('.png')?'png':'jpeg')+';base64,'+(await readFile(path.join(assetsRoot,name))).toString('base64'));}
- for(const [key,src] of Object.entries(p.images)){
-  check();
-  if(!/^(detail|size|check|info|main|extra[12]|color[1-9]\d*_[123])$/.test(key))continue;
-  try{const bytes=await readFile(path.join(folder,key+'.jpg'));data.set(src,'data:image/jpeg;base64,'+(await sharp(bytes).rotate().resize({width:860,withoutEnlargement:true}).jpeg({quality:96}).toBuffer()).toString('base64'));}catch(e){if(e.code==='ENOENT')throw Error('현재 상품의 '+key+' 원본 파일을 확인해 주세요.');throw e;}
- }
- for(const [src,file] of Object.entries(p.smartstoreDetail.photoFiles)){check();const mime=({'.png':'image/png','.webp':'image/webp'})[path.extname(file).toLowerCase()]||'image/jpeg';data.set(src,'data:'+mime+';base64,'+(await readFile(path.join(folder,file))).toString('base64'));}
+ const {assets:staticAssets,fontUrl}=await loadStaticTemplateAssets();
+ for(const [k,v] of staticAssets)data.set(k,v);
+ const officialEntries=Object.entries(p.images).filter(([key])=>/^(detail|size|check|info|main|extra[12]|color[1-9]\d*_[123])$/.test(key));
+ const photoEntries=Object.entries(p.smartstoreDetail.photoFiles);
+ const [officialData,photoData]=await Promise.all([
+  Promise.all(officialEntries.map(async([key,src])=>{
+   check();
+   try{
+    const bytes=await readFile(path.join(folder,key+'.jpg'));
+    const buf=await sharp(bytes).rotate().resize({width:860,withoutEnlargement:true}).jpeg({quality:96}).toBuffer();
+    return [src,'data:image/jpeg;base64,'+buf.toString('base64')];
+   }catch(e){if(e.code==='ENOENT')throw Error('현재 상품의 '+key+' 원본 파일을 확인해 주세요.');throw e;}
+  })),
+  Promise.all(photoEntries.map(async([src,file])=>{
+   check();
+   const mime=({'.png':'image/png','.webp':'image/webp'})[path.extname(file).toLowerCase()]||'image/jpeg';
+   const b64=(await readFile(path.join(folder,file))).toString('base64');
+   return [src,'data:'+mime+';base64,'+b64];
+  })),
+ ]);
+ for(const [src,val] of officialData)data.set(src,val);
+ for(const [src,val] of photoData)data.set(src,val);
  const imageUrl=src=>{if(!data.has(src))throw Error('현재 상품에 연결되지 않은 상세 이미지: '+src);return data.get(src);};
- const fontUrl='data:font/ttf;base64,'+(await readFile(path.join(assetsRoot,'GowunDodum-Regular.ttf'))).toString('base64');
  // Native ONE product tags are added by the editor, not baked into a bitmap.
  // Keep the functional HTML preview links out of a non-interactive PNG.
  const document=smartstoreDetailDocument(p,{imageUrl,fontUrl,includeVideo:false,includeNavigation:false,interactiveProductTags:false});
  const cacheRoot=options.renderCacheRoot||path.join(options.renderCacheBase||path.join(options.dataRoot||path.join(appRoot,'data'),'smartstore-render-cache'),'template-'+document.templateVariant);
  const cacheKey=await renderCacheKey(document.html);let height,brandIntroHeight,videoAfterTop,footerTop,bannerTop,officialTop,photoRegions,renderCacheHit=false;
- let browser;const close=()=>browser?.close().catch(()=>{});signal?.addEventListener('abort',close,{once:true});
+ let browser,page;const closePage=()=>page?.close().catch(()=>{});signal?.addEventListener('abort',closePage,{once:true});
  const partial=output+'.partial';
  try{
   const cached=await restoreRenderedDetail(cacheRoot,p.style,cacheKey,output);check();
   if(cached&&Array.isArray(cached.photoRegions)&&Number.isFinite(cached.brandIntroHeight)&&Number.isInteger(cached.videoAfterTop)&&Number.isInteger(cached.footerTop)&&Number.isInteger(cached.bannerTop)&&Number.isInteger(cached.officialTop)){height=cached.height;photoRegions=cached.photoRegions;brandIntroHeight=cached.brandIntroHeight;videoAfterTop=cached.videoAfterTop;footerTop=cached.footerTop;bannerTop=cached.bannerTop;officialTop=cached.officialTop;renderCacheHit=true;options.log?.('사진·문구·템플릿 일치 · 상세이미지 재사용');}
   else{
-  browser=await launchHeadlessChromium();check();
-  const page=await browser.newPage({viewport:{width:860,height:1200},deviceScaleFactor:1});
+  browser=await acquireSharedHeadlessBrowser();check();
+  page=await browser.newPage({viewport:{width:860,height:1200},deviceScaleFactor:1});
   await page.setContent(document.html);await page.evaluate(()=>Promise.all([document.fonts.ready,...[...document.images].map(i=>i.decode())]));check();
   height=await page.evaluate(()=>document.documentElement.scrollHeight);photoRegions=await page.evaluate(mannequinPhotoRegions);
   brandIntroHeight=0;
@@ -281,7 +311,7 @@ export async function renderPreparedSmartstoreDetail(p,folder,output,{signal,...
   if(height<=30000){await page.screenshot({type:'png',fullPage:true,path:partial});check();}
   else{
   const layers=[];for(let top=0;top<height;top+=4096){check();layers.push({input:await page.screenshot({type:'png',fullPage:true,clip:{x:0,y:top,width:860,height:Math.min(4096,height-top)}}),left:0,top});}
-  await sharp({create:{width:860,height,channels:3,background:'#fff'},limitInputPixels:false}).composite(layers).png().toFile(partial);check();
+  await sharp({create:{width:860,height,channels:3,background:'#fff'},limitInputPixels:false}).composite(layers).png({compressionLevel:6}).toFile(partial);check();
   }
   const {rename}=await import('node:fs/promises');await rename(partial,output);
   await cacheRenderedDetail(cacheRoot,p.style,cacheKey,output,height,{brandIntroHeight,videoAfterTop,footerTop,bannerTop,officialTop,photoRegions});
@@ -294,15 +324,17 @@ export async function renderPreparedSmartstoreDetail(p,folder,output,{signal,...
   if(options.uploadOnly||options.cacheOnly)return {width:860,height,brandIntroHeight,videoAfterTop,footerTop,bannerTop,officialTop,photoCount:p.smartstoreDetail.photoCount,includeVideo:true,videoOptions,renderCacheHit};
   const stem=output.replace(/\.[^.]+$/,'');
   const video=await exportBrandVideo(stem,options.dataRoot,videoOptions);check();
-  await writeFile(stem+'.html',smartstoreDetailDocument(p,{imageUrl,fontUrl,videoUrl:encodeURIComponent(video.filename)}).html);
   const bannerPath=stem+'_스토어배너.png';
-  await sharp(output,{limitInputPixels:false}).extract({left:0,top:bannerTop,width:860,height:footerTop-bannerTop}).png({compressionLevel:9}).toFile(bannerPath);
-  await writeFile(stem+'_배너연결주소.txt','https://shopping.naver.com/window/department/store/101731950\n자동 업로드 마지막 단계에서 ONE 편집기의 사진 링크로 연결하고 재진입 검증합니다.\n');
   const footerPath=stem+'_구매혜택부터하단.png';
-  await sharp(output,{limitInputPixels:false}).extract({left:0,top:footerTop,width:860,height:height-footerTop}).png({compressionLevel:9}).toFile(footerPath);
   const videoGuidePath=stem+'_영상안내.txt';
-  await writeFile(videoGuidePath,'공통 MP4: '+video.filename+'\n선택한 템플릿의 브랜드 소개와 영상 제목 뒤에 SmartEditor ONE 동영상 첨부로 넣습니다.\n긴 PNG에는 동영상이 들어가지 않습니다. HTML은 로컬 미리보기용이며 판매자센터 동영상 업로드를 대신하지 않습니다.\n로컬 미리보기: 무음 자동재생·반복. 네이버 판매페이지 자동재생: 미검증.\n');
+  await Promise.all([
+   writeFile(stem+'.html',smartstoreDetailDocument(p,{imageUrl,fontUrl,videoUrl:encodeURIComponent(video.filename)}).html),
+   sharp(output,{limitInputPixels:false}).extract({left:0,top:bannerTop,width:860,height:footerTop-bannerTop}).png({compressionLevel:6}).toFile(bannerPath),
+   writeFile(stem+'_배너연결주소.txt','https://shopping.naver.com/window/department/store/101731950\n자동 업로드 마지막 단계에서 ONE 편집기의 사진 링크로 연결하고 재진입 검증합니다.\n'),
+   sharp(output,{limitInputPixels:false}).extract({left:0,top:footerTop,width:860,height:height-footerTop}).png({compressionLevel:6}).toFile(footerPath),
+   writeFile(videoGuidePath,'공통 MP4: '+video.filename+'\n선택한 템플릿의 브랜드 소개와 영상 제목 뒤에 SmartEditor ONE 동영상 첨부로 넣습니다.\n긴 PNG에는 동영상이 들어가지 않습니다. HTML은 로컬 미리보기용이며 판매자센터 동영상 업로드를 대신하지 않습니다.\n로컬 미리보기: 무음 자동재생·반복. 네이버 판매페이지 자동재생: 미검증.\n'),
+  ]);
   const result={width:860,height,brandIntroHeight,videoAfterTop,footerTop,bannerTop,officialTop,bannerPath,footerPath,template:document.template,templateVariant:document.templateVariant,templateLabel:document.templateLabel,photoCount:p.smartstoreDetail.photoCount,points:document.points,htmlPath:stem+'.html',includeVideo:true,videoOptions,videoPath:video.path,videoSha256:video.sha256,videoGuidePath,previewVideoPlayback:video.previewPlayback,storeVideoPlayback:video.storePlayback,renderCacheHit};
   await writeFile(stem+'_제작정보.json',JSON.stringify({style:p.style,sourceUrl:p.sourceUrl,...result},null,2));return result;
- }finally{signal?.removeEventListener('abort',close);await close();await unlink(partial).catch(e=>{if(e.code!=='ENOENT')throw e;});}
+ }finally{signal?.removeEventListener('abort',closePage);await closePage();if(browser)releaseSharedHeadlessBrowser(browser);await unlink(partial).catch(e=>{if(e.code!=='ENOENT')throw e;});}
 }

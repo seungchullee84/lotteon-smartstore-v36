@@ -66,8 +66,10 @@ export async function classifyFastPhotoDraft(product,photos,{dataRoot,folder,sig
  const identity=JSON.stringify([FAST_PHOTO_VERSION,product.style,product.sourceUrl,product.colors,kind,references,chipHashes]);
  const results=[],samples=[];let worker,ocrCount=0,reused=0;
  const recognize=recognizePhoto||(async(bytes,sample)=>{
-  worker||=await createWorker('kor+eng');signal?.throwIfAborted();
-  await worker.setParameters({tessedit_pageseg_mode:'6'});
+  if(!worker){
+   worker=await createWorker('kor+eng');signal?.throwIfAborted();
+   await worker.setParameters({tessedit_pageseg_mode:'6'});
+  }
   const resized=await sharp(bytes).rotate().resize({width:1000,height:1400,fit:'inside',withoutEnlargement:true}).toBuffer(),meta=await sharp(resized).metadata(),{x,y}=sample.textBounds;
   const left=Math.floor(x[0]*meta.width),top=Math.floor(y[0]*meta.height),width=Math.max(1,Math.ceil(x[1]*meta.width)-left),height=Math.max(1,Math.ceil(y[1]*meta.height)-top);
   const input=await sharp(resized).extract({left,top,width,height}).greyscale().blur(.7).normalize().toBuffer();
@@ -75,12 +77,31 @@ export async function classifyFastPhotoDraft(product,photos,{dataRoot,folder,sig
  });
  const abort=()=>{void worker?.terminate().catch(()=>{});};signal?.addEventListener('abort',abort,{once:true});
  try{
-  for(const photo of photos){
-   signal?.throwIfAborted();const digest=photoDigest(photo.bytes),key=createHash('sha256').update(identity).update(digest).digest('hex'),file=path.join(root,key+'.json');
-   let record;try{record=JSON.parse(await readFile(file,'utf8'));if(record.version!==FAST_PHOTO_VERSION||record.hash!==digest)record=null;}catch(e){if(e.code!=='ENOENT'&&!(e instanceof SyntaxError))throw e;}
-   if(record)reused++;
+  // 1단계: 캐시 조회 및 sharp 썸네일 색상 분석을 동시성 4 병렬 실행 (원본 촬영 순서 보존)
+  const prepared=new Array(photos.length);
+  let nextIdx=0;
+  const concurrency=Math.min(4,Math.max(1,photos.length));
+  await Promise.all(Array.from({length:concurrency},async()=>{
+   while(nextIdx<photos.length){
+    const idx=nextIdx++;
+    signal?.throwIfAborted();
+    const photo=photos[idx];
+    const digest=photoDigest(photo.bytes),key=createHash('sha256').update(identity).update(digest).digest('hex'),file=path.join(root,key+'.json');
+    let record;try{record=JSON.parse(await readFile(file,'utf8'));if(record.version!==FAST_PHOTO_VERSION||record.hash!==digest)record=null;}catch(e){if(e.code!=='ENOENT'&&!(e instanceof SyntaxError))throw e;}
+    if(record){prepared[idx]={photo,digest,file,record,cached:true};continue;}
+    const sample=await inspectPhotoThumbnail(photo.bytes,kind);
+    prepared[idx]={photo,digest,file,sample,cached:false};
+   }
+  }));
+
+  // 2단계: 원래 촬영 순서대로 케어라벨 의심 컷만 공유 OCR 처리 후 결과 조립
+  for(const item of prepared){
+   signal?.throwIfAborted();
+   const {photo,digest,file}=item;
+   let record=item.record;
+   if(item.cached)reused++;
    else{
-    const sample=await inspectPhotoThumbnail(photo.bytes,kind);let label=false,text='',ocrFailed=false,denseDoc=false;
+    const sample=item.sample;let label=false,text='',ocrFailed=false,denseDoc=false;
     if(sample.textCandidate){
      try{
       ocrCount++;
@@ -104,7 +125,7 @@ export async function classifyFastPhotoDraft(product,photos,{dataRoot,folder,sig
    results.push({...photo,color:record.color,role:record.careLabel?'care-label':'detail',automatic:true,needsReview:record.needsReview,lowConfidence:!!record.lowConfidence,evidence:record.evidence});samples.push({index:results.length-1,quantiles:record.quantiles,colorResult:{color:record.color}});
    log('사진 대조 '+results.length+'/'+photos.length+' · '+photo.name+(record.careLabel?' · 케어라벨 자동 구분':''));
   }
- }finally{signal?.removeEventListener('abort',abort);await worker?.terminate();}
+ }finally{signal?.removeEventListener('abort',abort);await worker?.terminate().catch(()=>{});}
  // Compare neutral shades within this batch only. Never transfer a style's
  // lighting correction to another style, and never mark this as reviewed.
  const neutral=product.colors.map((color,i)=>({color,reference:references[i]})).filter(r=>/블랙|검정|그레이|차콜|화이트/.test(r.color));

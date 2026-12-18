@@ -7,7 +7,7 @@ import {hasSearchAdCredentials,scoreKeywordOpportunity} from './naver-searchad.m
 import {hasShoppingInsightCredentials} from './naver-shopping.mjs';
 import {detectKind} from './lotte-seo.mjs';
 import {parseProduct,findAdultProductUrl,styleFromDetail} from './product.mjs';
-import {launchHeadlessChromium} from './browser-connection.mjs';
+import {acquireSharedHeadlessBrowser,releaseSharedHeadlessBrowser} from './browser-connection.mjs';
 
 const MODULE_DIR=path.dirname(fileURLToPath(import.meta.url));
 const ITEMSCOUT_DB_PATH=path.join(MODULE_DIR,'data','category-itemscout-verified.json');
@@ -851,10 +851,11 @@ async function fetchOfficialProductByStyle(style,{fetchImpl=fetch}={}){
     }catch{}
   }
 
-  // 정적 HTML에 링크가 안 뜨는 경우에만 헤드리스 경량 폴백
-  const browser=await launchHeadlessChromium();
+  // 정적 HTML에 링크가 안 뜨는 경우에만 공유 헤드리스 경량 폴백
+  const browser=await acquireSharedHeadlessBrowser();
+  let context;
   try{
-    const context=await browser.newContext();
+    context=await browser.newContext();
     await context.route('**/*',route=>['image','media','font','stylesheet'].includes(route.request().resourceType())?route.abort():route.continue());
     const page=await context.newPage();
     await page.goto(searchUrl,{waitUntil:'domcontentloaded',timeout:12000});
@@ -870,7 +871,8 @@ async function fetchOfficialProductByStyle(style,{fetchImpl=fetch}={}){
     if(!detailRes.ok())throw Error(`공식몰 상품 상세 페이지 조회 실패 (${style})`);
     return parseProduct(await detailRes.text(),url,style);
   }finally{
-    await browser.close().catch(()=>{});
+    await context?.close().catch(()=>{});
+    releaseSharedHeadlessBrowser(browser);
   }
 }
 

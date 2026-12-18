@@ -43,6 +43,11 @@ let sharedHeadlessLaunching=null;
 let sharedHeadlessUsers=0;
 let sharedHeadlessIdleTimer=null;
 const SHARED_HEADLESS_IDLE_MS=180000;
+let sharedHeadlessPoolEnabled=false;
+
+export function enableSharedHeadlessPool(enabled=true){
+  sharedHeadlessPoolEnabled=!!enabled;
+}
 
 function clearSharedHeadlessTimer(){
   if(sharedHeadlessIdleTimer){clearTimeout(sharedHeadlessIdleTimer);sharedHeadlessIdleTimer=null;}
@@ -81,6 +86,10 @@ export function releaseSharedHeadlessBrowser(browser){
   sharedHeadlessUsers=Math.max(0,sharedHeadlessUsers-1);
   if(browser&&!browser.isConnected()&&sharedHeadless===browser){
     sharedHeadless=null;
+  }
+  if(!sharedHeadlessPoolEnabled&&sharedHeadlessUsers===0){
+    void closeSharedHeadlessBrowser();
+    return;
   }
   scheduleSharedHeadlessShutdown();
 }

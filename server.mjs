@@ -65,7 +65,7 @@ import { applyCollectedMaterial, assertAdultProduct, collect, parseProductInput,
 import { LotteAutomation } from './automation.mjs';
 import { createBrowserLoginStore } from './browser-login-store.mjs';
 import { LOTTE_SESSION_EXPIRED } from './browser-login.mjs';
-import { closeSharedHeadlessBrowser } from './browser-connection.mjs';
+import { enableSharedHeadlessPool, closeSharedHeadlessBrowser } from './browser-connection.mjs';
 import { prepareMainImage, backgroundImageStatus, backgroundSelection, applyExtraExclusions, excludeExtraImage } from './main-image.mjs';
 import { saveIconMeaning, iconWashingResult } from './washing-icons.mjs';
 
@@ -75,6 +75,7 @@ import { createBackgroundRoutes } from './server-routes-background.mjs';
 import { createSmartstoreRoutes, extractSmartstoreEdits } from './server-routes-smartstore.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
+enableSharedHeadlessPool(true);
 const releases = createReleaseTracker(root, { portable: process.env.REGISTER_PORTABLE === '1' });
 await releases.get();
 

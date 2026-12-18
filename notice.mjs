@@ -148,13 +148,26 @@ async function analyzeNoticeWork(file,log,signal,options,onWorker){
  const src=sharp(file);const {width,height}=await src.metadata();const raw=await src.clone().greyscale().raw().toBuffer();
  const rules=[];for(let y=0;y<height;y++){let n=0;for(let x=Math.floor(width*.06);x<width*.94;x++)if(raw[y*width+x]<245)n++;if(n>width*.68&&(rules.length===0||y-rules.at(-1)>3))rules.push(y);}
  if(signal?.aborted)throw Error('사용자가 중단했습니다.');
+ // Tesseract.js 워커를 다른 고시 이미지에 재사용하면 내부 페이지 세그멘테이션 상태가 오염되어
+ // 긴 고시 이미지(326903 등) 인식이 실패하므로 항상 깨끗한 새 워커를 생성하고, 크롭·아이콘 추출만 병렬화합니다.
  const worker=await (options.createWorker||createWorker)('kor+eng');onWorker(worker);signal?.throwIfAborted();
  const abort=()=>{void worker.terminate().catch(()=>{});};
  signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted){abort();throw Error('사용자가 중단했습니다.');}
+ let washIconTask=null;
  try{
  const r=await worker.recognize(file,{}, {tsv:true});const words=wordsFromTSV(r.data.tsv);const result={ocrText:r.data.text,material:'',washing:'',fieldStatus:{}};
  const band=label=>{const hit=words.find(w=>w.left<width*.25&&label.test(w.text));if(!hit)return null;const cy=hit.top+hit.height/2;const top=rules.filter(y=>y<cy).at(-1);const bottom=rules.find(y=>y>cy);return top!==undefined&&bottom!==undefined?{left:Math.floor(width*.28),top:top+2,width:Math.floor(width*.66),height:bottom-top-4}:null;};
  const crop=async rect=>sharp(file).extract(rect).resize({width:rect.width*4}).png().toBuffer();
+ const countryBand=band(/제조국/);
+ let wash=band(/^세탁|^세$/);
+ if(!wash&&countryBand){const top=countryBand.top+countryBand.height+2;const bottom=rules.find(y=>y>top+3);if(bottom)wash={left:countryBand.left,top:top+2,width:countryBand.width,height:bottom-top-4};}
+ // CPU 이미지 전처리(제조국·세탁 크롭 및 세탁 아이콘 추출)를 OCR과 병렬 선행 실행
+ const countryCropTask=countryBand?crop(countryBand):null;
+ const washCropTask=wash?crop(wash):null;
+ washIconTask=wash?extractWashingIcons(file,wash):null;
+ countryCropTask?.catch(()=>{});
+ washCropTask?.catch(()=>{});
+ washIconTask?.catch(()=>{});
  let mat=band(/소재|소제/);
  if(!mat){
   const hit=words.find(w=>w.left>=width*.25&&w.top<height*.4&&/폴리에스터|폴리우레탄|나일론|레이온|아크릴|캐시미어|리오셀|텐셀|면/.test(w.text));
@@ -213,18 +226,20 @@ async function analyzeNoticeWork(file,log,signal,options,onWorker){
  if(result.material&&corrections.some(item=>item.material===result.material))result.fieldStatus.material='OCR % 기호 보정 · 부위별 합계 100% 확인 · 원본 확인 권장';
  if(result.material&&result.material===rapidMaterial)result.fieldStatus.material='공식 고시 RapidOCR · 소재·혼용률 확인';
  recoverUnmarkedNoticeMaterial(result);
- const countryBand=band(/제조국/);
  if(countryBand){
   log('제조국 행 확대·국가명 재인식');
   await worker.setParameters({tessedit_pageseg_mode:'7'});
-  result.countryOCR=(await worker.recognize(await crop(countryBand))).data.text;
+  result.countryOCR=(await worker.recognize(await countryCropTask)).data.text;
   result.country=normalizeCountry(result.countryOCR);
   result.fieldStatus.country=result.country?'자동 추출 · 원본 확인 권장':'확인 필요';
   await worker.setParameters({tessedit_pageseg_mode:'3'});
  }
- let wash=band(/^세탁|^세$/);if(!wash&&countryBand){const top=countryBand.top+countryBand.height+2;const bottom=rules.find(y=>y>top+3);if(bottom)wash={left:countryBand.left,top:top+2,width:countryBand.width,height:bottom-top-4};}if(wash){log('세탁 행 확대·설명 인식');result.washingOCR=(await worker.recognize(await crop(wash))).data.text;const parsed=parseWashing(result.washingOCR);result.washing=parsed.value;result.fieldStatus.washing=parsed.complete?'자동 추출 · 원본 확인 권장':'확인 필요';}
  if(wash){
-  const extracted=await extractWashingIcons(file,wash);result.washingIcons=extracted.icons;
+  log('세탁 행 확대·설명 인식');
+  result.washingOCR=(await worker.recognize(await washCropTask)).data.text;
+  const parsed=parseWashing(result.washingOCR);result.washing=parsed.value;
+  result.fieldStatus.washing=parsed.complete?'자동 추출 · 원본 확인 권장':'확인 필요';
+  const extracted=await washIconTask;result.washingIcons=extracted.icons;
   const matched=iconWashingResult(extracted.icons);
   if(matched.complete){result.washing=matched.value;result.fieldStatus.washing='확인된 아이콘 저장자료 일치 · 설명 OCR 병행';}
   else result.fieldStatus.washing='설명 OCR 유지 · 미학습 아이콘 '+extracted.icons.filter(i=>!i.known).length+'개 확인 필요';
