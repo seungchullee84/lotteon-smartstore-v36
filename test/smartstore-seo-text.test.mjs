@@ -62,12 +62,12 @@ test('배치 ② 상단 SEO 텍스트: 슬림 2줄(보완 제목 + 스타일 문
  assert.equal(linesWithKw.length,2);
  assert.match(linesWithKw[0],/^지오다노 여자 .*패딩조끼 \(375908\)$/);
  assert.equal(/동탄롯데/.test(linesWithKw[0]),false);
- assert.match(linesWithKw[1],/누빔.*스타일로 활용하기 좋은 정품 아우터입니다\.$/);
+ assert.match(linesWithKw[1],/누빔.*등 다양하게 매치하기 좋은 아우터입니다\.$/);
 
  const textFallback=buildSmartstoreSeoTopText(product);
  const linesFallback=textFallback.split('\n');
  assert.equal(linesFallback.length,2);
- assert.match(linesFallback[1],/가벼운 기모 안감 보온, 발수 가공 경량 충전재, 깔끔한 브이넥 레이어드 특징의 정품 아우터입니다\.$/);
+ assert.match(linesFallback[1],/가벼운 기모 안감 보온, 발수 가공 경량 충전재, 깔끔한 브이넥 레이어드 특징의 아우터입니다\.$/);
  assert.equal(/youtu\.be|https?:\/\//i.test(textFallback),false);
  assert.equal(/브러시드|브러쉬드/.test(textFallback),false);
 });
@@ -222,9 +222,9 @@ test('filterSeasonalKeywords와 buildSmartstoreStyleLine은 겨울 상품에서 
  assert.match(styleLine,/꽈배기, /);
  assert.equal(styleLine.includes('·'),false,'가운뎃점 대신 쉼표를 사용해야 합니다');
  assert.match(styleLine,/라운드/);
- assert.match(styleLine,/정품 니트입니다\.$/);
+ assert.match(styleLine,/등 다양하게 매치하기 좋은 니트입니다\.$/);
  assert.equal((styleLine.match(/니트/g)||[]).length,1,'니트가 문장에 1회만 등장해야 합니다');
- assert.equal(/봄|여름|지오다노/.test(styleLine),false);
+ assert.equal(/봄|여름|지오다노|정품/.test(styleLine),false);
 });
 
 test('insertSmartstoreBottomSeoText는 1줄 및 여러 줄(빈 줄 섹션 포함)을 Shift+Enter로 한 블록에 깔끔히 입력한다',async()=>{
@@ -319,7 +319,7 @@ test('applyKeywordsToSeoTopText는 스타일 문장이 있는 2줄째에 병합�
 
  const baseWithStyle=buildSmartstoreSeoTopText(product,[{name:'누빔조끼'},{name:'겨울조끼'}]);
  const res2=applyKeywordsToSeoTopText(baseWithStyle,product,'출근룩, 레이어드');
- assert.match(res2.text.split('\n')[1],/출근룩, 레이어드 스타일로 활용하기 좋은/);
+ assert.match(res2.text.split('\n')[1],/출근룩, 레이어드 등 다양하게 매치하기 좋은/);
  assert.deepEqual(res2.added,['출근룩','레이어드']);
 });
 
@@ -330,12 +330,12 @@ test('buildSmartstoreSeoBottomTextFromKeywords는 단일 줄 병합과 여러 �
   material:'모 47%, 나일론 49%',
  };
  const first=buildSmartstoreSeoBottomTextFromKeywords(product,'꽈배기니트',{mode:'replace'});
- assert.equal(first.bottomText,'꽈배기 스타일로 활용하기 좋은 정품 니트입니다.');
+ assert.equal(first.bottomText,'꽈배기 등 다양하게 매치하기 좋은 니트입니다.');
  const second=buildSmartstoreSeoBottomTextFromKeywords(product,'라운드니트, 겨울스웨터',{
   currentBottomText:first.bottomText,
   mode:'append',
  });
- assert.equal(second.bottomText,'꽈배기, 라운드, 겨울스웨터 스타일로 활용하기 좋은 정품 니트입니다.');
+ assert.equal(second.bottomText,'꽈배기, 라운드, 겨울스웨터 등 다양하게 매치하기 좋은 니트입니다.');
  assert.deepEqual(second.added,['라운드니트','겨울스웨터']);
 
  const structured=buildSmartstoreSeoBottomText(product);
@@ -343,7 +343,7 @@ test('buildSmartstoreSeoBottomTextFromKeywords는 단일 줄 병합과 여러 �
   currentBottomText:structured,
   mode:'append',
  });
- assert.match(mergedStructured.bottomText,/^꽈배기, 겨울스웨터 스타일로 활용하기 좋은 정품 니트입니다\.\n\n\[공식 스펙 및 관리 안내\]/);
+ assert.match(mergedStructured.bottomText,/^꽈배기, 겨울스웨터 등 다양하게 매치하기 좋은 니트입니다\.\n\n\[공식 스펙 및 관리 안내\]/);
  assert.match(mergedStructured.bottomText,/\[자주 묻는 질문 Q&A\]/);
 });
 

@@ -260,7 +260,7 @@ export function buildSmartstoreStyleLine(product,keywords,{maxKeywords=4}={}){
  if(fragments.length<2)return '';
  const bodyJoined=fragments.join(', ');
  const endingNoun=bodyJoined.includes(noun)?'아이템':noun;
- return `${bodyJoined} 스타일로 활용하기 좋은 정품 ${endingNoun}입니다.`;
+ return `${bodyJoined} 등 다양하게 매치하기 좋은 ${endingNoun}입니다.`;
 }
 
 export function buildSmartstoreSeoTopText(product,keywords=[]){
@@ -278,9 +278,9 @@ export function buildSmartstoreSeoTopText(product,keywords=[]){
   const points=extractVerifiedSellingPoints(product,{maxCount:3});
   const noun=inferCategoryNoun(product);
   if(points.length){
-   lines.push(`${points.map(p=>p.title).join(', ')} 특징의 정품 ${noun}입니다.`);
+   lines.push(`${points.map(p=>p.title).join(', ')} 특징의 ${noun}입니다.`);
   }else{
-   lines.push(`롯데백화점 동탄점 공식 매장 검수 후 출고되는 정품 ${noun}입니다.`);
+   lines.push(`롯데백화점 동탄점 지오다노 공식 매장 출고 ${noun}입니다.`);
   }
  }
 
@@ -532,7 +532,7 @@ export function sanitizeCustomSeoBottomText(raw){
  return cleaned.slice(0,28).join('\n').slice(0,1500).trim();
 }
 
-const STYLE_LINE_RE=/^(.+?)\s*스타일로 활용하기 좋은 정품\s+.+입니다\.?$/;
+const STYLE_LINE_RE=/^(.+?)\s*(?:등 다양하게 매치하기 좋은|스타일로 활용하기 좋은(?:\s+정품)?)\s+.+입니다\.?$/;
 
 function mergeStyleLineKeywords(product,rawKeywords,{currentStyleLine='',mode='append',maxKeywords=6}={}){
  const pasted=parsePastedKeywords(rawKeywords);
@@ -602,7 +602,7 @@ function mergeStyleLineKeywords(product,rawKeywords,{currentStyleLine='',mode='a
  const bodyJoined=fragments.join(', ');
  const endingNoun=bodyJoined.includes(noun)?'아이템':noun;
  return {
-  line:`${bodyJoined} 스타일로 활용하기 좋은 정품 ${endingNoun}입니다.`,
+  line:`${bodyJoined} 등 다양하게 매치하기 좋은 ${endingNoun}입니다.`,
   added,
  };
 }
