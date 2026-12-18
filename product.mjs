@@ -10,7 +10,7 @@ import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {collectColorImages,OFFICIAL_PRODUCT_IMAGE_SELECTOR} from './color-images.mjs';
-import { launchHeadlessChromium } from './browser-connection.mjs';
+import { acquireSharedHeadlessBrowser, releaseSharedHeadlessBrowser } from './browser-connection.mjs';
 import {verifiedOcrMaterial} from './notice.mjs';
 import {analyzeNoticeCached} from './notice-cache.mjs';
 import {enrichOfficialProductFacts} from './apparel-product-facts.mjs';
@@ -368,22 +368,133 @@ export function styleFromDetail(html){
   if(styles.length===1)return styles[0];
   throw Error('상품 URL에서 품번을 확인하지 못했습니다. 품번 6자리로 입력해 주세요.');
 }
+const FAST_FETCH_UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+async function fastOfficialGet(url,{headers={},timeout=12000,signal}={}){
+  const mergedSignal=signal
+    ?AbortSignal.any([signal,AbortSignal.timeout(timeout)])
+    :AbortSignal.timeout(timeout);
+  const res=await fetch(url,{
+    headers:{'user-agent':FAST_FETCH_UA,'accept-language':'ko-KR,ko;q=0.9',...headers},
+    redirect:'follow',
+    signal:mergedSignal,
+  });
+  const headerObj=Object.fromEntries([...res.headers.entries()].map(([k,v])=>[k.toLowerCase(),v]));
+  let cachedBuf=null;
+  return {
+    url:()=>res.url||url,
+    ok:()=>res.ok,
+    status:()=>res.status,
+    headers:()=>headerObj,
+    text:()=>res.text(),
+    body:async()=>{if(!cachedBuf)cachedBuf=Buffer.from(await res.arrayBuffer());return cachedBuf;},
+  };
+}
+
+async function tryFastFetchOfficialHtml({style,inputUrl,searchUrl,researchUrl,sourceUrlHint,log,cancelled,signal}){
+  const tryDetailUrl=async(candidate,label)=>{
+    if(!candidate)return null;
+    const res=await fastOfficialGet(candidate,{timeout:8000,signal});
+    const finalUrl=res.url();
+    if(!res.ok()||new URL(finalUrl).origin!==OFFICIAL)return null;
+    const html=await res.text();
+    const actual=styleFromDetail(html);
+    if(style&&actual!==style)return null;
+    assertAdultProductPage(html,finalUrl);
+    if(label)log(label);
+    return {url:finalUrl,html,style:style||actual};
+  };
+
+  if(inputUrl){
+    try{return await tryDetailUrl(inputUrl,'');}catch(e){if(e.code==='JUNIOR_PRODUCT')throw e;return null;}
+  }
+  if(researchUrl){
+    try{
+      const hit=await tryDetailUrl(researchUrl,'바탕화면 공식몰 조사자료의 주소 확인 · 현재 품번 일치');
+      if(hit)return hit;
+    }catch(e){if(e.code==='JUNIOR_PRODUCT')throw e;signal?.throwIfAborted();}
+  }
+  if(sourceUrlHint&&sourceUrlHint!==researchUrl){
+    try{
+      const hintUrl=parseProductInput(sourceUrlHint).url;
+      const hit=await tryDetailUrl(hintUrl,'기존 공식 상품 주소 확인 · 현재 품번 일치');
+      if(hit)return hit;
+    }catch(e){if(e.code==='JUNIOR_PRODUCT')throw e;signal?.throwIfAborted();}
+  }
+
+  // 검색 페이지 정적 HTML 고속 조회
+  const searchRes=await fastOfficialGet(searchUrl,{timeout:8000,signal});
+  if(!searchRes.ok())return null;
+  const searchHtml=await searchRes.text();
+  const $=cheerio.load(searchHtml);
+  const links=[...new Set($('a[href*="detail.php?pno="]').map((_,el)=>new URL($(el).attr('href'),searchUrl).href).get())];
+  if(!links.length)return null;
+  const htmlCache=new Map();
+  const matchedUrl=await findAdultProductUrl(links,style,async candidate=>{
+    const r=await fastOfficialGet(candidate,{timeout:10000,signal});
+    if(!r.ok())return null;
+    const t=await r.text();
+    htmlCache.set(candidate,{url:r.url(),html:t});
+    return t;
+  },()=>signal?.aborted||cancelled());
+  const cached=htmlCache.get(matchedUrl);
+  if(cached)return {url:cached.url,html:cached.html,style};
+  return await tryDetailUrl(matchedUrl,'');
+}
+
 export async function collect(style, folder, log, cancelled=()=>false,signal,options={}) {
   const input=parseProductInput(style);style=input.style;await mkdir(folder,{recursive:true});
   log('공식몰 품번 검색');
   const searchUrl=`${OFFICIAL}/shop/search_result.php?search_str=${style}`;
-  const browser=await launchHeadlessChromium();
-  const abort=()=>{void browser.close().catch(()=>{});};
-  signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted){await browser.close();throw Error('사용자가 중단했습니다.');}
+  const researchUrl=!input.url?await desktopOfficialUrl(style):null;
+
+  let browser=null;
+  let context=null;
+  let page=null;
+  const abort=()=>{if(context)void context.close().catch(()=>{});};
+  signal?.addEventListener('abort',abort,{once:true});
+  if(signal?.aborted)throw Error('사용자가 중단했습니다.');
+
   try {
-  const context=await browser.newContext();
-  // DOM supplies product data; validated originals are fetched separately below.
-  await context.route('**/*',route=>['image','media','font'].includes(route.request().resourceType())?route.abort():route.continue());
-  const page=await context.newPage();
   let url=input.url;
-  if(!url){
-    const researchUrl=await desktopOfficialUrl(style);
-    if(researchUrl){
+  let detailHtml='';
+
+  // 1) 초고속 HTTP 직독 경로 우선 시도 (크롬 기동 없이 0.3~0.6초 완료)
+  try {
+    const fast=await tryFastFetchOfficialHtml({
+      style,
+      inputUrl:input.url,
+      searchUrl,
+      researchUrl,
+      sourceUrlHint:options.sourceUrlHint,
+      log,
+      cancelled,
+      signal,
+    });
+    if(fast?.html){
+      url=fast.url;
+      style=fast.style;
+      detailHtml=fast.html;
+    }
+  } catch (e) {
+    if(e.code==='JUNIOR_PRODUCT')throw e;
+    signal?.throwIfAborted();
+  }
+
+  // 2) 고속 직독 실패 시 공유 헤드리스 크롬 풀로 안전 폴백
+  const ensureBrowserPage=async()=>{
+    if(page)return page;
+    browser=await acquireSharedHeadlessBrowser();
+    if(signal?.aborted)throw Error('사용자가 중단했습니다.');
+    context=await browser.newContext();
+    await context.route('**/*',route=>['image','media','font'].includes(route.request().resourceType())?route.abort():route.continue());
+    page=await context.newPage();
+    return page;
+  };
+
+  if(!detailHtml){
+    await ensureBrowserPage();
+    if(!url&&researchUrl){
       try{
         const response=await page.goto(researchUrl,{waitUntil:'domcontentloaded',timeout:12000});
         const html=await page.content();
@@ -408,50 +519,74 @@ export async function collect(style, folder, log, cancelled=()=>false,signal,opt
       }catch{signal?.throwIfAborted();}
       if(!url)log('기존 공식 주소를 확인하지 못해 품번으로 다시 검색합니다.');
     }
+    if(!url){
+      await page.goto(searchUrl,{waitUntil:'domcontentloaded'});
+      await page.locator('a[href*="detail.php?pno="]').first().waitFor({timeout:20000}).catch(()=>{});
+      const $=cheerio.load(await page.content());
+      const links=[...new Set($('a[href*="detail.php?pno="]').map((_,el)=>new URL($(el).attr('href'),searchUrl).href).get())];
+      if(!links.length)throw Error('공식몰에서 해당 품번을 찾지 못했습니다.');
+      url=await findAdultProductUrl(links,style,async candidate=>{
+        const response=await context.request.get(candidate,{timeout:20000});
+        return response.ok()?await response.text():null;
+      },()=>signal?.aborted||cancelled());
+    }
+    if(page.url()!==url)await page.goto(url,{waitUntil:'domcontentloaded'});
+    if(new URL(page.url()).origin!==OFFICIAL)throw Error('공식몰 이외 페이지로 이동했습니다.');
+    if(!style){await page.waitForLoadState('load');style=styleFromDetail(await page.content());log('URL에서 확인한 품번: '+style);}
+    validateStyle(style);
+    const actualStyle=styleFromDetail(await page.content());
+    if(actualStyle!==style)throw Error('입력 품번 '+style+'와 공식몰 상품 품번 '+actualStyle+'가 다릅니다.');
+    assertAdultProductPage(await page.content(),page.url());
+    detailHtml=await page.content();
+  }else{
+    if(!input.style)log('URL에서 확인한 품번: '+style);
+    validateStyle(style);
   }
-  if(!url){
-  await page.goto(searchUrl,{waitUntil:'domcontentloaded'});
-  await page.locator('a[href*="detail.php?pno="]').first().waitFor({timeout:20000}).catch(()=>{});
-  const $=cheerio.load(await page.content());
-  const links=[...new Set($('a[href*="detail.php?pno="]').map((_,el)=>new URL($(el).attr('href'),searchUrl).href).get())];
-  if(!links.length)throw Error('공식몰에서 해당 품번을 찾지 못했습니다.');
-  url=await findAdultProductUrl(links,style,async candidate=>{
-    const response=await context.request.get(candidate,{timeout:20000});
-    return response.ok()?await response.text():null;
-  },()=>signal?.aborted||cancelled());
-  }
-  if(page.url()!==url)await page.goto(url,{waitUntil:'domcontentloaded'});
-  if(new URL(page.url()).origin!==OFFICIAL)throw Error('공식몰 이외 페이지로 이동했습니다.');
-  if(!style){await page.waitForLoadState('load');style=styleFromDetail(await page.content());log('URL에서 확인한 품번: '+style);}
-  validateStyle(style);
-  const actualStyle=styleFromDetail(await page.content());
-  if(actualStyle!==style)throw Error('입력 품번 '+style+'와 공식몰 상품 품번 '+actualStyle+'가 다릅니다.');
-  assertAdultProductPage(await page.content(),page.url());
-  await page.waitForLoadState('load');
-  const detailHtml=await page.content();
+
+  const requestGet=(targetUrl,{headers={},timeout=20000}={})=>
+    context
+      ?context.request.get(targetUrl,{headers,timeout})
+      :fastOfficialGet(targetUrl,{headers,timeout,signal});
+
   const product=parseProduct(detailHtml,url,style);
   if(options.saveSmartstoreSource===true)await writeFile(path.join(folder,'smartstore-official.html'),detailHtml);
   product.colorChips=officialColorChips(detailHtml,url,product.colors);
   let originalDetailBytes;
   if(product.images.detail&&options.allowMissingDetail===true){
-    originalDetailBytes=await inspectDetailSource(product,src=>context.request.get(src,{headers:{Referer:product.sourceUrl},timeout:20000}),true);
+    originalDetailBytes=await inspectDetailSource(product,src=>requestGet(src,{headers:{Referer:product.sourceUrl},timeout:20000}),true);
     if(product.detailFallbackApproved)log('상세 원본 누락 확인 · 승인된 대표·색상별 사진 구성으로 진행');
   }
-  if(!product.images.detail)await collectColorImages(page,product,log);
+  if(!product.images.detail){
+    await ensureBrowserPage();
+    if(page.url()!==url)await page.goto(url,{waitUntil:'domcontentloaded'});
+    await collectColorImages(page,product,log);
+  }
   if(cancelled()) throw Error('사용자가 중단했습니다.');
   let infoFailure;
-  const downloads=Object.entries(product.images).filter(([,src])=>!!src);
+  // info 이미지를 최우선 다운로드하여 확보 즉시 고시 OCR을 나머지 이미지·컬러칩 다운로드와 병렬 실행!
+  const downloads=Object.entries(product.images)
+    .filter(([,src])=>!!src)
+    .sort((a,b)=>(a[0]==='info'?-1:(b[0]==='info'?1:0)));
   let downloaded=0;
+  let noticePromise=null;
+  const startNoticeOcr=()=>{
+    if(noticePromise)return;
+    log('공식 고시 이미지에서 글자 인식 중 (이미지·컬러칩 다운로드와 병렬 처리)');
+    noticePromise=analyzeNoticeCached(path.join(folder,'info.jpg'),{
+      cacheRoot:options.noticeCacheRoot,recognizeMaterial:options.recognizeMaterial,log,signal,
+    }).then(notice=>({ok:true,notice})).catch(error=>({ok:false,error}));
+  };
+
   log('공식 사진 원본 다운로드 시작 · '+downloads.length+'장 확인');
-  const downloadImage=async([key,url])=>{
-    if(new URL(url).origin!==OFFICIAL)throw Error('공식몰 이미지 주소를 확인해 주세요.');
+  const downloadImage=async([key,imgUrl])=>{
+    if(new URL(imgUrl).origin!==OFFICIAL)throw Error('공식몰 이미지 주소를 확인해 주세요.');
     let bytes=key==='detail'?originalDetailBytes:null,issue;
-    for(const candidate of sourceImageCandidates(url,product)){
+    for(const candidate of sourceImageCandidates(imgUrl,product)){
     for(let attempt=0;!bytes&&attempt<2;attempt++){
       try{
-        const response=await context.request.get(candidate,{headers:{Referer:product.sourceUrl},timeout:20000});
+        const response=await requestGet(candidate,{headers:{Referer:product.sourceUrl},timeout:20000});
         bytes=await readSourceImage(response);
-        if(candidate!==url){product.images[key]=candidate;product.imageSourceRepairs||=[];product.imageSourceRepairs.push({key,original:url,resolved:candidate,basis:'같은 품번의 공식 이미지 주소에 표시된 단일 연도 폴더'});log('공식몰 '+key+' 이미지 주소 보정 · 같은 품번의 공식 연도 폴더 확인');}
+        if(candidate!==imgUrl){product.images[key]=candidate;product.imageSourceRepairs||=[];product.imageSourceRepairs.push({key,original:imgUrl,resolved:candidate,basis:'같은 품번의 공식 이미지 주소에 표시된 단일 연도 폴더'});log('공식몰 '+key+' 이미지 주소 보정 · 같은 품번의 공식 연도 폴더 확인');}
         break;
       }catch(e){
         issue=e;
@@ -462,7 +597,7 @@ export async function collect(style, folder, log, cancelled=()=>false,signal,opt
     if(bytes)break;
     }
     if(!bytes){
-      if(key==='detail'){const error=Error('기존 상세 원본을 가져오지 못해 수집을 중단했습니다. '+issue?.message+' / 원본 주소: '+url+' / 대표컷·추가컷으로 대체하지 않습니다.');if(/HTML 페이지|HTTP (404|410)\b/.test(issue?.message||''))error.code='DETAIL_SOURCE_MISSING';throw error;}
+      if(key==='detail'){const error=Error('기존 상세 원본을 가져오지 못해 수집을 중단했습니다. '+issue?.message+' / 원본 주소: '+imgUrl+' / 대표컷·추가컷으로 대체하지 않습니다.');if(/HTML 페이지|HTTP (404|410)\b/.test(issue?.message||''))error.code='DETAIL_SOURCE_MISSING';throw error;}
       if(key==='info'){infoFailure=issue;delete product.images.info;log('별도 정보고시 이미지 수집 실패 · 같은 상품의 상세 하단 대비책 확인');return;}
       if(key==='main')throw Error('공식몰 필수 이미지 수집 실패: '+key+' — '+issue?.message);
       product.warnings.push('공식몰 '+({size:'사이즈',check:'체크업',detail:'상세'}[key]||key)+' 이미지를 받지 못했습니다.');
@@ -471,9 +606,10 @@ export async function collect(style, folder, log, cancelled=()=>false,signal,opt
     await writeFile(path.join(folder,`${key}.jpg`),bytes);
     downloaded++;
     log('공식 사진 원본 '+downloaded+'/'+downloads.length+'장 확보');
+    if(key==='info')startNoticeOcr();
   };
   let nextImage=0,downloadError;
-  await Promise.all(Array.from({length:Math.min(3,downloads.length)},async()=>{
+  const imgTask=Promise.all(Array.from({length:Math.min(6,downloads.length)},async()=>{
     while(!downloadError&&nextImage<downloads.length){
       try{
         signal?.throwIfAborted();
@@ -482,23 +618,27 @@ export async function collect(style, folder, log, cancelled=()=>false,signal,opt
       }catch(error){downloadError??=error;}
     }
   }));
+  const chipTask=collectColorChips(folder,product,src=>requestGet(src,{headers:{Referer:product.sourceUrl},timeout:8000}),log);
+  await Promise.all([imgTask,chipTask]);
   if(downloadError)throw downloadError;
   if(!product.images.info){
     if(!product.images.detail)throw Error('공식몰 필수 이미지 수집 실패: info — '+(infoFailure?.message||'별도 정보고시와 상세 원본이 없습니다.'));
     try{const recovered=await extractEmbeddedNotice(product,await readFile(path.join(folder,'detail.jpg')),{signal});await writeFile(path.join(folder,'info.jpg'),recovered.bytes);product.noticeSource=recovered.source;product.images.info=product.images.detail;log('별도 고시 누락 대비책 적용 · 같은 품번의 상세 하단 INFORMATION 확인');}
     catch(error){throw Error('공식몰 필수 이미지 수집 실패: info — '+error.message);}
+    startNoticeOcr();
   }
   if(product.colorImages){const available=new Set(Object.values(product.images));for(const color of Object.keys(product.colorImages))product.colorImages[color]=product.colorImages[color].filter(src=>available.has(src));}
-  log('공식 고시 이미지에서 글자 인식 중 (첫 실행은 한국어 모델 다운로드)');
-  try {
-    const notice=await analyzeNoticeCached(path.join(folder,'info.jpg'),{
-      cacheRoot:options.noticeCacheRoot,recognizeMaterial:options.recognizeMaterial,log,signal,
-    });
+  if(!noticePromise)startNoticeOcr();
+  const noticeRes=await noticePromise;
+  if(noticeRes.ok){
+    const notice=noticeRes.notice;
     applyOCR(product,notice.ocrText);
     Object.assign(product,{country:notice.country||product.country,washing:notice.washing,fieldStatus:notice.fieldStatus,noticeAnalysis:notice});
     applyCollectedMaterial(product,notice);
+  }else{
+    signal?.throwIfAborted();
+    product.warnings.push(`OCR 미완료: ${noticeRes.error?.message||'오류'}. 고시 이미지를 보고 입력해 주세요.`);
   }
-  catch(e){ signal?.throwIfAborted();product.warnings.push(`OCR 미완료: ${e.message}. 고시 이미지를 보고 입력해 주세요.`); }
   applyVerifiedNotice(product,await readFile(path.join(folder,'info.jpg')));
   if(product.noticeVerified){product.fieldStatus||={};product.fieldStatus.material='공식 이미지 대조 완료';}
   product.fieldStatus||={material:'확인 필요',washing:'확인 필요'};
@@ -507,7 +647,6 @@ export async function collect(style, folder, log, cancelled=()=>false,signal,opt
   product.keywords=buildKeywords(product);
   if(cancelled())throw Error('사용자가 중단했습니다.');
   await writeFile(path.join(folder,'product.json'),JSON.stringify(product,null,2));
-  await collectColorChips(folder,product,src=>context.request.get(src,{headers:{Referer:product.sourceUrl},timeout:8000}),log);
   if(cancelled()||signal?.aborted)throw Error('사용자가 중단했습니다.');
   if(options.prepareMain!==false)try{
     await prepareMainImage(folder);
@@ -515,6 +654,10 @@ export async function collect(style, folder, log, cancelled=()=>false,signal,opt
     if(chipStatus)log(chipStatus.position?'대표이미지 색상칩 자동 배치: '+(chipStatus.position==='bottom-right'?'오른쪽 하단':'오른쪽 중단'):chipStatus.reason);
   }catch(e){log('대표이미지 색상칩 자동 처리 생략: '+e.message);}
   return product;
-  } finally {signal?.removeEventListener('abort',abort);await browser.close().catch(()=>{});}
+  } finally {
+    signal?.removeEventListener('abort',abort);
+    if(context)await context.close().catch(()=>{});
+    if(browser)releaseSharedHeadlessBrowser(browser);
+  }
 }
 export function categoryStatus(category){return ['commonMiddle','commonSmall','channelMiddle','channelSmall'].every(key=>category[key])?'추천 분류 · 포털 목록 대조 필요':'확인 필요';}

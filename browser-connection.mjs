@@ -37,6 +37,62 @@ export async function launchHeadlessChromium(options={}){
   return await chromium.launch(opts);
 }
 
+// 연속 품번 수집 시 헤드리스 크롬 프로세스 기동 비용(2~3초)을 제거하는 유휴 재사용 풀 (3분 유휴 시 자동 종료)
+let sharedHeadless=null;
+let sharedHeadlessLaunching=null;
+let sharedHeadlessUsers=0;
+let sharedHeadlessIdleTimer=null;
+const SHARED_HEADLESS_IDLE_MS=180000;
+
+function clearSharedHeadlessTimer(){
+  if(sharedHeadlessIdleTimer){clearTimeout(sharedHeadlessIdleTimer);sharedHeadlessIdleTimer=null;}
+}
+
+function scheduleSharedHeadlessShutdown(){
+  clearSharedHeadlessTimer();
+  if(sharedHeadlessUsers>0||!sharedHeadless)return;
+  sharedHeadlessIdleTimer=setTimeout(()=>{
+    if(sharedHeadlessUsers>0)return;
+    const b=sharedHeadless;sharedHeadless=null;sharedHeadlessIdleTimer=null;
+    if(b)void b.close().catch(()=>{});
+  },SHARED_HEADLESS_IDLE_MS);
+  sharedHeadlessIdleTimer.unref?.();
+}
+
+export async function acquireSharedHeadlessBrowser(options={}){
+  clearSharedHeadlessTimer();
+  if(sharedHeadless?.isConnected()){
+    sharedHeadlessUsers++;
+    return sharedHeadless;
+  }
+  if(!sharedHeadlessLaunching){
+    sharedHeadlessLaunching=launchHeadlessChromium(options).then(b=>{
+      sharedHeadless=b;
+      b.on('disconnected',()=>{if(sharedHeadless===b)sharedHeadless=null;});
+      return b;
+    }).finally(()=>{sharedHeadlessLaunching=null;});
+  }
+  const browser=await sharedHeadlessLaunching;
+  sharedHeadlessUsers++;
+  return browser;
+}
+
+export function releaseSharedHeadlessBrowser(browser){
+  sharedHeadlessUsers=Math.max(0,sharedHeadlessUsers-1);
+  if(browser&&!browser.isConnected()&&sharedHeadless===browser){
+    sharedHeadless=null;
+  }
+  scheduleSharedHeadlessShutdown();
+}
+
+export async function closeSharedHeadlessBrowser(){
+  clearSharedHeadlessTimer();
+  sharedHeadlessUsers=0;
+  const b=sharedHeadless;
+  sharedHeadless=null;
+  if(b)await b.close().catch(()=>{});
+}
+
 export class BrowserAutomation {
   constructor(root,log){this.root=root;this.log=log;this.stopped=false;this.pending=null;}
   async stop(){

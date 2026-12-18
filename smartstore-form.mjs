@@ -274,7 +274,7 @@ async function selectSmartstoreImageFile(page,container,{receipt,check,fileCount
      }
     }
    }
-   await new Promise(resolve=>setTimeout(resolve,90));
+   await new Promise(resolve=>setTimeout(resolve,50));
   }
   throw Object.assign(Error('현재 이미지 파일 선택창이 응답하지 않습니다.'),{code:'SMARTSTORE_UI_DELAY'});
  }finally{page.off('filechooser',capture);}
@@ -345,7 +345,7 @@ export async function uploadSmartstoreImageSlot(page,id,files,{replaceImages=fal
    check();
    if(matches(observed))return observed;
    if(Date.now()>=deadline)throw Object.assign(Error(message(observed)),{code:'SMARTSTORE_UI_DELAY'});
-   await new Promise(resolve=>setTimeout(resolve,150));
+   await new Promise(resolve=>setTimeout(resolve,80));
   }
  };
  const sameFileName=(source,name)=>{

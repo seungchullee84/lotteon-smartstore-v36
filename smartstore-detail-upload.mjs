@@ -56,7 +56,7 @@ export async function attachSmartstorePhoto(editor,file,{check=()=>{},onSubmit=(
     toolbarAttempts++;nextToolbarAttempt=Date.now()+1500;
     await editor.locator('button[data-group="documentToolbar"][data-name="image"]').click({timeout:3000});
    }
-   await new Promise(resolve=>setTimeout(resolve,100));
+   await new Promise(resolve=>setTimeout(resolve,50));
   }
   throw Object.assign(Error('현재 사진 선택 창의 내 사진 버튼과 파일 선택기를 확인하지 못했습니다.'),{code:'SMARTSTORE_UI_DELAY'});
  }finally{editor.off('filechooser',capture);}

@@ -140,6 +140,7 @@ export function maskCustomerId(id){
 
 export function createSearchAdClient({fetchImpl=fetch,clock=()=>Date.now()}={}){
   const cache=new Map();
+  const inFlight=new Map();
 
   async function queryRelated(hintKeywords,credentials){
     if(!hasSearchAdCredentials(credentials)){
@@ -150,76 +151,87 @@ export function createSearchAdClient({fetchImpl=fetch,clock=()=>Date.now()}={}){
       .filter(Boolean))].slice(0,5);
     if(!hints.length)return [];
 
-    const cacheKey=`${credentials.customerId}|${hints.join(',')}`;
+    const sortedKey=[...hints].sort().join(',');
+    const cacheKey=`${credentials.customerId}|${sortedKey}`;
     const hit=cache.get(cacheKey);
     if(hit&&clock()-hit.at<3600000)return hit.rows;
+    if(inFlight.has(cacheKey))return inFlight.get(cacheKey);
 
-    const timestamp=String(clock());
-    const signature=signSearchAd({timestamp,method:'GET',uri:KEYWORDSTOOL_PATH,secretKey:credentials.secretKey});
-    const url=new URL(NAVER_SEARCHAD_BASE+KEYWORDSTOOL_PATH);
-    url.searchParams.set('hintKeywords',hints.join(','));
-    url.searchParams.set('showDetail','1');
+    const reqPromise=(async()=>{
+      const timestamp=String(clock());
+      const signature=signSearchAd({timestamp,method:'GET',uri:KEYWORDSTOOL_PATH,secretKey:credentials.secretKey});
+      const url=new URL(NAVER_SEARCHAD_BASE+KEYWORDSTOOL_PATH);
+      url.searchParams.set('hintKeywords',hints.join(','));
+      url.searchParams.set('showDetail','1');
 
-    let response;
+      let response;
+      try{
+        response=await fetchImpl(url.toString(),{
+          method:'GET',
+          headers:{
+            'X-Timestamp':timestamp,
+            'X-API-KEY':credentials.apiLicense,
+            'X-Customer':credentials.customerId,
+            'X-Signature':signature,
+          },
+          signal:AbortSignal.timeout(8000),
+        });
+      }catch{
+        throw Error('네이버 검색광고 API 연결에 실패했습니다. 네트워크를 확인해 주세요.');
+      }
+
+      if(!response.ok){
+        const msg=({
+          401:'네이버 검색광고 API 인증 실패 — Customer ID·액세스 라이선스·비밀키를 다시 확인해 주세요.',
+          403:'네이버 검색광고 API 접근 권한을 확인해 주세요.',
+          429:'네이버 검색광고 API 호출 한도를 잠시 초과했습니다. 잠시 후 다시 시도해 주세요.',
+        })[response.status]||`네이버 검색광고 API 조회 실패 (HTTP ${response.status})`;
+        throw Error(msg);
+      }
+
+      const payload=await response.json();
+      const list=Array.isArray(payload?.keywordList)?payload.keywordList:[];
+      const rows=list.map(item=>{
+        const keyword=String(item.relKeyword||'').replace(/\s+/g,'').trim();
+        const pc=parseSearchCount(item.monthlyPcQcCnt);
+        const mobile=parseSearchCount(item.monthlyMobileQcCnt);
+        const plAvgDepth=item.plAvgDepth===undefined||item.plAvgDepth===null||item.plAvgDepth===''
+          ?null
+          :parseSearchCount(item.plAvgDepth);
+        const avePcClicks=parseSearchFloat(item.monthlyAvePcClkCnt);
+        const aveMobileClicks=parseSearchFloat(item.monthlyAveMobileClkCnt);
+        const avePcCtr=parseSearchFloat(item.monthlyAvePcCtr);
+        const aveMobileCtr=parseSearchFloat(item.monthlyAveMobileCtr);
+        const aveCtr=aveMobileCtr>0||avePcCtr>0
+          ?Math.round(((aveMobileCtr*0.75)+(avePcCtr*0.25))*100)/100
+          :0;
+        return {
+          keyword,
+          pc,
+          mobile,
+          total:pc+mobile,
+          compIdx:String(item.compIdx||''),
+          plAvgDepth,
+          avePcClicks,
+          aveMobileClicks,
+          aveTotalClicks:Math.round((avePcClicks+aveMobileClicks)*10)/10,
+          avePcCtr,
+          aveMobileCtr,
+          aveCtr,
+        };
+      }).filter(r=>r.keyword);
+
+      if(cache.size>=200)cache.delete(cache.keys().next().value);
+      cache.set(cacheKey,{at:clock(),rows});
+      return rows;
+    })();
+
+    inFlight.set(cacheKey,reqPromise);
     try{
-      response=await fetchImpl(url.toString(),{
-        method:'GET',
-        headers:{
-          'X-Timestamp':timestamp,
-          'X-API-KEY':credentials.apiLicense,
-          'X-Customer':credentials.customerId,
-          'X-Signature':signature,
-        },
-        signal:AbortSignal.timeout(8000),
-      });
-    }catch{
-      throw Error('네이버 검색광고 API 연결에 실패했습니다. 네트워크를 확인해 주세요.');
+      return await reqPromise;
+    }finally{
+      inFlight.delete(cacheKey);
     }
-
-    if(!response.ok){
-      const msg=({
-        401:'네이버 검색광고 API 인증 실패 — Customer ID·액세스 라이선스·비밀키를 다시 확인해 주세요.',
-        403:'네이버 검색광고 API 접근 권한을 확인해 주세요.',
-        429:'네이버 검색광고 API 호출 한도를 잠시 초과했습니다. 잠시 후 다시 시도해 주세요.',
-      })[response.status]||`네이버 검색광고 API 조회 실패 (HTTP ${response.status})`;
-      throw Error(msg);
-    }
-
-    const payload=await response.json();
-    const list=Array.isArray(payload?.keywordList)?payload.keywordList:[];
-    const rows=list.map(item=>{
-      const keyword=String(item.relKeyword||'').replace(/\s+/g,'').trim();
-      const pc=parseSearchCount(item.monthlyPcQcCnt);
-      const mobile=parseSearchCount(item.monthlyMobileQcCnt);
-      const plAvgDepth=item.plAvgDepth===undefined||item.plAvgDepth===null||item.plAvgDepth===''
-        ?null
-        :parseSearchCount(item.plAvgDepth);
-      const avePcClicks=parseSearchFloat(item.monthlyAvePcClkCnt);
-      const aveMobileClicks=parseSearchFloat(item.monthlyAveMobileClkCnt);
-      const avePcCtr=parseSearchFloat(item.monthlyAvePcCtr);
-      const aveMobileCtr=parseSearchFloat(item.monthlyAveMobileCtr);
-      const aveCtr=aveMobileCtr>0||avePcCtr>0
-        ?Math.round(((aveMobileCtr*0.75)+(avePcCtr*0.25))*100)/100
-        :0;
-      return {
-        keyword,
-        pc,
-        mobile,
-        total:pc+mobile,
-        compIdx:String(item.compIdx||''),
-        plAvgDepth,
-        avePcClicks,
-        aveMobileClicks,
-        aveTotalClicks:Math.round((avePcClicks+aveMobileClicks)*10)/10,
-        avePcCtr,
-        aveMobileCtr,
-        aveCtr,
-      };
-    }).filter(r=>r.keyword);
-
-    if(cache.size>=120)cache.delete(cache.keys().next().value);
-    cache.set(cacheKey,{at:clock(),rows});
-    return rows;
   }
 
   async function verify(credentials){

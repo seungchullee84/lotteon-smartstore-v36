@@ -1,7 +1,7 @@
 import http from 'node:http';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, readdir, stat, copyFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { execFile, spawn } from 'node:child_process';
 import sharp from 'sharp';
@@ -65,6 +65,7 @@ import { applyCollectedMaterial, assertAdultProduct, collect, parseProductInput,
 import { LotteAutomation } from './automation.mjs';
 import { createBrowserLoginStore } from './browser-login-store.mjs';
 import { LOTTE_SESSION_EXPIRED } from './browser-login.mjs';
+import { closeSharedHeadlessBrowser } from './browser-connection.mjs';
 import { prepareMainImage, backgroundImageStatus, backgroundSelection, applyExtraExclusions, excludeExtraImage } from './main-image.mjs';
 import { saveIconMeaning, iconWashingResult } from './washing-icons.mjs';
 
@@ -576,6 +577,7 @@ function stopAllBackgroundServices() {
   colorDraftAbort?.abort();
   noticeReviewAbort?.abort();
   stopOpenMausReview();
+  void closeSharedHeadlessBrowser().catch(() => {});
   newProductResearch.stop();
   newProductPrequeue.stop();
   benefitResearch.stop();
@@ -959,18 +961,53 @@ const server = http.createServer(async (req, res) => {
           const options = b.channel === 'smartstore' ? smartstoreCollectionOptions : {};
           const canUseArchive = b.forceRefresh !== true && b.allowMissingDetail !== true && /^\d{6}$/.test(style);
           const archived = canUseArchive ? await newProductPrequeue.loadFromArchive(style, folder).catch(() => null) : null;
+          let localSnapshot = null;
+          if (!archived?.payload?.product && canUseArchive) {
+            // 최근 12시간 이내 로컬 data/<style>-* 정상 스냅샷이 있으면 즉시 복사 재사용 (0.15초)
+            try {
+              const entries = await readdir(dataRoot, { withFileTypes: true });
+              const dirs = entries
+                .filter(e => e.isDirectory() && e.name.startsWith(style + '-'))
+                .map(e => e.name)
+                .sort((a, b) => b.localeCompare(a));
+              const maxAgeMs = 12 * 3600 * 1000;
+              for (const dirName of dirs) {
+                const srcDir = path.join(dataRoot, dirName);
+                const pjPath = path.join(srcDir, 'product.json');
+                const pjStat = await stat(pjPath).catch(() => null);
+                if (!pjStat || Date.now() - pjStat.mtimeMs > maxAgeMs) continue;
+                const mainOk = await stat(path.join(srcDir, 'main.jpg')).catch(() => null);
+                const infoOk = await stat(path.join(srcDir, 'info.jpg')).catch(() => null);
+                if (!mainOk || !infoOk) continue;
+                if (b.channel === 'smartstore') {
+                  const htmlOk = await stat(path.join(srcDir, 'smartstore-official.html')).catch(() => null);
+                  if (!htmlOk) continue;
+                }
+                const loaded = JSON.parse(await readFile(pjPath, 'utf8'));
+                if (!loaded || String(loaded.style) !== style) continue;
+                await mkdir(folder, { recursive: true });
+                const files = await readdir(srcDir, { withFileTypes: true });
+                await Promise.all(files.filter(f => f.isFile()).map(f => copyFile(path.join(srcDir, f.name), path.join(folder, f.name))));
+                localSnapshot = { product: loaded, savedAt: pjStat.mtimeMs };
+                break;
+              }
+            } catch {}
+          }
           let product;
           let latestLotteSeo = null;
 
-          if (archived?.payload?.product) {
-            product = archived.payload.product;
+          if (archived?.payload?.product || localSnapshot?.product) {
+            product = archived?.payload?.product || localSnapshot.product;
             assertAdultProduct(product);
-            const savedLabel = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(archived.archive.preparedAt));
-            const storageLabel = archived.archive.storage === 'google-drive' ? 'Google Drive 신상품 보관함' : '신상품 보관함';
+            const savedAtMs = archived?.archive?.preparedAt ? Date.parse(archived.archive.preparedAt) : localSnapshot.savedAt;
+            const savedLabel = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(savedAtMs));
+            const storageLabel = archived
+              ? (archived.archive.storage === 'google-drive' ? 'Google Drive 신상품 보관함' : '신상품 보관함')
+              : '최근 로컬 수집본(12시간 이내)';
             log('공식몰 품번 검색');
-            log(`${storageLabel}에서 즉시 불러옴 · ${product.style} (${savedLabel} 저장${archived.archive.stale ? ' · 48시간 경과, 가격·품절 변동 확인 권장' : ''})`);
+            log(`${storageLabel}에서 즉시 불러옴 · ${product.style} (${savedLabel} 저장${archived?.archive?.stale ? ' · 48시간 경과, 가격·품절 변동 확인 권장' : ''})`);
             if (b.channel !== 'smartstore') {
-              const savedSeo = archived.payload.lotteSeo;
+              const savedSeo = archived?.payload?.lotteSeo;
               if (savedSeo?.title) {
                 product.name = savedSeo.title;
                 product.keywords = savedSeo.keywords || product.keywords;

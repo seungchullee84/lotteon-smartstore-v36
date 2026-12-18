@@ -108,23 +108,23 @@ export class LotteAutomation extends BrowserAutomation {
       const top=Math.max(v.top,last.clip.top),bottom=Math.min(v.bottom,last.clip.bottom);
       const center=last.y+last.height/2;
       const direction=center<top+16?-1:center>bottom-16?1:0;
-      if(!direction){if(n<10){await this.page.waitForTimeout(150);continue;}throw Error('안내창 또는 로딩 화면이 입력란을 가리고 있습니다: '+last.id+' / '+last.blocker);}
+      if(!direction){if(n<14){await this.page.waitForTimeout(80);continue;}throw Error('안내창 또는 로딩 화면이 입력란을 가리고 있습니다: '+last.id+' / '+last.blocker);}
       const signature=[last.x,last.y,v.top,v.bottom].join(':');unchanged=signature===previous?unchanged+1:0;previous=signature;
       if(unchanged>=4)break;
       if(last.scrollbar){const t=last.scrollbar;const delta=(center-(v.top+v.bottom)/2)*t.thumbHeight/t.viewHeight;const target=Math.max(t.top+t.thumbHeight/2,Math.min(t.bottom-t.thumbHeight/2,t.y+delta));if(Math.abs(target-t.y)>2){await this.smoothDrag(t.x,t.y,target);continue;}}
       await this.page.mouse.move(v.left+4,Math.min(v.bottom-24,Math.max(v.top+24,(v.top+v.bottom)/2)));
       await this.page.mouse.wheel(0,direction*Math.min(500,Math.max(100,(v.bottom-v.top)*.55)));
-      await this.page.waitForTimeout(100);
+      await this.page.waitForTimeout(55);
     }
     throw Error('입력란 이동 실패: '+last?.id+' (현재 화면 '+Math.round(last?.y||0)+'px). 등록 팝업 또는 화면 배율을 확인해 주세요.');
   }
   async smoothDrag(x,from,to,fast=false){
     await this.page.mouse.move(x,from);await this.page.mouse.down();
-    try{const steps=fast?3:10;for(let i=1;i<=steps;i++){this.check();const t=i/steps,eased=t*t*(3-2*t);await this.page.mouse.move(x,from+(to-from)*eased);if(!fast)await this.page.waitForTimeout(12);}}
+    try{const steps=fast?2:6;for(let i=1;i<=steps;i++){this.check();const t=i/steps,eased=t*t*(3-2*t);await this.page.mouse.move(x,from+(to-from)*eased);if(!fast)await this.page.waitForTimeout(5);}}
     finally{await this.page.mouse.up();}
-    await this.page.waitForTimeout(fast?60:100);
+    await this.page.waitForTimeout(fast?30:55);
   }
-  async pace(){this.check();await this.page.waitForTimeout(150);this.check();}
+  async pace(){this.check();await this.page.waitForTimeout(70);this.check();}
   async click(loc){this.check();await this.reveal(loc);await loc.click();await this.pace();}
   async set(suffix,value){const loc=this.locator(suffix);await this.click(loc);await loc.fill(String(value));await this.pace();await loc.press('Tab');await this.pace();}
   async textClick(text,scope=this.page){await this.click(scope.getByText(text,{exact:true}).filter({visible:true}).last());}
@@ -145,7 +145,7 @@ export class LotteAutomation extends BrowserAutomation {
         const target=targets.nth(i);
         const ready=await target.evaluate(e=>{const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,hit=e.ownerDocument.elementFromPoint(x,y);return r.width>0&&r.height>0&&!!hit&&(e===hit||e.contains(hit));});
         if(ready){await target.click();await this.settle();await this.pace();
-          if(category){const deadline=Date.now()+timeout;while(Date.now()<deadline){this.check();if(sameCategoryLabel(choice,await input.inputValue()))return true;await this.page.waitForTimeout(80);}throw Error('공통분류 선택값 반영 확인 실패: '+choice);}
+          if(category){const deadline=Date.now()+timeout;while(Date.now()<deadline){this.check();if(sameCategoryLabel(choice,await input.inputValue()))return true;await this.page.waitForTimeout(45);}throw Error('공통분류 선택값 반영 확인 실패: '+choice);}
           return true;}
       }
       return false;
@@ -919,7 +919,7 @@ export class LotteAutomation extends BrowserAutomation {
     const contains=()=>this.hasStandardCategory(major,middle,small,detail,codes);
     if(await contains()){this.log('표준카테고리가 이미 추가되어 있습니다. 중복 추가를 건너뜁니다.');return;}
     await this.click(this.locator('div_input05_div_body_btn_Dspctgr_AddRow'));await this.settle();
-    for(let n=0;n<40;n++){this.check();if(await contains()){this.log('표준카테고리 자동 추가 확인: '+[major,middle,small,detail].filter(Boolean).join(' > '));return;}await this.page.waitForTimeout(200);}
+    for(let n=0;n<90;n++){this.check();if(await contains()){this.log('표준카테고리 자동 추가 확인: '+[major,middle,small,detail].filter(Boolean).join(' > '));return;}await this.page.waitForTimeout(80);}
     throw Error('표준카테고리 추가가 아래 목록에 반영되지 않았습니다. 중복 추가하지 않고 중단합니다.');
   }
   async assertChannelStyle(p){
