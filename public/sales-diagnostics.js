@@ -215,9 +215,11 @@
       card.className = `sales-diag-item is-${activeTab}`;
 
       const styleBadge = p.styleExact
-        ? `<span class="sales-diag-pill is-style">품번 ${escapeHtml(p.style)}</span>`
+        ? (p.styleMatchSource === 'local-catalog'
+          ? `<span class="sales-diag-pill is-style" title="이 PC의 수집·사진 기록에서 상품명 축약 코드(${escapeHtml(p.styleHint)})와 일치하는 6자리 품번을 자동 매칭했습니다">매칭 ${escapeHtml(p.style)}</span>`
+          : `<span class="sales-diag-pill is-style">품번 ${escapeHtml(p.style)}</span>`)
         : (p.inferredStyle
-          ? `<span class="sales-diag-pill is-style-guess" title="상품명 뒤 5자리(${escapeHtml(p.styleHint)}) 기반 추정">추정 ${escapeHtml(p.inferredStyle)}?</span>`
+          ? `<span class="sales-diag-pill is-style-guess" title="상품명 뒤 ${escapeHtml(String((p.styleHint || '').length))}자리(${escapeHtml(p.styleHint)}) 기반 추정${Array.isArray(p.candidateStyles) && p.candidateStyles.length > 1 ? ' · 후보: ' + escapeHtml(p.candidateStyles.join(', ')) : ''}">추정 ${escapeHtml(p.inferredStyle)}?</span>`
           : (p.styleHint ? `<span class="sales-diag-pill is-style-short">단축 ${escapeHtml(p.styleHint)}</span>` : ''));
 
       const dropBadge = p.isDropping

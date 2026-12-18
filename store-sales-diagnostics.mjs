@@ -1,8 +1,9 @@
 // 네이버 스마트스토어 데이터 테이블(SALES) 일자별·상품별 실적 4분면 SEO 진단 및 순판매 키워드 학습 모듈
 // 모든 실적 결과는 로컬 data/store-sales-diagnostics.json 에만 저장되며 GitHub·Google Drive 배포에서 제외됩니다.
-import { readFile, writeFile, mkdir, rename, unlink } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rename, unlink, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
+import { resolvePhotoParents } from './photo-root.mjs';
 import {
   parseSpreadsheetBuffer,
   parseMetricNumber,
@@ -156,6 +157,160 @@ export function extractStyleFromProductName(productName) {
   return { style: '', styleExact: false, styleHint: '', inferredStyle: '' };
 }
 
+export async function collectKnownSixDigitStyles({ dataRoot = '', photoParents = null } = {}) {
+  const styles = new Set();
+  const addSix = value => {
+    const text = String(value || '');
+    for (const m of text.matchAll(/(?:^|[^\d])(\d{6})(?=$|[^\d])/g)) {
+      if (!/^202\d{3}$/.test(m[1])) styles.add(m[1]);
+    }
+  };
+
+  if (dataRoot) {
+    // 1) data/ 하위 수집 스냅샷 폴더 (예: 375908-2026-...) 및 smartstore-details/375908
+    try {
+      const entries = await readdir(dataRoot, { withFileTypes: true });
+      for (const ent of entries) {
+        if (!ent.isDirectory()) continue;
+        const m = ent.name.match(/^(\d{6})(?:[-_]|$)/);
+        if (m) styles.add(m[1]);
+      }
+    } catch {}
+    try {
+      const detailEntries = await readdir(path.join(dataRoot, 'smartstore-details'), { withFileTypes: true });
+      for (const ent of detailEntries) {
+        if (ent.isDirectory() && /^\d{6}$/.test(ent.name)) styles.add(ent.name);
+      }
+    } catch {}
+
+    // 2) data/ 내 품번 키 기반 JSON 파일들
+    for (const file of ['product-edits.json', 'smartstore-tag-selections.json', 'smartstore-photo-mappings.json']) {
+      try {
+        const raw = stripBom(await readFile(path.join(dataRoot, file), 'utf8'));
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          for (const k of Object.keys(parsed)) {
+            if (/^\d{6}$/.test(k)) styles.add(k);
+          }
+        }
+      } catch {}
+    }
+  }
+
+  // 3) 상품등록기사진폴더 (Google Drive / 바탕화면) 내 6자리 품번 폴더명
+  let dirs = Array.isArray(photoParents) ? photoParents : [];
+  if (photoParents === null) {
+    dirs = await resolvePhotoParents().catch(() => []);
+  }
+  for (const dir of dirs) {
+    try {
+      const entries = await readdir(dir, { withFileTypes: true });
+      for (const ent of entries) {
+        addSix(ent.name);
+      }
+    } catch {}
+  }
+
+  return styles;
+}
+
+export function resolveStyleWithKnownCatalog(styleInfo, productName, knownStyles) {
+  const base = {
+    style: styleInfo?.style || '',
+    styleExact: Boolean(styleInfo?.styleExact),
+    styleHint: styleInfo?.styleHint || '',
+    inferredStyle: styleInfo?.inferredStyle || '',
+    styleMatchSource: styleInfo?.styleExact ? 'exact' : (styleInfo?.inferredStyle ? 'guess' : 'none'),
+  };
+  if (base.styleExact && /^\d{6}$/.test(base.style)) return base;
+
+  const hint = base.styleHint;
+  if (!hint || (hint.length !== 5 && hint.length !== 4) || !knownStyles || !knownStyles.size) {
+    return base;
+  }
+
+  const matches = [];
+  for (const code of knownStyles) {
+    if (typeof code === 'string' && code.length === 6 && code.endsWith(hint)) {
+      matches.push(code);
+    }
+  }
+  if (!matches.length) return base;
+  matches.sort();
+
+  if (matches.length === 1) {
+    return {
+      style: matches[0],
+      styleExact: true,
+      styleHint: hint,
+      inferredStyle: matches[0],
+      styleMatchSource: 'local-catalog',
+    };
+  }
+
+  // 복수 후보가 있으면 상품명 성별 단서로 1차 좁히기 (여성 3/4, 남성 0/1/2/5)
+  const text = String(productName || '');
+  const isWomen = /여성|여자|우먼/.test(text) && !/남성|남자/.test(text);
+  const isMen = /남성|남자/.test(text) && !/여성|여자|우먼/.test(text);
+  let filtered = matches;
+  if (isWomen) {
+    const w = matches.filter(c => /^[34]/.test(c));
+    if (w.length) filtered = w;
+  } else if (isMen) {
+    const m = matches.filter(c => /^[0125]/.test(c));
+    if (m.length) filtered = m;
+  }
+
+  if (filtered.length === 1) {
+    return {
+      style: filtered[0],
+      styleExact: true,
+      styleHint: hint,
+      inferredStyle: filtered[0],
+      styleMatchSource: 'local-catalog',
+    };
+  }
+
+  return {
+    style: '',
+    styleExact: false,
+    styleHint: hint,
+    inferredStyle: filtered[0],
+    candidateStyles: filtered.slice(0, 4),
+    styleMatchSource: 'catalog-ambiguous',
+  };
+}
+
+function applyKnownStylesToDiagnostics(diag, knownStyles) {
+  if (!diag || !diag.buckets || !knownStyles || !knownStyles.size) return diag;
+  let catalogMatchedCount = 0;
+  const seen = new Set();
+  const nextBuckets = {};
+  for (const [key, list] of Object.entries(diag.buckets)) {
+    nextBuckets[key] = (Array.isArray(list) ? list : []).map(item => {
+      if (item.styleExact && item.styleMatchSource === 'exact') return item;
+      const baseInfo = extractStyleFromProductName(item.name);
+      const resolved = resolveStyleWithKnownCatalog(baseInfo, item.name, knownStyles);
+      if (resolved.styleMatchSource === 'local-catalog') {
+        const uniqKey = item.channelProductId || item.name;
+        if (!seen.has(uniqKey)) {
+          seen.add(uniqKey);
+          catalogMatchedCount++;
+        }
+      }
+      return { ...item, ...resolved };
+    });
+  }
+  return {
+    ...diag,
+    summary: {
+      ...(diag.summary || {}),
+      catalogMatchedCount,
+    },
+    buckets: nextBuckets,
+  };
+}
+
 function buildProductHints(item, { avgCvr, endMonth }) {
   const hints = [];
   const name = item.name || '';
@@ -297,7 +452,7 @@ export function extractVerifiedKeywordsFromSales(products = []) {
     .slice(0, 300);
 }
 
-export function analyzeSalesRows(rows, { filename = '' } = {}) {
+export function analyzeSalesRows(rows, { filename = '', knownStyles = null } = {}) {
   const detected = detectSalesHeaderRow(rows);
   if (!detected) {
     throw Error('스마트스토어 SALES 엑셀 헤더([채널상품명], [방문수]/[상품결제건수])를 찾지 못했습니다.');
@@ -470,7 +625,11 @@ export function analyzeSalesRows(rows, { filename = '' } = {}) {
       && dropPct >= 40,
     );
 
-    const styleInfo = extractStyleFromProductName(entry.name);
+    const styleInfo = resolveStyleWithKnownCatalog(
+      extractStyleFromProductName(entry.name),
+      entry.name,
+      knownStyles,
+    );
 
     products.push({
       channelProductId: entry.channelProductId,
@@ -480,6 +639,8 @@ export function analyzeSalesRows(rows, { filename = '' } = {}) {
       styleExact: styleInfo.styleExact,
       styleHint: styleInfo.styleHint,
       inferredStyle: styleInfo.inferredStyle,
+      styleMatchSource: styleInfo.styleMatchSource,
+      ...(styleInfo.candidateStyles ? { candidateStyles: styleInfo.candidateStyles } : {}),
       visits,
       orders,
       refunds,
@@ -601,7 +762,7 @@ export function analyzeSalesRows(rows, { filename = '' } = {}) {
   };
 }
 
-export function createStoreSalesDiagnostics({ dataRoot = '', storeConversionStore = null, clock = () => Date.now() } = {}) {
+export function createStoreSalesDiagnostics({ dataRoot = '', storeConversionStore = null, photoParents = null, clock = () => Date.now() } = {}) {
   const dbFile = dataRoot ? path.join(dataRoot, STORE_SALES_DIAGNOSTICS_FILENAME) : '';
   let state = null;
   let loaded = false;
@@ -638,7 +799,8 @@ export function createStoreSalesDiagnostics({ dataRoot = '', storeConversionStor
     // 1) 스마트스토어 SALES 데이터 테이블인지 우선 판별
     const salesHeader = detectSalesHeaderRow(rows);
     if (salesHeader) {
-      const analyzed = analyzeSalesRows(rows, { filename });
+      const knownStyles = await collectKnownSixDigitStyles({ dataRoot, photoParents });
+      const analyzed = analyzeSalesRows(rows, { filename, knownStyles });
       const nowIso = new Date(clock()).toISOString();
 
       let learningResult = null;
@@ -694,9 +856,14 @@ export function createStoreSalesDiagnostics({ dataRoot = '', storeConversionStor
 
   async function getState() {
     await ensureLoaded();
+    let diagnosticsView = state;
+    if (state) {
+      const knownStyles = await collectKnownSixDigitStyles({ dataRoot, photoParents });
+      diagnosticsView = applyKnownStylesToDiagnostics(state, knownStyles);
+    }
     return {
-      hasData: Boolean(state),
-      diagnostics: state,
+      hasData: Boolean(diagnosticsView),
+      diagnostics: diagnosticsView,
       storeLearningSummary: storeConversionStore ? await storeConversionStore.getSummary() : null,
     };
   }

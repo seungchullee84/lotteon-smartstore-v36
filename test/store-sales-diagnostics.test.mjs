@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises';
 import {
   extractStyleFromProductName,
+  resolveStyleWithKnownCatalog,
+  collectKnownSixDigitStyles,
   analyzeSalesRows,
   createStoreSalesDiagnostics,
 } from '../store-sales-diagnostics.mjs';
@@ -157,4 +159,56 @@ test('배포 화이트리스트 및 로컬 매출 데이터 제외 보안 확인
   assert.equal(publishable('data/store-conversion-keywords.json'), false);
   assert.equal(updatePath('data/store-sales-diagnostics.json'), false);
   assert.equal(updatePath('data/store-conversion-keywords.json'), false);
+});
+
+test('로컬 6자리 품번 카탈로그 매칭: 앞 1~2자리 축약 품번 자동 확정 및 성별 분기', async () => {
+  const known = new Set(['375908', '416972', '026980', '016926', '316926', '134600']);
+
+  // 1) 여성 5자리(41xxxx) 단일 매칭 — 성별 추정(3xxxx) 대신 실제 로컬 기록(416972)으로 정확 확정
+  const r41 = resolveStyleWithKnownCatalog(
+    extractStyleFromProductName('지오다노 여성 와이드 슬랙스 16972'),
+    '지오다노 여성 와이드 슬랙스 16972',
+    known,
+  );
+  assert.equal(r41.style, '416972');
+  assert.equal(r41.styleExact, true);
+  assert.equal(r41.styleMatchSource, 'local-catalog');
+
+  // 2) 4자리 단축(4600) 단일 매칭 → 134600 확정
+  const r4600 = resolveStyleWithKnownCatalog(
+    extractStyleFromProductName('지오다노 남자 양면 벨트 허리띠 4600'),
+    '지오다노 남자 양면 벨트 허리띠 4600',
+    known,
+  );
+  assert.equal(r4600.style, '134600');
+  assert.equal(r4600.styleExact, true);
+  assert.equal(r4600.styleMatchSource, 'local-catalog');
+
+  // 3) 4자리 복수 후보(016926 vs 316926) — 상품명 성별 단서로 1개 확정
+  const rMen = resolveStyleWithKnownCatalog(
+    extractStyleFromProductName('지오다노 남자바지 기모 치노팬츠 6926'),
+    '지오다노 남자바지 기모 치노팬츠 6926',
+    known,
+  );
+  assert.equal(rMen.style, '016926');
+  assert.equal(rMen.styleExact, true);
+  assert.equal(rMen.styleMatchSource, 'local-catalog');
+
+  // 4) 실제 dataRoot + 사진 폴더에서 6자리 품번 자동 수집
+  const tmpRoot = await mkdtemp(path.join(os.tmpdir(), 'sales-known-'));
+  const photoDir = path.join(tmpRoot, 'photos');
+  try {
+    await mkdir(path.join(tmpRoot, '375908-2026-12-18'), { recursive: true });
+    await mkdir(path.join(tmpRoot, 'smartstore-details', '416972'), { recursive: true });
+    await writeFile(path.join(tmpRoot, 'product-edits.json'), JSON.stringify({ '026980': { name: 'x' } }), 'utf8');
+    await mkdir(path.join(photoDir, '016956 기모조거'), { recursive: true });
+
+    const collected = await collectKnownSixDigitStyles({ dataRoot: tmpRoot, photoParents: [photoDir] });
+    assert.ok(collected.has('375908'));
+    assert.ok(collected.has('416972'));
+    assert.ok(collected.has('026980'));
+    assert.ok(collected.has('016956'));
+  } finally {
+    await rm(tmpRoot, { recursive: true, force: true });
+  }
 });
