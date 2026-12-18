@@ -44,14 +44,78 @@ export function learnedFields(p){
  const reviewed=p.reviewedGarmentAttributes;
  const checked=reviewed&&reviewed.style===p.style&&reviewed.sourceUrl===p.sourceUrl?reviewed:{};
  const known={...(verified[p.style]||{}),...(checked.sleeve?{sleeve:checked.sleeve}:{}),...(checked.neckline?{neckline:checked.neckline}:{})},title=p.name||'';
+ const factText=[p.rawName,title,p.officialDescription].filter(Boolean).join(' ');
  const material=p.material||known.material||'';
- const materials=[['인조가죽(합성피혁)',/인조가죽|합성피혁|합성가죽/],['아크릴',/아크릴/],['폴리에스테르',/폴리에[스]?터|폴리에스테르|플리에스터/],['나일론',/나일론/],['폴리우레탄',/폴리우레탄/],['면',/면\s*\d/],['울/모',/(?:울|모)\s*\d/],['레이온/인견',/레이온|인견/],['캐시미어',/캐시미어/]].filter(([,re])=>re.test(material)).map(([name])=>name);
+ const materials=[
+  ['인조가죽(합성피혁)',/인조가죽|합성피혁|합성가죽/],
+  ['아크릴',/아크릴/],
+  ['폴리에스테르',/폴리에[스]?터|폴리에스테르|플리에스터/],
+  ['나일론',/나일론/],
+  ['폴리우레탄',/폴리우레탄/],
+  ['면',/면\s*\d/],
+  ['울/모',/(?:울|모)\s*\d/],
+  ['레이온/인견',/레이온|인견/],
+  ['캐시미어',/캐시미어/],
+  ['린넨/마',/린넨|리넨|(?:^|[^가-힣])마\s*\d/],
+  ['모달',/모달/],
+  ['텐셀/리오셀',/텐셀|리오셀/],
+  ['데님',/데님|청바지/],
+ ].filter(([,re])=>re.test(material)||(/데님/.test(re.source)&&/데님|청바지/.test(factText))).map(([name])=>name);
  // Major-material selectors can also expose processing choices such as brushed fleece.
- const materialFinishes=/기모|브러시드|브러쉬드/.test([p.rawName,p.officialDescription,material].filter(Boolean).join(' '))?['기모']:[];
- const sleeve=known.sleeve||(/긴팔/.test(title)?'긴팔':/반팔/.test(title)?'반팔':null);
- const neckline=known.neckline||(/카라|칼라|폴로넥/.test(title)?'칼라넥':/라운드/.test(title)?'라운드넥':/브이넥|V넥/i.test(title)?'V넥':/터틀넥/.test(title)?'터틀넥':/후드/.test(title)?'후드넥':null);
+ const materialFinishes=/기모|브러시드|브러쉬드/.test([factText,material].filter(Boolean).join(' '))&&!/비기모/.test(factText)?['기모']:[];
+ const sleeve=known.sleeve||(/민소매|슬리브리스|나시/.test(factText)?'민소매':/7부|칠부/.test(factText)?'7부':/긴팔/.test(factText)?'긴팔':/반팔/.test(factText)?'반팔':null);
+ const neckline=known.neckline||(
+  /스탠드|스텐드|차이나|하이넥|모크넥|목넥|반목/.test(factText)?'스텐드/차이나칼라':
+  /오픈카라|오픈칼라/.test(factText)?'오픈카라':
+  /보트넥/.test(factText)?'보트넥':
+  /스퀘어넥/.test(factText)?'스퀘어넥':
+  /카라|칼라|폴로넥/.test(factText)?'칼라넥':
+  /라운드|크루넥/.test(factText)?'라운드넥':
+  /브이넥|V넥/i.test(factText)?'V넥':
+  /터틀넥|목폴라/.test(factText)?'터틀넥':
+  /후드/.test(factText)?'후드넥':null
+ );
+ // 공식 팩트로 100% 확인된 추가 속성만 자동 매핑 (미확인 속성은 추측 체크 금지, 기존 verified가 최우선)
+ const autoAttributes={};
+ if(/오버핏|루즈핏|릴렉스핏/.test(factText))autoAttributes['핏']='루즈핏/오버핏';
+ else if(/와이드|배럴|벌룬/.test(factText))autoAttributes['핏']='와이드핏';
+ else if(/슬림핏|스키니/.test(factText))autoAttributes['핏']='슬림핏';
+ else if(/레귤러핏|스탠다드핏|일자핏/.test(factText))autoAttributes['핏']='레귤러핏';
+
+ if(/크롭/.test(factText))autoAttributes['총기장']='크롭';
+ else if(/롱패딩|롱코트|롱스커트|롱원피스/.test(factText))autoAttributes['총기장']='롱';
+ else if(/숏패딩|숏자켓|숏코트|쇼트/.test(factText))autoAttributes['총기장']='숏';
+
+ if(/패딩|다운|푸퍼|조끼|베스트/.test(factText)){
+  if(/구스다운|거위털/.test(`${factText} ${material}`))autoAttributes['충전재']='거위털';
+  else if(/덕다운|오리털/.test(`${factText} ${material}`))autoAttributes['충전재']='오리털';
+  else if(/충전재\s*[:：]?\s*폴리에스터|웰론|마이크로볼|솜/.test(`${factText} ${material}`))autoAttributes['충전재']='솜/폴리에스테르';
+ }
+
+ const traits=[];
+ if(/경량|라이트웨이트/.test(factText))traits.push('경량');
+ if(/방풍|윈드브레이커/.test(factText))traits.push('방풍');
+ if(/발수|생활방수/.test(factText))traits.push('발수');
+ if(/폴리우레탄\s*[1-9]|스판|신축성|스트레치/.test(`${factText} ${material}`))traits.push('신축성/스판');
+ if(traits.length)autoAttributes['특징']=traits;
+
  // Tag candidates are deliberately excluded: the user handles tags manually.
- return {materials,materialFinishes,sleeve,neckline,attributes:{...known.attributes,...(sleeve?{'소매기장':sleeve}:{}),...(neckline?{'네크라인':neckline}:{}),...(/남성|남자/.test(p.gender||title)?{'사용대상':'남성용'}:/여성|여자/.test(p.gender||title)?{'사용대상':'여성용'}:{})},manufactureDate:p.manufactured+'-01',material:material||known.material,washing:p.washing||known.washing};
+ return {
+  materials,
+  materialFinishes,
+  sleeve,
+  neckline,
+  attributes:{
+   ...autoAttributes,
+   ...known.attributes,
+   ...(sleeve?{'소매기장':sleeve}:{}),
+   ...(neckline?{'네크라인':neckline}:{}),
+   ...(/남성|남자/.test(p.gender||title)?{'사용대상':'남성용'}:/여성|여자/.test(p.gender||title)?{'사용대상':'여성용'}:{}),
+  },
+  manufactureDate:p.manufactured+'-01',
+  material:material||known.material,
+  washing:p.washing||known.washing,
+ };
 }
 export function assertLearnedFields(fields,attributeRows){
  if(!fields.materials.length)throw Error('상품 소재를 확인해 주세요.');

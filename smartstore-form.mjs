@@ -143,6 +143,61 @@ export async function fillSmartstoreOptions(page,plan,{check=()=>{},log=()=>{},c
   log('색상 '+plan.colors.length+' × 사이즈 '+plan.sizes.length+' 옵션 조합·재고 확인');
   return count;
 }
+export function detectSmartstoreCategoryMismatch(displayedCategory,product){
+  const cat=String(displayedCategory||'').replace(/\s+/g,' ').trim();
+  if(!cat||!product||typeof product!=='object')return null;
+  const issues=[];
+  const gender=String(product.gender||'').trim();
+  const catFemale=/여성의류|여성(?:\s|>|$)/.test(cat)&&!/남성의류|남성(?:\s|>|$)/.test(cat);
+  const catMale=/남성의류|남성(?:\s|>|$)/.test(cat)&&!/여성의류|여성(?:\s|>|$)/.test(cat);
+  if(gender==='남성'&&catFemale)issues.push('성별 불일치(상품: 남성 ↔ 화면: 여성 카테고리)');
+  if(gender==='여성'&&catMale)issues.push('성별 불일치(상품: 여성 ↔ 화면: 남성 카테고리)');
+
+  const pool=`${product.rawName||''} ${product.name||''} ${(product.sourceCategory||[]).join(' ')}`.replace(/트리코트/g,'');
+  const isOuter=/패딩|다운|푸퍼|점퍼|바람막이|윈드브레이커|코트|무스탕|자켓|재킷|플리스|후리스/.test(pool)&&!/조끼|베스트|팬츠|바지|슬랙스|원피스/.test(pool);
+  const isBottom=/바지|팬츠|슬랙스|청바지|데님\s*진|조거|레깅스|스커트|치마|버뮤다|쇼츠/.test(pool)&&!/원피스/.test(pool);
+  const isTop=/티셔츠|맨투맨|스웨트셔츠|후드|니트|스웨터|가디건|카디건|셔츠|블라우스|카라티|긴팔티|반팔티|나시|탱크탑/.test(pool)&&!isOuter&&!isBottom&&!/원피스/.test(pool);
+
+  const catOuter=/점퍼|패딩|코트|재킷|자켓|야상|베스트|조끼|아우터/.test(cat);
+  const catBottom=/바지|청바지|슬랙스|트레이닝하의|레깅스|스커트|치마|하의/.test(cat);
+  const catTop=/티셔츠|맨투맨|후드|니트|스웨터|가디건|셔츠|블라우스|상의/.test(cat);
+  const catDress=/원피스/.test(cat);
+
+  if(isOuter&&(catBottom||catTop||catDress)&&!catOuter)issues.push('품목 불일치(상품: 아우터 ↔ 화면: 비아우터 카테고리)');
+  else if(isBottom&&(catOuter||catTop||catDress)&&!catBottom)issues.push('품목 불일치(상품: 하의 ↔ 화면: 비하의 카테고리)');
+  else if(isTop&&(catBottom||catDress)&&!catTop)issues.push('품목 불일치(상품: 상의 ↔ 화면: 하의/원피스 카테고리)');
+
+  if(!issues.length)return null;
+  return {category:cat,issues,message:`복사등록 카테고리 불일치 확인 필요: ${issues.join(' / ')} · 현재 화면(${cat})`};
+}
+
+async function readDisplayedSmartstoreCategory(page){
+  try{
+    return await page.evaluate(()=>{
+      const selectors=[
+        '.category-info .selected-category',
+        '.selected-category-text',
+        '[class*="category"] .text-primary',
+        '.seller-category-path',
+        '[ng-bind*="categoryPath"]',
+        '[ng-bind*="wholeCategoryName"]',
+      ];
+      for(const sel of selectors){
+        const el=document.querySelector(sel);
+        const text=(el?.textContent||'').replace(/\s+/g,' ').trim();
+        if(text&&/>/.test(text)&&text.length>=5&&text.length<=120)return text;
+      }
+      const candidates=[...document.querySelectorAll('span,p,div,strong')];
+      for(const el of candidates){
+        if(el.children.length>2)continue;
+        const text=(el.textContent||'').replace(/\s+/g,' ').trim();
+        if(/^(?:패션의류|패션잡화)\s*>\s*/.test(text)&&text.length<=120)return text;
+      }
+      return '';
+    });
+  }catch{return '';}
+}
+
 const basicFields='input[name="product.name"],#prd_price2';
 const noticeFields='#prd,#prd_col,#prd_size,#prd_caution,#seller-code1,#material-detail,input[name="product.detailAttribute.manufactureDate"],input[ng-model="vm.dateText"],[ng-model^="vm.viewData.originAreaInfo."]';
 const readFields=(page,selector)=>page.locator(selector).evaluateAll(nodes=>nodes.map(n=>[n.id,n.name,n.getAttribute('ng-model'),n.value,n.type==='radio'||n.type==='checkbox'?n.checked:null]));
@@ -169,6 +224,9 @@ export async function fillSmartstore(tab,plan,assets,log=()=>{},check=()=>{},{me
   });
   log('스마트스토어 '+(editing?'수정':'복사등록')+' 입력 · 상품 저장/등록 안 함');
   log('카테고리 자동선택 중지 · 현재 선택된 분류 유지');
+  const displayedCategory=await readDisplayedSmartstoreCategory(page);
+  const categoryWarning=detectSmartstoreCategoryMismatch(displayedCategory,plan);
+  if(categoryWarning)log('⚠️ '+categoryWarning.message);
   await phase('basic',async()=>{
     await fill(page.locator('input[name="product.name"]'),plan.name);
     await fill(page.locator('#prd_price2'),plan.salePrice);
@@ -223,7 +281,7 @@ export async function fillSmartstore(tab,plan,assets,log=()=>{},check=()=>{},{me
   log('소재(설명)에 현재 상품 소재·혼용률 입력 확인');
   log('소재·색상·치수·제조국·세탁방법 입력 · A/S·품질보증·미성년자 구매 기존값 유지');
   log('입력 테스트 완료 · '+verifiedOptions+'개 옵션 각 '+plan.stockPerOption+'개 재고 확인 · 저장/등록은 하지 않았습니다.');
-  return {style:plan.style,salePrice:plan.salePrice,verifiedOptions,stockPerOption:plan.stockPerOption,manufactureDate,imagesSkipped:!assets,saved:false,keywordsTouched:false,...tagReport,sellerCode,origin};
+  return {style:plan.style,salePrice:plan.salePrice,verifiedOptions,stockPerOption:plan.stockPerOption,manufactureDate,imagesSkipped:!assets,saved:false,keywordsTouched:false,...tagReport,sellerCode,origin,categoryWarning};
 }
 
 export async function uploadSmartstoreImages(page,assets,check=()=>{},{measure=(_,fn)=>fn(),slots,log}={}){
