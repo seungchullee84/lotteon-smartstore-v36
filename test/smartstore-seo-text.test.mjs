@@ -9,6 +9,7 @@ import {
  buildComplementaryDetailTitle,
  normalizeSeoTextForCompare,
  loadCachedProductForSeoText,
+ formatNaturalKoreanKeyword,
 } from '../smartstore-seo-text.mjs';
 import {insertSmartstoreTopSeoText} from '../smartstore-detail-upload.mjs';
 
@@ -438,7 +439,10 @@ test('fillSmartstoreProductIdentifiers는 상품 주요정보 품번과 모델�
  assert.ok(logs.some(m=>m.includes('품번 026982')&&m.includes('모델명 지오다노 026982')));
 });
 
-test('buildSmartstoreSeoBottomText는 차별화 롱테일 키워드가 있으면 자연 코디 Q&A 문항을 추가하고 품번을 넣지 않는다',()=>{
+test('buildSmartstoreSeoBottomText는 차별화 롱테일 키워드를 자연 띄어쓰기 문체로 보정해 코디 Q&A를 추가하고 품번을 넣지 않는다',()=>{
+ assert.equal(formatNaturalKoreanKeyword('여자경량패딩'),'여자 경량 패딩');
+ assert.equal(formatNaturalKoreanKeyword('겨울이너자켓'),'겨울 이너 자켓');
+ assert.equal(formatNaturalKoreanKeyword('남성기모후드티'),'남성 기모 후드티');
  const product={
   style:'375908',
   rawName:'여성 경량 패딩 자켓',
@@ -450,12 +454,13 @@ test('buildSmartstoreSeoBottomText는 차별화 롱테일 키워드가 있으면
  };
  const bottom=buildSmartstoreSeoBottomText(product,[
   {name:'출근룩패딩',monthlySearch:1200},
+  {name:'여성용패딩',monthlySearch:1100},
   {name:'겨울이너자켓',monthlySearch:900},
   {name:'누빔점퍼',monthlySearch:800},
  ]);
  assert.match(bottom,/Q\. 어떤 스타일이나 코디에 활용하기 좋나요\?/);
- assert.match(bottom,/출근룩패딩/);
- assert.match(bottom,/겨울이너자켓/);
+ assert.match(bottom,/출근룩 패딩, 겨울 이너 자켓, 누빔 점퍼 등으로/);
+ assert.equal(bottom.includes('여성용패딩'),false,'기계적인 여성용 접두어보다 자연 키워드를 우선해야 합니다');
  assert.equal(bottom.includes('375908'),false,'Q&A 및 하단 SEO 본문에 품번이 노출되지 않아야 합니다');
 });
 
