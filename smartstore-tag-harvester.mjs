@@ -49,7 +49,7 @@ export const SEASONAL_TAG_SEEDS = {
 };
 
 // 비의류·홍보어·브랜드 혼입 차단 필터
-const EXCLUDE_LEARNED_TAG_RE = /최저가|특가|할인|세일|무료배송|당일발송|사은품|증정|1\+1|정리함|기저귀|스타킹|신발|구두|운동화|스니커즈|부츠|샌들|슬리퍼|로퍼|가방|백팩|크로스백|토트백|지갑|시계|팔찌|목걸이|귀걸이|반지|선글라스|안경|화장품|향수|유아|아기|키즈|아동|주니어|임부|애견|강아지|고양이|골프화|등산화|수선|리폼|제작|코디$|스타일링/i;
+const EXCLUDE_LEARNED_TAG_RE = /최저가|특가|할인|세일|무료배송|당일발송|사은품|증정|1\+1|정리함|기저귀|스타킹|신발|구두|운동화|스니커즈|부츠|샌들|슬리퍼|로퍼|가방|백팩|크로스백|토트백|지갑|시계|팔찌|목걸이|귀걸이|반지|선글라스|안경|화장품|향수|유아|아기|키즈|아동|주니어|임부|애견|강아지|고양이|골프화|등산화|수선|리폼|제작|코디$|스타일링|브랜드$|추천$|쇼핑몰$|선물$|파는곳$|사이트$|매장$/i;
 
 const STANDALONE_ATTR_RE = /^(?:와이드핏|테이퍼드핏|오버핏|루즈핏|슬림핏|레귤러핏|스탠다드핏|배럴핏|세미와이드|부츠컷|스키니핏|스트레이트핏|크롭핏|기모|양기모|경량|발열|냉감|코듀로이|골덴|캐시미어|메리노울|린넨|리넨|시어서커|옥스포드|포플린|스웨이드|트위드|플리스|후리스|오리털|구스다운|덕다운|스판|면|코튼|울|모직|데님|스트라이프|단가라|체크|꽈배기|케이블|골지|와플|아가일|무지|하이넥|모크넥|헨리넥|라운드넥|브이넥|터틀넥|목폴라|반집업|풀집업|리버시블|양면|출근룩|오피스룩|데일리룩|캐주얼룩|미니멀룩|레이어드|방한|방풍|발수)$/;
 
@@ -262,12 +262,24 @@ export async function harvestSmartstoreTagsFromPage(page, {
   if (!seeds.length) throw Error('수집할 태그 씨앗어가 없습니다.');
 
   check();
-  const field = page.getByRole('textbox', { name: '태그를 입력해주세요.', exact: true });
+  const scope = (typeof page.frames === 'function'
+    ? page.frames().find(fr => /\/ncp\//.test(fr.url()))
+    : null) || page;
+  const waitMs = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  const field = scope.locator('.input-tag .selectize-input input').first();
   if (!await field.isVisible().catch(() => false)) {
-    const toggleBtn = page.getByRole('button', { name: /^검색설정 도움말/ });
-    if (await toggleBtn.count()) {
-      await toggleBtn.click();
-      await field.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+    const titleLabel = scope.locator('.title-line').filter({ hasText: '검색설정' }).first().locator('label').first();
+    if (await titleLabel.count().catch(() => 0)) {
+      await titleLabel.scrollIntoViewIfNeeded().catch(() => {});
+      await titleLabel.click();
+      await field.waitFor({ state: 'visible', timeout: 6000 }).catch(() => {});
+    } else {
+      const legacyBtn = scope.getByRole('button', { name: /^검색설정 도움말/ });
+      if (await legacyBtn.count().catch(() => 0)) {
+        await legacyBtn.click();
+        await field.waitFor({ state: 'visible', timeout: 6000 }).catch(() => {});
+      }
     }
   }
   if (!await field.isVisible().catch(() => false)) {
@@ -279,6 +291,9 @@ export async function harvestSmartstoreTagsFromPage(page, {
   const observed = [];
   const seenIds = new Set();
 
+  await field.scrollIntoViewIfNeeded().catch(() => {});
+  await field.click().catch(() => {});
+
   for (let i = 0; i < seeds.length; i++) {
     check();
     const seed = seeds[i];
@@ -286,8 +301,8 @@ export async function harvestSmartstoreTagsFromPage(page, {
     await field.pressSequentially(seed, { delay: 0 });
     await field.press('End');
     try {
-      await dropdownOptions.first().waitFor({ state: 'visible', timeout: 900 });
-      await page.waitForTimeout(120);
+      await dropdownOptions.first().waitFor({ state: 'visible', timeout: 1200 });
+      await waitMs(160);
       const items = await dropdownOptions.evaluateAll(els => els.map(el => ({
         id: el.getAttribute('data-value') || '',
         name: (el.textContent || '').trim(),

@@ -105,7 +105,7 @@ export function matchResearchTags(product,index,{limit=60}={}){
   [['구스','구스다운','거위털'],/구스|거위털/.test(facts+material)],[['덕다운','오리털'],/덕다운|오리털/.test(facts+material)],[['다운'],/구스|거위털|덕다운|오리털|다운\d/.test(facts+material)],
   [['코듀로이','골덴'],/코듀로이|골덴/.test(facts)],[['메리노울'],/메리노/.test(facts+material)],
   [['옥스포드'],/옥스포드/.test(facts)],[['포플린'],/포플린/.test(facts)],[['피케'],/피케/.test(facts)],[['시어서커'],/시어서커/.test(facts)],[['플란넬'],/플란넬/.test(facts)],
-  [['스웨이드'],/스웨이드/.test(facts)],[['트위드'],/트위드/.test(facts)],[['트러커'],/트러커/.test(facts)],
+  [['스웨이드'],/스웨이드/.test(facts)],[['트위드'],/트위드/.test(facts)],[['트러커'],/트러커/.test(facts)],[['트렌치'],/트렌치/.test(facts)],[['발마칸'],/발마칸/.test(facts)],[['맥'],/맥코트/.test(facts)],
   [['치노'],/치노/.test(facts)],[['카고'],/카고/.test(facts)],[['버뮤다'],/버뮤다/.test(facts)],
   [['쭈리'],/쭈리|프렌치테리|frenchterry/.test(facts)],[['특양면'],/특양면/.test(facts)],[['기모'],/기모|브러시드/.test(facts)],[['양기모'],/양기모/.test(facts)],
   [['히든밴딩'],/히든밴딩/.test(facts)],[['밴딩'],/밴딩/.test(facts)],
