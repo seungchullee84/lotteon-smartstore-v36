@@ -12,11 +12,11 @@
 
   panel.innerHTML = `
     <summary class="seo-text-summary">
-      <span class="seo-text-title">📝 상세 상단 4줄 · 최하단 1줄 (키워드 넣기 · 업로드 반영)</span>
+      <span class="seo-text-title">📝 상세 상단 2줄 · 최하단 상세 SEO (키워드 넣기 · 업로드 반영)</span>
       <span id="seoTextBadge" class="seo-text-badge">업로드 자동 반영</span>
     </summary>
     <div class="seo-text-body">
-      <p class="seo-text-hint">상세페이지 PNG <b>이미지 위 상단 4줄</b>과 <b>이미지 아래 최하단 1줄</b> 텍스트를 직접 수정하거나, <b>키워드 찾기에서 복사한 키워드</b>를 바로 넣어 품번별로 저장합니다. 저장한 문구는 신상품 자동 업로드·상세설명만 교체 시 우선 적용됩니다.</p>
+      <p class="seo-text-hint">상세페이지 PNG <b>이미지 위 슬림 상단 2줄</b>(제목 보완·스타일 문장)과 <b>이미지 아래 최하단 상세 SEO</b>(핵심 포인트·공식 스펙·Q&amp;A)를 직접 수정하거나, <b>키워드 찾기에서 복사한 키워드</b>를 바로 넣어 품번별로 저장합니다. 저장한 문구는 신상품 자동 업로드·상세설명만 교체 시 우선 적용됩니다.</p>
 
       <div class="seo-text-section">
         <div class="seo-text-sec-head">
@@ -28,8 +28,8 @@
             <button id="seoTextRefreshCurrent" type="button" class="secondary">↻ 불러오기</button>
             <button id="seoTextSaveCurrent" type="button">💾 업로드 문구 저장</button>
             <button id="seoTextResetCurrent" type="button" class="secondary">↺ 자동 문구로 초기화</button>
-            <button id="seoTextCopyCurrent" type="button" class="secondary">📋 상단 4줄 복사</button>
-            <button id="seoTextCopyCurrentBottom" type="button" class="secondary">📋 하단 1줄 복사</button>
+            <button id="seoTextCopyCurrent" type="button" class="secondary">📋 상단 2줄 복사</button>
+            <button id="seoTextCopyCurrentBottom" type="button" class="secondary">📋 최하단 상세 복사</button>
             <button id="seoTextCopyCurrentKw" type="button" class="secondary">🏷️ 핵심 키워드 복사</button>
           </div>
         </div>
@@ -37,23 +37,23 @@
         <div class="seo-kw-paste-bar">
           <input id="seoKwPasteInput" type="text" class="seo-kw-paste-input" placeholder="키워드 찾기에서 복사한 키워드 붙여넣기 (비워 두면 클립보드에서 바로 가져옴)" spellcheck="false" />
           <div class="seo-kw-paste-actions">
-            <button id="seoApplyKwTopBtn" type="button" class="secondary">⬆ 키워드 → 상단 4줄</button>
-            <button id="seoApplyKwBottomBtn" type="button" class="secondary">⬇ 키워드 → 최하단 1줄</button>
+            <button id="seoApplyKwTopBtn" type="button" class="secondary">⬆ 키워드 → 상단 2줄</button>
+            <button id="seoApplyKwBottomBtn" type="button" class="secondary">⬇ 키워드 → 최하단 SEO</button>
             <a id="seoOpenKwFinderBtn" href="/keyword-finder.html?from=active" target="_blank" rel="noopener noreferrer" class="seo-link-btn">🔎 키워드 찾기 ↗</a>
           </div>
         </div>
 
         <div class="seo-field-head">
-          <label for="seoTextCurrentBox">상단 4줄 (상세 이미지 위)</label>
-          <span id="seoTopLineCount" class="seo-line-count">0 / 4줄</span>
+          <label for="seoTextCurrentBox">상단 2줄 (상세 이미지 위 · 슬림)</label>
+          <span id="seoTopLineCount" class="seo-line-count">0줄 · 0자</span>
         </div>
-        <textarea id="seoTextCurrentBox" rows="4" placeholder="위에서 품번을 조회하거나 [↻ 불러오기]를 누르면 상단 3~4줄 요약 텍스트가 표시됩니다."></textarea>
+        <textarea id="seoTextCurrentBox" rows="3" placeholder="위에서 품번을 조회하거나 [↻ 불러오기]를 누르면 상단 2줄 요약 텍스트가 표시됩니다."></textarea>
 
         <div class="seo-field-head">
-          <label for="seoTextCurrentBottomBox">최하단 1줄 (상세 이미지 아래)</label>
-          <span class="seo-line-count">1줄 고정</span>
+          <label for="seoTextCurrentBottomBox">최하단 상세 SEO (상세 이미지 아래 · 핵심 포인트·스펙·Q&amp;A)</label>
+          <span id="seoBottomLineCount" class="seo-line-count">0줄 · 0자</span>
         </div>
-        <input id="seoTextCurrentBottomBox" type="text" class="seo-bottom-input" placeholder="최하단 1줄 추가 키워드 자연 문장" />
+        <textarea id="seoTextCurrentBottomBox" rows="10" class="seo-bottom-textarea" placeholder="최하단 상세 SEO 텍스트 (상품 핵심 포인트 · 공식 스펙 및 관리 안내 · 자주 묻는 질문 Q&A)"></textarea>
         <div id="seoTextCurrentKeywords" class="seo-kw-row" hidden></div>
         <p id="seoTextCurrentMsg" class="seo-text-msg" role="status" aria-live="polite"></p>
       </div>
@@ -88,6 +88,7 @@
   const badgeEl = panel.querySelector('#seoTextBadge');
   const customStateEl = panel.querySelector('#seoTextCustomState');
   const topLineCountEl = panel.querySelector('#seoTopLineCount');
+  const bottomLineCountEl = panel.querySelector('#seoBottomLineCount');
   const currentBox = panel.querySelector('#seoTextCurrentBox');
   const currentBottomBox = panel.querySelector('#seoTextCurrentBottomBox');
   const currentKwEl = panel.querySelector('#seoTextCurrentKeywords');
@@ -191,13 +192,20 @@
   }
 
   function updateLineCounter() {
-    const lines = String(currentBox.value || '')
-      .replace(/\r\n?/g, '\n')
-      .split('\n')
-      .map(s => s.trim())
-      .filter(Boolean);
-    topLineCountEl.textContent = `${lines.length} / 4줄`;
-    topLineCountEl.dataset.over = lines.length > 4 ? 'true' : 'false';
+    const topRaw = String(currentBox.value || '').replace(/\r\n?/g, '\n');
+    const topLines = topRaw.split('\n').map(s => s.trim()).filter(Boolean);
+    const topChars = topRaw.trim().length;
+    topLineCountEl.textContent = `${topLines.length}줄 · ${topChars}자 (최대 4줄)`;
+    topLineCountEl.dataset.over = topLines.length > 4 ? 'true' : 'false';
+
+    if (bottomLineCountEl) {
+      const botRaw = String(currentBottomBox.value || '').replace(/\r\n?/g, '\n');
+      const botLines = botRaw.split('\n').map(s => s.trim()).filter(Boolean);
+      const botChars = botRaw.trim().length;
+      const totalChars = topChars + botChars;
+      bottomLineCountEl.textContent = `${botLines.length}줄 · ${botChars}자 (상·하단 합계 ${totalChars}자)`;
+      bottomLineCountEl.dataset.over = botChars > 1500 ? 'true' : 'false';
+    }
   }
 
   // 상세이미지 미리보기(#detailPreview) 위·아래에 실제 업로드될 네이티브 SEO 텍스트 미리보기 박스 표시 (PNG 미포함)
@@ -214,7 +222,7 @@
     topPreviewBox.hidden = true;
     topPreviewBox.innerHTML = `
       <div class="detail-seo-preview-head">
-        <span class="detail-seo-preview-badge">📝 최상단 자동 입력 · 네이버 SEO 텍스트</span>
+        <span class="detail-seo-preview-badge">📝 최상단 자동 입력 · 네이버 SEO 상단 2줄</span>
         <span class="detail-seo-preview-note">PNG 미포함 · 편집기 텍스트로 직접 삽입</span>
       </div>
       <pre class="detail-seo-preview-body"></pre>
@@ -228,7 +236,7 @@
     bottomPreviewBox.hidden = true;
     bottomPreviewBox.innerHTML = `
       <div class="detail-seo-preview-head">
-        <span class="detail-seo-preview-badge">📝 최하단 자동 입력 · 네이버 SEO 문장</span>
+        <span class="detail-seo-preview-badge">📝 최하단 자동 입력 · 네이버 상세 SEO (포인트·스펙·Q&amp;A)</span>
         <span class="detail-seo-preview-note">PNG 미포함 · 편집기 텍스트로 직접 삽입</span>
       </div>
       <pre class="detail-seo-preview-body"></pre>
@@ -269,14 +277,14 @@
     dirtyCurrent = false;
     customStateEl.hidden = !currentIsCustom;
     if (data.isCustomTop && data.isCustomBottom) customStateEl.textContent = '상단·하단 직접 저장됨';
-    else if (data.isCustomTop) customStateEl.textContent = '상단 4줄 직접 저장됨';
-    else if (data.isCustomBottom) customStateEl.textContent = '최하단 1줄 직접 저장됨';
+    else if (data.isCustomTop) customStateEl.textContent = '상단 2줄 직접 저장됨';
+    else if (data.isCustomBottom) customStateEl.textContent = '최하단 상세 직접 저장됨';
     updateLineCounter();
     updateBadge();
     updateDetailSeoPreview(currentBox.value, currentBottomBox.value);
 
     if (currentKeywords.length) {
-      currentKwEl.innerHTML = `<span class="seo-kw-label">추천 키워드 ${currentKeywords.length}개 (클릭 시 복사 · Shift+클릭 시 하단 1줄 추가):</span>${formatKeywordChips(currentKeywords)}`;
+      currentKwEl.innerHTML = `<span class="seo-kw-label">추천 키워드 ${currentKeywords.length}개 (클릭 시 복사 · Shift+클릭 시 상단 2줄 추가):</span>${formatKeywordChips(currentKeywords)}`;
       currentKwEl.hidden = false;
     } else {
       currentKwEl.hidden = true;
@@ -287,7 +295,8 @@
     } else if (!quiet) {
       const ex = data.existingTags?.length ? ` (기존 태그 ${data.existingTags.length}개 제외)` : '';
       const modeTag = currentIsCustom ? ' [저장 문구 적용 중]' : '';
-      setMsg(currentMsg, `${data.style} 준비 완료 · 상단 ${currentBox.value ? currentBox.value.split('\n').length : 0}줄 + 추천 키워드 ${currentKeywords.length}개${ex}${modeTag}`);
+      const totalChars = (currentBox.value.trim().length + currentBottomBox.value.trim().length);
+      setMsg(currentMsg, `${data.style} 준비 완료 · 상·하단 총 ${totalChars}자 + 추천 키워드 ${currentKeywords.length}개${ex}${modeTag}`);
     }
   }
 
@@ -326,14 +335,14 @@
             </div>
             <div class="seo-text-sec-actions">
               <button type="button" class="seo-text-copy-btn ${isDone ? 'secondary' : ''}" data-copy-idx="${idx}">
-                ${isDone ? '✓ 상단 복사됨' : '📋 상단 4줄 복사'}
+                ${isDone ? '✓ 상단 복사됨' : '📋 상단 2줄 복사'}
               </button>
-              ${item.bottomText ? `<button type="button" class="secondary seo-bottom-copy-btn" data-copy-bottom-idx="${idx}">📋 하단 1줄 복사</button>` : ''}
+              ${item.bottomText ? `<button type="button" class="secondary seo-bottom-copy-btn" data-copy-bottom-idx="${idx}">📋 최하단 상세 복사</button>` : ''}
               ${kws.length ? `<button type="button" class="secondary seo-kw-copy-btn" data-copy-kw-idx="${idx}">🏷️ 키워드 ${kws.length}개</button>` : ''}
             </div>
           </div>
-          <textarea class="seo-text-card-box" rows="4" data-edit-idx="${idx}">${escapeHtml(item.text)}</textarea>
-          ${item.bottomText ? `<input type="text" class="seo-bottom-input" data-edit-bottom-idx="${idx}" value="${escapeHtml(item.bottomText)}" />` : ''}
+          <textarea class="seo-text-card-box" rows="2" data-edit-idx="${idx}">${escapeHtml(item.text)}</textarea>
+          ${item.bottomText ? `<textarea class="seo-bottom-textarea" rows="6" data-edit-bottom-idx="${idx}">${escapeHtml(item.bottomText)}</textarea>` : ''}
           ${kws.length ? `<div class="seo-kw-row"><span class="seo-kw-label">핵심 키워드 ${kws.length}개:</span>${formatKeywordChips(kws)}</div>` : ''}
         </div>`;
     }).join('');
@@ -397,7 +406,7 @@
       const data = await r.json();
       if (!r.ok) throw Error(data.error || '문구 저장에 실패했습니다.');
       applyCurrentPayload(data, {
-        customMsg: `✓ ${data.style} 상단 4줄·최하단 1줄 저장 완료 (상세페이지 업로드 시 자동 반영됩니다)`,
+        customMsg: `✓ ${data.style} 상단 2줄·최하단 상세 저장 완료 (상세페이지 업로드 시 자동 반영됩니다)`,
       });
     } catch (e) {
       setMsg(currentMsg, e.message || '문구 저장 중 오류가 발생했습니다.', true);
@@ -435,7 +444,7 @@
       const data = await r.json();
       if (!r.ok) throw Error(data.error || '키워드 반영에 실패했습니다.');
       if (explicitKeywords === null) kwPasteInput.value = '';
-      const targetLabel = target === 'top' ? '상단 4줄' : '최하단 1줄';
+      const targetLabel = target === 'top' ? '상단 2줄' : '최하단 SEO';
       const addedInfo = data.added?.length
         ? `추가된 키워드(${data.added.length}개): ${data.added.join(', ')}`
         : '이미 포함된 키워드이거나 중복 어근만 있어 기존 문구를 유지했습니다.';
@@ -500,14 +509,14 @@
   kwPasteInput.addEventListener('keydown', e => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      void applyPastedKeywords('bottom');
+      void applyPastedKeywords('top');
     }
   });
 
   copyCurBtn.onclick = async () => {
     try {
       await copyTextSafe(currentBox.value);
-      setMsg(currentMsg, `✓ ${lastLoadedStyle || '현재 품번'} 상단 4줄 텍스트를 복사했습니다.`);
+      setMsg(currentMsg, `✓ ${lastLoadedStyle || '현재 품번'} 상단 2줄 텍스트를 복사했습니다.`);
     } catch (e) {
       setMsg(currentMsg, e.message, true);
     }
@@ -516,7 +525,7 @@
   copyCurBottomBtn.onclick = async () => {
     try {
       await copyTextSafe(currentBottomBox.value);
-      setMsg(currentMsg, `✓ ${lastLoadedStyle || '현재 품번'} 최하단 1줄 문장을 복사했습니다.`);
+      setMsg(currentMsg, `✓ ${lastLoadedStyle || '현재 품번'} 최하단 상세 SEO 텍스트를 복사했습니다.`);
     } catch (e) {
       setMsg(currentMsg, e.message, true);
     }
@@ -535,12 +544,12 @@
     const chip = e.target.closest('[data-single-kw]');
     if (!chip) return;
     if (e.shiftKey) {
-      await applyPastedKeywords('bottom', chip.dataset.singleKw);
+      await applyPastedKeywords('top', chip.dataset.singleKw);
       return;
     }
     try {
       await copyTextSafe(chip.dataset.singleKw);
-      setMsg(currentMsg, `✓ 키워드 "${chip.dataset.singleKw}" 복사 완료 (Shift+클릭 시 최하단 1줄에 바로 추가)`);
+      setMsg(currentMsg, `✓ 키워드 "${chip.dataset.singleKw}" 복사 완료 (Shift+클릭 시 상단 2줄에 바로 추가)`);
     } catch (err) {
       setMsg(currentMsg, err.message, true);
     }
@@ -619,7 +628,7 @@
       const content = bi ? bi.value : item.bottomText;
       try {
         await copyTextSafe(content);
-        setMsg(batchMsg, `✓ ${item.style} 최하단 1줄 문장 복사 완료 · 상세 맨 아래에 Ctrl+V로 붙여넣으세요.`);
+        setMsg(batchMsg, `✓ ${item.style} 최하단 상세 SEO 텍스트 복사 완료 · 상세 맨 아래에 Ctrl+V로 붙여넣으세요.`);
       } catch (err) {
         setMsg(batchMsg, err.message, true);
       }

@@ -781,7 +781,7 @@
       try {
         localStorage.setItem(SEO_SYNC_STORAGE_KEY, JSON.stringify({ style, target, at: Date.now() }));
       } catch {}
-      const where = target === 'top' ? '상단 4줄' : '최하단 1줄';
+      const where = target === 'top' ? '상단 2줄' : '최하단 SEO';
       const addedCount = Array.isArray(data.added) ? data.added.length : 0;
       showToast(
         addedCount
@@ -799,8 +799,8 @@
     $('sendSelectedSeoBottomBtn').disabled = count === 0;
     $('copySelectedSpaceBtn').disabled = count === 0;
     $('copySelectedCommaBtn').disabled = count === 0;
-    $('sendSelectedSeoTopBtn').textContent = count ? `⬆ 선택 ${count}개 → 상단 4줄` : '⬆ 선택 → 상단 4줄';
-    $('sendSelectedSeoBottomBtn').textContent = count ? `⬇ 선택 ${count}개 → 최하단 1줄` : '⬇ 선택 → 최하단 1줄';
+    $('sendSelectedSeoTopBtn').textContent = count ? `⬆ 선택 ${count}개 → 상단 2줄` : '⬆ 선택 → 상단 2줄';
+    $('sendSelectedSeoBottomBtn').textContent = count ? `⬇ 선택 ${count}개 → 최하단 SEO` : '⬇ 선택 → 최하단 SEO';
     $('copySelectedSpaceBtn').textContent = count ? `선택 ${count}개 복사 (띄어쓰기)` : '선택 복사 (띄어쓰기)';
     $('copySelectedCommaBtn').textContent = count ? `선택 ${count}개 복사 (쉼표)` : '선택 복사 (쉼표)';
   }

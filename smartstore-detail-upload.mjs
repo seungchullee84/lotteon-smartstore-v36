@@ -373,16 +373,33 @@ export async function insertSmartstoreTopSeoText(editor,text,{check=()=>{},log=(
 }
 
 export async function insertSmartstoreBottomSeoText(editor,text,{check=()=>{},log=()=>{}}={}){
- const line=String(text||'').replace(/[\r\n]+/g,' ').trim();
- if(!line)return false;
+ const rawLines=String(text||'').replace(/\r\n?/g,'\n').split('\n').map(s=>s.trim());
+ while(rawLines.length&&!rawLines[0])rawLines.shift();
+ while(rawLines.length&&!rawLines.at(-1))rawLines.pop();
+ const lines=[];
+ let prevBlank=false;
+ for(const line of rawLines){
+  if(!line){
+   if(!prevBlank){lines.push('');prevBlank=true;}
+   continue;
+  }
+  lines.push(line);
+  prevBlank=false;
+ }
+ if(!lines.length)return false;
  check();
  await focusSmartstoreEditorInput(editor,{check});
  check();
  await editor.keyboard.press('End');
  await editor.keyboard.press('Enter');
- await editor.keyboard.insertText(line);
+ for(let i=0;i<lines.length;i++){
+  check();
+  if(lines[i])await editor.keyboard.insertText(lines[i]);
+  if(i<lines.length-1)await editor.keyboard.press('Shift+Enter');
+ }
  await editor.evaluate(()=>new Promise(requestAnimationFrame));
- log('상세 최하단 SEO 보완 문장 1줄 입력 완료');
+ const nonEmptyCount=lines.filter(Boolean).length;
+ log(`상세 최하단 SEO 텍스트 ${nonEmptyCount}줄 입력 완료`);
  return true;
 }
 

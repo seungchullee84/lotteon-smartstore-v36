@@ -90,6 +90,7 @@ export function buildComplementaryDetailTitle(product){
  else if(isSummerFact&&!title.includes('여름'))pushToken('여름');
 
  // 3. 핵심 기능·소재·가공 1:1 검증 유의어 교차 보완
+ const isHoodItem=hasAny(factPool,/후드\s*집업|후드(?:티|셔츠|풀오버)?|후디/);
  const modifierPairs=[
   [/경량/,()=>'경량'],
   [/기모/,()=>'기모'],
@@ -115,7 +116,7 @@ export function buildComplementaryDetailTitle(product){
   [/와이드/,()=>title.includes('와이드')&&hasAny(factPool,/루즈/)?'루즈핏':'와이드'],
   [/루즈핏/,()=>title.includes('루즈핏')&&hasAny(factPool,/와이드/)?'와이드핏':'루즈핏'],
   [/밴딩/,()=>title.includes('밴딩')?'':'밴딩'],
-  [/후드/,()=>title.includes('후드')?'':'후드'],
+  [/후드/,()=>(isHoodItem||title.includes('후드'))?'':'후드'],
   [/린넨/,()=>'린넨'],
   [/냉감/,()=>'냉감'],
  ];
@@ -147,6 +148,11 @@ export function buildComplementaryDetailTitle(product){
    return out;
   }],
   [/조끼|베스트/,()=>[title.includes('베스트')?'조끼':'베스트']],
+  [/후드\s*집업/,()=>[title.includes('후드집업')?'집업후드':'후드집업']],
+  [/후드(?:티|셔츠|풀오버)?|후디/,()=>{
+   if(title.includes('후드티'))return [title.includes('후드티셔츠')?'후드':'후드티셔츠'];
+   return ['후드티'];
+  }],
   [/맨투맨|스웻셔츠/,()=>[title.includes('맨투맨')?'스웻셔츠':'맨투맨']],
   [/니트|스웨터/,()=>[title.includes('니트')?'스웨터':'니트']],
   [/가디건/,()=>['가디건']],
@@ -172,80 +178,113 @@ export function buildComplementaryDetailTitle(product){
   }
  }
 
- // Fallback: 품목 매칭이 없을 때 기존 상품명 핵심어를 정제해 사용
+ // Fallback: 품목 매칭이 없을 때 기존 상품명 핵심어를 정제해 사용 (성별·이미 포함된 토큰 중복 제외)
  if(!matchedItem&&title){
-  const fallback=cleanFeatureTitle(title.replace(/\b\d{6}\b/g,'').replace(/지오다노/g,''));
-  if(fallback)pushToken(fallback);
+  const fallbackTokens=cleanFeatureTitle(title.replace(/\b\d{6}\b/g,'').replace(/지오다노/g,''))
+   .split(/\s+/)
+   .filter(t=>t&&!/^(?:남성|남자|여성|여자|공용)$/.test(t));
+  for(const tok of fallbackTokens)pushToken(tok);
  }
 
  const body=tokens.join(' ').trim();
  return style?`${body} (${style})`:body;
 }
 
-export function buildSmartstoreSeoTopText(product){
+function extractVerifiedSellingPoints(product,{maxCount=4}={}){
+ const rawPoints=Array.isArray(product?.smartstoreDetail?.sellingPoints)
+  ?product.smartstoreDetail.sellingPoints
+  :(Array.isArray(product?.sellingPoints)?product.sellingPoints:[]);
+ const seen=new Set();
+ const out=[];
+ for(const pt of rawPoints){
+  const title=cleanFeatureTitle(pt?.title);
+  const description=cleanFeatureTitle(pt?.description);
+  if(!title||title.length<2)continue;
+  const key=title.toLowerCase();
+  if(seen.has(key))continue;
+  seen.add(key);
+  out.push({title,description});
+  if(out.length>=maxCount)break;
+ }
+ return out;
+}
+
+export function buildSmartstoreStyleLine(product,keywords,{maxKeywords=4}={}){
+ if(!product||typeof product!=='object')return '';
+ const picked=pickDistinctTopKeywords(product,keywords,{maxCount:Math.max(maxKeywords,6)});
+ if(picked.length<2)return '';
+
+ const noun=inferCategoryNoun(product);
+ const usedRoots=new Set([noun]);
+ for(const g of ['여성용','남성용','여자','여성','남자','남성'])usedRoots.add(g);
+
+ const fragments=[];
+ const seenFrag=new Set();
+
+ for(const item of picked){
+  if(fragments.length>=maxKeywords)break;
+  let frag=cleanInline(item.name);
+  if(!frag)continue;
+
+  let changed=true;
+  while(changed){
+   changed=false;
+   for(const root of DEDUP_STRIP_ROOTS){
+    if(!usedRoots.has(root))continue;
+    if(frag.startsWith(root)&&frag.length-root.length>=2){
+     frag=frag.slice(root.length).trim();
+     changed=true;
+    }else if(frag.endsWith(root)&&frag.length-root.length>=2){
+     frag=frag.slice(0,frag.length-root.length).trim();
+     changed=true;
+    }
+   }
+  }
+
+  frag=frag.trim();
+  if(!frag||frag.length<2)continue;
+  const low=normalizeSeoTextForCompare(frag).toLowerCase();
+  if(seenFrag.has(low))continue;
+  if(fragments.some(f=>{
+   const fl=normalizeSeoTextForCompare(f).toLowerCase();
+   return fl.includes(low)||low.includes(fl);
+  }))continue;
+
+  seenFrag.add(low);
+  fragments.push(frag);
+  for(const root of DEDUP_STRIP_ROOTS){
+   if(frag.includes(root))usedRoots.add(root);
+  }
+ }
+
+ if(fragments.length<2)return '';
+ const bodyJoined=fragments.join(', ');
+ const endingNoun=bodyJoined.includes(noun)?'아이템':noun;
+ return `${bodyJoined} 스타일로 활용하기 좋은 정품 ${endingNoun}입니다.`;
+}
+
+export function buildSmartstoreSeoTopText(product,keywords=[]){
  if(!product||typeof product!=='object')return '';
  const style=cleanInline(product.style);
  const title=cleanInline(product.smartstoreName||product.name||product.rawName);
  if(!title&&!style)return '';
 
- const lines=[];
-
- // 1줄: 상품명과 유의어 교차 보완된 핵심 SEO 제목 (매장명 제외, 품번 포함)
- lines.push(buildComplementaryDetailTitle(product));
-
- // 2줄: 공식 검증 소구점 핵심 특징 (최대 4개, 중복/금지어 제거)
- const rawPoints=Array.isArray(product.smartstoreDetail?.sellingPoints)
-  ?product.smartstoreDetail.sellingPoints
-  :(Array.isArray(product.sellingPoints)?product.sellingPoints:[]);
- const seenFeatures=new Set();
- const features=[];
- for(const pt of rawPoints){
-  const t=cleanFeatureTitle(pt?.title);
-  if(!t||t.length<2)continue;
-  const key=t.toLowerCase();
-  if(seenFeatures.has(key))continue;
-  seenFeatures.add(key);
-  features.push(t);
-  if(features.length>=4)break;
- }
- if(features.length){
-  lines.push(`특징: ${features.join(', ')}`);
- }
-
- // 3줄: 공식 정보고시 소재
- const material=cleanInline(product.material);
- if(material){
-  const trimmed=material.length>90?material.slice(0,89).trimEnd()+'…':material;
-  lines.push(`소재: ${trimmed}`);
- }
-
- // 4줄: 공식 색상·사이즈 옵션 요약
- const colors=(Array.isArray(product.colors)?product.colors:[])
-  .map(cleanColorLabel)
-  .filter(Boolean);
- const uniqueColors=[...new Set(colors)];
- const sizes=(Array.isArray(product.sizes)?product.sizes:[])
-  .map(s=>cleanInline(s))
-  .filter(Boolean);
- const uniqueSizes=[...new Set(sizes)];
-
- const optionBits=[];
- if(uniqueColors.length){
-  const colorText=uniqueColors.length>10
-   ?`${uniqueColors.slice(0,10).join(', ')} 외 ${uniqueColors.length-10}색`
-   :uniqueColors.join(', ');
-  optionBits.push(`색상 ${colorText}`);
- }
- if(uniqueSizes.length){
-  optionBits.push(`사이즈 ${uniqueSizes.join(', ')}`);
- }
- if(optionBits.length){
-  lines.push(`옵션: ${optionBits.join(' / ')}, 롯데백화점 동탄점 정품 출고`);
+ // 배치 ② 슬림 최상단 2줄: 1줄 유의어 교차 보완 제목 + 2줄 스타일·활용 문장 (중복 0%)
+ const lines=[buildComplementaryDetailTitle(product)];
+ const styleLine=buildSmartstoreStyleLine(product,keywords,{maxKeywords:4});
+ if(styleLine){
+  lines.push(styleLine);
  }else{
-  lines.push('안내: 롯데백화점 동탄점 정품 출고');
+  const points=extractVerifiedSellingPoints(product,{maxCount:3});
+  const noun=inferCategoryNoun(product);
+  if(points.length){
+   lines.push(`${points.map(p=>p.title).join(', ')} 특징의 정품 ${noun}입니다.`);
+  }else{
+   lines.push(`롯데백화점 동탄점 공식 매장 검수 후 출고되는 정품 ${noun}입니다.`);
+  }
  }
 
- return lines.slice(0,4).join('\n');
+ return lines.slice(0,2).join('\n');
 }
 
 async function readJsonQuiet(filePath){
@@ -371,60 +410,94 @@ export function pickDistinctTopKeywords(product,keywords,{maxCount=4}={}){
 
 const DEDUP_STRIP_ROOTS=['여성용','남성용','여자','여성','남자','남성','트레이닝','패딩','점퍼','자켓','조끼','베스트','코트','팬츠','바지','스웨터','니트','맨투맨','후드','티셔츠','셔츠','스커트','치마','원피스','기모','경량','겨울','여름'];
 
-export function buildSmartstoreSeoBottomText(product,keywords,{maxKeywords=4}={}){
+export function buildSmartstoreSeoBottomText(product,_keywords=[],_opts={}){
  if(!product||typeof product!=='object')return '';
- const picked=pickDistinctTopKeywords(product,keywords,{maxCount:Math.max(maxKeywords,6)});
- if(picked.length<2)return '';
+ const style=cleanInline(product.style);
+ const title=cleanInline(product.smartstoreName||product.name||product.rawName);
+ const raw=cleanInline(product.rawName||'');
+ const material=cleanInline(product.material||'');
+ const country=cleanInline(product.country||product.origin||'');
+ const manufactured=cleanInline(product.manufactured||product.manufactureDate||'');
+ const washing=cleanInline(product.washing||product.care||'');
 
- const noun=inferCategoryNoun(product);
- const usedRoots=new Set([noun]);
- // Avoid repeating gender words already present in top line / product title.
- for(const g of ['여성용','남성용','여자','여성','남자','남성'])usedRoots.add(g);
+ const colors=[...new Set((Array.isArray(product.colors)?product.colors:[]).map(cleanColorLabel).filter(Boolean))];
+ const sizes=[...new Set((Array.isArray(product.sizes)?product.sizes:[]).map(s=>cleanInline(s)).filter(Boolean))];
+ const points=extractVerifiedSellingPoints(product,{maxCount:4});
 
- const fragments=[];
- const seenFrag=new Set();
+ if(!style&&!title&&!material&&!points.length&&!colors.length&&!sizes.length)return '';
 
- for(const item of picked){
-  if(fragments.length>=maxKeywords)break;
-  let frag=cleanInline(item.name);
-  if(!frag)continue;
+ const blocks=[];
 
-  // Strip already-used roots from front/back only when a clean >=2-char fragment remains.
-  let changed=true;
-  while(changed){
-   changed=false;
-   for(const root of DEDUP_STRIP_ROOTS){
-    if(!usedRoots.has(root))continue;
-    if(frag.startsWith(root)&&frag.length-root.length>=2){
-     frag=frag.slice(root.length).trim();
-     changed=true;
-    }else if(frag.endsWith(root)&&frag.length-root.length>=2){
-     frag=frag.slice(0,frag.length-root.length).trim();
-     changed=true;
-    }
+ // 2. 상품 핵심 포인트 (검증 소구점 제목 + 설명)
+ if(points.length){
+  const pointLines=['[상품 핵심 포인트]'];
+  for(const pt of points){
+   if(pt.description&&pt.description!==pt.title){
+    pointLines.push(`- ${pt.title}: ${pt.description}`);
+   }else{
+    pointLines.push(`- ${pt.title}`);
    }
   }
-
-  frag=frag.trim();
-  if(!frag||frag.length<2)continue;
-  const low=normalizeSeoTextForCompare(frag).toLowerCase();
-  if(seenFrag.has(low))continue;
-  if(fragments.some(f=>{
-   const fl=normalizeSeoTextForCompare(f).toLowerCase();
-   return fl.includes(low)||low.includes(fl);
-  }))continue;
-
-  seenFrag.add(low);
-  fragments.push(frag);
-  for(const root of DEDUP_STRIP_ROOTS){
-   if(frag.includes(root))usedRoots.add(root);
-  }
+  blocks.push(pointLines.join('\n'));
  }
 
- if(fragments.length<2)return '';
- const bodyJoined=fragments.join(', ');
- const endingNoun=bodyJoined.includes(noun)?'아이템':noun;
- return `${bodyJoined} 스타일로 활용하기 좋은 정품 ${endingNoun}입니다.`;
+ // 3. 공식 스펙 및 관리 안내 (잘림 없는 소재 전문 · 전체 색상/사이즈 · 제조 · 세탁)
+ const specLines=[];
+ if(material)specLines.push(`- 소재: ${material}`);
+ const optParts=[];
+ if(colors.length){
+  optParts.push(`색상 ${colors.length}종(${colors.join(', ')})`);
+ }
+ if(sizes.length){
+  optParts.push(`사이즈 ${sizes.join(', ')}`);
+ }
+ if(optParts.length)specLines.push(`- 옵션: ${optParts.join(' / ')}`);
+ const mfgParts=[];
+ if(country)mfgParts.push(`제조국 ${country}`);
+ if(manufactured)mfgParts.push(`제조년월 ${manufactured}`);
+ if(mfgParts.length)specLines.push(`- 제조 정보: ${mfgParts.join(' / ')}`);
+ if(washing)specLines.push(`- 세탁·관리: ${washing}`);
+ if(specLines.length){
+  blocks.push(['[공식 스펙 및 관리 안내]',...specLines].join('\n'));
+ }
+
+ // 4. 자주 묻는 질문 Q&A (품번 팩트 기반 동적 생성 2~3개)
+ const qaLines=['[자주 묻는 질문 Q&A]'];
+ qaLines.push('Q. 정품인가요? 어디에서 출고되나요?');
+ qaLines.push(`A. 롯데백화점 동탄점 지오다노 공식 매장에서 검수 후 출고되는 정품입니다.${style?` (품번 ${style})`:''}`);
+
+ const factPool=`${title} ${raw} ${material} ${points.map(p=>`${p.title} ${p.description}`).join(' ')}`;
+ const isWinterFact=hasAny(factPool,/기모|패딩|다운|플리스|후리스|코듀로이|골덴|캐시미어|메리노울|(?<![가-힣])울\s*\d|(?<![가-힣])모\s*\d/);
+ const isSummerFact=!isWinterFact&&hasAny(factPool,/반팔|민소매|나시|반바지|버뮤다|린넨|냉감|쿨/);
+ if(material){
+  const featureHint=hasAny(factPool,/기모/)
+   ?'에 기모 가공을 더해'
+   :hasAny(factPool,/경량/)
+    ?'의 경량 사양으로'
+    :hasAny(factPool,/린넨/)
+     ?'의 통기성 있는 원단으로'
+     :hasAny(factPool,/냉감/)
+      ?'의 냉감 원단으로'
+      :'로';
+  const seasonHint=isWinterFact
+   ?'겨울철 따뜻하고 편안하게 착용하기 좋습니다.'
+   :isSummerFact
+    ?'여름철 쾌적하게 착용하기 좋습니다.'
+    :'일상에서 편안하게 활용하기 좋습니다.';
+  qaLines.push('Q. 어떤 계절과 소재의 상품인가요?');
+  qaLines.push(`A. ${material} 소재${featureHint} ${seasonHint}`);
+ }
+
+ if(colors.length||sizes.length){
+  const parts=[];
+  if(colors.length)parts.push(`${colors.join(', ')} 총 ${colors.length}가지 색상`);
+  if(sizes.length)parts.push(`${sizes.join(', ')} 사이즈`);
+  qaLines.push('Q. 색상과 사이즈 구성은 어떻게 되나요?');
+  qaLines.push(`A. ${parts.join('과 ')}로 구성되어 있습니다.`);
+ }
+ blocks.push(qaLines.join('\n'));
+
+ return sanitizeCustomSeoBottomText(blocks.join('\n\n'));
 }
 
 export function sanitizeCustomSeoTopText(raw){
@@ -439,74 +512,36 @@ export function sanitizeCustomSeoTopText(raw){
 }
 
 export function sanitizeCustomSeoBottomText(raw){
- return cleanInline(String(raw??'').replace(/\r?\n/g,' '));
-}
-
-export function parsePastedKeywords(raw){
- const list=Array.isArray(raw)?raw:[raw];
- const tokens=[];
- const seen=new Set();
- for(const entry of list){
-  const text=String(entry??'').replace(/\r\n?/g,'\n').trim();
-  if(!text)continue;
-  const hasExplicitSep=/[,\n;·/|]/.test(text);
-  const parts=hasExplicitSep?text.split(/[,\n;·/|]+/):text.split(/\s+/);
-  for(const part of parts){
-   const cleaned=cleanInline(part.replace(/^#+/,'').replace(/^['"`]+|['"`]+$/g,''));
-   if(!cleaned||cleaned.length<2)continue;
-   const key=normalizeSeoTextForCompare(cleaned).toLowerCase();
-   if(!key||seen.has(key))continue;
-   seen.add(key);
-   tokens.push(cleaned);
+ const rawLines=String(raw??'').replace(/\r\n?/g,'\n').split('\n');
+ const cleaned=[];
+ let prevBlank=false;
+ for(const line of rawLines){
+  const text=cleanInline(line);
+  if(!text){
+   if(cleaned.length&&!prevBlank){
+    cleaned.push('');
+    prevBlank=true;
+   }
+   continue;
   }
+  cleaned.push(text);
+  prevBlank=false;
  }
- return tokens;
+ while(cleaned.length&&cleaned.at(-1)==='')cleaned.pop();
+ if(!cleaned.length)return '';
+ return cleaned.slice(0,28).join('\n').slice(0,1500).trim();
 }
 
-export function applyKeywordsToSeoTopText(currentTopText,product,rawKeywords){
- const keywords=parsePastedKeywords(rawKeywords);
- const baseText=sanitizeCustomSeoTopText(currentTopText)||buildSmartstoreSeoTopText(product);
- if(!keywords.length)return {text:baseText,added:[]};
- const lines=baseText?baseText.split('\n'):[];
- if(!lines.length){
-  const style=cleanInline(product?.style);
-  const joined=keywords.join(' ');
-  const firstLine=style?`${joined} (${style})`:joined;
-  return {text:firstLine,added:keywords};
- }
- let firstLine=lines[0];
- const styleMatch=firstLine.match(/\s*(\(\d{6}\))$/);
- const styleSuffix=styleMatch?styleMatch[1]:'';
- let head=styleSuffix?firstLine.slice(0,styleMatch.index).trim():firstLine.trim();
- const headNorm=normalizeSeoTextForCompare(head).toLowerCase();
- const added=[];
- const usedNorm=new Set();
- for(const kw of keywords){
-  const kwNorm=normalizeSeoTextForCompare(kw).toLowerCase();
-  if(!kwNorm||usedNorm.has(kwNorm))continue;
-  if(headNorm.includes(kwNorm))continue;
-  if(added.some(prev=>{
-   const pl=normalizeSeoTextForCompare(prev).toLowerCase();
-   return pl.includes(kwNorm)||kwNorm.includes(pl);
-  }))continue;
-  usedNorm.add(kwNorm);
-  added.push(kw);
- }
- if(added.length){
-  head=[head,...added].filter(Boolean).join(' ').trim();
-  lines[0]=styleSuffix?`${head} ${styleSuffix}`:head;
- }
- return {text:sanitizeCustomSeoTopText(lines.join('\n')),added};
-}
+const STYLE_LINE_RE=/^(.+?)\s*스타일로 활용하기 좋은 정품\s+.+입니다\.?$/;
 
-export function buildSmartstoreSeoBottomTextFromKeywords(product,rawKeywords,{currentBottomText='',mode='replace',maxKeywords=6}={}){
+function mergeStyleLineKeywords(product,rawKeywords,{currentStyleLine='',mode='append',maxKeywords=6}={}){
  const pasted=parsePastedKeywords(rawKeywords);
- if(!pasted.length)return {bottomText:sanitizeCustomSeoBottomText(currentBottomText),added:[]};
+ if(!pasted.length)return {line:cleanInline(currentStyleLine),added:[]};
 
  const existingFragments=[];
- const curClean=sanitizeCustomSeoBottomText(currentBottomText);
+ const curClean=cleanInline(currentStyleLine);
  if(mode==='append'&&curClean){
-  const match=curClean.match(/^(.+?)\s*스타일로 활용하기 좋은 정품\s+.+입니다\.?$/);
+  const match=curClean.match(STYLE_LINE_RE);
   if(match){
    for(const frag of parsePastedKeywords(match[1]))existingFragments.push(frag);
   }
@@ -562,13 +597,117 @@ export function buildSmartstoreSeoBottomTextFromKeywords(product,rawKeywords,{cu
  }
 
  if(!fragments.length){
-  return {bottomText:curClean,added:[]};
+  return {line:curClean,added:[]};
  }
  const bodyJoined=fragments.join(', ');
  const endingNoun=bodyJoined.includes(noun)?'아이템':noun;
  return {
-  bottomText:`${bodyJoined} 스타일로 활용하기 좋은 정품 ${endingNoun}입니다.`,
+  line:`${bodyJoined} 스타일로 활용하기 좋은 정품 ${endingNoun}입니다.`,
   added,
+ };
+}
+
+export function parsePastedKeywords(raw){
+ const list=Array.isArray(raw)?raw:[raw];
+ const tokens=[];
+ const seen=new Set();
+ for(const entry of list){
+  const text=String(entry??'').replace(/\r\n?/g,'\n').trim();
+  if(!text)continue;
+  const hasExplicitSep=/[,\n;·/|]/.test(text);
+  const parts=hasExplicitSep?text.split(/[,\n;·/|]+/):text.split(/\s+/);
+  for(const part of parts){
+   const cleaned=cleanInline(part.replace(/^#+/,'').replace(/^['"`]+|['"`]+$/g,''));
+   if(!cleaned||cleaned.length<2)continue;
+   const key=normalizeSeoTextForCompare(cleaned).toLowerCase();
+   if(!key||seen.has(key))continue;
+   seen.add(key);
+   tokens.push(cleaned);
+  }
+ }
+ return tokens;
+}
+
+export function applyKeywordsToSeoTopText(currentTopText,product,rawKeywords){
+ const keywords=parsePastedKeywords(rawKeywords);
+ const baseText=sanitizeCustomSeoTopText(currentTopText)||buildSmartstoreSeoTopText(product);
+ if(!keywords.length)return {text:baseText,added:[]};
+ const lines=baseText?baseText.split('\n'):[];
+ if(!lines.length){
+  const style=cleanInline(product?.style);
+  const joined=keywords.join(' ');
+  const firstLine=style?`${joined} (${style})`:joined;
+  return {text:firstLine,added:keywords};
+ }
+
+ // 배치 ② 상단 2줄 중 2번째 줄이 스타일 문장이면 해당 문장에 자연 병합, 아니면 1줄 (품번) 앞에 보강
+ if(lines.length>=2&&STYLE_LINE_RE.test(lines[1])){
+  const merged=mergeStyleLineKeywords(product,keywords,{currentStyleLine:lines[1],mode:'append',maxKeywords:6});
+  if(merged.added.length){
+   lines[1]=merged.line;
+  }
+  return {text:sanitizeCustomSeoTopText(lines.join('\n')),added:merged.added};
+ }
+
+ let firstLine=lines[0];
+ const styleMatch=firstLine.match(/\s*(\(\d{6}\))$/);
+ const styleSuffix=styleMatch?styleMatch[1]:'';
+ let head=styleSuffix?firstLine.slice(0,styleMatch.index).trim():firstLine.trim();
+ const headNorm=normalizeSeoTextForCompare(head).toLowerCase();
+ const added=[];
+ const usedNorm=new Set();
+ for(const kw of keywords){
+  const kwNorm=normalizeSeoTextForCompare(kw).toLowerCase();
+  if(!kwNorm||usedNorm.has(kwNorm))continue;
+  if(headNorm.includes(kwNorm))continue;
+  if(added.some(prev=>{
+   const pl=normalizeSeoTextForCompare(prev).toLowerCase();
+   return pl.includes(kwNorm)||kwNorm.includes(pl);
+  }))continue;
+  usedNorm.add(kwNorm);
+  added.push(kw);
+ }
+ if(added.length){
+  head=[head,...added].filter(Boolean).join(' ').trim();
+  lines[0]=styleSuffix?`${head} ${styleSuffix}`:head;
+ }
+ return {text:sanitizeCustomSeoTopText(lines.join('\n')),added};
+}
+
+export function buildSmartstoreSeoBottomTextFromKeywords(product,rawKeywords,{currentBottomText='',mode='replace',maxKeywords=6}={}){
+ const curClean=sanitizeCustomSeoBottomText(currentBottomText);
+ const pasted=parsePastedKeywords(rawKeywords);
+ if(!pasted.length)return {bottomText:curClean,added:[]};
+
+ // 기존 여러 줄(배치 ② 2·3·4번) 구조가 있으면 본문을 보존하고 스타일 문장 줄만 갱신/추가
+ const curLines=curClean?curClean.split('\n'):[];
+ const styleIdx=curLines.findIndex(line=>STYLE_LINE_RE.test(line));
+ const isStructured=curLines.some(line=>/^\[.+\]$/.test(line))||curLines.length>1;
+
+ if(!isStructured){
+  const res=mergeStyleLineKeywords(product,pasted,{
+   currentStyleLine:styleIdx>=0?curLines[styleIdx]:curClean,
+   mode,
+   maxKeywords,
+  });
+  return {bottomText:res.line||curClean,added:res.added};
+ }
+
+ const res=mergeStyleLineKeywords(product,pasted,{
+  currentStyleLine:styleIdx>=0?curLines[styleIdx]:'',
+  mode:styleIdx>=0?mode:'replace',
+  maxKeywords,
+ });
+ if(!res.line)return {bottomText:curClean,added:[]};
+ const nextLines=[...curLines];
+ if(styleIdx>=0){
+  nextLines[styleIdx]=res.line;
+ }else{
+  nextLines.unshift(res.line,'');
+ }
+ return {
+  bottomText:sanitizeCustomSeoBottomText(nextLines.join('\n')),
+  added:res.added,
  };
 }
 

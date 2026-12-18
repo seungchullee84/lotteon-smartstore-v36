@@ -24,6 +24,7 @@ import { smartstoreUploadParts } from './smartstore-detail-upload.mjs';
 import {
   buildSmartstoreSeoTopText,
   buildSmartstoreSeoBottomText,
+  buildComplementaryDetailTitle,
   buildSmartstoreSeoBottomTextFromKeywords,
   applyKeywordsToSeoTopText,
   sanitizeCustomSeoTopText,
@@ -213,7 +214,10 @@ export function createSmartstoreRoutes({
       if (seoTopText) parts.seoTopText = seoTopText;
       if (seoBottomText) parts.seoBottomText = seoBottomText;
     } catch {
-      const resolved = resolveSmartstoreSeoText(product, { text: buildSmartstoreSeoTopText(product), bottomText: '' });
+      const resolved = resolveSmartstoreSeoText(product, {
+        text: buildSmartstoreSeoTopText(product),
+        bottomText: buildSmartstoreSeoBottomText(product, []),
+      });
       if (resolved.text) parts.seoTopText = resolved.text;
       if (resolved.bottomText) parts.seoBottomText = resolved.bottomText;
     }
@@ -250,8 +254,7 @@ export function createSmartstoreRoutes({
   }
 
   async function buildSeoTextAndKeywords(product) {
-    const autoText = buildSmartstoreSeoTopText(product);
-    const topLine = autoText.split('\n')[0] || '';
+    const topLine = buildComplementaryDetailTitle(product);
     const existingTags = await readExistingTagNames(product?.style);
     let keywords = [];
     let keywordSource = '';
@@ -273,7 +276,8 @@ export function createSmartstoreRoutes({
       })), { maxCount: 4 });
       keywordSource = tagRes?.source || '';
     } catch {}
-    const autoBottomText = buildSmartstoreSeoBottomText(product, keywords, { maxKeywords: 4 });
+    const autoText = buildSmartstoreSeoTopText(product, keywords);
+    const autoBottomText = buildSmartstoreSeoBottomText(product, keywords);
     const resolved = resolveSmartstoreSeoText(product, { text: autoText, bottomText: autoBottomText });
     return {
       text: resolved.text,
@@ -545,7 +549,8 @@ export function createSmartstoreRoutes({
       } else {
         const merged = await enrichCurrentProductForSeo(current);
         const autoTop = buildSmartstoreSeoTopText(merged);
-        const existingResolved = resolveSmartstoreSeoText(merged, { text: autoTop, bottomText: '' });
+        const autoBottom = buildSmartstoreSeoBottomText(merged, []);
+        const existingResolved = resolveSmartstoreSeoText(merged, { text: autoTop, bottomText: autoBottom });
 
         const fieldsToSave = {};
         const fieldsToClear = [];

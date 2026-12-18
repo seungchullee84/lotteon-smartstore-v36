@@ -2305,15 +2305,19 @@ html {
   color: #6b7280 !important;
 }
 
-.seo-bottom-input {
+.seo-bottom-input,
+.seo-bottom-textarea {
   width: 100%;
   margin-top: 4px;
-  padding: 6px 10px;
+  padding: 7px 10px;
   font-size: 12px;
+  line-height: 1.55;
+  font-family: inherit;
   border-radius: 8px;
   border: 1px solid #d6cfc4;
   background: #fffdf9;
   box-sizing: border-box;
+  resize: vertical;
 }
 .seo-sec-title-wrap {
   display: flex;
@@ -2434,4 +2438,8 @@ html {
   color: #1f2937;
   white-space: pre-wrap;
   word-break: keep-all;
+}
+.detail-seo-preview.is-bottom .detail-seo-preview-body {
+  max-height: 280px;
+  overflow-y: auto;
 }

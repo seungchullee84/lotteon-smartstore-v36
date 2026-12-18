@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
  buildSmartstoreSeoTopText,
+ buildSmartstoreStyleLine,
  buildComplementaryDetailTitle,
  normalizeSeoTextForCompare,
  loadCachedProductForSeoText,
@@ -27,8 +28,21 @@ test('보완형 상단 SEO 제목: 매장명 없이 상품명과 유의어를 �
  assert.notEqual(title,'지오다노 여성 경량 퀼팅 패딩 점퍼 자켓 겨울 375908');
 });
 
-test('B안 상단 SEO 텍스트: 공식 팩트 기반 3~4줄 컴팩트 요약을 생성하고 금지어·브러시드·URL을 정제한다',()=>{
- const text=buildSmartstoreSeoTopText({
+test('후드티 상품은 성별·기모·내부어 중복 없이 유의어 교차 보완 제목을 생성한다 (026982 회귀)',()=>{
+ const title=buildComplementaryDetailTitle({
+  style:'026982',
+  rawName:'[변우석] 기모 테리 패치 후드티',
+  smartstoreName:'지오다노 남자 기모 후드티 면 겨울 후디 026982',
+  gender:'남성',
+  material:'면 60%, 폴리에스터 40%',
+ });
+ assert.match(title,/^지오다노 남성 기모 후드티셔츠 \(026982\)$/);
+ assert.equal(/남자|테리|패치/.test(title),false);
+ assert.equal((title.match(/기모/g)||[]).length,1);
+});
+
+test('배치 ② 상단 SEO 텍스트: 슬림 2줄(보완 제목 + 스타일 문장)을 생성하고 브러시드·URL을 정제한다',()=>{
+ const product={
   style:'375908',
   smartstoreName:'지오다노 여성 경량 패딩 베스트 조끼 375908',
   material:'겉감 나일론 100%, 충전재 폴리에스터 100%',
@@ -36,39 +50,59 @@ test('B안 상단 SEO 텍스트: 공식 팩트 기반 3~4줄 컴팩트 요약을
   sizes:['S','M','L','XL'],
   smartstoreDetail:{
    sellingPoints:[
-    {title:'가벼운 브러시드 안감 보온'},
-    {title:'발수 가공 경량 충전재'},
-    {title:'깔끔한 브이넥 레이어드 https://youtu.be/abc123'},
+    {title:'가벼운 브러시드 안감 보온',description:'안쪽 기모 처리로 따뜻합니다.'},
+    {title:'발수 가공 경량 충전재',description:'가볍고 보온성이 좋습니다.'},
+    {title:'깔끔한 브이넥 레이어드 https://youtu.be/abc123',description:'아우터 안에 겹쳐 입기 좋습니다.'},
     {title:'가벼운 브러시드 안감 보온'},
    ],
   },
- });
- const lines=text.split('\n');
- assert.equal(lines.length,4);
- assert.match(lines[0],/^지오다노 여자 .*패딩조끼 \(375908\)$/);
- assert.equal(/동탄롯데/.test(lines[0]),false);
- assert.equal(/가벼운/.test(lines[0]),false);
- assert.match(lines[1],/^특징: 가벼운 기모 안감 보온, 발수 가공 경량 충전재, 깔끔한 브이넥 레이어드$/);
- assert.match(lines[2],/^소재: 겉감 나일론 100%, 충전재 폴리에스터 100%$/);
- assert.match(lines[3],/^옵션: 색상 블랙, 화이트, 베이지 \/ 사이즈 S, M, L, XL, 롯데백화점 동탄점 정품 출고$/);
- assert.equal(/youtu\.be|https?:\/\//i.test(text),false);
- assert.equal(/브러시드|브러쉬드/.test(text),false);
+ };
+ const textWithKw=buildSmartstoreSeoTopText(product,[{name:'누빔조끼'},{name:'겨울조끼'},{name:'경량베스트'}]);
+ const linesWithKw=textWithKw.split('\n');
+ assert.equal(linesWithKw.length,2);
+ assert.match(linesWithKw[0],/^지오다노 여자 .*패딩조끼 \(375908\)$/);
+ assert.equal(/동탄롯데/.test(linesWithKw[0]),false);
+ assert.match(linesWithKw[1],/누빔.*스타일로 활용하기 좋은 정품 아우터입니다\.$/);
+
+ const textFallback=buildSmartstoreSeoTopText(product);
+ const linesFallback=textFallback.split('\n');
+ assert.equal(linesFallback.length,2);
+ assert.match(linesFallback[1],/가벼운 기모 안감 보온, 발수 가공 경량 충전재, 깔끔한 브이넥 레이어드 특징의 정품 아우터입니다\.$/);
+ assert.equal(/youtu\.be|https?:\/\//i.test(textFallback),false);
+ assert.equal(/브러시드|브러쉬드/.test(textFallback),false);
 });
 
-test('트레이닝팬츠 상품은 여자·겨울·트레이닝바지·스웻팬츠로 교차 보완하고 소구점 없으면 3줄로 구성한다',()=>{
- const text=buildSmartstoreSeoTopText({
+test('트레이닝팬츠 상품은 상단 2줄 + 최하단 2·3·4번(포인트·공식 스펙·Q&A)을 중복 없이 분리 생성한다',()=>{
+ const product={
   style:'416972',
   smartstoreName:'지오다노 여성 기모 트레이닝팬츠 원턱 와이드핏 바지 416972',
   material:'면 60%, 폴리에스터 40%',
+  country:'베트남',
+  manufactured:'2026-08',
+  washing:'찬물 단독 손세탁, 건조기 금지',
   colors:['01블랙','02그레이'],
   sizes:['S','M','L'],
- });
- const lines=text.split('\n');
- assert.equal(lines.length,3);
- assert.match(lines[0],/지오다노 여자 겨울 기모 .*트레이닝바지 스웻팬츠 \(416972\)/);
- assert.equal(/동탄롯데/.test(lines[0]),false);
- assert.match(lines[1],/^소재: 면 60%, 폴리에스터 40%$/);
- assert.match(lines[2],/^옵션: 색상 블랙, 그레이 \/ 사이즈 S, M, L, 롯데백화점 동탄점 정품 출고$/);
+  smartstoreDetail:{
+   sellingPoints:[
+    {title:'부드러운 기모 안감',description:'기모 가공으로 보온성을 높였습니다.'},
+   ],
+  },
+ };
+ const top=buildSmartstoreSeoTopText(product,[{name:'와이드조거'},{name:'겨울트레이닝'}]);
+ const topLines=top.split('\n');
+ assert.equal(topLines.length,2);
+ assert.match(topLines[0],/지오다노 여자 겨울 기모 .*트레이닝바지 스웻팬츠 \(416972\)/);
+
+ const bottom=buildSmartstoreSeoBottomText(product);
+ assert.match(bottom,/\[상품 핵심 포인트\]/);
+ assert.match(bottom,/- 부드러운 기모 안감: 기모 가공으로 보온성을 높였습니다\./);
+ assert.match(bottom,/\[공식 스펙 및 관리 안내\]/);
+ assert.match(bottom,/- 소재: 면 60%, 폴리에스터 40%/);
+ assert.match(bottom,/- 옵션: 색상 2종\(블랙, 그레이\) \/ 사이즈 S, M, L/);
+ assert.match(bottom,/- 제조 정보: 제조국 베트남 \/ 제조년월 2026-08/);
+ assert.match(bottom,/- 세탁·관리: 찬물 단독 손세탁, 건조기 금지/);
+ assert.match(bottom,/\[자주 묻는 질문 Q&A\]/);
+ assert.match(bottom,/롯데백화점 동탄점 지오다노 공식 매장에서 검수 후 출고되는 정품입니다\. \(품번 416972\)/);
 });
 
 test('이어하기 비교용 정규화는 공백·줄바꿈·제로폭 문자를 제거해 일관되게 비교한다',()=>{
@@ -135,10 +169,12 @@ test('loadCachedProductForSeoText는 최신 스냅샷·소구점·사용자 수�
    productEdits:{apply:async p=>({...p,smartstoreName:'지오다노 여성 경량 패딩 베스트 조끼 375908'})},
   });
   const text=buildSmartstoreSeoTopText(loaded);
+  const bottom=buildSmartstoreSeoBottomText(loaded);
   assert.match(text,/지오다노 여자 겨울 경량 .*패딩조끼 \(375908\)/);
-  assert.match(text,/특징: 경량 보온 충전재, 깔끔한 브이넥 실루엣/);
-  assert.match(text,/소재: 나일론 100%/);
-  assert.match(text,/옵션: 색상 블랙, 베이지 \/ 사이즈 S, M, L, 롯데백화점 동탄점 정품 출고/);
+  assert.match(text,/경량 보온 충전재, 깔끔한 브이넥 실루엣/);
+  assert.match(bottom,/소재: 나일론 100%/);
+  assert.match(bottom,/색상 2종\(블랙, 베이지\) \/ 사이즈 S, M, L/);
+  assert.match(bottom,/롯데백화점 동탄점 지오다노 공식 매장/);
  }finally{
   await rm(tmp,{recursive:true,force:true});
  }
@@ -176,22 +212,22 @@ test('optimizeSmartstoreTagsSeo는 excludeNames에 기존 태그를 넣으면 �
 import {buildSmartstoreSeoBottomText,filterSeasonalKeywords} from '../smartstore-seo-text.mjs';
 import {insertSmartstoreBottomSeoText} from '../smartstore-detail-upload.mjs';
 
-test('filterSeasonalKeywords와 buildSmartstoreSeoBottomText는 겨울 상품에서 봄/여름 비계절어를 차단하고 자연스러운 최하단 1줄을 생성한다',()=>{
+test('filterSeasonalKeywords와 buildSmartstoreStyleLine은 겨울 상품에서 봄/여름 비계절어를 차단하고 자연스러운 스타일 문장을 생성한다',()=>{
  const product={style:'056940',smartstoreName:'지오다노 남성 겨울 케이블 니트 스웨터 056940',material:'나일론 49%, 모 47%, 아크릴 4%'};
  const filtered=filterSeasonalKeywords(product,[
   {name:'꽈배기니트'},{name:'남자겨울니트'},{name:'라운드니트'},{name:'남자봄니트'},{name:'여름니트'},{name:'풀오버'},
  ]);
  assert.equal(filtered.some(x=>/봄|여름/.test(x.name)),false);
- const bottom=buildSmartstoreSeoBottomText(product,filtered);
- assert.match(bottom,/꽈배기, /);
- assert.equal(bottom.includes('·'),false,'가운뎃점 대신 쉼표를 사용해야 합니다');
- assert.match(bottom,/라운드/);
- assert.match(bottom,/정품 니트입니다\.$/);
- assert.equal((bottom.match(/니트/g)||[]).length,1,'니트가 문장에 1회만 등장해야 합니다');
- assert.equal(/봄|여름|지오다노/.test(bottom),false);
+ const styleLine=buildSmartstoreStyleLine(product,filtered);
+ assert.match(styleLine,/꽈배기, /);
+ assert.equal(styleLine.includes('·'),false,'가운뎃점 대신 쉼표를 사용해야 합니다');
+ assert.match(styleLine,/라운드/);
+ assert.match(styleLine,/정품 니트입니다\.$/);
+ assert.equal((styleLine.match(/니트/g)||[]).length,1,'니트가 문장에 1회만 등장해야 합니다');
+ assert.equal(/봄|여름|지오다노/.test(styleLine),false);
 });
 
-test('insertSmartstoreBottomSeoText는 마지막 빈 줄로 이동해 Enter 후 최하단 1줄 문장을 입력한다',async()=>{
+test('insertSmartstoreBottomSeoText는 1줄 및 여러 줄(빈 줄 섹션 포함)을 Shift+Enter로 한 블록에 깔끔히 입력한다',async()=>{
  const actions=[];
  const mockEditor={
   locator:()=>({
@@ -208,14 +244,21 @@ test('insertSmartstoreBottomSeoText는 마지막 빈 줄로 이동해 Enter 후 
    actions.push(['raf']);
   },
  };
- const ok=await insertSmartstoreBottomSeoText(mockEditor,'함께 찾는 스타일: 테스트 문장입니다.');
+ const ok=await insertSmartstoreBottomSeoText(mockEditor,'[포인트]\n- 보온성\n\n[스펙]\n- 면 100%');
  assert.equal(ok,true);
  assert.deepEqual(actions,[
   ['focus'],
   ['waitFocus'],
   ['press','End'],
   ['press','Enter'],
-  ['insertText','함께 찾는 스타일: 테스트 문장입니다.'],
+  ['insertText','[포인트]'],
+  ['press','Shift+Enter'],
+  ['insertText','- 보온성'],
+  ['press','Shift+Enter'],
+  ['press','Shift+Enter'],
+  ['insertText','[스펙]'],
+  ['press','Shift+Enter'],
+  ['insertText','- 면 100%'],
   ['raf'],
  ]);
 });
@@ -259,7 +302,7 @@ test('parsePastedKeywords는 쉼표·줄바꿈·띄어쓰기·해시태그를 �
  );
 });
 
-test('applyKeywordsToSeoTopText는 상단 4줄의 첫 줄 (품번) 앞에 중복 없는 키워드만 추가한다',()=>{
+test('applyKeywordsToSeoTopText는 스타일 문장이 있는 2줄째에 병합하거나 1줄 (품번) 앞에 중복 없는 키워드를 추가한다',()=>{
  const product={
   style:'375908',
   smartstoreName:'지오다노 여성 경량 패딩 베스트 조끼 375908',
@@ -273,9 +316,14 @@ test('applyKeywordsToSeoTopText는 상단 4줄의 첫 줄 (품번) 앞에 중복
  assert.equal(lines.length,base.split('\n').length);
  assert.match(lines[0],/누빔조끼 경량베스트 \(375908\)$/);
  assert.deepEqual(res.added,['누빔조끼','경량베스트']);
+
+ const baseWithStyle=buildSmartstoreSeoTopText(product,[{name:'누빔조끼'},{name:'겨울조끼'}]);
+ const res2=applyKeywordsToSeoTopText(baseWithStyle,product,'출근룩, 레이어드');
+ assert.match(res2.text.split('\n')[1],/출근룩, 레이어드 스타일로 활용하기 좋은/);
+ assert.deepEqual(res2.added,['출근룩','레이어드']);
 });
 
-test('buildSmartstoreSeoBottomTextFromKeywords는 1개 키워드와 append 누적 추가 모두 자연스러운 1줄 문장으로 조립한다',()=>{
+test('buildSmartstoreSeoBottomTextFromKeywords는 단일 줄 병합과 여러 줄(배치 ② 상세 블록) 보존 추가를 모두 지원한다',()=>{
  const product={
   style:'056940',
   smartstoreName:'지오다노 남성 겨울 케이블 니트 스웨터 056940',
@@ -289,6 +337,14 @@ test('buildSmartstoreSeoBottomTextFromKeywords는 1개 키워드와 append 누�
  });
  assert.equal(second.bottomText,'꽈배기, 라운드, 겨울스웨터 스타일로 활용하기 좋은 정품 니트입니다.');
  assert.deepEqual(second.added,['라운드니트','겨울스웨터']);
+
+ const structured=buildSmartstoreSeoBottomText(product);
+ const mergedStructured=buildSmartstoreSeoBottomTextFromKeywords(product,'꽈배기니트, 겨울스웨터',{
+  currentBottomText:structured,
+  mode:'append',
+ });
+ assert.match(mergedStructured.bottomText,/^꽈배기, 겨울스웨터 스타일로 활용하기 좋은 정품 니트입니다\.\n\n\[공식 스펙 및 관리 안내\]/);
+ assert.match(mergedStructured.bottomText,/\[자주 묻는 질문 Q&A\]/);
 });
 
 test('sanitizeCustomSeoTopText는 4줄을 넘지 않게 정리하고 productEdits와 resolveSmartstoreSeoText가 저장·초기화를 우선 반영한다',async()=>{
