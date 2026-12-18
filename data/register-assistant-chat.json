@@ -1310,9 +1310,25 @@
       "kind": "plan",
       "text": "방금 적용한 4단계 속도 최적화에 대해 라이브 58080 서버·실전 네이버 API·크롬 풀·코드 엣지 케이스를 직접 테스트해 점검했습니다.\n\n■ 1. 정상 동작 확인된 항목\n- **공식몰 신규 수집 & 12시간 스냅샷 재사용 (라이브 58080 4연속 실측)**:\n  · 롯데ON 강제 신규 수집(`375908`): **3.33초** (오류 없음, SEO 100점)\n  · 롯데ON 12시간 스냅샷 재사용: **0.036초** (오류 없음)\n  · 스마트스토어 최초 수집(롯데ON 스냅샷과 정상 분리): **0.688초** (오류 없음)\n  · 스마트스토어 12시간 스냅샷 재사용: **0.116초** (오류 없음)\n- **네이버 쇼핑인사이트 동시성 3 병렬 호출 실측 (빈 캐시 12키워드·3배치 동시)**:\n  · 429 오류 0건, 12/12 정상 응답 (**1.03초**)\n- **공유 헤드리스 크롬 풀(`browser-connection.mjs`)**: 재사용, 강제 종료 후 자동 재생성, 정상 종료 모두 통과\n- **핵심 회귀 테스트 12종**: 122/122 전부 통과\n\n■ 2. 테스트·검수에서 발견한 실제 문제점 4가지\n1. **[중요] 12시간 로컬 스냅샷 재사용 시 `[공식몰 최신 재수집]` 버튼이 안 뜨는 문제** (`server.mjs`, `public/app.js`)\n   - 현재 `[공식몰 최신 재수집]`(`forceRefresh: true`) 버튼은 Google Drive 보관본(`prequeuedArchive`)일 때만 화면에 표시됩니다.\n   - 그래서 최근 12시간 안에 한 번 수집한 품번의 가격·품절이 바뀌었을 때, 사용자가 강제로 새로 긁을 버튼이 없어 12시간 동안 구 스냅샷만 불러오는 불편이 생깁니다.\n2. **[중요] 스마트스토어 수집본 `product.json`의 파생·편집 필드 오염 위험** (`server.mjs`)\n   - 스마트스토어 수집 완료 시 `productEdits.apply`와 `photoSelectionPending: true`가 반영된 객체가 `product.json`에 다시 저장됩니다.\n   - 이 폴더를 12시간 스냅샷으로 다시 불러올 때 이전 채널/임시 상태(`photoSelectionPending`, `userEditedFields`, 과거 편집명)가 섞여 들어올 수 있습니다.\n3. **[안전] 수집 `중단` 클릭 시 불필요한 크롬 폴백 진입 & 리다이렉트 도메인 검증 누락** (`product.mjs`)\n   - HTTP 직독 중 사용자가 `중단`을 눌러 `cancelled() === true`가 되어도 `tryFastFetchOfficialHtml` 예외 처리에서 `cancelled()`를 확인하지 않아 헤드리스 크롬 폴백을 한 번 더 띄우는 빈틈이 있습니다.\n   - 검색 후보 URL 조회 시 리다이렉트된 최종 주소의 `OFFICIAL` 도메인 검증도 누락되어 있습니다.\n4. **[예방] 쇼핑인사이트 동시 3배치 호출 시 순간 429(요청 제한) 대비 재시도 부재** (`naver-shopping.mjs`)\n   - 단독 테스트에서는 429가 없었지만, 다중 품번 미리 준비(prequeue)와 겹칠 때 429가 나면 현재는 조용히 누락됩니다.\n\n■ 3. 수정 계획 (승인 시 바로 반영)\n1. **로컬 스냅샷 재사용 안내 배너 + `[공식몰 최신 재수집]` 버튼 연동** (`server.mjs`, `public/app.js`): `local-cache` 출처 표기와 함께 버튼이 바로 뜨도록 연결\n2. **스냅샷 로드 시 파생 필드 초기화 및 원본명 복원** (`server.mjs`): `photoSelectionPending`·`userEditedFields`·`prequeuedArchive`·`smartstoreDetail` 제거 및 원본 `rawName` 기준 기본명 복원 후 `productEdits.apply` 1회 적용\n3. **HTTP 직독 중단 즉시 탈출 + 리다이렉트 도메인 검증 추가** (`product.mjs`)\n4. **쇼핑인사이트 429 발생 시 400ms 후 1회 안전 재시도 추가** (`naver-shopping.mjs`)\n5. **보완 테스트 추가·전체 핵심 회귀 검증 → GitHub 푸시 → 58080 서버 재기동**\n\n위 4가지 문제점을 바로 수정할까요? 아래 **[✅ 이 계획대로 수정 진행]** 버튼을 눌러 주시면 즉시 반영하겠습니다.",
       "jobId": "reg-1797598874298-08bec4",
-      "planStatus": "awaiting_approval",
+      "planStatus": "approved",
       "restartNeeded": false,
       "createdAt": "2026-12-18T13:04:13.543Z"
+    },
+    {
+      "id": "msg-1797599270877-0d9c",
+      "role": "user",
+      "kind": "approval",
+      "text": "✅ 제안된 수정 계획(reg-1797598874298-08bec4)을 승인합니다. 계획대로 수정 및 테스트를 진행해 주세요.",
+      "jobId": "reg-1797599270877-5ab36a",
+      "planJobId": "reg-1797598874298-08bec4",
+      "context": {
+        "channel": "lotte",
+        "style": null,
+        "phase": "idle",
+        "error": null,
+        "recentLogs": []
+      },
+      "createdAt": "2026-12-18T13:07:50.877Z"
     }
   ]
 }
