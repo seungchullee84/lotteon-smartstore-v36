@@ -478,7 +478,7 @@ function summarizeMaterialForQa(material){
  return fibers.length?`${fibers.join('·')} 소재`:`${clean.slice(0,32).trimEnd()} 소재`;
 }
 
-export function buildSmartstoreSeoBottomText(product,_keywords=[],_opts={}){
+export function buildSmartstoreSeoBottomText(product,keywords=[],_opts={}){
  if(!product||typeof product!=='object')return '';
  const style=cleanInline(product.style);
  const title=cleanInline(product.smartstoreName||product.name||product.rawName);
@@ -571,6 +571,16 @@ export function buildSmartstoreSeoBottomText(product,_keywords=[],_opts={}){
   }
   if(sizes.length)parts.push(`${sizes.join(', ')} 사이즈`);
   blocks.push(`Q. 색상과 사이즈 구성은 어떻게 되나요?\nA. ${parts.join('과 ')}로 구성되어 있습니다.`);
+ }
+
+ // 상품명·태그와 겹치지 않는 차별화 롱테일 키워드가 있으면 자연스러운 코디/활용 Q&A 1문항 보강
+ const distinctLongtails=pickDistinctTopKeywords(product,keywords,{maxCount:3})
+  .map(k=>cleanInline(typeof k==='string'?k:k?.name))
+  .filter(k=>k&&k.length>=2&&(!style||!k.includes(style)));
+ if(distinctLongtails.length>=2){
+  const noun=inferCategoryNoun(product);
+  const seasonWord=isWinterFact?'겨울철 외출이나 일상에서':isSummerFact?'여름철 일상이나 외출 시':'일상이나 외출 시';
+  blocks.push(`Q. 어떤 스타일이나 코디에 활용하기 좋나요?\nA. ${distinctLongtails.join(', ')} 스타일로 ${seasonWord} 다양하게 매치하기 좋은 지오다노 ${noun}입니다.`);
  }
 
  return sanitizeCustomSeoBottomText(blocks.join('\n\n'));

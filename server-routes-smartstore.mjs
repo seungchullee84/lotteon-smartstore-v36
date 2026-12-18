@@ -257,11 +257,27 @@ export function createSmartstoreRoutes({
 
   async function buildSeoTextAndKeywords(product) {
     const topLine = buildComplementaryDetailTitle(product);
-    const existingTags = await readExistingTagNames(product?.style);
+    let existingTags = await readExistingTagNames(product?.style);
     let keywords = [];
     let keywordSource = '';
     try {
       const storeConversionMap = storeConversionStore ? await storeConversionStore.getEntriesMap() : null;
+      // 저장된 태그가 아직 없으면 예정 황금 태그 10개를 먼저 계산해 상세 키워드와의 중복을 차단 (3단 역할 분담)
+      if (!existingTags.length) {
+        try {
+          const plannedTags = await optimizeSmartstoreTagsSeo(product, {
+            title: product.smartstoreName || product.name || '',
+            naverCredentials: naverState.credentials,
+            searchAdCredentials: searchAdState.credentials,
+            searchAdClient,
+            shoppingClient,
+            storeConversionMap,
+          });
+          if (Array.isArray(plannedTags?.tags) && plannedTags.tags.length) {
+            existingTags = plannedTags.tags.map(t => String(t?.name || '').trim()).filter(Boolean);
+          }
+        } catch {}
+      }
       const tagRes = await optimizeSmartstoreTagsSeo(product, {
         title: `${product.smartstoreName || product.name || ''} ${topLine}`.trim(),
         naverCredentials: naverState.credentials,
@@ -931,8 +947,27 @@ export function createSmartstoreRoutes({
       if (!state.product || b.style !== state.product.style) throw Error('현재 상품 품번을 확인해 주세요.');
       const current = state.product, folder = state.folder, validateOnly = url.pathname.endsWith('-validate');
       if (b.selectedTags !== undefined) await saveSelectedProductTags(current, b.selectedTags, { dataRoot });
-      const research = selectedProductTagResearch(current, { dataRoot });
       job('smartstore-tags', async () => {
+        let research = selectedProductTagResearch(current, { dataRoot });
+        // 수동 저장된 태그 선택이 없으면 실측 황금 태그 10개 SEO 최적화를 자동 1회 선행 적용
+        if (!validateOnly && b.selectedTags === undefined && !research.manual) {
+          try {
+            const storeConversionMap = storeConversionStore ? await storeConversionStore.getEntriesMap() : null;
+            const optimized = await optimizeSmartstoreTagsSeo(current, {
+              title: current.smartstoreName || current.name || '',
+              naverCredentials: naverState.credentials,
+              searchAdCredentials: searchAdState.credentials,
+              searchAdClient,
+              shoppingClient,
+              storeConversionMap,
+            });
+            if (Array.isArray(optimized?.tags) && optimized.tags.length) {
+              await saveSelectedProductTags(current, optimized.tags.map(({ id, name }) => ({ id, name })), { dataRoot });
+              research = selectedProductTagResearch(current, { dataRoot });
+              log(`황금 태그 ${optimized.tags.length}개 자동 SEO 선별 적용 (${optimized.source || '실측·매장학습'})`);
+            }
+          } catch {}
+        }
         const report = await smartBot.runTags(current, { validateOnly, folder, research });
         if (state.product !== current) throw Error('작업 중 상품이 변경되었습니다.');
         if (validateOnly) state.tagValidation = report;
