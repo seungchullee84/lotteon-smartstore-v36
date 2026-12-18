@@ -83,8 +83,8 @@ export function learnedFields(p){
  else if(/레귤러핏|스탠다드핏|일자핏/.test(factText))autoAttributes['핏']='레귤러핏';
 
  if(/크롭/.test(factText))autoAttributes['총기장']='크롭';
- else if(/롱패딩|롱코트|롱스커트|롱원피스/.test(factText))autoAttributes['총기장']='롱';
- else if(/숏패딩|숏자켓|숏코트|쇼트/.test(factText))autoAttributes['총기장']='숏';
+ else if(/롱\s*(?:패딩|코트|스커트|원피스)/.test(factText))autoAttributes['총기장']='롱';
+ else if(/숏\s*(?:패딩|자켓|재킷|점퍼|코트)|쇼트/.test(factText))autoAttributes['총기장']='숏';
 
  if(/패딩|다운|푸퍼|조끼|베스트/.test(factText)){
   if(/구스다운|거위털/.test(`${factText} ${material}`))autoAttributes['충전재']='거위털';
