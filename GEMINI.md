@@ -165,7 +165,8 @@
   - **4계절 네이버 공식 태그 사전 확장 학습 & 매칭 고도화 (`smartstore-tag-harvester.mjs`, `apparel-tag-research.mjs`, `smartstore-seo.mjs`, `smartstore-research-tags.mjs`, `smartstore-automation.mjs`, `server-routes-smartstore.mjs`, `public/smartstore-tag-harvest.js`)**:
     - 기존 5,785개 사전의 매칭 규칙을 전면 확장(`치노·면바지·카고·옥스포드·포플린·피케·시어서커·헨리넥·모크넥·하이넥·5부·7부·버뮤다·트렌치·발마칸·스웨이드·트위드·발열·냉감·방한·양면·무지` + 잡화 `벨트·머플러·양말·모자·장갑·우산` + 보류 핏 12개·소재 41개 팩트 조건부 잠금해제) 및 `치노면`→`노면` 부정 오판 버그 수정.
     - 황금 태그 10개 선별에 동일 어근(성별 변형) 최대 2개 다양성 가드와 매장 `SALES` 순판매 검증 키워드(`storeConversionMap`) 가중치 연동.
-    - 전용 크롬의 스마트스토어 등록/수정 화면 태그 자동완성에서 **봄·여름·가을·겨울 + 잡화 140개 씨앗어**의 네이버 공식 태그 ID·명칭을 읽기 전용으로 수집·누적하는 **`📚 4계절 네이버 공식 태그 사전 확장 학습`** 패널(`data/learned-naver-tags.json`) 및 평소 태그 입력 시 자동완성 후보 백그라운드 누적 학습 연동.
+    - 전용 크롬의 스마트스토어 등록/수정 화면 태그 자동완성에서 **봄·여름·가을·겨울 + 잡화 150개 씨앗어**의 네이버 공식 태그 ID·명칭을 읽기 전용으로 수집·누적하는 **`📚 4계절 네이버 공식 태그 사전 확장 학습`** 패널(`data/learned-naver-tags.json`, 1차 실수집 554개·순수 신규 184개 → 통합 5,969개) 및 평소 태그 입력 시 자동완성 후보 백그라운드 누적 학습 연동.
+  - **멀티 PC 자동 공유 동기화 확장 (`shared-state-sync.mjs`, `store-sales-diagnostics.mjs`)**: `learned-naver-tags.json` · `store-sales-diagnostics.json` · `sales-style-aliases.json` · `sales-revision-done.json` 4종을 Google Drive `공유작업상태` 30초 양방향 자동 동기화에 추가(GitHub·배포 ZIP 제외 유지) + 다른 PC에서 Pull된 최신 JSON을 서버 재기동 없이 mtime 감지로 자동 리로드.
     - **순판매 검증 키워드 자동 학습**: 순결제 2건↑·환불율 30% 미만 상품명 핵심 키워드를 로컬 `data/store-conversion-keywords.json`에 자동 학습(중복 파일 누적 방지, 기존 검색어 엑셀 업로드도 자동 판별·병합). 로컬 `data/` 전용 저장으로 GitHub·Google Drive 배포에서 완전 제외.
   - **A안: 네이버 모바일 쇼핑 검색카드 1초 미리보기 CTR 검수기 (`public/smartstore-ctr-preview.js`, `public/index.html`, `public/mollie-editorial.css`)**:
     - 스마트스토어 상품명 패널에 실시간 모바일 검색카드(`모바일 검색형` / `2열 쇼핑홈형` 전환) 배치: 대표이미지 `3:4(750×1000)` 크롭, 앞 22자 강조 및 잘림 경계선(`|`), 가격, 스토어명 미리보기.

@@ -28,6 +28,10 @@ test('안전 데이터 6종만 A PC → 공유 폴더 → B PC로 양방향 동�
   await writeFile(path.join(pcA,'smartstore-photo-mappings','416972.json'),JSON.stringify({style:'416972',files:[{hash:'abc',color:'01블랙',role:'front',reviewedAt:'2026-12-15T01:00:00.000Z'}]}));
   await writeFile(path.join(pcA,'smartstore-details','416972','main-selection.json'),JSON.stringify({style:'416972',sourceUrl:'https://example.com',sourceName:'1.jpg',sourceHash:'abc',selectedAt:'2026-12-15T01:00:00.000Z'}));
   await writeFile(path.join(pcA,'store-conversion-keywords.json'),JSON.stringify({updatedAt:'2026-12-15T01:00:00.000Z',keywords:[{keyword:'남성바지',orders:3}]}));
+  await writeFile(path.join(pcA,'learned-naver-tags.json'),JSON.stringify({schema:'learned-naver-tags/1',updatedAt:'2026-12-18T09:00:00.000Z',tags:[{id:'6383',name:'남자벨트'}]}));
+  await writeFile(path.join(pcA,'store-sales-diagnostics.json'),JSON.stringify({schema:'store-sales-diagnostics/1',uploadedAt:'2026-12-18T08:00:00.000Z',summary:{productCount:195}}));
+  await writeFile(path.join(pcA,'sales-style-aliases.json'),JSON.stringify({schema:'sales-style-aliases/1',updatedAt:'2026-12-18T08:30:00.000Z',byProductId:{'9991':'134600'},byHint:{}}));
+  await writeFile(path.join(pcA,'sales-revision-done.json'),JSON.stringify({schema:'sales-revision-done/1',updatedAt:'2026-12-18T08:45:00.000Z',items:{'pid:9991':{key:'pid:9991',style:'134600'}}}));
 
   const bgKey='a'.repeat(64);
   const bgBytes=Buffer.from('fake-jpeg-bytes-verified');
@@ -43,7 +47,7 @@ test('안전 데이터 6종만 A PC → 공유 폴더 → B PC로 양방향 동�
   // PC A -> 공유 폴더
   const resA=await syncSharedStateOnce({dataRoot:pcA,sharedDir:shared});
   assert.equal(resA.available,true);
-  assert.equal(resA.pushed,6);
+  assert.equal(resA.pushed,10);
   assert.equal(resA.errors.length,0);
 
   // 민감·위험 파일은 공유 폴더에 절대 올라가지 않음
@@ -53,17 +57,20 @@ test('안전 데이터 6종만 A PC → 공유 폴더 → B PC로 양방향 동�
 
   // 공유 폴더 -> PC B
   const resB=await syncSharedStateOnce({dataRoot:pcB,sharedDir:shared});
-  assert.equal(resB.pulled,6);
+  assert.equal(resB.pulled,10);
   assert.equal(resB.errors.length,0);
   assert.equal(JSON.parse(await readFile(path.join(pcB,'product-edits','416972.json'),'utf8')).fields.smartstoreName,'테스트 상품명');
   assert.equal(JSON.parse(await readFile(path.join(pcB,'smartstore-details','416972','main-selection.json'),'utf8')).sourceHash,'abc');
+  assert.equal(JSON.parse(await readFile(path.join(pcB,'learned-naver-tags.json'),'utf8')).tags[0].id,'6383');
+  assert.equal(JSON.parse(await readFile(path.join(pcB,'sales-style-aliases.json'),'utf8')).byProductId['9991'],'134600');
+  assert.equal(JSON.parse(await readFile(path.join(pcB,'sales-revision-done.json'),'utf8')).items['pid:9991'].style,'134600');
   assert.deepEqual(await readFile(path.join(pcB,'background-cache',`${bgKey}.jpg`)),bgBytes);
 
   // 동일 상태 재동기화 시 불필요한 쓰기 0건
   const resB2=await syncSharedStateOnce({dataRoot:pcB,sharedDir:shared});
   assert.equal(resB2.pushed,0);
   assert.equal(resB2.pulled,0);
-  assert.equal(resB2.unchanged,6);
+  assert.equal(resB2.unchanged,10);
  }finally{
   await rm(tmp,{recursive:true,force:true});
  }

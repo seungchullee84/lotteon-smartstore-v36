@@ -1,6 +1,6 @@
 // 네이버 스마트스토어 데이터 테이블(SALES) 일자별·상품별 실적 4분면 SEO 진단 및 순판매 키워드 학습 모듈
 // 모든 실적 결과는 로컬 data/store-sales-diagnostics.json 에만 저장되며 GitHub·Google Drive 배포에서 제외됩니다.
-import { readFile, writeFile, mkdir, rename, unlink, readdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rename, unlink, readdir, stat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { resolvePhotoParents } from './photo-root.mjs';
@@ -1035,66 +1035,104 @@ export function createStoreSalesDiagnostics({ dataRoot = '', storeConversionStor
   const aliasFile = dataRoot ? path.join(dataRoot, STORE_STYLE_ALIASES_FILENAME) : '';
   const doneFile = dataRoot ? path.join(dataRoot, STORE_REVISION_DONE_FILENAME) : '';
   let state = null;
-  let aliases = { schema: 'sales-style-aliases/1', byProductId: {}, byHint: {} };
-  let doneStore = { schema: 'sales-revision-done/1', items: {} };
-  let loaded = false;
+  let aliases = { schema: 'sales-style-aliases/1', updatedAt: '', byProductId: {}, byHint: {} };
+  let doneStore = { schema: 'sales-revision-done/1', updatedAt: '', items: {} };
+  let dbStamp = '';
+  let aliasStamp = '';
+  let doneStamp = '';
+
+  async function fileStamp(filePath) {
+    if (!filePath) return '';
+    try {
+      const s = await stat(filePath);
+      return `${s.mtimeMs}:${s.size}`;
+    } catch {
+      return 'enoent';
+    }
+  }
 
   async function ensureLoaded() {
-    if (loaded) return;
-    loaded = true;
+    // 다른 PC에서 Google Drive 공유작업상태로 Pull된 최신 JSON을 서버 재기동 없이 즉시 반영
     if (dbFile) {
-      try {
-        const raw = stripBom(await readFile(dbFile, 'utf8'));
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object' && parsed.schema === 'store-sales-diagnostics/1') {
-          state = parsed;
+      const st = await fileStamp(dbFile);
+      if (st !== dbStamp) {
+        dbStamp = st;
+        if (st === 'enoent') {
+          state = null;
+        } else {
+          try {
+            const raw = stripBom(await readFile(dbFile, 'utf8'));
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object' && parsed.schema === 'store-sales-diagnostics/1') {
+              state = parsed;
+            }
+          } catch {}
         }
-      } catch (e) {
-        if (e.code !== 'ENOENT') { /* ignore corrupt local file */ }
       }
     }
     if (aliasFile) {
-      try {
-        const raw = stripBom(await readFile(aliasFile, 'utf8'));
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') {
-          aliases = {
-            schema: 'sales-style-aliases/1',
-            byProductId: parsed.byProductId && typeof parsed.byProductId === 'object' ? parsed.byProductId : {},
-            byHint: parsed.byHint && typeof parsed.byHint === 'object' ? parsed.byHint : {},
-          };
+      const st = await fileStamp(aliasFile);
+      if (st !== aliasStamp) {
+        aliasStamp = st;
+        if (st === 'enoent') {
+          aliases = { schema: 'sales-style-aliases/1', updatedAt: '', byProductId: {}, byHint: {} };
+        } else {
+          try {
+            const raw = stripBom(await readFile(aliasFile, 'utf8'));
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+              aliases = {
+                schema: 'sales-style-aliases/1',
+                updatedAt: String(parsed.updatedAt || ''),
+                byProductId: parsed.byProductId && typeof parsed.byProductId === 'object' ? parsed.byProductId : {},
+                byHint: parsed.byHint && typeof parsed.byHint === 'object' ? parsed.byHint : {},
+              };
+            }
+          } catch {}
         }
-      } catch (e) {
-        if (e.code !== 'ENOENT') { /* ignore corrupt local file */ }
       }
     }
     if (doneFile) {
-      try {
-        const raw = stripBom(await readFile(doneFile, 'utf8'));
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object' && parsed.items && typeof parsed.items === 'object') {
-          doneStore = { schema: 'sales-revision-done/1', items: parsed.items };
+      const st = await fileStamp(doneFile);
+      if (st !== doneStamp) {
+        doneStamp = st;
+        if (st === 'enoent') {
+          doneStore = { schema: 'sales-revision-done/1', updatedAt: '', items: {} };
+        } else {
+          try {
+            const raw = stripBom(await readFile(doneFile, 'utf8'));
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object' && parsed.items && typeof parsed.items === 'object') {
+              doneStore = {
+                schema: 'sales-revision-done/1',
+                updatedAt: String(parsed.updatedAt || ''),
+                items: parsed.items,
+              };
+            }
+          } catch {}
         }
-      } catch (e) {
-        if (e.code !== 'ENOENT') { /* ignore corrupt local file */ }
       }
     }
   }
 
   async function persistAliases() {
     if (!aliasFile) return;
+    aliases.updatedAt = new Date(clock()).toISOString();
     await mkdir(path.dirname(aliasFile), { recursive: true });
     const tmp = aliasFile + '.tmp';
     await writeFile(tmp, JSON.stringify(aliases, null, 2), 'utf8');
     await rename(tmp, aliasFile);
+    aliasStamp = await fileStamp(aliasFile);
   }
 
   async function persistDone() {
     if (!doneFile) return;
+    doneStore.updatedAt = new Date(clock()).toISOString();
     await mkdir(path.dirname(doneFile), { recursive: true });
     const tmp = doneFile + '.tmp';
     await writeFile(tmp, JSON.stringify(doneStore, null, 2), 'utf8');
     await rename(tmp, doneFile);
+    doneStamp = await fileStamp(doneFile);
   }
 
   async function persist() {
@@ -1103,6 +1141,7 @@ export function createStoreSalesDiagnostics({ dataRoot = '', storeConversionStor
     const tmp = dbFile + '.tmp';
     await writeFile(tmp, JSON.stringify(state, null, 2), 'utf8');
     await rename(tmp, dbFile);
+    dbStamp = await fileStamp(dbFile);
   }
 
   async function importFileBuffer(buf, { filename = '', channel = 'smartstore', force = false } = {}) {

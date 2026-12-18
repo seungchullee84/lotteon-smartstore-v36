@@ -13,6 +13,10 @@ const SAFE_JSON_DIRS=[
 ];
 const SAFE_SINGLE_JSON_FILES=[
  'store-conversion-keywords.json',
+ 'learned-naver-tags.json',
+ 'store-sales-diagnostics.json',
+ 'sales-style-aliases.json',
+ 'sales-revision-done.json',
 ];
 const SAFE_JSON_NAME=/^[A-Za-z0-9._-]+\.json$/;
 const STYLE_DIR_NAME=/^\d{5,8}$/;
@@ -94,6 +98,7 @@ function extractLogicalTimestampMs(parsed){
  if(!parsed||typeof parsed!=='object')return 0;
  let best=Math.max(
   parseIsoMs(parsed.updatedAt),
+  parseIsoMs(parsed.uploadedAt),
   parseIsoMs(parsed.selectedAt),
   parseIsoMs(parsed.savedAt),
   parseIsoMs(parsed.generatedAt),
