@@ -392,7 +392,8 @@ test('sanitizeCustomSeoTopText는 4줄을 넘지 않게 정리하고 productEdit
  }
 });
 
-import {fillSmartstoreProductIdentifiers} from '../smartstore-form.mjs';
+import {fillSmartstoreProductIdentifiers,detectSmartstoreCategoryMismatch} from '../smartstore-form.mjs';
+import {learnedFields} from '../smartstore-learned.mjs';
 
 test('buildSmartstoreStyleLine은 성별·어근 제거 후 상품명이나 상단 1줄과 겹치는 조각을 자동 차단한다',()=>{
  const product={
@@ -435,4 +436,64 @@ test('fillSmartstoreProductIdentifiers는 상품 주요정보 품번과 모델�
  assert.equal(values['품번'],'026982');
  assert.equal(values['모델명'],'지오다노 026982');
  assert.ok(logs.some(m=>m.includes('품번 026982')&&m.includes('모델명 지오다노 026982')));
+});
+
+test('buildSmartstoreSeoBottomText는 차별화 롱테일 키워드가 있으면 자연 코디 Q&A 문항을 추가하고 품번을 넣지 않는다',()=>{
+ const product={
+  style:'375908',
+  rawName:'여성 경량 패딩 자켓',
+  smartstoreName:'지오다노 여성 경량 패딩 라운드 퀼팅 자켓 겨울 375908',
+  gender:'여성',
+  material:'겉감: 나일론 100% / 충전재: 폴리에스터 100%',
+  colors:['블랙','아이보리'],
+  sizes:['S','M','L'],
+ };
+ const bottom=buildSmartstoreSeoBottomText(product,[
+  {name:'출근룩패딩',monthlySearch:1200},
+  {name:'겨울이너자켓',monthlySearch:900},
+  {name:'누빔점퍼',monthlySearch:800},
+ ]);
+ assert.match(bottom,/Q\. 어떤 스타일이나 코디에 활용하기 좋나요\?/);
+ assert.match(bottom,/출근룩패딩/);
+ assert.match(bottom,/겨울이너자켓/);
+ assert.equal(bottom.includes('375908'),false,'Q&A 및 하단 SEO 본문에 품번이 노출되지 않아야 합니다');
+});
+
+test('detectSmartstoreCategoryMismatch는 복사등록 성별·품목 불일치를 감지하고 정상 카테고리는 통과시킨다',()=>{
+ const mensOuter={gender:'남성',rawName:'남성 경량 패딩 점퍼',name:'남성 경량 패딩 점퍼 076910'};
+ const wrongGender=detectSmartstoreCategoryMismatch('패션의류 > 여성의류 > 점퍼',mensOuter);
+ assert.ok(wrongGender&&wrongGender.issues.some(i=>i.includes('성별 불일치')));
+ const wrongKind=detectSmartstoreCategoryMismatch('패션의류 > 남성의류 > 바지',mensOuter);
+ assert.ok(wrongKind&&wrongKind.issues.some(i=>i.includes('품목 불일치')));
+ const ok=detectSmartstoreCategoryMismatch('패션의류 > 남성의류 > 점퍼',mensOuter);
+ assert.equal(ok,null);
+});
+
+test('learnedFields는 공식 팩트 기반으로 핏·충전재·특징·소재·소매·네크라인 속성을 확장 추출하고 비기모를 오판하지 않는다',()=>{
+ const winterPadded=learnedFields({
+  style:'375908',
+  rawName:'여성 경량 숏 패딩 자켓 하이넥',
+  name:'여성 경량 숏 패딩 자켓 하이넥 375908',
+  gender:'여성',
+  material:'겉감: 나일론 100% / 충전재: 폴리에스터 100%',
+  manufactured:'2026-09',
+ });
+ assert.equal(winterPadded.attributes['충전재'],'솜/폴리에스테르');
+ assert.equal(winterPadded.attributes['총기장'],'숏');
+ assert.equal(winterPadded.attributes['네크라인'],'스텐드/차이나칼라');
+ assert.ok(winterPadded.attributes['특징'].includes('경량'));
+ assert.equal(winterPadded.attributes['사용대상'],'여성용');
+
+ const summerWide=learnedFields({
+  style:'115501',
+  rawName:'남성 비기모 린넨 와이드 팬츠',
+  name:'남성 비기모 린넨 와이드 팬츠 115501',
+  gender:'남성',
+  material:'린넨 55%, 면 43%, 폴리우레탄 2%',
+  manufactured:'2026-04',
+ });
+ assert.equal(summerWide.attributes['핏'],'와이드핏');
+ assert.ok(summerWide.materials.includes('린넨/마'));
+ assert.ok(summerWide.attributes['특징'].includes('신축성/스판'));
+ assert.deepEqual(summerWide.materialFinishes,[],'비기모 상품에 기모 가공을 오판하지 않아야 합니다');
 });

@@ -180,6 +180,12 @@
   - **검증**: 수정 9개 파일 구문 검사 통과, 핵심 12개 회귀 스위트 **122/122 통과**, 공식몰 2종(`375908`, `026982`) 실측 수집 및 데이터 무결성 확인 완료.
   - **후속 점검·보완 4건 완료**: ① 12시간 로컬 스냅샷 재사용 시 `prequeuedArchive(storage:'local-cache')` 연동으로 화면에 `[공식몰 최신 재수집]` 버튼 표시(`server.mjs`, `public/app.js`), ② 스냅샷 로드 시 파생 필드(`photoSelectionPending`·`userEditedFields`·`smartstoreDetail`) 제거 및 원본명(`koreanTitle`) 복원으로 채널 간 상태 오염 차단(`server.mjs`), ③ HTTP 직독 중단(`cancelled()`) 시 크롬 폴백 진입 차단 및 검색 후보 리다이렉트 `OFFICIAL` 도메인 검증 추가(`product.mjs`), ④ 쇼핑인사이트 병렬 조회 HTTP 429 1회 안전 재시도 추가(`naver-shopping.mjs`). 429 재시도·즉시 중단·핵심 122/122 테스트 통과.
   - **2차 병목 최적화 완료**: ① 고시 OCR 크롭 전처리·세탁아이콘 추출 병렬화(`notice.mjs`, 실측 `3.03초 → 2.17초`; 단 `tesseract.js` 워커 재사용은 `326903` 긴 이미지 오인식 부작용 확인 후 정확도 보존을 위해 폐기), ② 매장 사진 `sharp` 썸네일 분석 동시성 4 병렬화(`smartstore-photo-fast-draft.mjs`, 촬영 순서·연속성 보정 동일 유지), ③ 상세페이지 860px PNG 생성 에셋/폰트 메모리 캐시·이미지 병렬 준비·배너/하단 무손실 `compressionLevel: 6` 병렬 추출 및 미공유 크롬 기동 5곳(`smartstore-detail-files.mjs`, `smartstore-long-photo-import.mjs`, `keyword-finder.mjs`, `goodwear.mjs`, `homepage-new-list.mjs`)을 서버 전용 공유 크롬 풀(`enableSharedHeadlessPool(true)`)로 통합(`browser-connection.mjs`, `server.mjs`). 관련 13개 회귀 스위트 **107/107 통과**.
+- **2026-12-18 심야 (네이버 SEO 4대 빈틈 보강: 상품 속성 자동 매핑 확장 · 황금 태그 자동 연동 · 3단 비중복 롱테일 연계 · 복사등록 카테고리 불일치 경고 완료)**:
+  - **1. 네이버 쇼핑 '상품 속성(Attribute)' 자동 매핑 확장 (`smartstore-learned.mjs`)**: 기존 4종(소재·긴팔/반팔·네크라인 5종·성별)에서 공식 팩트 확인 항목 한정으로 **소재(`린넨/마·모달·텐셀/리오셀·데님`) · 소매(`민소매·7부`) · 네크라인(`스텐드/차이나·오픈카라·보트넥·스퀘어넥`) · 핏(`루즈/오버·와이드·슬림·레귤러`) · 총기장(`크롭·롱·숏`) · 충전재(`거위털·오리털·솜/폴리에스테르`) · 특징(`경량·방풍·발수·신축성/스판`)**으로 확장(`비기모` 기모 오판 차단, 기존 `verified` 우선권 유지).
+  - **2. 황금 태그 10개 자동 SEO 연동 (`server-routes-smartstore.mjs`)**: `/api/smartstore-tags` 실행 시 수동 저장된 태그가 없으면 단순 규칙 폴백 대신 `optimizeSmartstoreTagsSeo()`(검색광고·쇼핑인사이트·매장 `SALES`·상품명 비중복)를 자동 1회 실행·저장해 입력.
+  - **3. 상품명 → 태그 10개 → 상세 상·하단 3단 비중복 롱테일 연계 (`server-routes-smartstore.mjs`, `smartstore-seo-text.mjs`)**: 태그 미저장 상태에서도 예정 황금 태그 10개를 먼저 계산해 상세 키워드와의 중복을 차단하고, 최하단 Q&A에 차별화 롱테일 키워드 2~3개를 녹인 자연 코디/활용 문항 1건 보강(품번 미노출).
+  - **4. 복사등록 카테고리 불일치 자동 경고 (`smartstore-form.mjs`)**: `detectSmartstoreCategoryMismatch`로 현재 화면 선택 카테고리와 수집 상품의 성별·대분류 품목(아우터/하의/상의) 충돌을 읽기 전용 감지해 즉시 경고 로그 및 리포트 반환. (대표사진 클린이미지는 `smartstore-listing-images.mjs`에서 이미 매장 원본·공식 `main.jpg` 보장 확인)
+  - **검증**: 신규 단위 테스트 포함 관련 10개 스위트 **73/73 전부 통과**.
 
 
 
