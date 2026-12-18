@@ -190,6 +190,7 @@
   - **최하단 Q&A 자연 띄어쓰기 보정 (`smartstore-seo-text.mjs`)**: `formatNaturalKoreanKeyword`로 붙여쓰기 검색어를 자연 띄어쓰기 문체(`여자 경량 패딩, 겨울 패딩, 경량 점퍼 등으로 ...`)로 보정하고 기계적 `여성용/남성용` 접두어 후순위 처리.
   - **태그 사전 확장 학습 입력 단어 단독 수집 (`smartstore-tag-harvester.mjs`, `server-routes-smartstore.mjs`, `public/smartstore-tag-harvest.js`)**: 계절 체크박스 5개 모두 해제 후 직접 입력한 씨앗어(`후드` 등)만 몇 초 만에 빠르게 수집되도록 수정.
   - **롯데ON 상세 HTML 1+2+3 백화점 보강 (`detail-html.mjs`, `automation.mjs`)**: 기존 5인자 호출(스마트스토어 템플릿·기존 테스트) 100% 하위 호환을 유지하면서, 롯데ON 자동입력 시 ① 이미지 `alt` 텍스트 자동 기입, ② 최상단 초슬림 공식 매장 안내 바, ③ 최하단 공식 상품 스펙 테이블 & 백화점 Q&A(품번 미노출, SmartEditor2 호환 인라인 HTML, 추가 `<img>` 0개·지연 0초) 자동 적용.
+  - **롯데ON 검색키워드 UTF-8 100바이트 상한 정밀 반영 (`product.mjs`, `lotte-seo.mjs`, `public/lotte-seo.js`, `server.mjs`)**: 롯데ON 검색키워드 칸의 실제 UTF-8 100바이트 제한(`36자=98B`, `37자=101B`에서 끝 단어 잘림 원인)을 `packDistinctKeywords`·`buildKeywords`·`auditLotteSeo`에 반영해 끝 단어 절단 0%로 100바이트 이내 완전 단어만 패킹 및 UI 바이트 표시 추가.
 
 
 

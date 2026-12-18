@@ -578,6 +578,28 @@ test('롯데ON 전용 백화점 SEO: 표준 어순(소재·기능->핏·넥->소
   assert.equal(merino.title,'남성 니트 메리노울 모크넥 긴팔 겨울 056210');
 });
 
+test('롯데ON 검색키워드 UTF-8 100바이트 상한: 101바이트 이상 끝 단어 잘림을 차단하고 남는 바이트에 맞는 완전 단어를 채운다',()=>{
+  const packed=packDistinctKeywords([
+    '기모맨투맨',
+    '후드티셔츠',
+    '남자겨울후드티',
+    '기모티셔츠',
+    '남자기모후드', // 추가 시 101바이트 > 100바이트 → 건너뛰어야 함
+    '남성상의',     // 추가 시 95바이트 <= 100바이트 → 완전 단어로 들어가야 함
+  ]);
+  const bytes=Buffer.byteLength(packed,'utf8');
+  assert.ok(bytes<=100,`UTF-8 100바이트 이하여야 합니다 (실제: ${bytes}B, ${packed})`);
+  assert.equal(packed.includes('남자기모후드'),false);
+  assert.ok(packed.includes('남성상의'),packed);
+  const auditOver=auditLotteSeo({
+    title:'남성 후드티 기모 겨울 026982',
+    keywords:'지오다노,기모맨투맨,후드티셔츠,남자겨울후드티,기모티셔츠,남자기모후드',
+    product:{style:'026982',gender:'남성'},
+  });
+  assert.equal(auditOver.ok,false);
+  assert.ok(auditOver.issues.some(i=>i.includes('100바이트')));
+});
+
 test('lotte-seo.js 프론트엔드 스크립트 구문 오류 없음',async()=>{
   const js=await readFile(new URL('../public/lotte-seo.js',import.meta.url),'utf8');
   assert.doesNotThrow(()=>new vm.Script(js));
