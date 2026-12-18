@@ -155,6 +155,16 @@
     - `insertSmartstoreBottomSeoText`는 같은 단락 내 `Shift+Enter`, 단락 사이 `Enter` 문단 분리 입력 지원 및 `resume` 이어하기 일치 검증 100% 호환.
   - **편집·미리보기 UI 보완 (`public/seo-text-extractor.js`, `public/mollie-editorial.css`, `public/keyword-finder.{html,js}`)**: 최하단 입력/일괄 추출 칸을 여러 줄 `<textarea>`로 확장, 상·하단 줄/글자 수 합계 카운터 추가, 키워드 추가 시 최하단 2·3·4번 본문을 보존하면서 병합.
   - **추가 SEO 빈틈 보완 및 전수 검증 (`smartstore-form.mjs`, `smartstore-seo-text.mjs`)**: `상품 주요정보`의 `품번`·`모델명(지오다노 <품번>)` 자동 반영(`fillSmartstoreProductIdentifiers`, 미노출 칸 예외 격리) 추가, 상단 2줄 성별/어근 제거 후 상품명·1줄과 뒤늦게 겹치는 중복 누수 및 어색한 소구점 대체 문구 차단. 핵심 SEO·폼·키워드 테스트 **50/50 통과**, 전체 스위트 1,113건 점검(1,099 통과 · 레거시 13건 분류), 실상품 7종 전수 검수 완료.
+- **2026-12-18 오후 (B안 매장 SALES 4분면 SEO 진단·순판매 키워드 학습 + A안 네이버 모바일 검색카드 1초 미리보기 CTR 검수기 완료)**:
+  - **B안: 매장 SALES 엑셀 4분면 SEO 진단 & 순판매 키워드 학습 (`store-sales-diagnostics.mjs`, `store-conversion-learning.mjs`, `server-routes-seo.mjs`, `server.mjs`, `public/sales-diagnostics.js`, `public/mollie-editorial.css`)**:
+    - 네이버 스마트스토어 비즈어드바이저 `데이터 테이블(SALES)` `.xlsx`를 그대로 업로드(드래그 앤 드롭 포함)하면 지수 표기(`2.8356632E8`) 포함 정확 파싱, `'전체'` 합계 행 제외 후 `채널상품번호` 기준 일자별 합산.
+    - **4분면 자동 분류 + 14일 급락 감지**: `🔥 SEO 확장 1순위` / `🚨 상세·환불 점검`(저전환·환불율 25%↑·겨울철 비시즌어 `가을` 자동 힌트) / `🏆 효자 보호` / `📉 최근 14일 급락`(직전 대비 일평균 방문 -40%↓).
+    - **품번 원클릭 연동**: 6자리 확정 품번은 바로 수집, 5자리 축약 품번은 성별 기준 추정(`0xxxxx`/`3xxxxx`) 채우기 + 확인 안내, 4자리 단축 코드는 복사 지원.
+    - **순판매 검증 키워드 자동 학습**: 순결제 2건↑·환불율 30% 미만 상품명 핵심 키워드를 로컬 `data/store-conversion-keywords.json`에 자동 학습(중복 파일 누적 방지, 기존 검색어 엑셀 업로드도 자동 판별·병합). 로컬 `data/` 전용 저장으로 GitHub·Google Drive 배포에서 완전 제외.
+  - **A안: 네이버 모바일 쇼핑 검색카드 1초 미리보기 CTR 검수기 (`public/smartstore-ctr-preview.js`, `public/index.html`, `public/mollie-editorial.css`)**:
+    - 스마트스토어 상품명 패널에 실시간 모바일 검색카드(`모바일 검색형` / `2열 쇼핑홈형` 전환) 배치: 대표이미지 `3:4(750×1000)` 크롭, 앞 22자 강조 및 잘림 경계선(`|`), 가격, 스토어명 미리보기.
+    - 실시간 4항목 CTR 검수(앞 22자 성별+핵심 품목어, 27~39자 적정 길이, 금지어·중복어·비시즌어, 3:4 대표 썸네일 준비 여부).
+  - **검증**: 신규·핵심 SEO·배포 호환 테스트 통과, 실제 60일치 `SALES` `.xlsx`(195상품·8,975행) 라이브 업로드 및 Playwright 실제 화면 5컷 눈 검수 완료.
 
 
 

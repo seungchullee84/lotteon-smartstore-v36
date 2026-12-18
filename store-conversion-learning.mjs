@@ -25,9 +25,16 @@ export function cleanDisplayKeyword(value){
   return String(value||'').normalize('NFKC').replace(/\s+/g,' ').trim();
 }
 
-function parseMetricNumber(value){
+export function parseMetricNumber(value){
   if(typeof value==='number'&&Number.isFinite(value))return Math.max(0,value);
-  const text=String(value||'').replace(/[^\d.-]/g,'').trim();
+  const raw=String(value||'').trim();
+  if(!raw||raw==='-')return 0;
+  const cleaned=raw.replace(/[,\s원%₩]/g,'');
+  if(/^[+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(cleaned)){
+    const num=Number(cleaned);
+    return Number.isFinite(num)?Math.max(0,num):0;
+  }
+  const text=raw.replace(/[^\d.-]/g,'').trim();
   if(!text)return 0;
   const num=Number(text);
   return Number.isFinite(num)?Math.max(0,num):0;
@@ -386,6 +393,103 @@ export function createStoreConversionStore({dataRoot='',clock=()=>Date.now()}={}
     await rename(tmp,dbFile);
   }
 
+  async function importKeywordRows(rows,{hash='',filename='sales-derived',format='xlsx',channel='smartstore',sourceType='sales-title',skipped=0,force=false}={}){
+    await ensureLoaded();
+    const list=Array.isArray(rows)?rows:[];
+    const resolvedHash=hash||createHash('sha256').update(JSON.stringify(list)).digest('hex');
+    if(!force&&state.imports.some(imp=>imp.hash===resolvedHash)){
+      return {
+        duplicate:true,
+        message:'이미 학습한 동일한 엑셀 파일입니다. (중복 누적 방지)',
+        summary:getSummarySync(),
+      };
+    }
+    const validRows=list.filter(r=>r&&isLearnableStoreKeyword(r.display||r.keyword));
+    if(!validRows.length){
+      return {
+        duplicate:false,
+        format,
+        addedKeywords:0,
+        updatedKeywords:0,
+        rowCount:0,
+        skipped:skipped+list.length,
+        importedClicks:0,
+        importedOrders:0,
+        summary:getSummarySync(),
+      };
+    }
+
+    const nowIso=new Date(clock()).toISOString();
+    const ch=['lotte','smartstore'].includes(channel)?channel:'all';
+    let addedKeywords=0;
+    let updatedKeywords=0;
+    let importedClicks=0;
+    let importedOrders=0;
+
+    for(const rawRow of validRows){
+      const display=cleanDisplayKeyword(rawRow.display||rawRow.keyword);
+      const keyword=normalizeStoreKeyword(display);
+      const impressions=Math.max(0,Math.round(Number(rawRow.impressions)||0));
+      const clicks=Math.max(0,Math.round(Number(rawRow.clicks)||0));
+      const orders=Math.max(0,Math.round(Number(rawRow.orders)||0));
+      const revenue=Math.max(0,Math.round(Number(rawRow.revenue)||0));
+      if(clicks<=0&&orders<=0&&revenue<=0&&impressions<=0)continue;
+      const existing=state.entries[keyword];
+      if(existing){
+        existing.impressions=(existing.impressions||0)+impressions;
+        existing.clicks=(existing.clicks||0)+clicks;
+        existing.orders=(existing.orders||0)+orders;
+        existing.revenue=(existing.revenue||0)+revenue;
+        existing.sources=Array.from(new Set([...(existing.sources||[]),ch]));
+        if(sourceType)existing.sourceTypes=Array.from(new Set([...(existing.sourceTypes||[]),sourceType]));
+        existing.lastSeenAt=nowIso;
+        updatedKeywords++;
+      }else{
+        state.entries[keyword]={
+          keyword,
+          display,
+          impressions,
+          clicks,
+          orders,
+          revenue,
+          sources:[ch],
+          sourceTypes:sourceType?[sourceType]:[],
+          lastSeenAt:nowIso,
+        };
+        addedKeywords++;
+      }
+      importedClicks+=clicks;
+      importedOrders+=orders;
+    }
+
+    state.imports.unshift({
+      hash:resolvedHash,
+      filename:String(filename||'upload').slice(0,120),
+      format,
+      channel:ch,
+      sourceType:sourceType||'search-query',
+      rowCount:validRows.length,
+      skipped,
+      clicks:importedClicks,
+      orders:importedOrders,
+      importedAt:nowIso,
+    });
+    if(state.imports.length>30)state.imports=state.imports.slice(0,30);
+
+    await persist();
+    return {
+      duplicate:false,
+      format,
+      addedKeywords,
+      updatedKeywords,
+      rowCount:validRows.length,
+      skipped,
+      importedClicks,
+      importedOrders,
+      summary:getSummarySync(),
+    };
+  }
+
   async function importFileBuffer(buf,{filename='',channel='all',force=false}={}){
     await ensureLoaded();
     if(!Buffer.isBuffer(buf))buf=Buffer.from(buf);
@@ -402,66 +506,15 @@ export function createStoreConversionStore({dataRoot='',clock=()=>Date.now()}={}
     if(!extracted.rows.length){
       throw Error('유효한 검색어 실적 행을 찾지 못했습니다. (지오다노 단독어·숫자·홍보어 제외)');
     }
-
-    const nowIso=new Date(clock()).toISOString();
-    const ch=['lotte','smartstore'].includes(channel)?channel:'all';
-    let addedKeywords=0;
-    let updatedKeywords=0;
-    let importedClicks=0;
-    let importedOrders=0;
-
-    for(const r of extracted.rows){
-      const existing=state.entries[r.keyword];
-      if(existing){
-        existing.impressions=(existing.impressions||0)+r.impressions;
-        existing.clicks=(existing.clicks||0)+r.clicks;
-        existing.orders=(existing.orders||0)+r.orders;
-        existing.revenue=(existing.revenue||0)+r.revenue;
-        existing.sources=Array.from(new Set([...(existing.sources||[]),ch]));
-        existing.lastSeenAt=nowIso;
-        updatedKeywords++;
-      }else{
-        state.entries[r.keyword]={
-          keyword:r.keyword,
-          display:r.display,
-          impressions:r.impressions,
-          clicks:r.clicks,
-          orders:r.orders,
-          revenue:r.revenue,
-          sources:[ch],
-          lastSeenAt:nowIso,
-        };
-        addedKeywords++;
-      }
-      importedClicks+=r.clicks;
-      importedOrders+=r.orders;
-    }
-
-    state.imports.unshift({
+    return importKeywordRows(extracted.rows,{
       hash,
-      filename:String(filename||'upload').slice(0,120),
+      filename,
       format,
-      channel:ch,
-      rowCount:extracted.rows.length,
+      channel,
+      sourceType:'search-query',
       skipped:extracted.skipped,
-      clicks:importedClicks,
-      orders:importedOrders,
-      importedAt:nowIso,
+      force:true,
     });
-    if(state.imports.length>30)state.imports=state.imports.slice(0,30);
-
-    await persist();
-    return {
-      duplicate:false,
-      format,
-      addedKeywords,
-      updatedKeywords,
-      rowCount:extracted.rows.length,
-      skipped:extracted.skipped,
-      importedClicks,
-      importedOrders,
-      summary:getSummarySync(),
-    };
   }
 
   async function clear(){
@@ -498,5 +551,5 @@ export function createStoreConversionStore({dataRoot='',clock=()=>Date.now()}={}
     return new Map(Object.entries(state.entries));
   }
 
-  return {importFileBuffer,clear,getSummary,getEntriesMap};
+  return {importFileBuffer,importKeywordRows,clear,getSummary,getEntriesMap};
 }

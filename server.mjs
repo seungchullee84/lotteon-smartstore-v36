@@ -18,6 +18,7 @@ import { optimizeLotteSeo } from './lotte-seo.mjs';
 import { createSearchAdClient, loadSearchAdCredentials } from './naver-searchad.mjs';
 import { createShoppingInsightClient } from './naver-shopping.mjs';
 import { createStoreConversionStore } from './store-conversion-learning.mjs';
+import { createStoreSalesDiagnostics } from './store-sales-diagnostics.mjs';
 import { optimizeSmartstoreTitleSeo } from './smartstore-seo.mjs';
 import { createPriceChangerLauncher } from './price-changer-launcher.mjs';
 import { createShortsStudioLauncher } from './shorts-studio-launcher.mjs';
@@ -170,6 +171,7 @@ const searchAdState = { credentials: await loadSearchAdCredentials(dataRoot) };
 const searchAdClient = createSearchAdClient();
 const shoppingClient = createShoppingInsightClient({ dataRoot });
 const storeConversionStore = createStoreConversionStore({ dataRoot });
+const storeSalesDiagnostics = createStoreSalesDiagnostics({ dataRoot, storeConversionStore });
 
 const desktopSession = process.env.REGISTER_DESKTOP === '1'
   ? JSON.parse(await readFile(path.join(dataRoot, 'desktop-session.json'), 'utf8'))
@@ -509,6 +511,7 @@ const seoRoutes = createSeoRoutes({
   shoppingClient,
   newProductPrequeue,
   storeConversionStore,
+  storeSalesDiagnostics,
   productEdits,
   startNoticeMaterialReview,
   startPhotoColorDraft,
@@ -573,7 +576,9 @@ const STATIC_PUBLIC_FILES = {
   'app.js': 'text/javascript',
   'mybox-deploy.js': 'text/javascript',
   'prequeue-panel.js': 'text/javascript',
+  'sales-diagnostics.js': 'text/javascript',
   'seo-text-extractor.js': 'text/javascript',
+  'smartstore-ctr-preview.js': 'text/javascript',
   'remote-browser.js': 'text/javascript',
   'assistant-chat.js': 'text/javascript',
   'lotte-seo.js': 'text/javascript',

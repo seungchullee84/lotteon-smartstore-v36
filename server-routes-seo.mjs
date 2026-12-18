@@ -50,6 +50,7 @@ export function createSeoRoutes({
   shoppingClient,
   newProductPrequeue,
   storeConversionStore,
+  storeSalesDiagnostics,
   productEdits,
   startNoticeMaterialReview,
   startPhotoColorDraft,
@@ -293,7 +294,7 @@ export function createSeoRoutes({
       return true;
     }
 
-    // 매장 판매 학습
+    // 매장 판매 학습 및 SALES 4분면 SEO 진단
     if (req.method === 'GET' && url.pathname === '/api/store-learning/status') {
       json(res, 200, await storeConversionStore.getSummary());
       return true;
@@ -305,16 +306,64 @@ export function createSeoRoutes({
         return true;
       }
       const buf = Buffer.from(b.contentBase64, 'base64');
-      const result = await storeConversionStore.importFileBuffer(buf, {
-        filename: b.filename || '',
-        channel: b.channel || 'all',
-        force: b.force === true,
-      });
+      const result = storeSalesDiagnostics
+        ? await storeSalesDiagnostics.importFileBuffer(buf, {
+          filename: b.filename || '',
+          channel: b.channel || 'all',
+          force: b.force === true,
+        })
+        : await storeConversionStore.importFileBuffer(buf, {
+          filename: b.filename || '',
+          channel: b.channel || 'all',
+          force: b.force === true,
+        });
       json(res, 200, result);
       return true;
     }
     if (req.method === 'POST' && url.pathname === '/api/store-learning/clear') {
       json(res, 200, { ok: true, summary: await storeConversionStore.clear() });
+      return true;
+    }
+    if (req.method === 'GET' && url.pathname === '/api/store-sales-diagnostics') {
+      if (!storeSalesDiagnostics) {
+        json(res, 200, { hasData: false, diagnostics: null, storeLearningSummary: await storeConversionStore.getSummary() });
+        return true;
+      }
+      json(res, 200, await storeSalesDiagnostics.getState());
+      return true;
+    }
+    if (req.method === 'POST' && url.pathname === '/api/store-sales-diagnostics/upload') {
+      const b = await body(req, 16000000);
+      if (!b.contentBase64 || typeof b.contentBase64 !== 'string') {
+        json(res, 400, { error: '업로드할 엑셀(.xlsx/.csv/.xls) 파일 내용이 없습니다.' });
+        return true;
+      }
+      if (!storeSalesDiagnostics) {
+        json(res, 503, { error: '매장 SALES 진단 모듈이 초기화되지 않았습니다.' });
+        return true;
+      }
+      const buf = Buffer.from(b.contentBase64, 'base64');
+      const result = await storeSalesDiagnostics.importFileBuffer(buf, {
+        filename: b.filename || '',
+        channel: b.channel || 'smartstore',
+        force: b.force === true,
+      });
+      if (result.kind === 'sales-diagnostics') {
+        const s = result.diagnostics?.summary || {};
+        log(`매장 SALES 4분면 진단 완료 · ${s.productCount || 0}개 상품 (확장 ${s.counts?.expand || 0} · 점검 ${s.counts?.inspect || 0} · 보호 ${s.counts?.protect || 0} · 급락 ${s.counts?.dropping || 0}) · 학습 키워드 ${result.storeLearningSummary?.totalKeywords || 0}개`);
+      } else {
+        log(`매장 검색어 학습 완료 · 누적 키워드 ${result.storeLearningSummary?.totalKeywords || 0}개`);
+      }
+      json(res, 200, result);
+      return true;
+    }
+    if (req.method === 'POST' && url.pathname === '/api/store-sales-diagnostics/clear') {
+      const b = await body(req);
+      if (!storeSalesDiagnostics) {
+        json(res, 200, { ok: true, hasData: false, diagnostics: null });
+        return true;
+      }
+      json(res, 200, await storeSalesDiagnostics.clear({ clearKeywords: b.clearKeywords === true }));
       return true;
     }
 
