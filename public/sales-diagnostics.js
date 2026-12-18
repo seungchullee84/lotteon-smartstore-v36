@@ -215,9 +215,11 @@
       card.className = `sales-diag-item is-${activeTab}`;
 
       const styleBadge = p.styleExact
-        ? (p.styleMatchSource === 'local-catalog'
-          ? `<span class="sales-diag-pill is-style" title="이 PC의 수집·사진 기록에서 상품명 축약 코드(${escapeHtml(p.styleHint)})와 일치하는 6자리 품번을 자동 매칭했습니다">매칭 ${escapeHtml(p.style)}</span>`
-          : `<span class="sales-diag-pill is-style">품번 ${escapeHtml(p.style)}</span>`)
+        ? (p.styleMatchSource === 'user-alias'
+          ? `<span class="sales-diag-pill is-style" title="직접 연결 저장한 6자리 원번호입니다">연결 ${escapeHtml(p.style)}</span>`
+          : (p.styleMatchSource === 'local-catalog' || p.styleMatchSource === 'excel-catalog'
+            ? `<span class="sales-diag-pill is-style" title="${p.styleMatchSource === 'excel-catalog' ? '같은 SALES 엑셀 내 동일 성별·카테고리의 6자리 원번호와 자동 매칭되었습니다' : '이 PC의 수집·사진 기록에서 축약 코드(' + escapeHtml(p.styleHint) + ')와 일치하는 6자리 품번을 자동 매칭했습니다'}">매칭 ${escapeHtml(p.style)}</span>`
+            : `<span class="sales-diag-pill is-style">품번 ${escapeHtml(p.style)}</span>`))
         : (p.inferredStyle
           ? `<span class="sales-diag-pill is-style-guess" title="상품명 뒤 ${escapeHtml(String((p.styleHint || '').length))}자리(${escapeHtml(p.styleHint)}) 기반 추정${Array.isArray(p.candidateStyles) && p.candidateStyles.length > 1 ? ' · 후보: ' + escapeHtml(p.candidateStyles.join(', ')) : ''}">추정 ${escapeHtml(p.inferredStyle)}?</span>`
           : (p.styleHint ? `<span class="sales-diag-pill is-style-short">단축 ${escapeHtml(p.styleHint)}</span>` : ''));
@@ -240,9 +242,17 @@
           <button type="button" class="sales-diag-open-btn secondary" data-action="exact" data-style="${escapeHtml(p.style)}">🔍 품번 수집</button>
         `;
       } else if (p.inferredStyle) {
-        actionBtnHtml = `<button type="button" class="sales-diag-open-btn secondary" data-action="guess" data-style="${escapeHtml(p.inferredStyle)}" data-hint="${escapeHtml(p.styleHint)}">✏️ ${escapeHtml(p.inferredStyle)}? 채우기</button>`;
+        actionBtnHtml = `
+          <button type="button" class="sales-diag-alias-btn secondary">🔗 원번호 연결</button>
+          <button type="button" class="sales-diag-open-btn secondary" data-action="guess" data-style="${escapeHtml(p.inferredStyle)}" data-hint="${escapeHtml(p.styleHint)}">✏️ ${escapeHtml(p.inferredStyle)}? 채우기</button>
+        `;
       } else if (p.styleHint) {
-        actionBtnHtml = `<button type="button" class="sales-diag-open-btn secondary" data-action="copy" data-hint="${escapeHtml(p.styleHint)}">📋 ${escapeHtml(p.styleHint)} 복사</button>`;
+        actionBtnHtml = `
+          <button type="button" class="sales-diag-alias-btn secondary">🔗 원번호 연결</button>
+          <button type="button" class="sales-diag-open-btn secondary" data-action="copy" data-hint="${escapeHtml(p.styleHint)}">📋 ${escapeHtml(p.styleHint)} 복사</button>
+        `;
+      } else {
+        actionBtnHtml = '<button type="button" class="sales-diag-alias-btn secondary">🔗 원번호 연결</button>';
       }
 
       card.innerHTML = `
@@ -271,6 +281,45 @@
       if (revBtn) {
         revBtn.addEventListener('click', () => {
           void openRevisionModal(p);
+        });
+      }
+
+      const aliasBtn = card.querySelector('.sales-diag-alias-btn');
+      if (aliasBtn) {
+        aliasBtn.addEventListener('click', async () => {
+          const seed = p.inferredStyle || '';
+          const input = window.prompt(
+            `[${p.name}]\n\n연결할 6자리 원품번을 입력해 주세요. (한 번 저장하면 다음 엑셀에서도 계속 자동 매칭됩니다)\n예: 134600`,
+            seed,
+          );
+          if (input === null) return;
+          const clean = String(input).replace(/\D/g, '').slice(0, 6);
+          if (clean.length !== 6) {
+            setMessage('6자리 숫자 원품번을 입력해 주세요. (예: 134600)', 'error');
+            return;
+          }
+          try {
+            const res = await fetch('/api/store-sales-diagnostics/alias', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({
+                channelProductId: p.channelProductId || '',
+                styleHint: p.styleHint || '',
+                name: p.name || '',
+                category: p.category || '',
+                style: clean,
+              }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              setMessage(data.error || '원번호 연결 저장에 실패했습니다.', 'error');
+              return;
+            }
+            renderState(data);
+            setMessage(`원번호 ${clean} 연결을 저장했습니다. 이제 [🛠️ 수정본 생성]을 바로 사용하실 수 있습니다.`, 'good');
+          } catch {
+            setMessage('원번호 연결 저장 중 통신 오류가 발생했습니다.', 'error');
+          }
         });
       }
 

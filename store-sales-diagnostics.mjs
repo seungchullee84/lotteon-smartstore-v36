@@ -13,6 +13,7 @@ import {
 } from './store-conversion-learning.mjs';
 
 export const STORE_SALES_DIAGNOSTICS_FILENAME = 'store-sales-diagnostics.json';
+export const STORE_STYLE_ALIASES_FILENAME = 'sales-style-aliases.json';
 
 const SALES_HEADER_PATTERNS = {
   date: /^(?:날짜|일자|기간|date)$/i,
@@ -214,7 +215,45 @@ export async function collectKnownSixDigitStyles({ dataRoot = '', photoParents =
   return styles;
 }
 
-export function resolveStyleWithKnownCatalog(styleInfo, productName, knownStyles) {
+function detectGenderTag(name = '', category = '') {
+  const text = `${name} ${category}`;
+  const hasW = /여성|여자|우먼/.test(text);
+  const hasM = /남성|남자/.test(text);
+  if (hasW && !hasM) return 'women';
+  if (hasM && !hasW) return 'men';
+  return 'unisex';
+}
+
+function extractCategoryGroup(name = '', category = '') {
+  const cat = String(category || '');
+  const parts = cat.split('>').map(s => s.trim()).filter(Boolean);
+  const leaf = parts[parts.length - 1] || '';
+  const pool = `${leaf} ${cat} ${name}`;
+  if (/벨트|허리띠/.test(pool)) return 'belt';
+  if (/바지|팬츠|슬랙스|청바지|데님|조거|카고|반바지|쇼츠|트레이닝복/.test(pool)) return 'pants';
+  if (/패딩|점퍼|아우터|자켓|재킷|코트|바람막이|블루종|베스트|조끼|후리스|플리스/.test(pool)) return 'outer';
+  if (/셔츠|남방|블라우스/.test(pool)) return 'shirt';
+  if (/니트|스웨터|가디건|카디건/.test(pool)) return 'knit';
+  if (/맨투맨|후드|티셔츠|반팔|긴팔|나시|탱크탑|내의|레깅스/.test(pool)) return 'top';
+  if (/원피스|스커트|치마/.test(pool)) return 'dress';
+  if (/양말|모자|머플러|목도리|우산|장갑|속옷|드로즈|트렁크/.test(pool)) return 'acc';
+  return leaf || 'other';
+}
+
+function buildHintAliasKey(hint, name = '', category = '') {
+  const cleanHint = String(hint || '').replace(/\D/g, '');
+  if (!cleanHint) return '';
+  return `${detectGenderTag(name, category)}|${extractCategoryGroup(name, category)}|${cleanHint}`;
+}
+
+export function resolveStyleWithKnownCatalog(styleInfo, productName, knownStyles, opts = {}) {
+  const {
+    category = '',
+    channelProductId = '',
+    excelCatalog = null,
+    userAliases = null,
+  } = opts || {};
+
   const base = {
     style: styleInfo?.style || '',
     styleExact: Boolean(styleInfo?.styleExact),
@@ -225,64 +264,132 @@ export function resolveStyleWithKnownCatalog(styleInfo, productName, knownStyles
   if (base.styleExact && /^\d{6}$/.test(base.style)) return base;
 
   const hint = base.styleHint;
-  if (!hint || (hint.length !== 5 && hint.length !== 4) || !knownStyles || !knownStyles.size) {
+
+  // 1) 사용자가 직접 연결 저장한 원번호(channelProductId 또는 성별+카테고리+축약코드) 최우선
+  if (userAliases && typeof userAliases === 'object') {
+    const byPid = channelProductId && userAliases.byProductId?.[channelProductId];
+    const hintKey = buildHintAliasKey(hint, productName, category);
+    const byHint = hintKey && userAliases.byHint?.[hintKey];
+    const aliased = /^\d{6}$/.test(String(byPid || ''))
+      ? String(byPid)
+      : (/^\d{6}$/.test(String(byHint || '')) ? String(byHint) : '');
+    if (aliased) {
+      return {
+        style: aliased,
+        styleExact: true,
+        styleHint: hint,
+        inferredStyle: aliased,
+        styleMatchSource: 'user-alias',
+      };
+    }
+  }
+
+  if (!hint || (hint.length !== 5 && hint.length !== 4)) {
     return base;
   }
 
-  const matches = [];
-  for (const code of knownStyles) {
-    if (typeof code === 'string' && code.length === 6 && code.endsWith(hint)) {
-      matches.push(code);
+  const genderTag = detectGenderTag(productName, category);
+  const catGroup = extractCategoryGroup(productName, category);
+
+  // 2) 로컬 수집·사진 기록 카탈로그 대조 (남성 상품에 여성 전용 3/4번대 오매칭 차단)
+  if (knownStyles && knownStyles.size) {
+    const matches = [];
+    for (const code of knownStyles) {
+      if (typeof code === 'string' && code.length === 6 && code.endsWith(hint)) {
+        if (genderTag === 'men' && /^[34]/.test(code)) continue;
+        matches.push(code);
+      }
+    }
+    matches.sort();
+
+    if (matches.length === 1) {
+      return {
+        style: matches[0],
+        styleExact: true,
+        styleHint: hint,
+        inferredStyle: matches[0],
+        styleMatchSource: 'local-catalog',
+      };
+    }
+    if (matches.length > 1) {
+      let filtered = matches;
+      if (genderTag === 'women') {
+        const w = matches.filter(c => /^[34]/.test(c));
+        if (w.length) filtered = w;
+      } else if (genderTag === 'men') {
+        const m = matches.filter(c => /^[0125]/.test(c));
+        if (m.length) filtered = m;
+      }
+      if (filtered.length === 1) {
+        return {
+          style: filtered[0],
+          styleExact: true,
+          styleHint: hint,
+          inferredStyle: filtered[0],
+          styleMatchSource: 'local-catalog',
+        };
+      }
+      return {
+        style: '',
+        styleExact: false,
+        styleHint: hint,
+        inferredStyle: filtered[0],
+        candidateStyles: filtered.slice(0, 4),
+        styleMatchSource: 'catalog-ambiguous',
+      };
     }
   }
-  if (!matches.length) return base;
-  matches.sort();
 
-  if (matches.length === 1) {
-    return {
-      style: matches[0],
-      styleExact: true,
-      styleHint: hint,
-      inferredStyle: matches[0],
-      styleMatchSource: 'local-catalog',
-    };
+  // 3) 같은 SALES 엑셀 내부의 6자리 상품과 성별+카테고리 일치 안전 대조 (예: 4600 벨트 ↔ 134600 벨트)
+  if (Array.isArray(excelCatalog) && excelCatalog.length) {
+    const safeMatches = [];
+    const seenCodes = new Set();
+    for (const ref of excelCatalog) {
+      if (!ref?.style || !ref.style.endsWith(hint) || seenCodes.has(ref.style)) continue;
+      if (genderTag === 'men' && (ref.gender === 'women' || /^[34]/.test(ref.style))) continue;
+      if (genderTag === 'women' && ref.gender === 'men') continue;
+      if (catGroup !== 'other' && ref.categoryGroup && ref.categoryGroup !== 'other' && ref.categoryGroup !== catGroup) continue;
+      seenCodes.add(ref.style);
+      safeMatches.push(ref.style);
+    }
+    safeMatches.sort();
+    if (safeMatches.length === 1) {
+      return {
+        style: safeMatches[0],
+        styleExact: true,
+        styleHint: hint,
+        inferredStyle: safeMatches[0],
+        styleMatchSource: 'excel-catalog',
+      };
+    }
   }
 
-  // 복수 후보가 있으면 상품명 성별 단서로 1차 좁히기 (여성 3/4, 남성 0/1/2/5)
-  const text = String(productName || '');
-  const isWomen = /여성|여자|우먼/.test(text) && !/남성|남자/.test(text);
-  const isMen = /남성|남자/.test(text) && !/여성|여자|우먼/.test(text);
-  let filtered = matches;
-  if (isWomen) {
-    const w = matches.filter(c => /^[34]/.test(c));
-    if (w.length) filtered = w;
-  } else if (isMen) {
-    const m = matches.filter(c => /^[0125]/.test(c));
-    if (m.length) filtered = m;
-  }
-
-  if (filtered.length === 1) {
-    return {
-      style: filtered[0],
-      styleExact: true,
-      styleHint: hint,
-      inferredStyle: filtered[0],
-      styleMatchSource: 'local-catalog',
-    };
-  }
-
-  return {
-    style: '',
-    styleExact: false,
-    styleHint: hint,
-    inferredStyle: filtered[0],
-    candidateStyles: filtered.slice(0, 4),
-    styleMatchSource: 'catalog-ambiguous',
-  };
+  return base;
 }
 
-function applyKnownStylesToDiagnostics(diag, knownStyles) {
-  if (!diag || !diag.buckets || !knownStyles || !knownStyles.size) return diag;
+function buildExcelCatalogFromDiagnostics(diag) {
+  if (Array.isArray(diag?.excelSixCatalog) && diag.excelSixCatalog.length) {
+    return diag.excelSixCatalog;
+  }
+  const map = new Map();
+  for (const list of Object.values(diag?.buckets || {})) {
+    for (const item of (Array.isArray(list) ? list : [])) {
+      const info = extractStyleFromProductName(item?.name || '');
+      if (info.styleExact && info.style && !map.has(info.style)) {
+        map.set(info.style, {
+          style: info.style,
+          gender: detectGenderTag(item.name, item.category),
+          categoryGroup: extractCategoryGroup(item.name, item.category),
+        });
+      }
+    }
+  }
+  return [...map.values()];
+}
+
+function applyKnownStylesToDiagnostics(diag, knownStyles, userAliases = null) {
+  if (!diag || !diag.buckets) return diag;
+  const excelCatalog = buildExcelCatalogFromDiagnostics(diag);
   let catalogMatchedCount = 0;
   const seen = new Set();
   const nextBuckets = {};
@@ -290,8 +397,13 @@ function applyKnownStylesToDiagnostics(diag, knownStyles) {
     nextBuckets[key] = (Array.isArray(list) ? list : []).map(item => {
       if (item.styleExact && item.styleMatchSource === 'exact') return item;
       const baseInfo = extractStyleFromProductName(item.name);
-      const resolved = resolveStyleWithKnownCatalog(baseInfo, item.name, knownStyles);
-      if (resolved.styleMatchSource === 'local-catalog') {
+      const resolved = resolveStyleWithKnownCatalog(baseInfo, item.name, knownStyles, {
+        category: item.category,
+        channelProductId: item.channelProductId,
+        excelCatalog,
+        userAliases,
+      });
+      if (['local-catalog', 'excel-catalog', 'user-alias'].includes(resolved.styleMatchSource)) {
         const uniqKey = item.channelProductId || item.name;
         if (!seen.has(uniqKey)) {
           seen.add(uniqKey);
@@ -452,7 +564,7 @@ export function extractVerifiedKeywordsFromSales(products = []) {
     .slice(0, 300);
 }
 
-export function analyzeSalesRows(rows, { filename = '', knownStyles = null } = {}) {
+export function analyzeSalesRows(rows, { filename = '', knownStyles = null, userAliases = null } = {}) {
   const detected = detectSalesHeaderRow(rows);
   if (!detected) {
     throw Error('스마트스토어 SALES 엑셀 헤더([채널상품명], [방문수]/[상품결제건수])를 찾지 못했습니다.');
@@ -578,6 +690,20 @@ export function analyzeSalesRows(rows, { filename = '', knownStyles = null } = {
   let sumGrossSales = 0;
   let sumNetSales = 0;
 
+  // 같은 엑셀 안의 6자리 확정 품번 카탈로그 사전 수집 (성별+카테고리 일치 안전 상호매칭용)
+  const excelCatalogMap = new Map();
+  for (const entry of productMap.values()) {
+    const rawInfo = extractStyleFromProductName(entry.name);
+    if (rawInfo.styleExact && rawInfo.style && !excelCatalogMap.has(rawInfo.style)) {
+      excelCatalogMap.set(rawInfo.style, {
+        style: rawInfo.style,
+        gender: detectGenderTag(entry.name, entry.category),
+        categoryGroup: extractCategoryGroup(entry.name, entry.category),
+      });
+    }
+  }
+  const excelSixCatalog = [...excelCatalogMap.values()];
+
   const products = [];
   for (const entry of productMap.values()) {
     const visits = Math.round(entry.visits);
@@ -629,6 +755,12 @@ export function analyzeSalesRows(rows, { filename = '', knownStyles = null } = {
       extractStyleFromProductName(entry.name),
       entry.name,
       knownStyles,
+      {
+        category: entry.category,
+        channelProductId: entry.channelProductId,
+        excelCatalog: excelSixCatalog,
+        userAliases,
+      },
     );
 
     products.push({
@@ -758,28 +890,55 @@ export function analyzeSalesRows(rows, { filename = '', knownStyles = null } = {
       protect: protectList.slice(0, 60),
       dropping: droppingList.slice(0, 60),
     },
+    excelSixCatalog,
     verifiedKeywords,
   };
 }
 
 export function createStoreSalesDiagnostics({ dataRoot = '', storeConversionStore = null, photoParents = null, clock = () => Date.now() } = {}) {
   const dbFile = dataRoot ? path.join(dataRoot, STORE_SALES_DIAGNOSTICS_FILENAME) : '';
+  const aliasFile = dataRoot ? path.join(dataRoot, STORE_STYLE_ALIASES_FILENAME) : '';
   let state = null;
+  let aliases = { schema: 'sales-style-aliases/1', byProductId: {}, byHint: {} };
   let loaded = false;
 
   async function ensureLoaded() {
     if (loaded) return;
     loaded = true;
-    if (!dbFile) return;
-    try {
-      const raw = stripBom(await readFile(dbFile, 'utf8'));
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object' && parsed.schema === 'store-sales-diagnostics/1') {
-        state = parsed;
+    if (dbFile) {
+      try {
+        const raw = stripBom(await readFile(dbFile, 'utf8'));
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && parsed.schema === 'store-sales-diagnostics/1') {
+          state = parsed;
+        }
+      } catch (e) {
+        if (e.code !== 'ENOENT') { /* ignore corrupt local file */ }
       }
-    } catch (e) {
-      if (e.code !== 'ENOENT') { /* ignore corrupt local file */ }
     }
+    if (aliasFile) {
+      try {
+        const raw = stripBom(await readFile(aliasFile, 'utf8'));
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          aliases = {
+            schema: 'sales-style-aliases/1',
+            byProductId: parsed.byProductId && typeof parsed.byProductId === 'object' ? parsed.byProductId : {},
+            byHint: parsed.byHint && typeof parsed.byHint === 'object' ? parsed.byHint : {},
+          };
+        }
+      } catch (e) {
+        if (e.code !== 'ENOENT') { /* ignore corrupt local file */ }
+      }
+    }
+  }
+
+  async function persistAliases() {
+    if (!aliasFile) return;
+    await mkdir(path.dirname(aliasFile), { recursive: true });
+    const tmp = aliasFile + '.tmp';
+    await writeFile(tmp, JSON.stringify(aliases, null, 2), 'utf8');
+    await rename(tmp, aliasFile);
   }
 
   async function persist() {
@@ -800,7 +959,7 @@ export function createStoreSalesDiagnostics({ dataRoot = '', storeConversionStor
     const salesHeader = detectSalesHeaderRow(rows);
     if (salesHeader) {
       const knownStyles = await collectKnownSixDigitStyles({ dataRoot, photoParents });
-      const analyzed = analyzeSalesRows(rows, { filename, knownStyles });
+      const analyzed = analyzeSalesRows(rows, { filename, knownStyles, userAliases: aliases });
       const nowIso = new Date(clock()).toISOString();
 
       let learningResult = null;
@@ -859,13 +1018,31 @@ export function createStoreSalesDiagnostics({ dataRoot = '', storeConversionStor
     let diagnosticsView = state;
     if (state) {
       const knownStyles = await collectKnownSixDigitStyles({ dataRoot, photoParents });
-      diagnosticsView = applyKnownStylesToDiagnostics(state, knownStyles);
+      diagnosticsView = applyKnownStylesToDiagnostics(state, knownStyles, aliases);
     }
     return {
       hasData: Boolean(diagnosticsView),
       diagnostics: diagnosticsView,
       storeLearningSummary: storeConversionStore ? await storeConversionStore.getSummary() : null,
     };
+  }
+
+  async function setStyleAlias({ channelProductId = '', styleHint = '', name = '', category = '', style = '' } = {}) {
+    await ensureLoaded();
+    const cleanStyle = String(style || '').replace(/\D/g, '').slice(0, 6);
+    if (cleanStyle.length !== 6) {
+      throw Error('연결할 6자리 원품번을 정확히 입력해 주세요. (예: 134600)');
+    }
+    const cleanPid = String(channelProductId || '').trim();
+    if (cleanPid) {
+      aliases.byProductId[cleanPid] = cleanStyle;
+    }
+    const hintKey = buildHintAliasKey(styleHint, name, category);
+    if (hintKey) {
+      aliases.byHint[hintKey] = cleanStyle;
+    }
+    await persistAliases();
+    return getState();
   }
 
   async function clear({ clearKeywords = false } = {}) {
@@ -881,7 +1058,7 @@ export function createStoreSalesDiagnostics({ dataRoot = '', storeConversionStor
     return { ok: true, hasData: false, diagnostics: null, storeLearningSummary };
   }
 
-  return { importFileBuffer, getState, clear };
+  return { importFileBuffer, getState, setStyleAlias, clear };
 }
 
 function splitTitle22(text) {

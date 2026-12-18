@@ -376,6 +376,23 @@ export function createSeoRoutes({
       json(res, 200, await storeSalesDiagnostics.clear({ clearKeywords: b.clearKeywords === true }));
       return true;
     }
+    if (req.method === 'POST' && url.pathname === '/api/store-sales-diagnostics/alias') {
+      const b = await body(req);
+      if (!storeSalesDiagnostics) {
+        json(res, 503, { error: '매장 SALES 진단 모듈이 초기화되지 않았습니다.' });
+        return true;
+      }
+      const nextState = await storeSalesDiagnostics.setStyleAlias({
+        channelProductId: b.channelProductId || '',
+        styleHint: b.styleHint || '',
+        name: b.name || '',
+        category: b.category || '',
+        style: b.style || '',
+      });
+      log(`매장 SALES 원번호 연결 저장 · ${b.styleHint || b.channelProductId || '상품'} → ${String(b.style || '').replace(/\D/g, '').slice(0, 6)}`);
+      json(res, 200, nextState);
+      return true;
+    }
     if (req.method === 'POST' && url.pathname === '/api/store-sales-diagnostics/revision') {
       const b = await body(req);
       const cleanStyle = String(b.style || '').replace(/\D/g, '').slice(0, 6);

@@ -254,3 +254,74 @@ test('수정본 패키지 생성: Before/After 22자 비교 · 태그 · 상세 
   );
   assert.ok(protectPkg.protectTitleWarning.includes('효자 보호'));
 });
+
+test('엑셀 내부 성별·카테고리 안전 상호매칭 및 수동 원번호 연결(영속 저장·오매칭 차단)', async () => {
+  const excelCatalog = [
+    { style: '134600', gender: 'men', categoryGroup: 'belt' },
+    { style: '345902', gender: 'women', categoryGroup: 'shirt' },
+    { style: '075915', gender: 'men', categoryGroup: 'outer' },
+  ];
+
+  // 1) 같은 성별 + 같은 카테고리(벨트): 4600 → 134600 안전 확정 매칭
+  const belt = resolveStyleWithKnownCatalog(
+    extractStyleFromProductName('지오다노 남자 리버시블 양면 벨트 소가죽 핀버클 남성 허리띠 4600'),
+    '지오다노 남자 리버시블 양면 벨트 소가죽 핀버클 남성 허리띠 4600',
+    null,
+    { category: '벨트 > 남성벨트 > 정장벨트', excelCatalog },
+  );
+  assert.equal(belt.style, '134600');
+  assert.equal(belt.styleExact, true);
+  assert.equal(belt.styleMatchSource, 'excel-catalog');
+
+  // 2) 다른 성별(남자 45902 vs 여자 345902): 오매칭 차단
+  const shirt = resolveStyleWithKnownCatalog(
+    extractStyleFromProductName('지오다노 셔츠 옥스포드 남자 긴팔 남방 45902'),
+    '지오다노 셔츠 옥스포드 남자 긴팔 남방 45902',
+    new Set(['345902']),
+    { category: '남성의류 > 셔츠', excelCatalog },
+  );
+  assert.equal(shirt.styleExact, false);
+  assert.notEqual(shirt.style, '345902');
+
+  // 3) 다른 카테고리(바지 5915 vs 아우터 075915): 오매칭 차단
+  const pants = resolveStyleWithKnownCatalog(
+    extractStyleFromProductName('지오다노 슬랙스 겨울 기모 남자바지 5915'),
+    '지오다노 슬랙스 겨울 기모 남자바지 5915',
+    null,
+    { category: '남성의류 > 바지', excelCatalog },
+  );
+  assert.equal(pants.styleExact, false);
+  assert.notEqual(pants.style, '075915');
+
+  // 4) 수동 원번호 연결 영속 저장 및 보안 제외 확인
+  assert.equal(publishable('data/sales-style-aliases.json'), false);
+  assert.equal(updatePath('data/sales-style-aliases.json'), false);
+
+  const tmpRoot = await mkdtemp(path.join(os.tmpdir(), 'sales-alias-'));
+  try {
+    const store = createStoreSalesDiagnostics({ dataRoot: tmpRoot, photoParents: [] });
+    const csv = Buffer.from(
+      '날짜,채널상품명,채널상품번호,중 카테고리,소 카테고리,상품결제건수,환불건수,판매금액(총),판매금액(순),방문수\n'
+      + '2026-12-10,지오다노 남자 양면 벨트 4600,9991,벨트,남성벨트,10,0,200000,200000,100\n',
+      'utf8',
+    );
+    await store.importFileBuffer(csv, { filename: 'alias.csv' });
+    const updated = await store.setStyleAlias({
+      channelProductId: '9991',
+      styleHint: '4600',
+      name: '지오다노 남자 양면 벨트 4600',
+      category: '벨트 > 남성벨트',
+      style: '134600',
+    });
+    const allItems = Object.values(updated.diagnostics.buckets).flat();
+    assert.ok(allItems.some(p => p.channelProductId === '9991' && p.style === '134600' && p.styleMatchSource === 'user-alias'));
+
+    // 재인스턴스화 후에도 연결 유지
+    const store2 = createStoreSalesDiagnostics({ dataRoot: tmpRoot, photoParents: [] });
+    const reloaded = await store2.getState();
+    const all2 = Object.values(reloaded.diagnostics.buckets).flat();
+    assert.ok(all2.some(p => p.channelProductId === '9991' && p.style === '134600' && p.styleMatchSource === 'user-alias'));
+  } finally {
+    await rm(tmpRoot, { recursive: true, force: true });
+  }
+});
