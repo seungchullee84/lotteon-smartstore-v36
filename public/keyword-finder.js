@@ -741,11 +741,6 @@
         fill: isPeak ? strokeColor : '#ffffff',
         stroke: strokeColor, 'stroke-width': isPeak ? 2.5 : 2,
       });
-      const title = svgEl('title');
-      title.textContent = isVol
-        ? `${p.period}: 약 ${p.val.toLocaleString()}회 (상대지수 ${p.ratio})`
-        : `${p.period}: 쇼핑 클릭 상대지수 ${p.ratio}`;
-      circle.appendChild(title);
       svg.appendChild(circle);
 
       if (isPeak) {
@@ -765,7 +760,92 @@
       svg.appendChild(xLbl);
     }
 
-    container.appendChild(svg);
+    // 마우스 호버·모바일 터치 시 지연 없이 0ms 즉시 표시되는 가이드라인 + 강조 점 + HTML 툴팁
+    const hoverLine = svgEl('line', {
+      x1: 0, y1: padT, x2: 0, y2: baseY,
+      stroke: strokeColor, 'stroke-width': 1.3, 'stroke-dasharray': '3 3',
+      opacity: '0', 'pointer-events': 'none',
+    });
+    const hoverHalo = svgEl('circle', {
+      cx: 0, cy: 0, r: 9,
+      fill: strokeColor, 'fill-opacity': '0.16',
+      opacity: '0', 'pointer-events': 'none',
+    });
+    const hoverDot = svgEl('circle', {
+      cx: 0, cy: 0, r: 5.5,
+      fill: strokeColor, stroke: '#ffffff', 'stroke-width': 2.4,
+      opacity: '0', 'pointer-events': 'none',
+    });
+    const hitArea = svgEl('rect', {
+      x: padL - 12, y: padT - 12, width: plotW + 24, height: plotH + 24,
+      fill: 'transparent', style: 'cursor: crosshair;',
+    });
+    svg.append(hoverLine, hoverHalo, hoverDot, hitArea);
+
+    const tooltip = document.createElement('div');
+    tooltip.className = 'is-chart-tooltip';
+    tooltip.hidden = true;
+
+    const showPoint = (clientX) => {
+      const rect = svg.getBoundingClientRect();
+      if (!rect.width) return;
+      const relX = ((clientX - rect.left) / rect.width) * W;
+      let nearest = pts[0];
+      let minDist = Infinity;
+      for (const p of pts) {
+        const d = Math.abs(p.x - relX);
+        if (d < minDist) {
+          minDist = d;
+          nearest = p;
+        }
+      }
+      hoverLine.setAttribute('x1', String(nearest.x));
+      hoverLine.setAttribute('x2', String(nearest.x));
+      hoverLine.setAttribute('opacity', '0.75');
+      hoverHalo.setAttribute('cx', String(nearest.x));
+      hoverHalo.setAttribute('cy', String(nearest.y));
+      hoverHalo.setAttribute('opacity', '1');
+      hoverDot.setAttribute('cx', String(nearest.x));
+      hoverDot.setAttribute('cy', String(nearest.y));
+      hoverDot.setAttribute('opacity', '1');
+
+      const isPeak = peakMonth && nearest.period === peakMonth.period;
+      tooltip.textContent = '';
+      const head = document.createElement('div');
+      head.className = 'is-ct-period';
+      head.textContent = nearest.period + (isPeak ? ' · ★ 성수기 피크' : '');
+      const valLine = document.createElement('div');
+      valLine.className = 'is-ct-val';
+      valLine.textContent = isVol
+        ? `약 ${nearest.val.toLocaleString()}회`
+        : `쇼핑 클릭 지수 ${Math.round(nearest.ratio)}`;
+      const subLine = document.createElement('div');
+      subLine.className = 'is-ct-sub';
+      subLine.textContent = isVol ? `상대 추이 지수 ${Math.round(nearest.ratio)}` : '피크 월 = 100 기준';
+      tooltip.append(head, valLine, subLine);
+      tooltip.hidden = false;
+
+      const wrapRect = container.getBoundingClientRect();
+      const pxX = (nearest.x / W) * rect.width + (rect.left - wrapRect.left);
+      const pxY = (nearest.y / H) * rect.height + (rect.top - wrapRect.top);
+      const tipW = tooltip.offsetWidth || 136;
+      const clampedX = Math.max(tipW / 2 + 6, Math.min(wrapRect.width - tipW / 2 - 6, pxX));
+      tooltip.style.left = `${clampedX}px`;
+      tooltip.style.top = `${Math.max(8, pxY - 12)}px`;
+    };
+
+    const hidePoint = () => {
+      hoverLine.setAttribute('opacity', '0');
+      hoverHalo.setAttribute('opacity', '0');
+      hoverDot.setAttribute('opacity', '0');
+      tooltip.hidden = true;
+    };
+
+    hitArea.addEventListener('pointermove', (e) => showPoint(e.clientX));
+    hitArea.addEventListener('pointerdown', (e) => showPoint(e.clientX));
+    hitArea.addEventListener('pointerleave', hidePoint);
+
+    container.append(svg, tooltip);
   }
 
   function renderActiveChartMode() {
