@@ -165,7 +165,9 @@ body > header > .bar #shutdownApp {
 
 body > header > .bar #openKeywordFinder svg,
 body > header > .bar #openShortsStudio svg,
-body > header > .bar #openPriceChanger svg {
+body > header > .bar #openPriceChanger svg,
+body > header > .bar #refreshPage svg,
+body > header > .bar #shutdownApp svg {
   width: 18px !important;
   height: 18px !important;
   flex-shrink: 0;
@@ -174,13 +176,13 @@ body > header > .bar #openPriceChanger svg {
 
 body > header > .bar #openKeywordFinder:hover:not(:disabled) svg,
 body > header > .bar #openShortsStudio:hover:not(:disabled) svg,
-body > header > .bar #openPriceChanger:hover:not(:disabled) svg {
+body > header > .bar #openPriceChanger:hover:not(:disabled) svg,
+body > header > .bar #shutdownApp:hover:not(:disabled) svg {
   transform: scale(1.12) rotate(-5deg);
 }
 
-body > header > .bar #shutdownApp svg {
-  width: 15px !important;
-  height: 15px !important;
+body > header > .bar #refreshPage:hover:not(:disabled) svg {
+  transform: scale(1.12) rotate(35deg);
 }
 
 body > header > .bar #openKeywordFinder {
@@ -1511,33 +1513,39 @@ dialog[open]::backdrop {
   }
 
   body > header > .bar #openKeywordFinder,
+  body > header > .bar #openShortsStudio {
+    flex: 1 1 46% !important;
+  }
+
+  body > header > .bar #openKeywordFinder,
   body > header > .bar #openShortsStudio,
   body > header > .bar #openPriceChanger,
   body > header > .bar #refreshPage,
   body > header > .bar #shutdownApp {
     display: inline-flex !important;
     margin-left: 0 !important;
-    flex: 1 1 auto !important;
     min-width: 0 !important;
-    min-height: 32px !important;
-    height: 32px !important;
-    padding: 0 9px !important;
+    min-height: 42px !important;
+    height: 42px !important;
+    padding: 0 8px !important;
     gap: 4px !important;
     font-size: 11.5px !important;
     white-space: nowrap !important;
   }
 
-  body > header > .bar #openKeywordFinder svg,
-  body > header > .bar #openShortsStudio svg,
-  body > header > .bar #openPriceChanger svg {
-    width: 15px !important;
-    height: 15px !important;
-    flex-shrink: 0 !important;
+  body > header > .bar #openPriceChanger,
+  body > header > .bar #refreshPage,
+  body > header > .bar #shutdownApp {
+    flex: 1 1 auto !important;
   }
 
+  body > header > .bar #openKeywordFinder svg,
+  body > header > .bar #openShortsStudio svg,
+  body > header > .bar #openPriceChanger svg,
+  body > header > .bar #refreshPage svg,
   body > header > .bar #shutdownApp svg {
-    width: 13px !important;
-    height: 13px !important;
+    width: 15px !important;
+    height: 15px !important;
     flex-shrink: 0 !important;
   }
 
