@@ -1478,6 +1478,22 @@
       "jobId": "reg-1797600520955-59c8ce",
       "restartNeeded": false,
       "createdAt": "2026-12-18T13:28:54.312Z"
+    },
+    {
+      "id": "msg-1797654839952-752d",
+      "role": "user",
+      "kind": "request",
+      "text": "수정현황숏츠등록기",
+      "jobId": "reg-1797654839951-28d5f3",
+      "planJobId": null,
+      "context": {
+        "channel": "lotte",
+        "style": null,
+        "phase": "idle",
+        "error": null,
+        "recentLogs": []
+      },
+      "createdAt": "2026-12-19T04:33:59.951Z"
     }
   ]
 }
