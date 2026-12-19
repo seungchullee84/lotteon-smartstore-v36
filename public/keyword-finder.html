@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>지오다노 키워드 스카우트 · 검색량 & 쇼핑인사이트</title>
+  <title>지오다노 키워드 조회 · 순수 검색량 & 판매 판정</title>
   <link rel="stylesheet" href="/keyword-finder.css">
 </head>
 <body>
@@ -12,13 +12,13 @@
       <div class="is-brand">
         <span class="is-logo-mark" aria-hidden="true">K</span>
         <div>
-          <h1>지오다노 키워드 스카우트</h1>
-          <p class="is-eyebrow">NAVER SEARCH AD + API HUB SHOPPING INSIGHT</p>
+          <h1>지오다노 키워드 조회</h1>
+          <p class="is-eyebrow">순수 월 조회수 · 판매 적합도 · 유사 키워드 비교</p>
         </div>
       </div>
       <div class="is-header-actions">
-        <span id="searchAdBadge" class="is-badge is-badge-muted">검색광고 API 확인 중…</span>
-        <span id="insightBadge" class="is-badge is-badge-muted">쇼핑인사이트 확인 중…</span>
+        <span id="searchAdBadge" class="is-badge is-badge-muted">월 조회수 확인 중…</span>
+        <span id="insightBadge" class="is-badge is-badge-muted">쇼핑 추세 확인 중…</span>
         <a href="/" class="is-btn is-btn-outline">← 상품등록기</a>
       </div>
     </div>
@@ -108,31 +108,51 @@
         </div>
         <div id="ovMismatchBanner" class="is-warn-banner" hidden></div>
 
-        <!-- KPI 4칸 스코어카드 -->
+        <!-- 순수 판매자용 핵심 판정 배너 (좋음 / 틈새 / 조합·태그 / 교체 권장 + 더 나은 유사어 제안) -->
+        <div id="sellerVerdictBanner" class="is-verdict-banner" hidden>
+          <div class="is-verdict-main">
+            <span id="verdictPill" class="is-verdict-pill">-</span>
+            <strong id="verdictHeadline">-</strong>
+            <span id="verdictRole" class="is-verdict-role">-</span>
+          </div>
+          <p id="verdictReason" class="is-verdict-reason">-</p>
+          <div id="verdictBetterRow" class="is-verdict-better" hidden></div>
+        </div>
+
+        <!-- KPI 4칸 스코어카드 (순수 판매자 지표) -->
         <div class="is-kpi-grid">
           <div class="is-kpi-card is-kpi-primary">
-            <div class="is-kpi-label">월간 총 검색수 <small>최근 30일</small></div>
+            <div class="is-kpi-label">월간 총 조회수 <small>최근 30일</small></div>
             <div id="kpiVolume" class="is-kpi-value">-</div>
             <div id="kpiVolumeSub" class="is-kpi-sub">-</div>
           </div>
           <div class="is-kpi-card">
-            <div class="is-kpi-label">자연노출 여유도 <span class="is-help-tip" title="상단 광고를 태우는 경쟁 셀러가 적을수록 광고 없이 자연노출 1페이지 진입이 유리합니다.">?</span></div>
+            <div class="is-kpi-label">판매 적합도 <span id="kpiOppHelp" class="is-help-tip" title="월간 조회수·진입 난이도·최근 2주 추세를 종합한 순수 자연검색 판매 점수입니다.">?</span></div>
+            <div id="kpiOpp" class="is-kpi-value">-</div>
+            <div id="kpiOppSub" class="is-kpi-sub">-</div>
+          </div>
+          <div class="is-kpi-card">
+            <div class="is-kpi-label">진입 난이도 <span class="is-help-tip" title="경쟁이 덜해 상품명·태그만으로 자연 노출되기 수월한지 보여줍니다.">?</span></div>
             <div id="kpiComp" class="is-kpi-value">-</div>
             <div class="is-depth-bar"><div id="kpiDepthFill" class="is-depth-fill"></div></div>
             <div id="kpiCompSub" class="is-kpi-sub">-</div>
           </div>
           <div class="is-kpi-card">
-            <div class="is-kpi-label">무광고 노출 점수 <span id="kpiOppHelp" class="is-help-tip" title="검색수요(45) + 빈집여유(35) + 클릭의도(10) + 2주추세(10) = 100점 만점">?</span></div>
-            <div id="kpiOpp" class="is-kpi-value">-</div>
-            <div id="kpiOppSub" class="is-kpi-sub">-</div>
-          </div>
-          <div class="is-kpi-card">
-            <div class="is-kpi-label">쇼핑 2주 추세 · 성수기</div>
+            <div class="is-kpi-label">최근 2주 추세 · 성수기</div>
             <div id="kpiTrend" class="is-kpi-value">-</div>
             <div id="kpiTrendSub" class="is-kpi-sub">-</div>
           </div>
         </div>
       </div>
+
+      <!-- 비슷한 비교군 · 유사군 자동 추천 카드 (단일 키워드 조회 시에도 바로 비교!) -->
+      <section id="similarSection" class="is-card is-similar-card" hidden aria-label="비슷한 유사 키워드 비교">
+        <div class="is-section-head">
+          <h2>비슷한 유사군 · 비교군 추천 <small id="similarSubLabel">(현재 키워드와 조회수·판매 적합도 자동 비교)</small></h2>
+          <span id="similarCountMeta" class="is-meta"></span>
+        </div>
+        <div id="similarGrid" class="is-similar-grid"></div>
+      </section>
 
       <!-- 중단 2단 차트: 좌측 12개월 꺾은선/영역 차트 + 우측 성별/기기 도넛 + 연령대 분포 -->
       <div class="is-charts-grid">
@@ -215,17 +235,16 @@
           <option value="1000">월 1,000 이상</option>
           <option value="5000">월 5,000 이상</option>
         </select>
-        <select id="filterTier" class="is-select" aria-label="등급 필터">
-          <option value="all">등급: 전체</option>
-          <option value="golden">무광고 추천 (빈집)</option>
-          <option value="lowComp">노출 여유·보통</option>
-          <option value="main">필수 메인어</option>
+        <select id="filterTier" class="is-select" aria-label="판매 판정 필터">
+          <option value="all">판매 판정: 전체</option>
+          <option value="golden">상품명·틈새 추천만</option>
+          <option value="lowComp">진입 수월·보통</option>
+          <option value="main">대형·조합용</option>
         </select>
         <select id="sortBy" class="is-select" aria-label="정렬 기준">
-          <option value="total">정렬: 월 검색수순</option>
-          <option value="opportunity">정렬: 무광고 점수순</option>
-          <option value="lowDepth">정렬: 빈집(상단광고 적은순)</option>
-          <option value="ctr">정렬: 클릭의도순</option>
+          <option value="total">정렬: 월 조회수순</option>
+          <option value="opportunity">정렬: 판매 추천순</option>
+          <option value="lowDepth">정렬: 진입 수월한순</option>
         </select>
       </div>
 
@@ -237,13 +256,11 @@
               <th>키워드</th>
               <th class="center">성별</th>
               <th class="hide-sm">대표 카테고리</th>
-              <th class="num">월간 검색수</th>
+              <th class="num">월간 조회수</th>
               <th class="num hide-sm">PC</th>
               <th class="num hide-sm">모바일</th>
-              <th class="center">노출 여유</th>
-              <th class="num hide-sm">상단광고</th>
-              <th class="num hide-md">클릭의도</th>
-              <th class="center">무광고 점수</th>
+              <th class="center">진입 난이도</th>
+              <th class="center">판매 판정 · 추천 용도</th>
               <th class="center">작업</th>
             </tr>
           </thead>
