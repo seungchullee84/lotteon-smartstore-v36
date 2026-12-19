@@ -440,7 +440,20 @@
       bTop.textContent = '⬆ 상단2줄';
       bTop.addEventListener('click', () => void sendKeywordsToSmartstoreSeo([item.keyword], 'top'));
 
-      actions.append(bAnalyze, bCopy, bTop);
+      const bNaver = document.createElement('a');
+      bNaver.href = `https://search.shopping.naver.com/search/all?query=${encodeURIComponent(item.keyword)}`;
+      bNaver.target = '_blank';
+      bNaver.rel = 'noopener noreferrer';
+      bNaver.className = 'is-naver-mini-btn';
+      bNaver.title = `'${item.keyword}' 네이버 쇼핑 바로 열기`;
+      const nMark = document.createElement('span');
+      nMark.className = 'is-naver-mini-mark';
+      nMark.textContent = 'N';
+      const nLbl = document.createElement('span');
+      nLbl.textContent = '쇼핑 ↗';
+      bNaver.append(nMark, nLbl);
+
+      actions.append(bAnalyze, bNaver, bCopy, bTop);
       card.append(head, vol, meta, actions);
       grid.appendChild(card);
     }
