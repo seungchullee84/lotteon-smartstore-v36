@@ -100,6 +100,7 @@
           <div class="is-ov-right">
             <div id="ovCategoryWrap" class="is-ov-category"></div>
             <div class="is-ov-links">
+              <button id="liveCheckCategoryBtn" type="button" class="is-mini-btn is-live-check-btn" title="전용 크롬으로 네이버 쇼핑(아이템스카우트 확장) 카테고리를 읽어와 자동 검증 저장합니다">🔎 실측 확인</button>
               <button id="editCategoryBtn" type="button" class="is-mini-btn">수정</button>
               <a id="naverShopLink" href="https://search.shopping.naver.com/" target="_blank" rel="noopener noreferrer" class="is-naver-cta-btn" title="네이버 쇼핑에서 열어 아이템스카우트 카테고리 바로 확인">
                 <span class="is-naver-n-badge" aria-hidden="true">
@@ -288,6 +289,14 @@
         <strong id="catEditKeywordLabel"></strong> 키워드의 확인된 대표 카테고리를 저장합니다.
         오늘 날짜로 <strong>90일간 [검증]</strong> 유지되며, 90일 경과 시 시즌 변동 확인을 위해 자동 <strong>[재확인]</strong>으로 바뀝니다.
       </p>
+      <div class="is-paste-box">
+        <div class="is-paste-head">
+          <span>📋 아이템스카우트 · 네이버 쇼핑 붙여넣기 자동 인식</span>
+          <button id="modalLiveCheckBtn" type="button" class="is-mini-btn is-live-check-btn">🔎 전용 크롬 자동 읽기</button>
+        </div>
+        <textarea id="catPasteInput" rows="2" placeholder="예: 패션의류 > 남성의류 > 니트/스웨터 (74%) … 그대로 복사해 붙여넣으면 아래 칸이 자동으로 채워집니다."></textarea>
+        <div id="catPasteHint" class="is-paste-hint"></div>
+      </div>
       <form id="catEditForm" class="is-modal-form">
         <label>
           <span>빠른 선택 (자주 쓰는 지오다노 카테고리)</span>

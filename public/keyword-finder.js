@@ -1508,7 +1508,102 @@
     window.open('https://itemscout.io/keyword', '_blank', 'noopener,noreferrer');
   });
 
-  const openCatModal = () => {
+  const KNOWN_CAT_ROOTS = /^(?:패션의류|패션잡화|여성의류|남성의류|여성언더웨어\/잠옷|남성언더웨어\/잠옷|언더웨어\/잠옷|스포츠\/레저|출산\/육아|화장품\/미용|디지털\/가전|가구\/인테리어|생활\/건강|식품|여가\/생활편의|도서|면세점)(?=\s*>)/;
+
+  function normalizePasteCatPath(raw) {
+    let s = String(raw || '')
+      .replace(/[\u200B-\u200D\uFEFF]/g, '')
+      .replace(/^\s*(?:\d+\s*(?:위|순위|\.)\s*|대표\s*카테고리\s*[:：]?\s*|카테고리\s*[:：]?\s*|[•·▪■▶\-]+)\s*/i, '')
+      .replace(/\s*[>›»→]\s*/g, ' > ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    s = s.replace(/\s*[\(\[\|:]?\s*\d+(?:\.\d+)?\s*%.*$/, '').trim();
+    s = s.replace(/\s*[\(\[]\s*[\d,]+\s*개?\s*[\)\]]\s*$/, '').trim();
+    s = s.replace(/\s*>\s*$/, '').trim();
+    const parts = s.split(/\s*>\s*/).map((p) => p.trim()).filter(Boolean);
+    if (parts.length < 2 || parts.length > 5) return '';
+    const joined = parts.join(' > ');
+    if (!KNOWN_CAT_ROOTS.test(joined) || joined.length > 90) return '';
+    return joined.replace(/^패션의류\s*>\s*/, '');
+  }
+
+  function parseCategoryPasteLocal(rawText) {
+    const text = String(rawText || '').replace(/\r\n?/g, '\n');
+    if (!text.trim()) return { ok: false, primary: '', percent: null, secondary: '' };
+    const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+    const found = new Map();
+    const addEntry = (pathStr, pct) => {
+      const clean = normalizePasteCatPath(pathStr);
+      if (!clean) return;
+      const num = Number(pct);
+      const validPct = Number.isFinite(num) && num > 0 && num <= 100 ? Math.round(num) : null;
+      const prev = found.get(clean);
+      if (!prev || (validPct !== null && (prev.percent === null || validPct > prev.percent))) {
+        found.set(clean, { path: clean, percent: validPct });
+      }
+    };
+    const inlineRe = /((?:패션의류|패션잡화|여성의류|남성의류|여성언더웨어\/잠옷|남성언더웨어\/잠옷|언더웨어\/잠옷|스포츠\/레저|출산\/육아|화장품\/미용|디지털\/가전|가구\/인테리어|생활\/건강|식품|여가\/생활편의)(?:\s*[>›»→]\s*[가-힣A-Za-z0-9\/&·\s]{1,24}){1,4})\s*[\(\[\s:\-|]*(\d{1,3}(?:\.\d+)?)\s*%/g;
+    const pathOnlyRe = /((?:패션의류|패션잡화|여성의류|남성의류|여성언더웨어\/잠옷|남성언더웨어\/잠옷|언더웨어\/잠옷|스포츠\/레저|출산\/육아|화장품\/미용|디지털\/가전|가구\/인테리어|생활\/건강|식품|여가\/생활편의)(?:\s*[>›»→]\s*[가-힣A-Za-z0-9\/&·\s]{1,24}){1,4})/;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      let matchedInline = false;
+      for (const m of line.matchAll(inlineRe)) {
+        matchedInline = true;
+        addEntry(m[1], m[2]);
+      }
+      if (matchedInline) continue;
+      const pm = line.match(pathOnlyRe);
+      if (pm) {
+        let pct = null;
+        for (let off = 1; off <= 2 && i + off < lines.length; off++) {
+          const nxt = lines[i + off];
+          const pctM = nxt.match(/^[\(\[\s]*(\d{1,3}(?:\.\d+)?)\s*%[\)\]\s]*$/);
+          if (pctM) { pct = pctM[1]; break; }
+          if (pathOnlyRe.test(nxt)) break;
+        }
+        if (pct !== null) addEntry(pm[1], pct);
+      }
+    }
+    if (!found.size) {
+      const rawPaths = [];
+      const pathGlobalRe = new RegExp(pathOnlyRe.source, 'g');
+      for (const line of lines) {
+        for (const m of line.matchAll(pathGlobalRe)) {
+          const clean = normalizePasteCatPath(m[1]);
+          if (clean) rawPaths.push(clean);
+        }
+      }
+      if (rawPaths.length >= 3) {
+        const counts = new Map();
+        for (const p of rawPaths) counts.set(p, (counts.get(p) || 0) + 1);
+        const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+        const top = sorted[0];
+        const sec = sorted[1];
+        return {
+          ok: true,
+          primary: top[0],
+          percent: Math.max(1, Math.round((top[1] / rawPaths.length) * 100)),
+          secondary: sec ? `${sec[0]} ${Math.max(1, Math.round((sec[1] / rawPaths.length) * 100))}%` : '',
+        };
+      }
+      if (rawPaths.length >= 1) {
+        const uniq = [...new Set(rawPaths)];
+        return { ok: true, primary: uniq[0], percent: null, secondary: uniq[1] || '' };
+      }
+      return { ok: false, primary: '', percent: null, secondary: '' };
+    }
+    const items = [...found.values()].sort((a, b) => (b.percent ?? -1) - (a.percent ?? -1));
+    const top = items[0];
+    const sec = items[1] || null;
+    return {
+      ok: true,
+      primary: top.path,
+      percent: top.percent,
+      secondary: sec ? `${sec.path}${sec.percent !== null ? ` ${sec.percent}%` : ''}` : '',
+    };
+  }
+
+  const openCatModal = (initialStatus = '') => {
     if (!state.activeItem) return;
     const mc = state.activeItem.mainCategory || {};
     $('catEditKeywordLabel').textContent = `"${state.activeItem.keyword}"`;
@@ -1516,13 +1611,107 @@
     $('catPrimaryInput').value = mc.source !== 'none' ? (mc.primary || '') : '';
     $('catPercentInput').value = mc.percent !== null && mc.percent !== undefined ? String(mc.percent) : '';
     $('catSecondaryInput').value = mc.secondary || '';
-    $('catEditStatus').textContent = '';
+    if ($('catPasteInput')) $('catPasteInput').value = '';
+    if ($('catPasteHint')) {
+      $('catPasteHint').textContent = '';
+      $('catPasteHint').className = 'is-paste-hint';
+    }
+    $('catEditStatus').textContent = initialStatus || '';
     $('catEditModal').hidden = false;
-    $('catPrimaryInput').focus();
+    ($('catPasteInput') || $('catPrimaryInput')).focus();
   };
   const closeCatModal = () => { $('catEditModal').hidden = true; };
 
-  $('editCategoryBtn').addEventListener('click', openCatModal);
+  const applyPastePreview = (raw) => {
+    const hint = $('catPasteHint');
+    if (!hint) return;
+    if (!String(raw || '').trim()) {
+      hint.textContent = '';
+      hint.className = 'is-paste-hint';
+      return;
+    }
+    const parsed = parseCategoryPasteLocal(raw);
+    if (!parsed.ok) {
+      hint.textContent = '카테고리 경로(예: 여성의류 > 니트/스웨터 74%)를 찾지 못했습니다. 아래 칸에 직접 입력해 주세요.';
+      hint.className = 'is-paste-hint is-paste-err';
+      return;
+    }
+    $('catPrimaryInput').value = parsed.primary;
+    $('catPercentInput').value = parsed.percent !== null && parsed.percent !== undefined ? String(parsed.percent) : '';
+    $('catSecondaryInput').value = parsed.secondary || '';
+    $('catQuickSelect').value = state.apparelCategories.includes(parsed.primary) ? parsed.primary : '';
+    const pctText = parsed.percent !== null ? ` (${parsed.percent}%)` : '';
+    const secText = parsed.secondary ? ` · 2순위 ${parsed.secondary}` : '';
+    hint.textContent = `✓ 자동 인식 완료: ${parsed.primary}${pctText}${secText} — [검증 저장]을 누르면 바로 반영됩니다.`;
+    hint.className = 'is-paste-hint is-paste-ok';
+  };
+
+  if ($('catPasteInput')) {
+    $('catPasteInput').addEventListener('input', (e) => applyPastePreview(e.target.value));
+    $('catPasteInput').addEventListener('paste', (e) => {
+      setTimeout(() => applyPastePreview(e.target.value), 10);
+    });
+  }
+
+  const runLiveCategoryCheck = async ({ fromModal = false } = {}) => {
+    if (!state.activeItem) return;
+    const kw = state.activeItem.keyword;
+    const mainBtn = $('liveCheckCategoryBtn');
+    const modalBtn = $('modalLiveCheckBtn');
+    const prevMainText = mainBtn ? mainBtn.textContent : '';
+    const prevModalText = modalBtn ? modalBtn.textContent : '';
+    if (mainBtn) { mainBtn.disabled = true; mainBtn.textContent = '실측 확인 중…'; }
+    if (modalBtn) { modalBtn.disabled = true; modalBtn.textContent = '전용 크롬 읽는 중…'; }
+    if (fromModal && $('catEditStatus')) $('catEditStatus').textContent = '전용 크롬에서 네이버 쇼핑 카테고리를 확인하고 있습니다…';
+    setStatus(`"${kw}" 전용 크롬 네이버 쇼핑 실측 카테고리 확인 중…`);
+    try {
+      const res = await fetch('/api/keyword-finder/category/live-check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          keyword: kw,
+          gender: state.activeItem.gender,
+          category: $('categorySelect').value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        const msg = data.error || '전용 크롬에서 카테고리를 읽지 못했습니다.';
+        setStatus(msg, 'error');
+        showToast(msg);
+        if (fromModal) {
+          $('catEditStatus').textContent = msg;
+        } else {
+          openCatModal(msg);
+        }
+        return;
+      }
+      applySavedCategory(kw, data.mainCategory);
+      if (fromModal) closeCatModal();
+      const p = data.parsed || {};
+      const pctLabel = p.percent !== null && p.percent !== undefined ? ` ${p.percent}%` : '';
+      const msg = `"${kw}" 실측 반영: ${p.primary}${pctLabel}${data.note ? ` (${data.note})` : ''}`;
+      setStatus(msg);
+      showToast(msg);
+    } catch (err) {
+      const msg = err.message || '실측 확인 중 오류가 발생했습니다.';
+      setStatus(msg, 'error');
+      showToast(msg);
+      if (fromModal && $('catEditStatus')) $('catEditStatus').textContent = msg;
+    } finally {
+      if (mainBtn) { mainBtn.disabled = false; mainBtn.textContent = prevMainText || '🔎 실측 확인'; }
+      if (modalBtn) { modalBtn.disabled = false; modalBtn.textContent = prevModalText || '🔎 전용 크롬 자동 읽기'; }
+    }
+  };
+
+  if ($('liveCheckCategoryBtn')) {
+    $('liveCheckCategoryBtn').addEventListener('click', () => void runLiveCategoryCheck({ fromModal: false }));
+  }
+  if ($('modalLiveCheckBtn')) {
+    $('modalLiveCheckBtn').addEventListener('click', () => void runLiveCategoryCheck({ fromModal: true }));
+  }
+
+  $('editCategoryBtn').addEventListener('click', () => openCatModal(''));
   $('closeCatEditModal').addEventListener('click', closeCatModal);
   $('catEditModal').addEventListener('click', (e) => { if (e.target === $('catEditModal')) closeCatModal(); });
   $('catQuickSelect').addEventListener('change', () => {

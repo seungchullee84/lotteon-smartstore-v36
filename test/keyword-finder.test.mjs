@@ -15,6 +15,9 @@ import {
   buildProductCompareSets,
   lookupKeywords,
   fetchKeywordShoppingInsightDetail,
+  parseCategoryDistributionText,
+  aggregateShopCategoryPaths,
+  detectNaverShopBlockReason,
 } from '../keyword-finder.mjs';
 
 test('buildProductCompareSets: 품번 상품 정보에서 유사 단어 vs 비교 세트 6~8개 축 자동 생성 (셀럽명 제외)', () => {
@@ -229,6 +232,40 @@ test('fetchKeywordShoppingInsightDetail: 12개월 피크 월 · 성별 · 연령
   assert.equal(detail.gender.femalePct, 70);
   assert.equal(detail.topAge.code, '30');
   assert.equal(detail.device.mobilePct, 82);
+});
+
+test('parseCategoryDistributionText: 아이템스카우트·네이버 쇼핑 복사 텍스트에서 대표/2순위 카테고리·비율 자동 추출', () => {
+  const inline = parseCategoryDistributionText('대표 카테고리\n패션의류 > 남성의류 > 니트/스웨터 (74.2%)\n패션의류 > 여성의류 > 니트/스웨터 (25.8%)');
+  assert.equal(inline.ok, true);
+  assert.equal(inline.primary, '남성의류 > 니트/스웨터');
+  assert.equal(inline.percent, 74);
+  assert.equal(inline.secondary, '여성의류 > 니트/스웨터 26%');
+
+  const multiline = parseCategoryDistributionText('패션의류 > 여성의류 > 바지\n62%\n패션의류 > 남성의류 > 바지\n38%');
+  assert.equal(multiline.ok, true);
+  assert.equal(multiline.primary, '여성의류 > 바지');
+  assert.equal(multiline.percent, 62);
+  assert.equal(multiline.secondary, '남성의류 > 바지 38%');
+
+  const unrelated = parseCategoryDistributionText('홈 > 마이페이지 > 주문내역 100%');
+  assert.equal(unrelated.ok, false);
+});
+
+test('aggregateShopCategoryPaths & detectNaverShopBlockReason: 상위 상품 집계 및 보안문자/로그인 차단 감지', () => {
+  const agg = aggregateShopCategoryPaths([
+    '패션의류 > 남성의류 > 점퍼',
+    '패션의류 > 남성의류 > 점퍼',
+    '패션의류 > 남성의류 > 점퍼',
+    '패션의류 > 여성의류 > 점퍼',
+  ]);
+  assert.equal(agg.ok, true);
+  assert.equal(agg.primary, '남성의류 > 점퍼');
+  assert.equal(agg.percent, 75);
+  assert.equal(agg.secondary, '여성의류 > 점퍼 25%');
+
+  assert.equal(detectNaverShopBlockReason('https://nid.naver.com/nidlogin.login', '로그인'), 'login');
+  assert.equal(detectNaverShopBlockReason('https://search.shopping.naver.com/search/all?query=니트', '비정상적인 접근이 감지되어 자동입력 방지 문자를 입력해 주세요'), 'captcha');
+  assert.equal(detectNaverShopBlockReason('https://search.shopping.naver.com/search/all?query=니트', '패션의류 > 남성의류 > 니트/스웨터'), '');
 });
 
 test('public/keyword-finder.js 프론트엔드 구문 오류 없음', async () => {
