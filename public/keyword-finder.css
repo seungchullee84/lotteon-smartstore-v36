@@ -606,9 +606,6 @@ body {
   .is-status-inline { margin-left: 0; width: 100%; }
   .is-kpi-value { font-size: 18px; }
   .is-donuts-row { grid-template-columns: 1fr; }
-  .is-similar-grid { grid-template-columns: 1fr; }
-  .is-verdict-main { gap: 6px; }
-  .is-verdict-role { margin-left: 0; }
   .hide-md, .hide-sm { display: none; }
 }
 
@@ -766,4 +763,10 @@ body {
   flex-wrap: wrap;
   gap: 5px;
   margin-top: 2px;
+}
+
+@media (max-width: 768px) {
+  .is-similar-grid { grid-template-columns: 1fr; }
+  .is-verdict-main { gap: 6px; }
+  .is-verdict-role { margin-left: 0; }
 }
