@@ -777,8 +777,10 @@
       opacity: '0', 'pointer-events': 'none',
     });
     const hitArea = svgEl('rect', {
-      x: padL - 12, y: padT - 12, width: plotW + 24, height: plotH + 24,
-      fill: 'transparent', style: 'cursor: crosshair;',
+      x: 0, y: 0, width: W, height: H,
+      fill: '#ffffff', 'fill-opacity': '0.001',
+      'pointer-events': 'all',
+      style: 'cursor: crosshair;',
     });
     svg.append(hoverLine, hoverHalo, hoverDot, hitArea);
 
