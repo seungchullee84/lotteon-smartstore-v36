@@ -1340,6 +1340,144 @@ export function detectNaverShopBlockReason(url,bodyText){
   return '';
 }
 
+export function parseItemscoutKeywordMetrics(bodyText){
+  const text=String(bodyText||'').replace(/\r\n?/g,'\n');
+  let itemCount=null;
+  let competitionRatio=null;
+  const prodM=text.match(/(?:총\s*)?상품수[\s:：\n]{1,12}([\d,]+)\s*개?/);
+  if(prodM){
+    const n=Number(prodM[1].replace(/,/g,''));
+    if(Number.isFinite(n)&&n>=0)itemCount=Math.round(n);
+  }
+  const compM=text.match(/경쟁\s*강도[\s:：\n]{1,12}(\d+(?:\.\d+)?)/);
+  if(compM){
+    const r=Number(compM[1]);
+    if(Number.isFinite(r)&&r>=0&&r<=100000)competitionRatio=Math.round(r*100)/100;
+  }
+  return {itemCount,competitionRatio};
+}
+
+/**
+ * 상품등록기 전용 크롬의 itemscout.io 키워드분석 페이지에서
+ * 대표 카테고리·비율(%)·2순위 카테고리·상품수·경쟁강도를 직접 읽어옵니다.
+ * 로그인 필요 또는 보안문자 감지 시 절대 우회하지 않고 즉시 중단·안내합니다.
+ */
+export async function inspectItemscoutCategoryViaChrome({keyword,dataRoot,log=()=>{}}={}){
+  const clean=String(keyword||'').trim();
+  if(!clean)throw Error('확인할 키워드를 입력해 주세요.');
+  if(!dataRoot)throw Error('전용 크롬 프로필 경로를 찾을 수 없습니다.');
+
+  const entryUrl='https://itemscout.io/keyword';
+  const auto=new BrowserAutomation(dataRoot,log);
+  let page=null;
+  let shouldCloseTab=false;
+
+  try{
+    await auto.connectChrome(entryUrl,{restoreLastSession:true});
+    const ctx=auto.context;
+    if(!ctx)throw Error('전용 크롬 컨텍스트 연결에 실패했습니다.');
+
+    page=await ctx.newPage();
+    shouldCloseTab=true;
+    await page.goto(entryUrl,{waitUntil:'domcontentloaded',timeout:15000});
+
+    const input=page.locator('input[placeholder*="검색어"]').first();
+    await input.waitFor({state:'visible',timeout:10000});
+    await input.click();
+    await input.fill('');
+    await input.type(clean,{delay:30});
+    await page.waitForTimeout(200);
+
+    const searchBtn=page.locator('button').filter({hasText:/^검색$/}).first();
+    if(await searchBtn.count()){
+      await searchBtn.click();
+    }else{
+      await input.press('Enter');
+    }
+
+    let parsed=null;
+    let metrics={itemCount:null,competitionRatio:null};
+    let blocked='';
+    let finalUrl='';
+
+    for(let attempt=0;attempt<14;attempt++){
+      await page.waitForTimeout(500);
+      const snap=await page.evaluate(()=>({
+        url:location.href,
+        bodyText:(document.body?.innerText||'').slice(0,18000),
+      })).catch(()=>null);
+      if(!snap)continue;
+      finalUrl=snap.url;
+
+      if(/\/signin\b|\/login\b/i.test(snap.url)||(/카카오\s*로그인/.test(snap.bodyText)&&/이메일\s*로그인/.test(snap.bodyText))){
+        blocked='login';
+        break;
+      }
+      if(/자동입력\s*방지|보안\s*문자|captcha|비정상적인\s*접근/i.test(snap.bodyText)){
+        blocked='captcha';
+        break;
+      }
+
+      if(/\/keyword\/\d+/.test(snap.url)){
+        const p=parseCategoryDistributionText(snap.bodyText);
+        metrics=parseItemscoutKeywordMetrics(snap.bodyText);
+        if(p.ok&&(p.percent!==null||attempt>=5)){
+          parsed=p;
+          break;
+        }
+      }
+    }
+
+    if(blocked==='login'){
+      shouldCloseTab=false;
+      await page.bringToFront().catch(()=>{});
+      return {
+        ok:false,
+        blocked:'login',
+        sourceType:'itemscout-web',
+        error:'전용 크롬의 itemscout.io 웹 로그인이 필요합니다. 전용 크롬에 열린 로그인 창에서 1회 로그인(로그인 유지 체크)하신 뒤 다시 [🔎 실측 확인]을 눌러 주세요.',
+      };
+    }
+    if(blocked==='captcha'){
+      shouldCloseTab=false;
+      return {
+        ok:false,
+        blocked:'captcha',
+        sourceType:'itemscout-web',
+        error:'아이템스카우트 보안문자/접속 제한이 표시되어 자동 확인을 중단했습니다. 직접 확인 후 [수정] 창의 붙여넣기 칸을 이용해 주세요.',
+      };
+    }
+    if(parsed?.ok){
+      const extraParts=[];
+      if(metrics.itemCount!==null)extraParts.push(`상품수 ${metrics.itemCount.toLocaleString()}개`);
+      if(metrics.competitionRatio!==null)extraParts.push(`경쟁강도 ${metrics.competitionRatio}`);
+      return {
+        ok:true,
+        ...parsed,
+        sourceType:'itemscout-web',
+        sourceUrl:finalUrl,
+        itemCount:metrics.itemCount,
+        competitionRatio:metrics.competitionRatio,
+        note:`itemscout.io 실측${extraParts.length?` · ${extraParts.join(' · ')}`:''}`,
+      };
+    }
+
+    shouldCloseTab=false;
+    return {
+      ok:false,
+      blocked:'not-found',
+      sourceType:'itemscout-web',
+      sourceUrl:finalUrl,
+      error:'itemscout.io에서 카테고리 분포 수치를 읽지 못했습니다. 열린 전용 크롬 탭의 화면을 확인하거나, 텍스트를 복사해 [수정] 창에 붙여넣어 주세요.',
+    };
+  }finally{
+    if(shouldCloseTab&&page){
+      await page.close().catch(()=>{});
+    }
+    await auto.releaseConnection();
+  }
+}
+
 export async function detectItemscoutExtensionInProfile(dataRoot){
   if(!dataRoot)return {installed:false,extensionName:''};
   const extDir=path.join(dataRoot,'browser-profile-chrome-v2','Default','Extensions');

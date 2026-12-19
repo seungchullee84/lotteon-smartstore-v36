@@ -16,6 +16,7 @@ import {
   lookupKeywords,
   fetchKeywordShoppingInsightDetail,
   parseCategoryDistributionText,
+  parseItemscoutKeywordMetrics,
   aggregateShopCategoryPaths,
   detectNaverShopBlockReason,
 } from '../keyword-finder.mjs';
@@ -266,6 +267,10 @@ test('aggregateShopCategoryPaths & detectNaverShopBlockReason: 상위 상품 집
   assert.equal(detectNaverShopBlockReason('https://nid.naver.com/nidlogin.login', '로그인'), 'login');
   assert.equal(detectNaverShopBlockReason('https://search.shopping.naver.com/search/all?query=니트', '비정상적인 접근이 감지되어 자동입력 방지 문자를 입력해 주세요'), 'captcha');
   assert.equal(detectNaverShopBlockReason('https://search.shopping.naver.com/search/all?query=니트', '패션의류 > 남성의류 > 니트/스웨터'), '');
+
+  const m = parseItemscoutKeywordMetrics('키워드\n크루넥니트\n총 상품수\n12,340\n경쟁강도\n20.23');
+  assert.equal(m.itemCount, 12340);
+  assert.equal(m.competitionRatio, 20.23);
 });
 
 test('public/keyword-finder.js 프론트엔드 구문 오류 없음', async () => {

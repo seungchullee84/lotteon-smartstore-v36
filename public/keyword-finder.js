@@ -1662,8 +1662,8 @@
     const prevModalText = modalBtn ? modalBtn.textContent : '';
     if (mainBtn) { mainBtn.disabled = true; mainBtn.textContent = '실측 확인 중…'; }
     if (modalBtn) { modalBtn.disabled = true; modalBtn.textContent = '전용 크롬 읽는 중…'; }
-    if (fromModal && $('catEditStatus')) $('catEditStatus').textContent = '전용 크롬에서 네이버 쇼핑 카테고리를 확인하고 있습니다…';
-    setStatus(`"${kw}" 전용 크롬 네이버 쇼핑 실측 카테고리 확인 중…`);
+    if (fromModal && $('catEditStatus')) $('catEditStatus').textContent = '전용 크롬의 itemscout.io에서 카테고리 비율(%)을 읽어오는 중…';
+    setStatus(`"${kw}" itemscout.io 실측 카테고리 확인 중…`);
     try {
       const res = await fetch('/api/keyword-finder/category/live-check', {
         method: 'POST',

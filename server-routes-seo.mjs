@@ -12,6 +12,7 @@ import {
   resolveKeywordMainCategory,
   saveUserVerifiedCategory,
   parseCategoryDistributionText,
+  inspectItemscoutCategoryViaChrome,
   inspectNaverShopCategoryViaChrome,
   detectItemscoutExtensionInProfile,
   buildProductCompareSets,
@@ -204,7 +205,7 @@ export function createSeoRoutes({
         json(res, 400, { ok: false, error: '확인할 키워드를 입력해 주세요.' });
         return true;
       }
-      const checked = await inspectNaverShopCategoryViaChrome({ keyword: kw, dataRoot, log });
+      const checked = await inspectItemscoutCategoryViaChrome({ keyword: kw, dataRoot, log });
       if (!checked.ok) {
         json(res, 200, { ...checked, keyword: kw });
         return true;
@@ -224,8 +225,10 @@ export function createSeoRoutes({
         ok: true,
         keyword: kw,
         sourceType: checked.sourceType,
+        sourceUrl: checked.sourceUrl || '',
+        itemCount: checked.itemCount ?? null,
+        competitionRatio: checked.competitionRatio ?? null,
         sampleCount: checked.sampleCount || null,
-        extensionInstalled: !!checked.extensionInstalled,
         note: checked.note || '',
         parsed: {
           primary: checked.primary,
