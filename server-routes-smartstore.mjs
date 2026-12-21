@@ -50,6 +50,9 @@ import { optimizeSmartstoreTitleSeo, optimizeSmartstoreTagsSeo } from './smartst
 import { collect, parseProductInput, buildKeywords } from './product.mjs';
 import { prepareMainImage } from './main-image.mjs';
 import { desktopDirectory } from './desktop-downloads.mjs';
+import { STORE_BANNER_URL } from './smartstore-store-banner.mjs';
+import { exportSmartstoreManualPackage } from './smartstore-manual-package.mjs';
+import { spawn } from 'node:child_process';
 
 export function extractSmartstoreEdits(source, currentTemplate, { sliceStrings = false } = {}) {
   const edits = {};
@@ -354,13 +357,14 @@ export function createSmartstoreRoutes({
         return true;
       }
       const merged = await enrichCurrentProductForSeo(product);
-      const { text, bottomText, autoText, autoBottomText, isCustomTop, isCustomBottom, keywords, existingTags, keywordSource } = await buildSeoTextAndKeywords(merged);
+      const { text, middleText, bottomText, autoText, autoBottomText, isCustomTop, isCustomBottom, keywords, existingTags, keywordSource } = await buildSeoTextAndKeywords(merged);
       json(res, 200, {
         ok: true,
         style: merged.style,
         sourceUrl: merged.sourceUrl || '',
         title: merged.smartstoreName || merged.name || merged.rawName || '',
         text,
+        middleText: middleText || '',
         bottomText,
         autoText,
         autoBottomText,
@@ -369,6 +373,7 @@ export function createSmartstoreRoutes({
         keywords,
         existingTags,
         keywordSource,
+        bannerUrl: STORE_BANNER_URL,
       });
       return true;
     }
@@ -684,6 +689,7 @@ export function createSmartstoreRoutes({
         sourceUrl: refreshed.sourceUrl || '',
         title: refreshed.smartstoreName || refreshed.name || refreshed.rawName || '',
         ...result,
+        bannerUrl: STORE_BANNER_URL,
         added: [...new Set(added)],
       });
       return true;
@@ -1389,8 +1395,46 @@ export function createSmartstoreRoutes({
       return true;
     }
 
+    if (url.pathname === '/api/smartstore-open-package-folder') {
+      const targetDir = state.lastManualPackageDir || '';
+      if (!targetDir) {
+        throw Error('먼저 [스마트스토어 상세페이지 만들기·저장]을 눌러 수동 업로드 패키지를 저장해 주세요.');
+      }
+      if (process.platform === 'win32') {
+        const child = spawn('explorer.exe', [targetDir], { detached: true, stdio: 'ignore', windowsHide: true });
+        child.on('error', () => {});
+        child.unref();
+      }
+      json(res, 200, { ok: true, dir: targetDir });
+      return true;
+    }
+
     return false;
   }
 
-  return { handleGet, handlePost, abortWarmup };
+  async function exportManualPackageForSavedDetail(product, folder, savedPath, detail, saveFolder, signal) {
+    const workRoot = await smartstoreUploadWorkRoot();
+    await mkdir(workRoot, { recursive: true });
+    const parts = await prepareSmartstoreParts(savedPath, folder, detail, workRoot, {
+      signal,
+      log,
+      style: product.style,
+    });
+    const merged = await enrichCurrentProductForSeo(product);
+    const seo = await buildSeoTextAndKeywords(merged);
+    const pkg = await exportSmartstoreManualPackage({
+      product: merged,
+      parts,
+      seoTexts: {
+        topText: seo.text,
+        middleText: seo.middleText,
+        bottomText: seo.bottomText,
+      },
+      saveFolder,
+    });
+    state.lastManualPackageDir = pkg.packageDir;
+    return pkg;
+  }
+
+  return { handleGet, handlePost, abortWarmup, exportManualPackageForSavedDetail };
 }
