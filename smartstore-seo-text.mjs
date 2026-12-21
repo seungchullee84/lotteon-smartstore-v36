@@ -931,11 +931,12 @@ function renderPreviewSeoBlock(position,badge,text){
   if(lines.length===1&&lines[0].startsWith('■ ')){
    return `<h3 style="margin:14px 0 6px;font-size:17px;font-weight:800;color:#141414;letter-spacing:-0.3px;">${escapePreviewHtml(lines[0])}</h3>`;
   }
-  const rendered=lines.map(line=>{
+  const rendered=lines.map((line,idx)=>{
+   const br=idx<lines.length-1?'<br>':'';
    if(/^Q\.\s*/.test(line))return `<strong style="display:block;color:#141414;font-weight:700;margin-bottom:2px;">${escapePreviewHtml(line)}</strong>`;
-   if(/^•\s*/.test(line)&&lines.length>1)return `<strong style="display:block;color:#222;font-weight:700;">${escapePreviewHtml(line)}</strong>`;
-   return `<span>${escapePreviewHtml(line)}</span>`;
-  }).join('<br>');
+   if(/^•\s*/.test(line)&&lines.length>1)return `<strong style="display:block;color:#222;font-weight:700;margin-bottom:2px;">${escapePreviewHtml(line)}</strong>`;
+   return `<span>${escapePreviewHtml(line)}</span>${br}`;
+  }).join('');
   return `<p style="margin:0 0 10px;font-size:15px;line-height:1.68;color:#333;word-break:keep-all;">${rendered}</p>`;
  }).join('');
  const topBorder=position==='top'?'border-bottom:1px solid #e6e2d9;':position==='middle'?'border-top:1px solid #e6e2d9;border-bottom:1px solid #e6e2d9;':'border-top:2px solid #171717;';
