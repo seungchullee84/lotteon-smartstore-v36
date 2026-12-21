@@ -59,7 +59,7 @@ const editorHtml=`<meta charset="utf-8"><style>img{width:120px;height:120px}.se-
  document.querySelector('iframe').contentDocument.addEventListener('keydown',e=>{if(e.key==='Backspace')window.clears++;});
  document.querySelector('#chosen').onchange=e=>{
   const file=e.target.files[0],component=document.createElement('div');component.className='se-component se-image';
-  component.innerHTML='<div class="se-component-content-fit"><img src="https://phinf.pstatic.net/'+encodeURIComponent(file.name)+'"></div>';
+  component.innerHTML='<div class="se-component-content-extend"><img src="https://phinf.pstatic.net/'+encodeURIComponent(file.name)+'"></div>';
   document.querySelector('#caret').before(component);window.files.push(file.name);
   e.target.value='';e.target.parentElement.hidden=true;
  };

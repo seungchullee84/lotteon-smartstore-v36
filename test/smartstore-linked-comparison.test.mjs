@@ -74,7 +74,7 @@ for (const visibleHref of [true,false]) test('독립 사진 두 장의 구매 �
    <style>img{display:block;width:160px;height:100px}#panel{padding:10px;position:fixed;top:15px;left:100px;background:white}</style>
    <button data-name="image-link" onclick="panel.hidden=!panel.hidden;input.value=selected?.dataset.link||''">사진 링크</button>
    <div id="panel" hidden><input id="input" type="url" placeholder="URL"><button aria-label="적용" onclick="selected.dataset.link=input.value;if(${visibleHref})selected.parentElement.href=input.value;panel.hidden=true">적용</button></div>
-   ${['intro',...styles].map(name=>`<div class="se-component se-image"><div class="se-component-content-fit"><a><img id="img${name}" src="https://example.test/${name}.png" onclick="event.preventDefault();selected=this;panel.hidden=true"></a></div></div>`).join('')}
+   ${['intro',...styles].map(name=>`<div class="se-component se-image"><div class="se-component-content-extend"><a><img id="img${name}" src="https://example.test/${name}.png" onclick="event.preventDefault();selected=this;panel.hidden=true"></a></div></div>`).join('')}
    <button onclick="window.registered=true">등록</button><script>let selected;</script>`);
   const links = styles.map((style,i)=>({style,index:i+1,file:style+'.png',url:urls[i]}));
   const imageLinks=visibleHref ? links : links.slice(1);
