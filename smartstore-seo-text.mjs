@@ -264,9 +264,14 @@ export function buildSmartstoreStyleLine(product,keywords,{maxKeywords=4}={}){
  }
 
  if(!fragments.length)return '';
- const bodyJoined=fragments.join(', ');
+ const naturalFragments=fragments.map(f=>formatNaturalKoreanKeyword(f));
+ const bodyJoined=naturalFragments.join(', ');
  const endingNoun=bodyJoined.includes(noun)?'아이템':noun;
- return `${bodyJoined} 등 다양하게 매치하기 좋은 ${endingNoun}입니다.`;
+ const hasGarmentWord=/패딩|점퍼|자켓|재킷|조끼|베스트|코트|바지|팬츠|니트|스웨터|가디건|후드|맨투맨|티셔츠|셔츠|원피스|스커트/.test(bodyJoined);
+ const wearVerb=endingNoun==='아우터'?'가볍게 걸치기 좋은':'부담 없이 입기 좋은';
+ return hasGarmentWord
+  ?`${bodyJoined} 찾으실 때 ${wearVerb} ${endingNoun}입니다.`
+  :`${bodyJoined} 스타일로 ${wearVerb} ${endingNoun}입니다.`;
 }
 
 export function buildSmartstoreSeoTopText(product,keywords=[]){
@@ -275,7 +280,7 @@ export function buildSmartstoreSeoTopText(product,keywords=[]){
  const title=cleanInline(product.smartstoreName||product.name||product.rawName);
  if(!title&&!style)return '';
 
- // 배치 ② 슬림 최상단 2줄: 1줄 유의어 교차 보완 제목 + 2줄 자연 매치 문장 (상·하단 중복 0%)
+ // 배치 ② 슬림 최상단 2줄: 1줄 유의어 교차 보완 제목 + 2줄 자연스러운 매장 MD 문장 (상·하단 중복 0%)
  const lines=[buildComplementaryDetailTitle(product)];
  const styleLine=buildSmartstoreStyleLine(product,keywords,{maxKeywords:4});
  if(styleLine){
@@ -285,12 +290,13 @@ export function buildSmartstoreSeoTopText(product,keywords=[]){
   const factPool=cleanInline(`${title} ${product.rawName||''} ${product.material||''}`);
   const isWinter=hasAny(factPool,/기모|패딩|다운|플리스|후리스|코듀로이|골덴|캐시미어|메리노울|(?<![가-힣])울\s*\d|(?<![가-힣])모\s*\d/);
   const isSummer=!isWinter&&hasAny(factPool,/반팔|민소매|나시|반바지|버뮤다|린넨|냉감|쿨/);
+  const wearVerb=noun==='아우터'?'가볍게 걸치기 좋은':'부담 없이 입기 좋은';
   if(isWinter){
-   lines.push(`겨울철 다양하게 매치하기 좋은 지오다노 ${noun}입니다.`);
+   lines.push(`겨울철 ${wearVerb} 지오다노 ${noun}입니다.`);
   }else if(isSummer){
-   lines.push(`여름철 쾌적하게 매치하기 좋은 지오다노 ${noun}입니다.`);
+   lines.push(`여름철 쾌적하게 입기 좋은 지오다노 ${noun}입니다.`);
   }else{
-   lines.push(`일상에서 다양하게 매치하기 좋은 지오다노 ${noun}입니다.`);
+   lines.push(`일상에서 ${wearVerb} 지오다노 ${noun}입니다.`);
   }
  }
 
@@ -457,7 +463,17 @@ function formatMaterialLinesForMobile(material){
 function summarizeMaterialForQa(material){
  const clean=cleanInline(material);
  if(!clean)return '';
- if(clean.length<=34)return `${clean} 소재`;
+ const hasFill=/충전재|다운|오리털|거위털/.test(clean);
+ if(hasFill){
+  const shell=clean.match(/겉감[^/,\n]*(나일론|폴리에스터|면|울|모)/)?.[1]
+   ||(/나일론/.test(clean)?'나일론':/면|코튼/.test(clean)?'면':'');
+  const fill=/거위털|구스다운/.test(clean)?'거위털 충전재'
+   :/오리털|덕다운/.test(clean)?'오리털 충전재'
+   :/폴리에스터/.test(clean)?'폴리에스터 충전재'
+   :'가벼운 충전재';
+  return shell?`${shell} 겉감과 ${fill}`:fill;
+ }
+ if(clean.length<=34)return `${clean} 원단`;
  const fibers=[];
  for(const [re,label] of [
   [/캐시미어/,'캐시미어'],
@@ -469,14 +485,13 @@ function summarizeMaterialForQa(material){
   [/레이온/,'레이온'],
   [/모달/,'모달'],
   [/아크릴/,'아크릴'],
-  [/충전재|다운|오리털|거위털/,'충전재'],
   [/폴리에스터/,'폴리에스터'],
   [/폴리우레탄|스판/,'스판'],
  ]){
   if(re.test(clean)&&!fibers.includes(label))fibers.push(label);
   if(fibers.length>=3)break;
  }
- return fibers.length?`${fibers.join('·')} 소재`:`${clean.slice(0,32).trimEnd()} 소재`;
+ return fibers.length?`${fibers.join('·')} 혼방 원단`:`${clean.slice(0,32).trimEnd()} 원단`;
 }
 
 const NATURAL_SPACE_COMPOUNDS=[
@@ -544,22 +559,22 @@ export function buildSmartstoreSeoMiddleText(product){
  const sizes=[...new Set((Array.isArray(product.sizes)?product.sizes:[]).map(s=>cleanInline(s)).filter(Boolean))];
  if(!points.length&&!wearing)return '';
  const lines=[];
- lines.push('■ 상품 핵심 포인트 및 매장 착용 안내');
+ lines.push('[상품 핵심 포인트 및 착용 안내]');
  for(const pt of points){
   if(pt.description&&pt.description!==pt.title){
-   lines.push(`• ${pt.title}: ${pt.description}`);
+   lines.push(`- ${pt.title}: ${pt.description}`);
   }else{
-   lines.push(`• ${pt.title}`);
+   lines.push(`- ${pt.title}`);
   }
  }
  if(wearing){
   const sizeNote=sizes.length?` (${sizes.join(', ')} 사이즈 구성)`:'';
-  lines.push(`• 매장 마네킹 착용 기준: ${wearing}${sizeNote}`);
+  lines.push(`- 매장 마네킹 착용 기준: ${wearing}${sizeNote}`);
  }
  return sanitizeCustomSeoBottomText(lines.join('\n\n'));
 }
 
-export function buildSmartstoreSeoBottomText(product,keywords=[],_opts={}){
+export function buildSmartstoreSeoBottomText(product,keywords=[],opts={}){
  if(!product||typeof product!=='object')return '';
  const style=cleanInline(product.style);
  const title=cleanInline(product.smartstoreName||product.name||product.rawName);
@@ -577,70 +592,75 @@ export function buildSmartstoreSeoBottomText(product,keywords=[],_opts={}){
 
  const blocks=[];
 
- // 2. 상품 핵심 포인트 (모바일 가독성: 항목별 단락 분리)
- if(points.length){
-  blocks.push('■ 상품 핵심 포인트');
+ // 중단 텍스트에 핵심 포인트가 별도 삽입되므로, 최하단에는 명시적 요청(includePoints:true)이 있을 때만 포인트 포함 (중복 제거)
+ if(opts?.includePoints===true&&points.length){
+  blocks.push('[상품 핵심 포인트]');
   for(const pt of points){
    if(pt.description&&pt.description!==pt.title){
-    blocks.push(`• ${pt.title}\n${pt.description}`);
+    blocks.push(`- ${pt.title}\n${pt.description}`);
    }else{
-    blocks.push(`• ${pt.title}`);
+    blocks.push(`- ${pt.title}`);
    }
   }
  }
 
- // 3. 공식 스펙 및 관리 안내 (모바일 가독성: 항목 분리 + 긴 줄 자동 줄바꿈)
+ // 공식 스펙 및 관리 안내 (보고서 기호 제거 → 깔끔한 항목명 + 모바일 줄바꿈)
  const specItems=[];
  if(material){
   const matLines=formatMaterialLinesForMobile(material);
-  specItems.push(['• 소재',...matLines].join('\n'));
+  specItems.push(['소재',...matLines].join('\n'));
  }
  if(colors.length){
   const colorLines=wrapCommaListForMobile(colors,26);
-  specItems.push([`• 색상 (총 ${colors.length}종)`,...colorLines].join('\n'));
+  specItems.push([`색상 (총 ${colors.length}종)`,...colorLines].join('\n'));
  }
  if(sizes.length){
-  specItems.push(`• 사이즈\n${sizes.join(', ')}`);
+  specItems.push(`사이즈\n${sizes.join(', ')}`);
  }
  const mfgParts=[];
  if(country)mfgParts.push(`제조국 ${country}`);
  if(manufactured)mfgParts.push(`제조년월 ${manufactured}`);
  if(mfgParts.length){
-  specItems.push(`• 제조 정보\n${mfgParts.join(' / ')}`);
+  specItems.push(`제조 정보\n${mfgParts.join(' / ')}`);
  }
  if(washing){
   const washLines=washing.includes(',')?wrapCommaListForMobile(washing.split(','),26):[washing];
-  specItems.push(['• 세탁·관리',...washLines].join('\n'));
+  specItems.push(['세탁·관리',...washLines].join('\n'));
  }
  if(specItems.length){
-  blocks.push('■ 공식 스펙 및 관리 안내');
+  blocks.push('[소재 및 관리 안내]');
   blocks.push(...specItems);
  }
 
- // 4. 자주 묻는 질문 (Q&A · AEO 두괄식 직답 + GEO 공식 근거, 품번 표기 제거)
- blocks.push('■ 자주 묻는 질문 (Q&A)');
- blocks.push('Q. 정품인가요? 어디에서 출고되나요?\nA. 네, 롯데백화점 동탄점 지오다노 공식 매장에서 검수 후 출고되는 100% 정품입니다.');
+ // 자주 묻는 질문 (자연스러운 매장 직원 말투 + AEO 두괄식 직답, 품번 표기 제거)
+ blocks.push('[자주 묻는 질문]');
+ blocks.push('Q. 정품인가요? 어디에서 출고되나요?\nA. 네, 롯데백화점 동탄점 지오다노 공식 매장에서 직접 검수해 보내드리는 100% 정품입니다.');
 
  const factPool=`${title} ${raw} ${material} ${points.map(p=>`${p.title} ${p.description}`).join(' ')}`;
  const isWinterFact=hasAny(factPool,/기모|패딩|다운|플리스|후리스|코듀로이|골덴|캐시미어|메리노울|(?<![가-힣])울\s*\d|(?<![가-힣])모\s*\d/);
  const isSummerFact=!isWinterFact&&hasAny(factPool,/반팔|민소매|나시|반바지|버뮤다|린넨|냉감|쿨/);
  if(material){
   const matShort=summarizeMaterialForQa(material);
-  const featureHint=hasAny(factPool,/기모/)
-   ?'에 기모 가공을 더해'
-   :hasAny(factPool,/경량/)
-    ?'의 경량 사양으로'
-    :hasAny(factPool,/린넨/)
-     ?'의 통기성 있는 원단으로'
-     :hasAny(factPool,/냉감/)
-      ?'의 냉감 원단으로'
-      :'로';
-  const seasonHint=isWinterFact
-   ?'겨울철 따뜻하고 편안하게 착용하기 좋습니다.'
-   :isSummerFact
-    ?'여름철 쾌적하게 착용하기 좋습니다.'
-    :'일상에서 편안하게 활용하기 좋습니다.';
-  blocks.push(`Q. 어떤 계절과 소재의 상품인가요?\nA. ${matShort}${featureHint} ${seasonHint}`);
+  let matSentence='';
+  if(/충전재/.test(matShort)){
+   matSentence=hasAny(factPool,/경량/)
+    ?`${matShort}를 가볍게 넣어 겨울철에도 부담 없이 입기 좋습니다.`
+    :`${matShort}를 사용해 겨울철 따뜻하게 입기 좋습니다.`;
+  }else if(hasAny(factPool,/기모/)){
+   matSentence=`${matShort}에 기모 가공을 더해 겨울철 따뜻하게 입기 좋습니다.`;
+  }else if(hasAny(factPool,/린넨/)){
+   matSentence=`통기성이 좋은 ${matShort}으로 여름철 쾌적하게 입기 좋습니다.`;
+  }else if(hasAny(factPool,/냉감/)){
+   matSentence=`시원한 촉감의 ${matShort}으로 여름철 쾌적하게 입기 좋습니다.`;
+  }else{
+   const seasonHint=isWinterFact
+    ?'겨울철 따뜻하고 편하게 입기 좋습니다.'
+    :isSummerFact
+     ?'여름철 가볍고 쾌적하게 입기 좋습니다.'
+     :'일상에서 부담 없이 입기 좋습니다.';
+   matSentence=`${matShort}으로 ${seasonHint}`;
+  }
+  blocks.push(`Q. 어떤 계절과 소재의 상품인가요?\nA. ${matSentence}`);
  }
 
  const wearing=cleanInline(mannequinWearingNote(product));
@@ -652,16 +672,15 @@ export function buildSmartstoreSeoBottomText(product,keywords=[],_opts={}){
     :`${colors.join(', ')} 총 ${colors.length}가지 색상`);
   }
   if(sizes.length)parts.push(`${sizes.join(', ')} 사이즈`);
-  const baseAnswer=parts.length?`${parts.join('과 ')}로 구성되어 있습니다.`:'';
+  const baseAnswer=parts.length?`${parts.join('과 ')}로 준비되어 있습니다.`:'';
   const wearAnswer=wearing?`매장 마네킹은 ${wearing} 기준입니다.`:'';
   blocks.push(`Q. 색상과 사이즈 구성은 어떻게 되나요?\nA. ${[baseAnswer,wearAnswer].filter(Boolean).join(' ')}`);
  }
 
- // 상품명·태그와 겹치지 않는 차별화 롱테일 키워드가 있으면 자연스러운 띄어쓰기 문체로 코디/활용 Q&A 1문항 보강
+ // 상품명·태그와 겹치지 않는 차별화 롱테일 키워드가 있으면 자연스러운 매장 설명 문체로 1문항 보강
  const distinctCandidates=pickDistinctTopKeywords(product,keywords,{maxCount:6})
   .map(k=>cleanInline(typeof k==='string'?k:k?.name))
   .filter(k=>k&&k.length>=2&&(!style||!k.includes(style)));
- // '여성용/남성용' 같은 기계적 접두어보다 자연스러운 표현 우선 선택
  const prioritized=[
   ...distinctCandidates.filter(k=>!/^(?:여성용|남성용)/.test(k)),
   ...distinctCandidates.filter(k=>/^(?:여성용|남성용)/.test(k)),
@@ -678,14 +697,12 @@ export function buildSmartstoreSeoBottomText(product,keywords=[],_opts={}){
  }
  if(naturalPhrases.length>=2){
   const noun=inferCategoryNoun(product);
-  const seasonWord=isWinterFact?'겨울철 외출이나 일상에서':isSummerFact?'여름철 일상이나 외출 시':'일상이나 외출 시';
-  const phraseList=naturalPhrases.length===2
-   ?`${naturalPhrases[0]}, ${naturalPhrases[1]} 등`
-   :`${naturalPhrases.join(', ')} 등`;
-  blocks.push(`Q. 어떤 스타일이나 코디에 활용하기 좋나요?\nA. ${phraseList}으로 ${seasonWord} 다양하게 매치하기 좋은 지오다노 ${noun}입니다.`);
+  const seasonWord=isWinterFact?'겨울철 외출이나 출근길에':isSummerFact?'여름철 일상이나 외출할 때':'평소 외출이나 일상에서';
+  const wearAction=noun==='아우터'?'가볍게 걸쳐 입기 좋습니다.':'편하게 코디해 입기 좋습니다.';
+  blocks.push(`Q. 어떤 스타일로 입기 좋나요?\nA. ${naturalPhrases.join(', ')} 등을 찾으시는 분들께 잘 어울리며, ${seasonWord} ${wearAction}`);
  }
 
- blocks.push('Q. 오늘 주문하면 언제 발송되나요?\nA. 평일·주말·공휴일 오전 11시 30분 이전 결제 건은 롯데백화점 동탄점 매장에서 당일 출고됩니다. (백화점 정기휴무일 제외, 재고 소진 시 2~3일 소요)');
+ blocks.push('Q. 오늘 주문하면 언제 발송되나요?\nA. 평일·주말·공휴일 모두 오전 11시 30분 전까지 결제하시면 당일 매장에서 출고됩니다. (백화점 정기휴무일 제외, 매장 재고 소진 시 2~3일 정도 걸릴 수 있습니다.)');
 
  return sanitizeCustomSeoBottomText(blocks.join('\n\n'));
 }
@@ -722,7 +739,7 @@ export function sanitizeCustomSeoBottomText(raw){
  return cleaned.slice(0,60).join('\n').slice(0,2000).trim();
 }
 
-const STYLE_LINE_RE=/^(.+?)\s*(?:등 다양하게 매치하기 좋은|스타일로 활용하기 좋은(?:\s+정품)?)\s+.+입니다\.?$/;
+const STYLE_LINE_RE=/^(.+?)\s*(?:찾으실 때|스타일로(?:\s+활용하기 좋은(?:\s+정품)?)?|등 다양하게 매치하기 좋은)\s+.+입니다\.?$/;
 
 function mergeStyleLineKeywords(product,rawKeywords,{currentStyleLine='',mode='append',maxKeywords=6}={}){
  const pasted=parsePastedKeywords(rawKeywords);
@@ -789,10 +806,15 @@ function mergeStyleLineKeywords(product,rawKeywords,{currentStyleLine='',mode='a
  if(!fragments.length){
   return {line:curClean,added:[]};
  }
- const bodyJoined=fragments.join(', ');
+ const naturalFragments=fragments.map(f=>formatNaturalKoreanKeyword(f));
+ const bodyJoined=naturalFragments.join(', ');
  const endingNoun=bodyJoined.includes(noun)?'아이템':noun;
+ const hasGarmentWord=/패딩|점퍼|자켓|재킷|조끼|베스트|코트|바지|팬츠|니트|스웨터|가디건|후드|맨투맨|티셔츠|셔츠|원피스|스커트/.test(bodyJoined);
+ const wearVerb=endingNoun==='아우터'?'가볍게 걸치기 좋은':'부담 없이 입기 좋은';
  return {
-  line:`${bodyJoined} 등 다양하게 매치하기 좋은 ${endingNoun}입니다.`,
+  line:hasGarmentWord
+   ?`${bodyJoined} 찾으실 때 ${wearVerb} ${endingNoun}입니다.`
+   :`${bodyJoined} 스타일로 ${wearVerb} ${endingNoun}입니다.`,
   added,
  };
 }
@@ -928,13 +950,14 @@ function renderPreviewSeoBlock(position,badge,text){
  const blocks=clean.split(/\n{2,}/).map(part=>part.trim()).filter(Boolean);
  const inner=blocks.map(block=>{
   const lines=block.split('\n').map(l=>l.trim()).filter(Boolean);
-  if(lines.length===1&&lines[0].startsWith('■ ')){
+  if(lines.length===1&&(/^(?:■ |\[.+\]$)/.test(lines[0]))){
    return `<h3 style="margin:14px 0 6px;font-size:17px;font-weight:800;color:#141414;letter-spacing:-0.3px;">${escapePreviewHtml(lines[0])}</h3>`;
   }
   const rendered=lines.map((line,idx)=>{
    const br=idx<lines.length-1?'<br>':'';
    if(/^Q\.\s*/.test(line))return `<strong style="display:block;color:#141414;font-weight:700;margin-bottom:2px;">${escapePreviewHtml(line)}</strong>`;
-   if(/^•\s*/.test(line)&&lines.length>1)return `<strong style="display:block;color:#222;font-weight:700;margin-bottom:2px;">${escapePreviewHtml(line)}</strong>`;
+   if(/^(?:•|-)\s*/.test(line)&&lines.length>1)return `<strong style="display:block;color:#222;font-weight:700;margin-bottom:2px;">${escapePreviewHtml(line)}</strong>`;
+   if(idx===0&&lines.length>1&&/^(?:소재|색상|사이즈|제조 정보|세탁·관리)/.test(line))return `<strong style="display:block;color:#222;font-weight:700;margin-bottom:2px;">${escapePreviewHtml(line)}</strong>`;
    return `<span>${escapePreviewHtml(line)}</span>${br}`;
   }).join('');
   return `<p style="margin:0 0 10px;font-size:15px;line-height:1.68;color:#333;word-break:keep-all;">${rendered}</p>`;
