@@ -304,6 +304,50 @@
     }
   };
 
+  let replaceWatchTimer = null;
+  function stopReplaceWatch() {
+    if (replaceWatchTimer) { clearInterval(replaceWatchTimer); replaceWatchTimer = null; }
+  }
+
+  function startReplaceWatch(tpl) {
+    stopReplaceWatch();
+    let ticks = 0;
+    replaceWatchTimer = setInterval(async () => {
+      ticks++;
+      try {
+        const r = await fetch('/api/state?channel=smartstore');
+        if (!r.ok) return;
+        const st = await r.json();
+        const lastLog = Array.isArray(st.logs) && st.logs.length ? st.logs[st.logs.length - 1]?.message || '' : '';
+        if (st.busy) {
+          setDetectBox(
+            `<strong>🚀 템플릿 ${tpl} 자동감지 상세 이식 진행 중…</strong>${lastLog ? `<br><span>${escapeHtml(lastLog)}</span>` : ''}`,
+            'info'
+          );
+          return;
+        }
+        stopReplaceWatch();
+        replaceBtn.disabled = false;
+        if (st.phase === 'error' || st.error) {
+          setDetectBox(`<strong>⚠️ 중단됨:</strong> ${escapeHtml(st.error || lastLog || '작업을 진행하지 못했습니다.')}`, 'warn');
+        } else if (st.phase === 'stopped') {
+          setDetectBox('작업을 중단했습니다.', 'warn');
+        } else {
+          setDetectBox(
+            `<strong>✅ 템플릿 ${tpl} 상세 이식 완료!</strong> 판매자센터에서 눈으로 확인한 뒤 <strong>[저장하기]</strong>를 직접 눌러 주세요.${lastLog ? `<br><span>${escapeHtml(lastLog)}</span>` : ''}`,
+            'good'
+          );
+        }
+        void refresh();
+      } catch {
+        if (ticks > 300) {
+          stopReplaceWatch();
+          replaceBtn.disabled = false;
+        }
+      }
+    }, 450);
+  }
+
   replaceBtn.onclick = async () => {
     replaceBtn.disabled = true;
     const tpl = currentState?.template === 1 ? 1 : 2;
@@ -311,17 +355,11 @@
     setMessage('');
     try {
       await postJson('/api/smartstore-batch-detail/replace-active', { template: tpl });
-      setDetectBox(
-        `<strong>🚀 자동감지 상세 교체 진행 중</strong> (템플릿 ${tpl}) · 아래 <strong>진행 기록</strong>에서 완료를 확인한 뒤 판매자센터에서 직접 저장해 주세요.`,
-        'good'
-      );
-      const progressCard = document.getElementById('progressCard');
-      if (progressCard) setTimeout(() => progressCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 250);
-      setTimeout(() => { void refresh(); }, 2500);
+      startReplaceWatch(tpl);
     } catch (e) {
-      setDetectBox(escapeHtml(e.message || '자동감지 교체를 시작하지 못했습니다.'), 'warn');
-    } finally {
-      setTimeout(() => { replaceBtn.disabled = false; }, 1200);
+      stopReplaceWatch();
+      replaceBtn.disabled = false;
+      setDetectBox(`<strong>⚠️ 실행 불가:</strong> ${escapeHtml(e.message || '자동감지 교체를 시작하지 못했습니다.')}`, 'warn');
     }
   };
 

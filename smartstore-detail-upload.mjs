@@ -66,9 +66,9 @@ export async function openSmartstoreEditor(page,{check=()=>{}}={}){
  // Reuse ONE's named window: Chrome does not emit a new popup event for it.
  const context=page.context?.();
  if(context){
-  const editors=context.pages().filter(p=>!p.isClosed()&&/^https:\/\/sell\.smartstore\.naver\.com\/#\/editor(?:\?|$)/.test(p.url()));
+  const editors=context.pages().filter(p=>!p.isClosed()&&/^https:\/\/sell\.smartstore\.naver\.com\/(?:#\/)?editor(?:\?|$)/.test(p.url()));
   const linked=[];for(const editor of editors)if(await editor.opener()===page)linked.push(editor);
-  const forms=[...new Set(context.pages().filter(p=>!p.isClosed()&&/\/#\/products\/(?:edit|copy)\/\d+/.test(p.url())).map(p=>p.url()))];
+  const forms=[...new Set(context.pages().filter(p=>!p.isClosed()&&/\/(?:#\/)?products\/(?:edit|copy)\/\d+/.test(p.url())).map(p=>p.url()))];
   const existing=linked.length===1?linked[0]:!linked.length&&editors.length===1&&forms.length===1&&forms[0]===page.url()?editors[0]:null;
   if(existing){check();await existing.bringToFront();return existing;}
   if(editors.length)throw Error('상세 편집기의 상품 연결이 불명확합니다. 사용할 상품과 편집기 한 개를 남겨 주세요.');
@@ -411,7 +411,7 @@ export async function insertSmartstoreBottomSeoText(editor,text,{check=()=>{},lo
 }
 
 export async function uploadSmartstoreDetail(page,parts,{check:checkForm=()=>{},log=()=>{},mode='copy',applyEditor=false,measure=(_,fn)=>fn(),resume}={}){
- const allowed=mode==='edit'?isSmartstoreDetailEditUrl(page.url()):mode==='copy'&&/^https:\/\/sell\.smartstore\.naver\.com\/#\/products\/copy\/\d+(?:\?|$)/.test(page.url());
+ const allowed=mode==='edit'?isSmartstoreDetailEditUrl(page.url()):mode==='copy'&&/^https:\/\/sell\.smartstore\.naver\.com\/(?:#\/)?products\/copy\/\d+(?:\?|$)/.test(page.url());
  if(!allowed)throw Error(mode==='edit'?'상세설명만 교체는 조회/수정 화면에서 실행해 주세요.':'상세페이지는 스마트스토어 복사등록 화면에서만 교체합니다.');
  smartstoreMediaOrder(parts); // Validate the sequence before opening the editor.
  const imageLinks=await validateSmartstoreProductPhotoLinks(parts);

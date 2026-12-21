@@ -14,8 +14,20 @@ import { publishable } from '../github-sync.mjs';
 import { updatePath } from '../mybox-apply-update.mjs';
 import { importSmartstoreColorPhotos } from '../smartstore-color-recovery.mjs';
 import { prepareSmartstoreDetail } from '../smartstore-detail-files.mjs';
+import { isSmartstoreDetailEditUrl } from '../smartstore-detail-only.mjs';
+import { isSmartstoreInputUrl } from '../smartstore-form.mjs';
 import sharp from 'sharp';
 import { readFile } from 'node:fs/promises';
+
+test('Smartstore edit/copy URLs match both legacy hash (#/) and modern history paths', () => {
+  assert.equal(isSmartstoreDetailEditUrl('https://sell.smartstore.naver.com/#/products/edit/123456'), true);
+  assert.equal(isSmartstoreDetailEditUrl('https://sell.smartstore.naver.com/products/edit/123456'), true);
+  assert.equal(isSmartstoreDetailEditUrl('https://sell.smartstore.naver.com/products/origin-list'), false);
+  assert.equal(isSmartstoreInputUrl('https://sell.smartstore.naver.com/#/products/copy/123456'), true);
+  assert.equal(isSmartstoreInputUrl('https://sell.smartstore.naver.com/products/copy/123456'), true);
+  assert.equal(isSmartstoreInputUrl('https://sell.smartstore.naver.com/products/edit/123456'), true);
+  assert.equal(isSmartstoreInputUrl('https://sell.smartstore.naver.com/products/create'), true);
+});
 
 test('extractStyleFromSellerCode extracts 6-digit style codes safely', () => {
   assert.equal(extractStyleFromSellerCode('375908'), '375908');

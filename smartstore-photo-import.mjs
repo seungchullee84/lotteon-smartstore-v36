@@ -77,7 +77,7 @@ export async function preparePhotoSourceList(list,{check=()=>{},log=()=>{}}={}){
 }
 export async function findPhotoSourceForm(context,style,{check=()=>{},log=()=>{}}={}){
  safeStyle(style);check();
- const lists=context.pages().filter(p=>!p.isClosed()&&/^https:\/\/sell\.smartstore\.naver\.com\/#\/products\/origin-list(?:\?|$)/.test(p.url()));
+ const lists=context.pages().filter(p=>!p.isClosed()&&/^https:\/\/sell\.smartstore\.naver\.com\/(?:#\/)?products\/origin-list(?:\?|$)/.test(p.url()));
  if(lists.length>1)throw Error('상품조회 창이 여러 개입니다. 검색할 상품조회 창 하나만 남겨 주세요.');
  if(!lists.length){
   const list=await context.newPage();await list.goto('https://sell.smartstore.naver.com/#/products/origin-list',{waitUntil:'domcontentloaded'});check();lists.push(list);
@@ -149,8 +149,8 @@ export async function readExistingPhotos(context,product,{check=()=>{},log=()=>{
  }
  check();
  const formUrl=page.url(),editors=[];
- const openEditors=context.pages().filter(p=>!p.isClosed()&&/^https:\/\/sell\.smartstore\.naver\.com\/#\/editor(?:\?|$)/.test(p.url()));
- for(const p of context.pages())if(!p.isClosed()&&/^https:\/\/sell\.smartstore\.naver\.com\/#\/editor(?:\?|$)/.test(p.url())&&await p.opener()===page)editors.push(p);
+ const openEditors=context.pages().filter(p=>!p.isClosed()&&/^https:\/\/sell\.smartstore\.naver\.com\/(?:#\/)?editor(?:\?|$)/.test(p.url()));
+ for(const p of context.pages())if(!p.isClosed()&&/^https:\/\/sell\.smartstore\.naver\.com\/(?:#\/)?editor(?:\?|$)/.test(p.url())&&await p.opener()===page)editors.push(p);
  if(!editors.length&&openEditors.length){
   const formUrls=[...new Set(context.pages().filter(p=>!p.isClosed()&&isSmartstoreDetailEditUrl(p.url())).map(p=>p.url()))];
   if(openEditors.length!==1||formUrls.length!==1||formUrls[0]!==formUrl)throw Error('열린 상세 편집기의 상품 연결이 불명확합니다. 현재 상품의 편집기 한 개를 남겨 주세요.');

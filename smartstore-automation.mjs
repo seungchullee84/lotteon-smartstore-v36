@@ -37,8 +37,16 @@ export class SmartstoreAutomation extends BrowserAutomation{
   }
   async detectDetailEditPage(){
     this.stopped=false;await this.connectChrome(SMARTSTORE_HOME);
-    const pages=this.context.pages().filter(p=>!p.isClosed()&&isSmartstoreDetailEditUrl(p.url()));
-    if(!pages.length)return {ok:false,reason:'no-edit-tab',message:'전용 크롬에서 바꿀 상품의 조회/수정 화면을 열어 주세요.'};
+    const allPages=this.context.pages().filter(p=>!p.isClosed());
+    const pages=allPages.filter(p=>isSmartstoreDetailEditUrl(p.url()));
+    if(!pages.length){
+      const hasList=allPages.some(p=>/^https:\/\/sell\.smartstore\.naver\.com\/(?:#\/)?products\/origin-list(?:\?|$)/.test(p.url()));
+      const hasOnlyEditor=allPages.some(p=>/^https:\/\/sell\.smartstore\.naver\.com\/(?:#\/)?editor(?:\?|$)/.test(p.url()));
+      const hint=hasList
+        ?'현재 전용 크롬에 [상품조회 목록]만 열려 있습니다. 바꿀 상품의 [수정] 버튼을 눌러 개별 상품 조회/수정 화면을 열어 주세요.'+(hasOnlyEditor?' (열려 있는 예전 편집기 창은 닫아 주세요.)':'')
+        :'전용 크롬에서 [1. 스마트스토어 열기] → 상품조회 → 바꿀 상품의 [수정] 버튼을 눌러 조회/수정 화면을 열어 주세요.';
+      return {ok:false,reason:'no-edit-tab',openUrls:allPages.map(p=>p.url()).slice(0,5),message:hint};
+    }
     if(pages.length>1)return {ok:false,reason:'multiple-edit-tabs',count:pages.length,message:`조회/수정 창이 ${pages.length}개 열려 있습니다. 교체할 상품 창 하나만 남겨 주세요.`};
     const page=pages[0];page.setDefaultTimeout(8000);await page.bringToFront();
     const sellerCode=String(await readDetailOnlySellerCode(page)||'').trim();

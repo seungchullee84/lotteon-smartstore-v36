@@ -1,4 +1,4 @@
-export const isSmartstoreDetailEditUrl=url=>/^https:\/\/sell\.smartstore\.naver\.com\/#\/products\/edit\/\d+(?:\?[^#]*)?$/.test(String(url));
+export const isSmartstoreDetailEditUrl=url=>/^https:\/\/sell\.smartstore\.naver\.com\/(?:#\/)?products\/edit\/\d+(?:\?[^#]*)?$/.test(String(url));
 export function assertDetailOnlyProduct(sellerCode,style){
  if(!/^\d{6}$/.test(style||'')||!String(sellerCode).includes(style))throw Error('판매자 상품코드에 현재 품번 6자리가 연속으로 포함되어 있지 않습니다.');
 }
