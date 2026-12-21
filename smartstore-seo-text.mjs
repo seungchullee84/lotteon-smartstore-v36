@@ -1,5 +1,6 @@
 import {readdir,readFile} from 'node:fs/promises';
 import path from 'node:path';
+import {mannequinWearingNote} from './smartstore-template-one.mjs';
 
 const URL_RE=/https?:\/\/\S+|(?:www\.)?(?:youtube\.com|youtu\.be)\S*/gi;
 const BRUSHED_RE=/브러쉬드|브러시드|brushed/gi;
@@ -536,6 +537,28 @@ export function formatNaturalKoreanKeyword(keyword){
  return merged.join(' ').replace(/\s+/g,' ').trim();
 }
 
+export function buildSmartstoreSeoMiddleText(product){
+ if(!product||typeof product!=='object')return '';
+ const points=extractVerifiedSellingPoints(product,{maxCount:4});
+ const wearing=cleanInline(mannequinWearingNote(product));
+ const sizes=[...new Set((Array.isArray(product.sizes)?product.sizes:[]).map(s=>cleanInline(s)).filter(Boolean))];
+ if(!points.length&&!wearing)return '';
+ const lines=[];
+ lines.push('■ 상품 핵심 포인트 및 매장 착용 안내');
+ for(const pt of points){
+  if(pt.description&&pt.description!==pt.title){
+   lines.push(`• ${pt.title}: ${pt.description}`);
+  }else{
+   lines.push(`• ${pt.title}`);
+  }
+ }
+ if(wearing){
+  const sizeNote=sizes.length?` (${sizes.join(', ')} 사이즈 구성)`:'';
+  lines.push(`• 매장 마네킹 착용 기준: ${wearing}${sizeNote}`);
+ }
+ return sanitizeCustomSeoBottomText(lines.join('\n\n'));
+}
+
 export function buildSmartstoreSeoBottomText(product,keywords=[],_opts={}){
  if(!product||typeof product!=='object')return '';
  const style=cleanInline(product.style);
@@ -594,9 +617,9 @@ export function buildSmartstoreSeoBottomText(product,keywords=[],_opts={}){
   blocks.push(...specItems);
  }
 
- // 4. 자주 묻는 질문 (Q&A) — 문답 1건마다 단락 분리, 품번 표기 제거
+ // 4. 자주 묻는 질문 (Q&A · AEO 두괄식 직답 + GEO 공식 근거, 품번 표기 제거)
  blocks.push('■ 자주 묻는 질문 (Q&A)');
- blocks.push('Q. 정품인가요? 어디에서 출고되나요?\nA. 롯데백화점 동탄점 지오다노 공식 매장에서 검수 후 출고되는 정품입니다.');
+ blocks.push('Q. 정품인가요? 어디에서 출고되나요?\nA. 네, 롯데백화점 동탄점 지오다노 공식 매장에서 검수 후 출고되는 100% 정품입니다.');
 
  const factPool=`${title} ${raw} ${material} ${points.map(p=>`${p.title} ${p.description}`).join(' ')}`;
  const isWinterFact=hasAny(factPool,/기모|패딩|다운|플리스|후리스|코듀로이|골덴|캐시미어|메리노울|(?<![가-힣])울\s*\d|(?<![가-힣])모\s*\d/);
@@ -620,7 +643,8 @@ export function buildSmartstoreSeoBottomText(product,keywords=[],_opts={}){
   blocks.push(`Q. 어떤 계절과 소재의 상품인가요?\nA. ${matShort}${featureHint} ${seasonHint}`);
  }
 
- if(colors.length||sizes.length){
+ const wearing=cleanInline(mannequinWearingNote(product));
+ if(colors.length||sizes.length||wearing){
   const parts=[];
   if(colors.length){
    parts.push(colors.length>=5
@@ -628,7 +652,9 @@ export function buildSmartstoreSeoBottomText(product,keywords=[],_opts={}){
     :`${colors.join(', ')} 총 ${colors.length}가지 색상`);
   }
   if(sizes.length)parts.push(`${sizes.join(', ')} 사이즈`);
-  blocks.push(`Q. 색상과 사이즈 구성은 어떻게 되나요?\nA. ${parts.join('과 ')}로 구성되어 있습니다.`);
+  const baseAnswer=parts.length?`${parts.join('과 ')}로 구성되어 있습니다.`:'';
+  const wearAnswer=wearing?`매장 마네킹은 ${wearing} 기준입니다.`:'';
+  blocks.push(`Q. 색상과 사이즈 구성은 어떻게 되나요?\nA. ${[baseAnswer,wearAnswer].filter(Boolean).join(' ')}`);
  }
 
  // 상품명·태그와 겹치지 않는 차별화 롱테일 키워드가 있으면 자연스러운 띄어쓰기 문체로 코디/활용 Q&A 1문항 보강
@@ -658,6 +684,8 @@ export function buildSmartstoreSeoBottomText(product,keywords=[],_opts={}){
    :`${naturalPhrases.join(', ')} 등`;
   blocks.push(`Q. 어떤 스타일이나 코디에 활용하기 좋나요?\nA. ${phraseList}으로 ${seasonWord} 다양하게 매치하기 좋은 지오다노 ${noun}입니다.`);
  }
+
+ blocks.push('Q. 오늘 주문하면 언제 발송되나요?\nA. 평일·주말·공휴일 오전 11시 30분 이전 결제 건은 롯데백화점 동탄점 매장에서 당일 출고됩니다. (백화점 정기휴무일 제외, 재고 소진 시 2~3일 소요)');
 
  return sanitizeCustomSeoBottomText(blocks.join('\n\n'));
 }

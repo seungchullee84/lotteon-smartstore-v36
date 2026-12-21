@@ -23,6 +23,7 @@ import { saveSmartstoreAIKey } from './smartstore-ai-settings.mjs';
 import { smartstoreUploadParts } from './smartstore-detail-upload.mjs';
 import {
   buildSmartstoreSeoTopText,
+  buildSmartstoreSeoMiddleText,
   buildSmartstoreSeoBottomText,
   buildComplementaryDetailTitle,
   buildSmartstoreSeoBottomTextFromKeywords,
@@ -212,15 +213,18 @@ export function createSmartstoreRoutes({
     });
     const parts = await prepareSmartstoreParts(output, folder, detail, workRoot, { signal, log, style: product.style });
     try {
-      const { text: seoTopText, bottomText: seoBottomText } = await buildSeoTextAndKeywords(product);
+      const { text: seoTopText, middleText: seoMiddleText, bottomText: seoBottomText } = await buildSeoTextAndKeywords(product);
       if (seoTopText) parts.seoTopText = seoTopText;
+      if (seoMiddleText) parts.seoMiddleText = seoMiddleText;
       if (seoBottomText) parts.seoBottomText = seoBottomText;
     } catch {
       const resolved = resolveSmartstoreSeoText(product, {
         text: buildSmartstoreSeoTopText(product),
         bottomText: buildSmartstoreSeoBottomText(product, []),
       });
+      const middleText = buildSmartstoreSeoMiddleText(product);
       if (resolved.text) parts.seoTopText = resolved.text;
+      if (middleText) parts.seoMiddleText = middleText;
       if (resolved.bottomText) parts.seoBottomText = resolved.bottomText;
     }
     return { detail, parts };
@@ -297,10 +301,12 @@ export function createSmartstoreRoutes({
       keywordSource = tagRes?.source || '';
     } catch {}
     const autoText = buildSmartstoreSeoTopText(product, keywords);
+    const middleText = buildSmartstoreSeoMiddleText(product);
     const autoBottomText = buildSmartstoreSeoBottomText(product, keywords);
     const resolved = resolveSmartstoreSeoText(product, { text: autoText, bottomText: autoBottomText });
     return {
       text: resolved.text,
+      middleText,
       bottomText: resolved.bottomText,
       autoText: resolved.autoText,
       autoBottomText: resolved.autoBottomText,

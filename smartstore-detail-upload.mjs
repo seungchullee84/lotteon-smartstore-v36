@@ -123,7 +123,7 @@ export async function smartstoreUploadParts(png,folder,brandFile,{includeVideo=t
  }
  await writeFile(cacheFile,JSON.stringify({files:records}));
  log('업로드용 상세 '+parts.length+'장 준비 · 원본 일치 재사용 '+reusedCount+'장');
- return {files:parts,reusedCount,bannerLink,footerIndex,videoAfterIndex:boundaries.indexOf(firstHeight)-1,video:video?{file:video.file,sha256:video.sha256}:null,includeVideo,dataRoot,videoOptions,hash:digest};
+ return {files:parts,reusedCount,bannerLink,footerIndex,officialIndex:boundaries.indexOf(officialTop),videoAfterIndex:boundaries.indexOf(firstHeight)-1,video:video?{file:video.file,sha256:video.sha256}:null,includeVideo,dataRoot,videoOptions,hash:digest};
 }
 async function imageForLink(editor, link) {
  const image=editor.locator('.se-component.se-image img').nth(link.index);
@@ -492,6 +492,20 @@ export async function uploadSmartstoreDetail(page,parts,{check:checkForm=()=>{},
    }else{
     const empty=editor.locator('.se-component.se-text .se-text-paragraph').filter({visible:true}).last();
     if(await empty.count())await focusSmartstoreEditorInput(editor,{check});
+    if(parts.seoMiddleText&&parts.officialIndex===index&&index>0&&!resume?.seoMiddleTextInserted){
+     try{
+      const inserted=await insertSmartstoreBottomSeoText(editor,parts.seoMiddleText,{check,log});
+      if(inserted){
+       await editor.keyboard.press('Enter');
+       await editor.evaluate(()=>new Promise(requestAnimationFrame));
+       if(resume)resume.seoMiddleTextInserted=true;
+       log('상세 중단 GEO 핵심 포인트·착용 안내 네이티브 텍스트 입력 완료');
+      }
+     }catch(e){
+      check();
+      log('상세 중단 GEO 텍스트 입력 건너뜀 (이미지·영상 업로드는 정상 진행): '+(e?.message||e));
+     }
+    }
     if(parts.bannerLink?.index===index&&index>0&&await empty.count()&&resume?.bannerSpaced!==true){
      check();await editor.keyboard.press('End');await editor.keyboard.press('Enter');
      if(resume)resume.bannerSpaced=true;
