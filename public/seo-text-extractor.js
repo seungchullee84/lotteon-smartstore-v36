@@ -208,12 +208,61 @@
     }
   }
 
-  // 상세이미지 미리보기(#detailPreview) 위·아래에 실제 업로드될 네이티브 SEO 텍스트 미리보기 박스 표시 (PNG 미포함)
+  // 상세이미지 미리보기(#detailPreview) 위·아래에 실제 업로드될 네이티브 SEO 텍스트 직접 편집 박스 표시 (PNG 미포함)
   const detailPreviewEl = document.getElementById('detailPreview');
   let topPreviewBox = null;
   let topPreviewText = null;
+  let topPreviewStatus = null;
   let bottomPreviewBox = null;
   let bottomPreviewText = null;
+  let bottomPreviewStatus = null;
+
+  function autoResizePreviewTextarea(el, minHeight, maxHeight) {
+    if (!el) return;
+    el.style.height = 'auto';
+    const next = Math.max(minHeight, Math.min(maxHeight, el.scrollHeight + 4));
+    el.style.height = `${next}px`;
+  }
+
+  function setPreviewSaveStatus(text, isError = false) {
+    for (const el of [topPreviewStatus, bottomPreviewStatus]) {
+      if (!el) continue;
+      el.textContent = text;
+      el.dataset.error = isError ? 'true' : 'false';
+    }
+  }
+
+  async function resetSeoTarget(target) {
+    if (!lastLoadedStyle) {
+      setPreviewSaveStatus('먼저 품번을 조회해 주세요', true);
+      return;
+    }
+    clearTimeout(saveTimer);
+    setPreviewSaveStatus('초기화 중…');
+    try {
+      const r = await fetch('/api/smartstore-seo-text', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          style: lastLoadedStyle,
+          sourceUrl: lastLoadedSourceUrl,
+          reset: true,
+          target,
+        }),
+      });
+      const data = await r.json();
+      if (!r.ok) throw Error(data.error || '초기화에 실패했습니다.');
+      const label = target === 'top' ? '상단 2줄' : '최하단 상세';
+      applyCurrentPayload(data, {
+        customMsg: `↺ ${data.style} ${label} 문구를 기본 자동 생성으로 초기화했습니다.`,
+      });
+      setPreviewSaveStatus('↺ 기본값 복원됨');
+    } catch (e) {
+      setMsg(currentMsg, e.message || '초기화에 실패했습니다.', true);
+      setPreviewSaveStatus('초기화 실패', true);
+    }
+  }
+
   if (detailPreviewEl && detailPreviewEl.parentNode) {
     topPreviewBox = document.createElement('div');
     topPreviewBox.id = 'detailSeoTopPreview';
@@ -223,11 +272,16 @@
     topPreviewBox.innerHTML = `
       <div class="detail-seo-preview-head">
         <span class="detail-seo-preview-badge">📝 최상단 자동 입력 · 네이버 SEO 상단 2줄</span>
-        <span class="detail-seo-preview-note">PNG 미포함 · 편집기 텍스트로 직접 삽입</span>
+        <div class="detail-seo-preview-actions">
+          <span class="detail-seo-preview-note" data-seo-status>클릭해 바로 수정 · 1초 자동저장</span>
+          <button type="button" class="detail-seo-preview-btn" data-seo-save>저장</button>
+          <button type="button" class="detail-seo-preview-btn is-subtle" data-seo-reset="top">초기화</button>
+        </div>
       </div>
-      <pre class="detail-seo-preview-body"></pre>
+      <textarea class="detail-seo-preview-body" rows="2" spellcheck="false" aria-label="최상단 네이버 SEO 상단 2줄 직접 수정" placeholder="클릭해서 최상단 SEO 텍스트를 바로 수정할 수 있습니다."></textarea>
     `;
     topPreviewText = topPreviewBox.querySelector('.detail-seo-preview-body');
+    topPreviewStatus = topPreviewBox.querySelector('[data-seo-status]');
 
     bottomPreviewBox = document.createElement('div');
     bottomPreviewBox.id = 'detailSeoBottomPreview';
@@ -237,26 +291,54 @@
     bottomPreviewBox.innerHTML = `
       <div class="detail-seo-preview-head">
         <span class="detail-seo-preview-badge">📝 최하단 자동 입력 · 네이버 상세 SEO (포인트·스펙·Q&amp;A)</span>
-        <span class="detail-seo-preview-note">PNG 미포함 · 편집기 텍스트로 직접 삽입</span>
+        <div class="detail-seo-preview-actions">
+          <span class="detail-seo-preview-note" data-seo-status>클릭해 바로 수정 · 1초 자동저장</span>
+          <button type="button" class="detail-seo-preview-btn" data-seo-save>저장</button>
+          <button type="button" class="detail-seo-preview-btn is-subtle" data-seo-reset="bottom">초기화</button>
+        </div>
       </div>
-      <pre class="detail-seo-preview-body"></pre>
+      <textarea class="detail-seo-preview-body" rows="10" spellcheck="false" aria-label="최하단 네이버 상세 SEO 텍스트 직접 수정" placeholder="클릭해서 최하단 상세 SEO 텍스트를 바로 수정할 수 있습니다."></textarea>
     `;
     bottomPreviewText = bottomPreviewBox.querySelector('.detail-seo-preview-body');
+    bottomPreviewStatus = bottomPreviewBox.querySelector('[data-seo-status]');
+
+    topPreviewText.addEventListener('input', () => {
+      autoResizePreviewTextarea(topPreviewText, 56, 140);
+      currentBox.value = topPreviewText.value;
+      setPreviewSaveStatus('수정 중… 잠시 후 자동 저장');
+      scheduleAutoSave();
+    });
+    bottomPreviewText.addEventListener('input', () => {
+      autoResizePreviewTextarea(bottomPreviewText, 180, 360);
+      currentBottomBox.value = bottomPreviewText.value;
+      setPreviewSaveStatus('수정 중… 잠시 후 자동 저장');
+      scheduleAutoSave();
+    });
+
+    for (const btn of [topPreviewBox.querySelector('[data-seo-save]'), bottomPreviewBox.querySelector('[data-seo-save]')]) {
+      btn?.addEventListener('click', () => { void saveCurrentSeoText({ silent: false }); });
+    }
+    topPreviewBox.querySelector('[data-seo-reset="top"]')?.addEventListener('click', () => { void resetSeoTarget('top'); });
+    bottomPreviewBox.querySelector('[data-seo-reset="bottom"]')?.addEventListener('click', () => { void resetSeoTarget('bottom'); });
 
     detailPreviewEl.before(topPreviewBox);
     detailPreviewEl.after(bottomPreviewBox);
   }
 
   function updateDetailSeoPreview(topText, bottomText) {
-    const cleanTop = String(topText || '').trim();
-    const cleanBottom = String(bottomText || '').trim();
+    const rawTop = String(topText || '');
+    const rawBottom = String(bottomText || '');
+    const hasTop = Boolean(rawTop.trim());
+    const hasBottom = Boolean(rawBottom.trim());
     if (topPreviewBox && topPreviewText) {
-      topPreviewText.textContent = cleanTop;
-      topPreviewBox.hidden = !cleanTop;
+      if (document.activeElement !== topPreviewText) topPreviewText.value = rawTop.trim();
+      topPreviewBox.hidden = !hasTop && document.activeElement !== topPreviewText;
+      if (!topPreviewBox.hidden) autoResizePreviewTextarea(topPreviewText, 56, 140);
     }
     if (bottomPreviewBox && bottomPreviewText) {
-      bottomPreviewText.textContent = cleanBottom;
-      bottomPreviewBox.hidden = !cleanBottom;
+      if (document.activeElement !== bottomPreviewText) bottomPreviewText.value = rawBottom.trim();
+      bottomPreviewBox.hidden = !hasBottom && document.activeElement !== bottomPreviewText;
+      if (!bottomPreviewBox.hidden) autoResizePreviewTextarea(bottomPreviewText, 180, 360);
     }
   }
 
@@ -408,8 +490,10 @@
       applyCurrentPayload(data, {
         customMsg: `✓ ${data.style} 상단 2줄·최하단 상세 저장 완료 (상세페이지 업로드 시 자동 반영됩니다)`,
       });
+      setPreviewSaveStatus('✓ 저장 완료 (업로드 반영)');
     } catch (e) {
       setMsg(currentMsg, e.message || '문구 저장 중 오류가 발생했습니다.', true);
+      setPreviewSaveStatus('저장 실패', true);
     } finally {
       saveCurBtn.disabled = false;
     }
