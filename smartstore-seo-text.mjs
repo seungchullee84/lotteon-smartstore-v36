@@ -1050,7 +1050,7 @@ function renderPreviewSeoBlock(position,badge,text){
  const inner=blocks.map(block=>{
   const lines=block.split('\n').map(l=>l.trim()).filter(Boolean);
   if(lines.length===1&&(/^(?:■ |\[.+\]$)/.test(lines[0]))){
-   return `<h3 style="margin:14px 0 6px;font-size:17px;font-weight:800;color:#141414;letter-spacing:-0.3px;">${escapePreviewHtml(lines[0])}</h3>`;
+   return `<h3 style="margin:14px 0 6px;font-size:16px;font-weight:800;color:#141414;letter-spacing:-0.3px;">${escapePreviewHtml(lines[0])}</h3>`;
   }
   const rendered=lines.map((line,idx)=>{
    const br=idx<lines.length-1?'<br>':'';
@@ -1059,7 +1059,7 @@ function renderPreviewSeoBlock(position,badge,text){
    if(idx===0&&lines.length>1&&/^(?:소재|색상|사이즈|제조 정보|세탁·관리)/.test(line))return `<strong style="display:block;color:#222;font-weight:700;margin-bottom:2px;">${escapePreviewHtml(line)}</strong>`;
    return `<span>${escapePreviewHtml(line)}</span>${br}`;
   }).join('');
-  return `<p style="margin:0 0 10px;font-size:15px;line-height:1.68;color:#333;word-break:keep-all;">${rendered}</p>`;
+  return `<p style="margin:0 0 10px;font-size:16px;line-height:1.68;color:#333;word-break:keep-all;">${rendered}</p>`;
  }).join('');
  const topBorder=position==='top'?'border-bottom:1px solid #e6e2d9;':position==='middle'?'border-top:1px solid #e6e2d9;border-bottom:1px solid #e6e2d9;':'border-top:2px solid #171717;';
  return `<aside data-preview-seo-block="${position}" style="max-width:860px;margin:0 auto;padding:20px 5%;background:#ffffff;${topBorder}font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;text-align:left;box-sizing:border-box;">`

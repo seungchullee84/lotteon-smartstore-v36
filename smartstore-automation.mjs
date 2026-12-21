@@ -56,7 +56,7 @@ export class SmartstoreAutomation extends BrowserAutomation{
       const binding=run.formBinding;
       await binding.verify();
       const forms=this.context?.pages().filter(p=>!p.isClosed()&&isSmartstoreInputUrl(p.url())&&/\/products\/(?:copy|edit)\//.test(p.url()))||[];
-      if(forms.length!==1||forms[0]!==binding.page)throw Error('처음 입력하던 수정·복사등록 창 하나만 남겨 주세요.');
+      if(forms.length!==1||forms[0]!==(binding.page.__rawPage||binding.page))throw Error('처음 입력하던 수정·복사등록 창 하나만 남겨 주세요.');
       this.page=binding.page;this.copyFormUrl=binding.url;this.formMode=isSmartstoreDetailEditUrl(binding.url)?'edit':'copy';this.boundProductStyle=product.style;
       this.log('이전 작업과 같은 품번·판매자 화면 확인');
       return;

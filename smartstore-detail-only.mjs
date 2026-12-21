@@ -11,9 +11,11 @@ export function findSmartstoreContentFrame(page){
  if(pinned&&!pinned.isDetached?.()&&raw.frames().includes(pinned))return pinned;
  return raw.frames().find(f=>!f.isDetached?.()&&NCP_CONTENT_FRAME_RE.test(f.url()))||null;
 }
+const SCOPE_PROXY_CACHE=new WeakMap();
 export function wrapSmartstoreScope(page){
  if(!page||typeof page.frames!=='function'||page.__isSmartstoreScope)return page;
- return new Proxy(page,{
+ if(SCOPE_PROXY_CACHE.has(page))return SCOPE_PROXY_CACHE.get(page);
+ const proxy=new Proxy(page,{
   get(target,prop){
    if(prop==='__isSmartstoreScope')return true;
    if(prop==='__rawPage')return target;
@@ -25,6 +27,8 @@ export function wrapSmartstoreScope(page){
    return typeof val==='function'?val.bind(target):val;
   },
  });
+ SCOPE_PROXY_CACHE.set(page,proxy);
+ return proxy;
 }
 export async function waitForSmartstoreScope(page,{timeout=20000}={}){
  const raw=page?.__rawPage||page;

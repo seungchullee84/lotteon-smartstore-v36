@@ -382,11 +382,32 @@ async function detailPrefix(editor,tasks,{parts,resume,check}){
  if(resume){delete resume.pendingImage;resume.confirmedCount=media.length;}
  return media.length;
 }
+export async function ensureSmartstoreEditorFontSize16(editor,{check=()=>{}}={}){
+ const raw=editor?.__rawPage||editor;
+ if(!raw||typeof raw.frames!=='function')return false;
+ check();
+ const toggle=editor.locator('button[data-name="font-size"]:not([data-value])').filter({visible:true}).first();
+ if(!await toggle.count())return false;
+ const currentLabel=String(await toggle.innerText().catch(()=>'')).trim();
+ if(/^16(?:\D|$)/.test(currentLabel))return true;
+ await toggle.click({timeout:3000}).catch(()=>{});
+ const option16=editor.locator('button[data-name="font-size"][data-value="fs16"]').filter({visible:true}).first();
+ if(await option16.count()){
+  await option16.click({timeout:3000}).catch(()=>{});
+ }
+ await editor.evaluate(()=>new Promise(requestAnimationFrame)).catch(()=>{});
+ if(!await editor.evaluate(()=>document.activeElement?.id?.startsWith('input_buffer')).catch(()=>false)){
+  await editor.locator('iframe[id^="input_buffer"]').focus().catch(()=>{});
+ }
+ return true;
+}
+
 export async function insertSmartstoreTopSeoText(editor,text,{check=()=>{},log=()=>{}}={}){
  const lines=String(text||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
  if(!lines.length)return false;
  check();
  await focusSmartstoreEditorInput(editor,{check});
+ await ensureSmartstoreEditorFontSize16(editor,{check});
  for(let i=0;i<lines.length;i++){
   check();
   await editor.keyboard.insertText(lines[i]);
@@ -395,7 +416,7 @@ export async function insertSmartstoreTopSeoText(editor,text,{check=()=>{},log=(
  check();
  await editor.keyboard.press('Enter');
  await editor.evaluate(()=>new Promise(requestAnimationFrame));
- log(`상세 상단 SEO 요약 텍스트 ${lines.length}줄 입력 완료`);
+ log(`상세 상단 SEO 요약 텍스트 ${lines.length}줄 입력 완료 (글자 크기 16)`);
  return true;
 }
 
@@ -458,8 +479,10 @@ export async function insertSmartstoreBottomSeoText(editor,text,{check=()=>{},lo
  check();
  await editor.keyboard.press('End');
  await editor.keyboard.press('Enter');
+ await ensureSmartstoreEditorFontSize16(editor,{check});
  for(let p=0;p<paragraphs.length;p++){
   const lines=paragraphs[p];
+  if(p>0)await ensureSmartstoreEditorFontSize16(editor,{check});
   for(let i=0;i<lines.length;i++){
    check();
    await editor.keyboard.insertText(lines[i]);
@@ -469,7 +492,7 @@ export async function insertSmartstoreBottomSeoText(editor,text,{check=()=>{},lo
  }
  await editor.evaluate(()=>new Promise(requestAnimationFrame));
  const totalLines=paragraphs.reduce((acc,lines)=>acc+lines.length,0);
- log(`상세 최하단 SEO 텍스트 ${paragraphs.length}단락(${totalLines}줄) 입력 완료`);
+ log(`상세 텍스트 ${paragraphs.length}단락(${totalLines}줄) 입력 완료 (글자 크기 16)`);
  return true;
 }
 
