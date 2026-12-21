@@ -318,6 +318,7 @@ h1,h2,h3,b,strong{word-break:keep-all;overflow-wrap:break-word;text-wrap:pretty}
 [data-attention-benefit]:empty{display:none}
 @media(max-width:600px){
  [data-product-intro]{padding:26px 5% 34px!important}
+ [data-header-logos]{flex-wrap:wrap!important;gap:10px!important;padding-bottom:16px!important;margin-bottom:22px!important}
  [data-product-intro] [data-attention-benefit]{font-size:28px!important}
  [data-product-points]{display:flex!important;flex-direction:column!important;gap:12px!important}
  [data-shipping-promo] > div:last-child{grid-template-columns:1fr!important}
