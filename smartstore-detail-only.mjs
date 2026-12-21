@@ -7,6 +7,8 @@ const SCOPE_DOM_METHODS=new Set([
 export function findSmartstoreContentFrame(page){
  const raw=page?.__rawPage||page;
  if(!raw||typeof raw.frames!=='function')return null;
+ const pinned=raw.__smartstoreContentFrame;
+ if(pinned&&!pinned.isDetached?.()&&raw.frames().includes(pinned))return pinned;
  return raw.frames().find(f=>!f.isDetached?.()&&NCP_CONTENT_FRAME_RE.test(f.url()))||null;
 }
 export function wrapSmartstoreScope(page){

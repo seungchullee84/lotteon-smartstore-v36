@@ -16,15 +16,36 @@ import {normalizeSmartstoreProductLink} from './smartstore-product-link.mjs';
 import {isSmartstoreDetailEditUrl,waitForSmartstoreScope} from './smartstore-detail-only.mjs';
 import {bindSmartstoreDraft} from './smartstore-upload-recovery.mjs';
 import {normalizeSeoTextForCompare} from './smartstore-seo-text.mjs';
-export async function waitForSmartstoreEditorInput(editor,{check=()=>{}}={}){
+export async function waitForSmartstoreEditorInput(editor,{check=()=>{},timeout=30000}={}){
  check();
- const scope=await waitForSmartstoreScope(editor,{timeout:20000});
- check();
- await scope.locator('iframe[id^="input_buffer"]').waitFor({state:'attached',timeout:30000});
- // Image captions also use se-text-paragraph, including hidden captions at
- // the start of restored documents. Wait for an actual visible text component.
- await scope.locator('.se-component.se-text .se-text-paragraph').filter({visible:true}).first().waitFor({state:'visible',timeout:30000});
- check();
+ const raw=editor?.__rawPage||editor;
+ if(!raw||typeof raw.frames!=='function'){
+  await editor.locator('iframe[id^="input_buffer"]').waitFor({state:'attached',timeout});
+  await editor.locator('.se-component.se-text .se-text-paragraph').filter({visible:true}).first().waitFor({state:'visible',timeout});
+  check();
+  return;
+ }
+ const deadline=Date.now()+timeout;
+ while(Date.now()<deadline){
+  check();
+  if(raw.isClosed?.())throw Error('상세 편집기 창이 닫혔습니다.');
+  for(const frame of raw.frames()){
+   if(frame.isDetached?.())continue;
+   const ready=await frame.evaluate(()=>{
+    if(!document.querySelector('iframe[id^="input_buffer"]'))return false;
+    return [...document.querySelectorAll('.se-component.se-text .se-text-paragraph')].some(p=>{
+     const r=p.getBoundingClientRect();return r.width>0&&r.height>0;
+    });
+   }).catch(()=>false);
+   if(ready){
+    raw.__smartstoreContentFrame=frame;
+    check();
+    return;
+   }
+  }
+  await new Promise(r=>setTimeout(r,200));
+ }
+ throw Error('상세 편집기 입력 준비(input_buffer)를 30초 내에 확인하지 못했습니다.');
 }
 export async function focusSmartstoreEditorInput(editor,{check=()=>{}}={}){
  check();
