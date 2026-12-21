@@ -163,7 +163,7 @@ function splitRectRecursive(data, width, rect, minW, minH, depth = 0) {
   for (let dy = 0; dy < rh; dy++) {
     rowFlags[dy] = isRowContent(data, width, trimmed.top + dy, trimmed.left, trimmed.right);
   }
-  const hGap = Math.max(2, Math.round(width * 0.008));
+  const hGap = Math.max(1, Math.round(width * 0.004));
   const hBands = findRuns(rowFlags, Math.max(10, Math.round(minH * 0.35)), hGap);
   if (hBands.length > 1) {
     const out = [];
@@ -180,13 +180,12 @@ function splitRectRecursive(data, width, rect, minW, minH, depth = 0) {
     if (out.length) return out;
   }
 
-  // 2) 세로 여백 띠(gutter)로 2열·3열 사진 분할 시도
+  // 2) 세로 여백 띠(gutter)로 2열·3열 사진 분할 시도 (6~12px 좁은 사진 간격도 정확히 분리하도록 gap=0)
   const colFlags = new Array(rw);
   for (let dx = 0; dx < rw; dx++) {
     colFlags[dx] = isColContent(data, width, trimmed.left + dx, trimmed.top, trimmed.bottom);
   }
-  const vGap = Math.max(2, Math.round(width * 0.008));
-  const vBands = findRuns(colFlags, minW, vGap);
+  const vBands = findRuns(colFlags, minW, 0);
   if (vBands.length > 1) {
     const out = [];
     for (const [x0, x1] of vBands) {
