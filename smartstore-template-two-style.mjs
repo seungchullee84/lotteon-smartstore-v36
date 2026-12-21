@@ -249,9 +249,10 @@ export const templateTwoCss=`
 }
 .ss2-palette-name{
   display:block;
-  font-size:18px;
-  line-height:1.4;
-  font-weight:700;
+  font-size:20px;
+  line-height:1.38;
+  font-weight:800;
+  letter-spacing:-0.02em;
   color:var(--ink);
   margin-top:14px;
   padding-top:12px;
@@ -316,18 +317,18 @@ export const templateTwoCss=`
 }
 .ss2-color-number{
   font-family:'Poppins','Pretendard',sans-serif;
-  font-size:34px;
+  font-size:44px;
   line-height:1;
-  font-weight:700;
+  font-weight:800;
   color:var(--accent);
   font-variant-numeric:tabular-nums;
 }
 .ss2-color-head h2{
   font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
-  font-size:32px;
+  font-size:36px;
   font-weight:800;
   letter-spacing:-0.02em;
-  line-height:1.3;
+  line-height:1.25;
   color:var(--ink);
 }
 .ss2-caption{
