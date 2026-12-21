@@ -862,9 +862,30 @@ const server = http.createServer(async (req, res) => {
           state.error = null;
           try {
             const dimensions = await saveSmartstoreDetail(p, state.folder, savedPath, { signal: controller.signal });
+            const manualPkg = await smartstoreRoutes.exportManualPackageForSavedDetail(
+              p,
+              state.folder,
+              savedPath,
+              dimensions,
+              saveFolder,
+              controller.signal
+            );
+            if (b.openFolder !== false && process.platform === 'win32') {
+              const child = spawn('explorer.exe', [manualPkg.packageDir], { detached: true, stdio: 'ignore', windowsHide: true });
+              child.on('error', () => {});
+              child.unref();
+            }
             state.phase = 'done';
-            log('스마트스토어 확정 템플릿 상세페이지 저장 완료 · 품번 ' + p.style);
-            return json(res, 200, { ok: true, path: savedPath, ...dimensions });
+            log(`스마트스토어 수동 업로드 패키지 저장 완료 · 품번 ${p.style} (분할 PNG ${manualPkg.partNames.length}장 + SEO 텍스트 파일) · ${manualPkg.packageDir}`);
+            return json(res, 200, {
+              ok: true,
+              path: savedPath,
+              ...dimensions,
+              packageDir: manualPkg.packageDir,
+              partNames: manualPkg.partNames,
+              textFile: manualPkg.textFile,
+              seoTexts: manualPkg.seoTexts,
+            });
           } catch (e) {
             state.phase = controller.signal.aborted ? 'stopped' : 'error';
             state.error = controller.signal.aborted ? null : e.message;
