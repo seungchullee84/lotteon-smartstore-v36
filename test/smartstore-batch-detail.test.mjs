@@ -5,6 +5,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import {
   extractStyleFromSellerCode,
+  suggestStyleCandidatesFromEdit,
   parseBatchDetailStyles,
   createSmartstoreBatchDetailQueue,
   findReusableLocalFolder,
@@ -36,6 +37,22 @@ test('extractStyleFromSellerCode extracts 6-digit style codes safely', () => {
   assert.equal(extractStyleFromSellerCode('241142'), '241142');
   assert.equal(extractStyleFromSellerCode('1234567890'), null);
   assert.equal(extractStyleFromSellerCode(''), null);
+});
+
+test('suggestStyleCandidatesFromEdit resolves 5-digit suffix via local data without modifying seller code', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'ss-batch-cand-'));
+  try {
+    await mkdir(path.join(root, 'smartstore-details', '026980'), { recursive: true });
+    const list = await suggestStyleCandidatesFromEdit({
+      sellerCode: '',
+      productName: '지오다노 맨투맨 남자 긴팔 기모 티셔츠 26980',
+      dataRoot: root,
+    });
+    assert.equal(list.length, 1);
+    assert.equal(list[0].style, '026980');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 test('parseBatchDetailStyles deduplicates and enforces maxItems', () => {

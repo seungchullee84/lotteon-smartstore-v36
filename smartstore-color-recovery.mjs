@@ -8,14 +8,15 @@ export async function importSmartstoreColorPhotos(product,folder,options){
  const {dataRoot,signal,readSource,assertCurrent=()=>{},prepare=prepareSmartstoreAuto}=options;
  const check=()=>{signal?.throwIfAborted();assertCurrent(product,folder);};
  check();
- const source=await readSource(product,{signal,isolated:options.isolatedSource===true});check();
+ const allowStyleOverride=options.allowStyleOverride===true;
+ const source=await readSource(product,{signal,isolated:options.isolatedSource===true,allowStyleOverride});check();
  // Check identity before downloading or modifying a style's local files.
- allImportedPhotoChoices({...source,candidates:[]},product);
- const stage=await stageImportedPhotos(source,folder,options);check();
+ allImportedPhotoChoices({...source,candidates:[]},product,[],[],{allowStyleOverride});
+ const stage=await stageImportedPhotos(source,folder,{...options,allowStyleOverride});check();
  let known=[],ignored=[];
  try{const draft=JSON.parse(await readFile(path.join(dataRoot,'smartstore-details',product.style,'draft.json'),'utf8'));if(draft.style!==product.style||draft.sourceUrl!==product.sourceUrl)throw Error('기존 사진 매칭 자료의 품번·출처가 다릅니다.');known=draft.photoMapping?.files||[];ignored=draft.photoMapping?.ignoredPhotos||[];}catch(error){if(error.code!=='ENOENT')throw error;}
- const choices=allImportedPhotoChoices(stage,product,known,ignored);
- const result=await applyImportedPhotos(product,folder,choices,{...options,automatic:true});check();
+ const choices=allImportedPhotoChoices(stage,product,known,ignored,{allowStyleOverride});
+ const result=await applyImportedPhotos(product,folder,choices,{...options,automatic:true,allowStyleOverride});check();
  const prepared=await prepare(product,folder,options);check();
  assertImportedPhotoCoverage(stage,prepared,choices,{requireSellingPoints:false});
  if(prepared.smartstoreDetail?.pendingPhotoCount)throw Error('기존 상품 사진을 가져온 뒤에도 색상 연결이 남아 있습니다.');

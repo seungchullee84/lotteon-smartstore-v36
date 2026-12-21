@@ -54,11 +54,13 @@ export async function readDetailOnlySellerCode(page){
  if(!await code.count())await scope.getByRole('button',{name:/^판매자 코드/}).click();
  await code.waitFor({state:'attached',timeout:10000});return code.inputValue();
 }
-export async function bindSmartstoreDetailEdit(context,style){
+export async function bindSmartstoreDetailEdit(context,style,{allowStyleOverride=false}={}){
  const pages=context.pages().filter(p=>!p.isClosed()&&isSmartstoreDetailEditUrl(p.url()));
  if(pages.length!==1)throw Error(pages.length?'조회/수정 창이 여러 개입니다. 사용할 창 하나만 남겨 주세요.':'전용 크롬에서 상품조회 → 해당 상품 조회/수정 화면을 직접 열어 주세요.');
  const page=await waitForSmartstoreScope(pages[0]);page.setDefaultTimeout(8000);await page.bringToFront();
- assertDetailOnlyProduct(await readDetailOnlySellerCode(page),style);return page;
+ const sellerCode=await readDetailOnlySellerCode(page);
+ if(!allowStyleOverride)assertDetailOnlyProduct(sellerCode,style);
+ return page;
 }
 export function twoChoiceSellerStyle(code,products){
  if(!Array.isArray(products)||products.length!==2||products.some(p=>!/^\d{6}$/.test(p.style||'')))throw Error('저장한 두 상품 품번을 확인해 주세요.');

@@ -13,6 +13,7 @@ import {
   createSmartstoreBatchDetailQueue,
   findReusableLocalFolder,
   cleanupTempRenderOutput,
+  suggestStyleCandidatesFromEdit,
 } from './smartstore-batch-detail.mjs';
 import { loadSmartstoreLinkedComparison, prependSmartstoreLinkedComparison, linkedComparisonPreview } from './smartstore-linked-comparison.mjs';
 import { TEMPLATE_ASSET_NAMES } from './smartstore-detail.mjs';
@@ -256,7 +257,7 @@ export function createSmartstoreRoutes({
     uploadWarmup?.controller.abort();
   }
 
-  async function prepareAndRenderStyleForBatch(style, detailTemplate, { signal, photoRecoveryMode = 'none', verboseLog = null } = {}) {
+  async function prepareAndRenderStyleForBatch(style, detailTemplate, { signal, photoRecoveryMode = 'none', allowStyleOverride = false, verboseLog = null } = {}) {
     signal?.throwIfAborted();
     const stepLog = verboseLog || (() => {});
     const resolvedTemplate = resolveDetailTemplate(detailTemplate);
@@ -314,11 +315,13 @@ export function createSmartstoreRoutes({
           apiKey: backgroundApiKeyState.value,
           log: stepLog,
           isolatedSource: isolated,
+          allowStyleOverride,
           prepare: prepareDetailWithoutMainRequirement,
           readSource: (p, opts) => smartBot.importExistingPhotos(p, {
             ...opts,
             isolated,
             preferOpenEdit,
+            allowStyleOverride,
           }),
         });
         stepLog(`기존 상세 사진 ${imported.result.selectedCount}장 자동 회수·품번 폴더 보존 완료 · 새 템플릿 ${resolvedTemplate}로 재조립합니다.`);
@@ -614,23 +617,34 @@ export function createSmartstoreRoutes({
         json(res, 200, { ok: false, reason: 'busy', message: '다른 작업이 진행 중입니다. 완료 후 다시 감지해 주세요.' });
         return true;
       }
+      const overrideRaw = String(url.searchParams.get('overrideStyle') || '').trim();
+      const overrideStyle = /^\d{6}$/.test(overrideRaw) ? overrideRaw : null;
       try {
         const detected = await smartBot.detectDetailEditPage();
         if (!detected.ok) {
           json(res, 200, detected);
           return true;
         }
+        const candidates = await suggestStyleCandidatesFromEdit({
+          sellerCode: detected.sellerCode,
+          productName: detected.productName,
+          dataRoot,
+        });
+        const effectiveStyle = overrideStyle || detected.style || null;
         const qStatus = await batchDetailQueue.status();
-        const prepared = await batchDetailQueue.getPrepared(detected.style, qStatus.template);
-        const queueItem = await batchDetailQueue.getItem(detected.style);
-        const localPhotos = await findPhotos({ style: detected.style }, { dataRoot }).catch(() => []);
+        const prepared = effectiveStyle ? await batchDetailQueue.getPrepared(effectiveStyle, qStatus.template) : null;
+        const queueItem = effectiveStyle ? await batchDetailQueue.getItem(effectiveStyle) : null;
+        const localPhotos = effectiveStyle ? await findPhotos({ style: effectiveStyle }, { dataRoot }).catch(() => []) : [];
         json(res, 200, {
           ...detected,
+          effectiveStyle,
+          overrideStyle,
+          candidates,
           template: qStatus.template,
           preparedReady: Boolean(prepared),
           preparedPartsCount: prepared?.parts?.files?.length || 0,
           localPhotoCount: localPhotos.length,
-          willRecoverFromEdit: !prepared && localPhotos.length === 0,
+          willRecoverFromEdit: Boolean(effectiveStyle) && !prepared && localPhotos.length === 0,
           queueItem,
         });
         return true;
@@ -1608,16 +1622,27 @@ export function createSmartstoreRoutes({
       if (state.busy) throw Error('진행 중인 작업이 끝난 뒤 실행해 주세요.');
       const qStatus = await batchDetailQueue.status();
       const targetTemplate = b.template !== undefined ? resolveDetailTemplate(b.template) : qStatus.template;
+      const rawOverride = String(b.overrideStyle ?? '').trim();
+      if (rawOverride && !/^\d{6}$/.test(rawOverride)) {
+        throw Error('직접 지정할 품번은 숫자 6자리로 입력해 주세요.');
+      }
+      const overrideStyle = rawOverride || null;
+      const allowStyleOverride = Boolean(overrideStyle);
       smartBot.stopped = false;
       job('smartstore-detail-only', async () => {
         const signal = getActiveAbort().signal;
         const started = Date.now();
-        log(`열린 스마트스토어 조회/수정 화면 품번 자동감지 시작 · 적용 템플릿 ${targetTemplate}`);
+        log(`열린 스마트스토어 조회/수정 화면 확인 시작 · 적용 템플릿 ${targetTemplate}${overrideStyle ? ` · 사용자 지정 품번 ${overrideStyle} (판매자코드 미변경)` : ''}`);
         const detected = await smartBot.detectDetailEditPage();
         signal.throwIfAborted();
-        if (!detected.ok) throw Error(detected.message || '조회/수정 화면에서 품번을 감지하지 못했습니다.');
-        const style = detected.style;
-        log(`품번 자동감지 완료 · ${style} (판매자코드: ${detected.sellerCode})`);
+        if (!detected.ok) throw Error(detected.message || '조회/수정 화면을 확인하지 못했습니다.');
+        const style = overrideStyle || detected.style;
+        if (!style) {
+          throw Error('열린 화면의 판매자 상품코드에서 6자리 품번을 찾지 못했습니다. [🔍 열린 화면 품번·사진 확인] 후 추천 후보를 선택하거나 [직접 품번 지정] 칸에 6자리 품번을 입력해 주세요.');
+        }
+        log(overrideStyle
+          ? `사용자 직접 지정 품번 사용 · ${style} (열린 화면 판매자코드: ${detected.sellerCode || '없음'} · 판매자코드 미변경)`
+          : `품번 자동감지 완료 · ${style} (판매자코드: ${detected.sellerCode})`);
 
         let prepared = await batchDetailQueue.getPrepared(style, targetTemplate);
         let recoveredPhotoCount = 0;
@@ -1628,6 +1653,7 @@ export function createSmartstoreRoutes({
           prepared = await prepareAndRenderStyleForBatch(style, targetTemplate, {
             signal,
             photoRecoveryMode: 'open-edit',
+            allowStyleOverride,
             verboseLog: log,
           });
           recoveredPhotoCount = Number(prepared.recoveredPhotoCount || 0);
@@ -1644,9 +1670,9 @@ export function createSmartstoreRoutes({
           folder: prepared.folder,
           signal,
           log,
-          connect: p => smartBot.preflightDetailOnly(p),
+          connect: p => smartBot.preflightDetailOnly(p, { allowStyleOverride }),
           render: async () => prepared.parts,
-          upload: (p, folder, parts) => smartBot.updateDetailOnly(p, folder, parts),
+          upload: (p, folder, parts) => smartBot.updateDetailOnly(p, folder, parts, { allowStyleOverride }),
         });
 
         const durationSec = Number(((Date.now() - started) / 1000).toFixed(1));
@@ -1656,9 +1682,9 @@ export function createSmartstoreRoutes({
           durationSec,
           recoveredPhotoCount,
         });
-        log(`자동감지 상세 이식 완료 · ${style} (${durationSec}초${recoveredPhotoCount > 0 ? ` · 기존사진 ${recoveredPhotoCount}장 회수·품번 폴더 보존` : ''}) · 판매자센터에서 확인 후 [저장하기]를 누르세요.`);
+        log(`상세 이식 완료 · ${style} (${durationSec}초${recoveredPhotoCount > 0 ? ` · 기존사진 ${recoveredPhotoCount}장 회수·품번 폴더 보존` : ''}) · 판매자센터에서 확인 후 [저장하기]를 누르세요.`);
       });
-      json(res, 202, { ok: true, template: targetTemplate });
+      json(res, 202, { ok: true, template: targetTemplate, overrideStyle });
       return true;
     }
 

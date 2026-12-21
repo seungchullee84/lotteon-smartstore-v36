@@ -24,6 +24,14 @@
         <p id="batchDetailDetectBox" class="batch-detail-detect-box" role="status" aria-live="polite">
           전용 크롬에서 바꿀 상품의 <strong>조회/수정 화면</strong>을 연 뒤 아래 초록 버튼을 누르세요. 로컬에 사진이 없어도 <strong>열린 수정 화면의 기존 사진을 자동 추출 → 새 템플릿으로 갈아끼워 다시 이식</strong>합니다.
         </p>
+        <div id="batchDetailCandidates" class="batch-detail-candidates" hidden></div>
+        <div class="batch-detail-override-row">
+          <label for="batchDetailOverrideInput">직접 품번 지정 <small>(품번 꼬인 상품용 · 비워 두면 자동감지 · 판매자코드 미변경)</small></label>
+          <div class="batch-detail-override-inputs">
+            <input id="batchDetailOverrideInput" type="text" inputmode="numeric" maxlength="6" placeholder="예: 026980" autocomplete="off" spellcheck="false">
+            <button type="button" id="batchDetailOverrideClear" class="secondary">비우기</button>
+          </div>
+        </div>
         <div class="batch-detail-live-actions">
           <button type="button" id="batchDetailReplaceBtn" class="batch-replace-primary">⚡ 열린 수정 화면 자동감지 → 기존사진 보존·새 템플릿 즉시 이식</button>
           <button type="button" id="batchDetailDetectBtn" class="secondary">🔍 열린 화면 품번·사진 확인</button>
@@ -76,6 +84,9 @@
 
   const badgeEl = panel.querySelector('#batchDetailBadge');
   const detectBoxEl = panel.querySelector('#batchDetailDetectBox');
+  const candidatesEl = panel.querySelector('#batchDetailCandidates');
+  const overrideInputEl = panel.querySelector('#batchDetailOverrideInput');
+  const overrideClearBtn = panel.querySelector('#batchDetailOverrideClear');
   const replaceBtn = panel.querySelector('#batchDetailReplaceBtn');
   const detectBtn = panel.querySelector('#batchDetailDetectBtn');
   const tplBtns = [...panel.querySelectorAll('.batch-tpl-btn')];
@@ -278,31 +289,86 @@
     };
   }
 
-  detectBtn.onclick = async () => {
+  function renderCandidates(list = [], activeStyle = '') {
+    if (!candidatesEl) return;
+    if (!Array.isArray(list) || !list.length) {
+      candidatesEl.hidden = true;
+      candidatesEl.innerHTML = '';
+      return;
+    }
+    candidatesEl.hidden = false;
+    candidatesEl.innerHTML = `
+      <span class="batch-cand-label">추천 품번 (1클릭 지정):</span>
+      ${list.map(c => `
+        <button type="button" class="batch-cand-chip ${c.style === activeStyle ? 'is-selected' : ''}" data-pick-style="${escapeHtml(c.style)}" title="${escapeHtml(c.reason)}">
+          <strong>${escapeHtml(c.style)}</strong> <span>${escapeHtml(c.reason)}</span>
+        </button>
+      `).join('')}
+    `;
+  }
+
+  async function runDetect(overrideVal = '') {
     detectBtn.disabled = true;
+    const cleanOverride = String(overrideVal ?? overrideInputEl?.value ?? '').replace(/\D/g, '').slice(0, 6);
     setDetectBox('전용 크롬의 열린 스마트스토어 조회/수정 화면을 확인하는 중…', 'info');
     try {
-      const r = await fetch('/api/smartstore-batch-detail/detect');
+      const qs = cleanOverride.length === 6 ? `?overrideStyle=${encodeURIComponent(cleanOverride)}` : '';
+      const r = await fetch('/api/smartstore-batch-detail/detect' + qs);
       const data = await r.json();
       if (!data.ok) {
+        renderCandidates([]);
         setDetectBox(escapeHtml(data.message || '열린 수정 화면을 찾지 못했습니다.'), 'warn');
         return;
       }
+      renderCandidates(data.candidates || [], data.effectiveStyle || '');
+      const sellerLabel = data.sellerCode ? escapeHtml(data.sellerCode) : '없음';
+      const prodLabel = escapeHtml(data.productName || '(상품명 미확인)');
+      if (!data.effectiveStyle) {
+        setDetectBox(
+          `<strong>열린 상품:</strong> ${prodLabel}<br>판매자코드: <code>${sellerLabel}</code> — 6자리 품번이 없어 위 <strong>추천 품번</strong>을 클릭하거나 <strong>직접 품번 지정</strong> 칸에 6자리를 입력해 주세요.`,
+          'warn'
+        );
+        return;
+      }
+      const modeTag = data.overrideStyle
+        ? `<span class="batch-detect-tag is-override">직접 지정: ${escapeHtml(data.overrideStyle)} (판매자코드 미변경)</span>`
+        : '';
       const badge = data.preparedReady
         ? `<span class="batch-detect-tag is-ready">✅ 템플릿 ${data.template} 사전 렌더 완료 (${data.preparedPartsCount}장 · 대기 0초)</span>`
         : data.willRecoverFromEdit
           ? `<span class="batch-detect-tag is-recover">🔄 로컬 사진 없음 · 열린 수정 화면에서 기존 사진 자동 추출 → 새 템플릿 이식</span>`
           : `<span class="batch-detect-tag is-instant">📷 로컬 사진 ${data.localPhotoCount || 0}장 확인 · 즉시 렌더 후 이식</span>`;
       setDetectBox(
-        `<strong>감지됨: ${escapeHtml(data.style)}</strong> (${escapeHtml(data.productName || data.sellerCode)}) ${badge}`,
+        `<strong>적용 품번: ${escapeHtml(data.effectiveStyle)}</strong> ${modeTag}<br>${prodLabel} <small>(판매자코드: ${sellerLabel})</small> ${badge}`,
         data.preparedReady ? 'good' : 'info'
       );
     } catch (e) {
+      renderCandidates([]);
       setDetectBox(escapeHtml(e.message || '화면 감지에 실패했습니다.'), 'warn');
     } finally {
       detectBtn.disabled = false;
     }
-  };
+  }
+
+  detectBtn.onclick = () => { void runDetect(); };
+
+  if (candidatesEl) {
+    candidatesEl.addEventListener('click', e => {
+      const btn = e.target.closest('[data-pick-style]');
+      if (!btn || !overrideInputEl) return;
+      const picked = btn.dataset.pickStyle || '';
+      overrideInputEl.value = picked;
+      void runDetect(picked);
+    });
+  }
+
+  if (overrideClearBtn && overrideInputEl) {
+    overrideClearBtn.onclick = () => {
+      overrideInputEl.value = '';
+      overrideInputEl.focus();
+      setMessage('직접 품번 지정을 비웠습니다. 다음 실행부터 판매자 상품코드 자동감지를 사용합니다.');
+    };
+  }
 
   let replaceWatchTimer = null;
   function stopReplaceWatch() {
@@ -333,6 +399,11 @@
         } else if (st.phase === 'stopped') {
           setDetectBox('작업을 중단했습니다.', 'warn');
         } else {
+          // 다음 상품 실수 덮어쓰기 방지를 위해 이식 완료 시 수동 지정 품번 칸 자동 초기화
+          if (overrideInputEl && overrideInputEl.value) {
+            overrideInputEl.value = '';
+          }
+          renderCandidates([]);
           setDetectBox(
             `<strong>✅ 템플릿 ${tpl} 상세 이식 완료!</strong> 판매자센터에서 눈으로 확인한 뒤 <strong>[저장하기]</strong>를 직접 눌러 주세요.${lastLog ? `<br><span>${escapeHtml(lastLog)}</span>` : ''}`,
             'good'
@@ -349,12 +420,27 @@
   }
 
   replaceBtn.onclick = async () => {
+    const rawOverride = (overrideInputEl?.value || '').trim();
+    const overrideStyle = rawOverride.replace(/\D/g, '');
+    if (rawOverride && overrideStyle.length !== 6) {
+      setDetectBox('<strong>⚠️ 입력 확인:</strong> 직접 품번 지정 칸에는 숫자 6자리 품번을 입력하거나, 자동감지를 쓰려면 비워 주세요.', 'warn');
+      overrideInputEl?.focus();
+      return;
+    }
     replaceBtn.disabled = true;
     const tpl = currentState?.template === 1 ? 1 : 2;
-    setDetectBox(`열린 수정 화면의 품번을 자동 감지해 <strong>템플릿 ${tpl}</strong>로 상세설명만 교체를 시작합니다…`, 'info');
+    setDetectBox(
+      overrideStyle
+        ? `직접 지정한 품번 <strong>${escapeHtml(overrideStyle)}</strong>으로 <strong>템플릿 ${tpl}</strong> 상세 이식을 시작합니다… (판매자코드 미변경)`
+        : `열린 수정 화면의 품번을 자동 감지해 <strong>템플릿 ${tpl}</strong>로 상세설명만 교체를 시작합니다…`,
+      'info'
+    );
     setMessage('');
     try {
-      await postJson('/api/smartstore-batch-detail/replace-active', { template: tpl });
+      await postJson('/api/smartstore-batch-detail/replace-active', {
+        template: tpl,
+        ...(overrideStyle ? { overrideStyle } : {}),
+      });
       startReplaceWatch(tpl);
     } catch (e) {
       stopReplaceWatch();

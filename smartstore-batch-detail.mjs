@@ -22,6 +22,78 @@ export function extractStyleFromSellerCode(sellerCode) {
 }
 
 /**
+ * 판매자 상품코드가 비어 있거나 5자리/복사 잔재로 꼬인 경우,
+ * 로컬 자료(smartstore-details, product-edits, 수집폴더, SALES 매칭표)에서
+ * 6자리 후보 품번을 읽기 전용으로 추천한다. (자동 적용하지 않고 사용자 선택용으로만 제공)
+ */
+export async function suggestStyleCandidatesFromEdit({ sellerCode = '', productName = '', dataRoot = '' } = {}) {
+  const candidates = [];
+  const seen = new Set();
+  const push = (style, reason) => {
+    const clean = String(style || '').replace(/\D/g, '');
+    if (clean.length !== 6 || STORE_CODES_TO_IGNORE.has(clean) || seen.has(clean)) return;
+    seen.add(clean);
+    candidates.push({ style: clean, reason });
+  };
+
+  const fromSeller = extractStyleFromSellerCode(sellerCode);
+  if (fromSeller) push(fromSeller, '판매자 상품코드 6자리');
+
+  for (const m of String(productName || '').matchAll(/(?<!\d)(\d{6})(?!\d)/g)) {
+    push(m[1], '상품명 6자리');
+  }
+
+  // 5자리 축약 품번(예: 26980 → 026980, 75908 → 375908) 수집
+  const tails5 = new Set();
+  for (const src of [sellerCode, productName]) {
+    for (const m of String(src || '').matchAll(/(?<!\d)(\d{5})(?!\d)/g)) {
+      tails5.add(m[1]);
+    }
+  }
+
+  if (tails5.size && dataRoot) {
+    const knownStyles = new Set();
+    const scanDirs = [
+      path.join(dataRoot, 'smartstore-details'),
+      path.join(dataRoot, 'product-edits'),
+    ];
+    for (const dir of scanDirs) {
+      try {
+        const list = await readdir(dir);
+        for (const name of list) {
+          const m = name.match(/^(\d{6})(?:\.json)?$/);
+          if (m) knownStyles.add(m[1]);
+        }
+      } catch {}
+    }
+    try {
+      const rootEntries = await readdir(dataRoot);
+      for (const name of rootEntries) {
+        const m = name.match(/^(\d{6})-/);
+        if (m) knownStyles.add(m[1]);
+      }
+    } catch {}
+    try {
+      const aliases = JSON.parse(await readFile(path.join(dataRoot, 'sales-style-aliases.json'), 'utf8'));
+      const vals = aliases && typeof aliases === 'object' ? Object.values(aliases) : [];
+      for (const v of vals) {
+        const code = String(typeof v === 'string' ? v : (v?.styleCode || v?.style || '')).replace(/\D/g, '');
+        if (code.length === 6) knownStyles.add(code);
+      }
+    } catch {}
+
+    for (const tail of tails5) {
+      const matched = [...knownStyles].filter(code => code.endsWith(tail)).sort();
+      for (const code of matched) {
+        push(code, `5자리(${tail}) · 로컬 자료 일치`);
+      }
+    }
+  }
+
+  return candidates.slice(0, 5);
+}
+
+/**
  * 여러 6자리 품번 입력(공백·쉼표·줄바꿈·탭 등)을 중복 없이 최대 maxItems개까지 파싱한다.
  */
 export function parseBatchDetailStyles(input, { maxItems = MAX_BATCH_DETAIL_ITEMS } = {}) {

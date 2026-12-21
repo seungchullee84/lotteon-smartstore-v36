@@ -129,7 +129,7 @@ export async function readIsolatedPhotoSource(context,product,{check=()=>{},log=
  }
 }
 
-export async function readExistingPhotos(context,product,{check=()=>{},log=()=>{},preferOpenEdit=false}={}){
+export async function readExistingPhotos(context,product,{check=()=>{},log=()=>{},preferOpenEdit=false,allowStyleOverride=false}={}){
  let page,sellerCode;
  if(preferOpenEdit){
   const openEdits=context.pages().filter(p=>!p.isClosed()&&isSmartstoreDetailEditUrl(p.url()));
@@ -138,9 +138,9 @@ export async function readExistingPhotos(context,product,{check=()=>{},log=()=>{
    candidate.setDefaultTimeout(8000);
    await candidate.bringToFront();
    const code=await readDetailOnlySellerCode(candidate);
-   assertDetailOnlyProduct(code,product.style);
+   if(!allowStyleOverride)assertDetailOnlyProduct(code,product.style);
    page=candidate;sellerCode=code;
-   log('현재 열린 수정 화면에서 기존 상세사진을 직접 추출합니다 · 품번 '+product.style);
+   log('현재 열린 수정 화면에서 기존 상세사진을 직접 추출합니다 · 품번 '+product.style+(allowStyleOverride?' (사용자 직접 지정 · 판매자코드 미변경)':''));
   }
  }
  if(!page){
@@ -192,12 +192,12 @@ export async function readExistingPhotos(context,product,{check=()=>{},log=()=>{
   }
   candidates.push({...pos,...data,url});
  }
- check();assertDetailOnlyProduct(await readDetailOnlySellerCode(page),product.style);
+ check();if(!allowStyleOverride)assertDetailOnlyProduct(await readDetailOnlySellerCode(page),product.style);
  if(fresh){await editor.close();await fresh.close();}
- return {style:product.style,colors:product.colors,sourceUrl:product.sourceUrl,formUrl,sellerCode,candidates};
+ return {style:product.style,colors:product.colors,sourceUrl:product.sourceUrl,formUrl,sellerCode,allowStyleOverride:allowStyleOverride===true,candidates};
 }
-export async function stageImportedPhotos(source,folder,{fetchImpl=fetch,signal,dataRoot=path.resolve(folder,'..'),recognizePhoto,log=()=>{}}={}){
- safeStyle(source.style);assertDetailOnlyProduct(source.sellerCode,source.style);
+export async function stageImportedPhotos(source,folder,{fetchImpl=fetch,signal,dataRoot=path.resolve(folder,'..'),recognizePhoto,log=()=>{},allowStyleOverride=false}={}){
+ safeStyle(source.style);if(!allowStyleOverride&&!source.allowStyleOverride)assertDetailOnlyProduct(source.sellerCode,source.style);
  const dir=path.join(folder,'smartstore-photo-import');await mkdir(dir,{recursive:true});const candidates=[],seen=new Set();
  let longImages=0,matchedLongImages=0,excluded=0;
  for(const item of source.candidates){
@@ -228,10 +228,10 @@ export async function stageImportedPhotos(source,folder,{fetchImpl=fetch,signal,
   :'기존 상품 상세에서 현재 상품의 색상에 연결할 착용사진을 확인하지 못했습니다.');
  const result={...source,candidates,createdAt:new Date().toISOString(),status:'review'};await writeFile(path.join(dir,'manifest.json'),JSON.stringify(result,null,2));return result;
 }
-export async function applyImportedPhotos(product,folder,choices,{dataRoot,desktop,signal,automatic=false}={}){
+export async function applyImportedPhotos(product,folder,choices,{dataRoot,desktop,signal,automatic=false,allowStyleOverride=false}={}){
  const stage=JSON.parse(await readFile(path.join(folder,'smartstore-photo-import/manifest.json'),'utf8'));
  if(stage.style!==product.style||stage.sourceUrl!==product.sourceUrl)throw Error('사진을 수집한 품번·공식 출처와 현재 상품이 다릅니다.');
- assertDetailOnlyProduct(stage.sellerCode,product.style);
+ if(!allowStyleOverride&&!stage.allowStyleOverride)assertDetailOnlyProduct(stage.sellerCode,product.style);
  if(!Array.isArray(choices)||!choices.length||new Set(choices.map(c=>c.id)).size!==choices.length)throw Error('적용할 사진을 한 장 이상 선택해 주세요.');
  const selected=[];for(const choice of choices){
   const source=stage.candidates.find(c=>c.id===choice.id);if(!source||!product.colors.includes(choice.color)||!['front','side','back','detail'].includes(choice.role))throw Error('선택한 사진의 색상과 정면·측면·뒷면·디테일을 확인해 주세요.');
@@ -257,9 +257,9 @@ export async function applyImportedPhotos(product,folder,choices,{dataRoot,deskt
  return {count,selectedCount:selected.length,target};
 }
 
-export function allImportedPhotoChoices(stage,product,known=[],ignored=[]){
+export function allImportedPhotoChoices(stage,product,known=[],ignored=[],{allowStyleOverride=false}={}){
  if(stage.style!==product.style||stage.sourceUrl!==product.sourceUrl)throw Error('현재 품번과 사진 출처가 다릅니다.');
- assertDetailOnlyProduct(stage.sellerCode,product.style);const counts=new Map();
+ if(!allowStyleOverride&&!stage.allowStyleOverride)assertDetailOnlyProduct(stage.sellerCode,product.style);const counts=new Map();
  return stage.candidates.filter(p=>!ignored.some(record=>record.hash===p.sha256)).map(p=>{
   if(!product.colors.includes(p.colorHint))throw Error('사진 위 색상명이 현재 상품 색상과 다릅니다.');
   counts.set(p.colorHint,(counts.get(p.colorHint)||0)+1);if(counts.get(p.colorHint)>4)throw Error(p.colorHint+' 사진이 4컷을 초과합니다. 색상 구간을 확인해 주세요.');
