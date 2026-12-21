@@ -101,15 +101,9 @@ function summarizeHeroMaterial(material){
  return fibers.length?fibers.join(' · '):clean.slice(0,22);
 }
 
-function inferHeroCategoryBadge(p){
- const g=/남성|남자|MEN/i.test(String(p?.gender||''))?'MEN':/여성|여자|WOMEN/i.test(String(p?.gender||''))?'WOMEN':'GIORDANO';
- const pool=cleanText(`${p?.rawName||''} ${p?.name||''} ${(p?.sourceCategory||[]).join(' ')}`);
- if(/패딩|다운|코트|자켓|재킷|점퍼|바람막이|베스트|조끼|플리스|OUTER/i.test(pool))return `${g} OUTERWEAR`;
- if(/바지|팬츠|슬랙스|청바지|데님|스커트|치마|레깅스|PANTS/i.test(pool))return `${g} BOTTOMS`;
- if(/니트|스웨터|가디건|카디건/.test(pool))return `${g} KNITWEAR`;
- if(/원피스/.test(pool))return `${g} DRESS`;
- if(/벨트|머플러|양말|모자|장갑|우산/.test(pool))return `${g} ACCESSORIES`;
- return `${g} COLLECTION`;
+function isFullLengthGarment(p){
+ const pool=cleanText(`${p?.rawName||''} ${p?.name||''} ${Object.values(p?.category||{}).filter(v=>typeof v==='string').join(' ')} ${(p?.sourceCategory||[]).join(' ')}`);
+ return /바지|팬츠|슬랙스|청바지|데님|스커트|치마|레깅스|원피스|롱코트|롱패딩|트렌치코트|발마칸|맥시|PANTS|의류하의/i.test(pool);
 }
 
 export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=src=>src,includeVideo=false,videoUrl,includeNavigation=false,interactiveProductTags=true}={}){
@@ -170,7 +164,7 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
   +`<h2 data-attention-benefit data-template-main-title data-template-default-title="${esc(introLead)}" style="white-space:pre-line;overflow-wrap:anywhere;margin:0 0 14px;font-size:40px;font-weight:800;line-height:1.28;letter-spacing:-1px;color:#141414;">${esc(mainHeadlineText)}</h2>`
   +heroSubtitle
   +chipsHtml
-  +(hero?`<div data-product-hero style="background:#f5f3ee;">${photo(hero,heroAlt,'aspect-ratio:4/5;object-fit:cover;object-position:center 15%;')}</div>`:'')
+  +(hero?`<div data-product-hero style="background:#f5f3ee;">${photo(hero,heroAlt,isFullLengthGarment(p)?'':'aspect-ratio:4/5;object-fit:cover;object-position:center 15%;')}</div>`:'')
   +`</section>`;
 
  // 2. 공식 팩트 핵심 포인트 (둥근 카드·선화 아이콘 제거 → 1px 헤어라인 칼럼 + 번호 타이포)
@@ -199,16 +193,18 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
     const isOff=draft?.paletteSources?.[g.color]==='official';
     const tag=includeNavigation&&g.urls.length?`a href="#smartstore-color-${g.index}"`:'div';
     const numMatch=g.color.match(/^\s*(\d{2})\s*(.+)$/);
+    const colorNameText=numMatch?numMatch[2]:g.color;
+    const nameFontSize=colorNameText.length>=9?15:17;
     const colorLabelHtml=numMatch
-     ?`<span class="ss1-en" style="color:#7a5c3c;font-size:21px;font-weight:800;margin-right:4px;">${esc(numMatch[1])}</span>${esc(numMatch[2])}`
-     :esc(g.color);
+     ?`<span class="ss1-en" style="display:block;color:#7a5c3c;font-size:14px;font-weight:800;letter-spacing:0.6px;line-height:1.2;margin-bottom:3px;">${esc(numMatch[1])}</span><span style="display:block;font-size:${nameFontSize}px;font-weight:800;line-height:1.32;letter-spacing:-0.5px;color:#141414;">${esc(numMatch[2])}</span>`
+     :`<span style="display:block;font-size:${nameFontSize}px;font-weight:800;line-height:1.32;letter-spacing:-0.5px;color:#141414;">${esc(g.color)}</span>`;
     return `<${tag} style="flex:1;min-width:0;text-decoration:none;color:inherit;">`
      +`<div style="background:#f3f1ec;overflow:hidden;">`
      +(g.paletteUrl
       ?photo(g.paletteUrl,g.color+(isOff?' 공식몰 원본':''),'aspect-ratio:3/4;object-fit:'+(isOff?'contain':'cover')+';')
       :'<div data-palette-photo-pending style="aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;background:#f3f1ec;color:#666;text-align:center;font-size:15px;padding:8px;">사진 준비 중</div>')
      +`</div>`
-     +`<b style="display:block;font-size:19px;font-weight:800;line-height:1.38;letter-spacing:-0.4px;margin-top:11px;padding-top:9px;border-top:1px solid #d5cfc4;color:#141414;">${colorLabelHtml}</b>`
+     +`<b style="display:block;margin-top:11px;padding-top:9px;border-top:1px solid #d5cfc4;">${colorLabelHtml}</b>`
      +(isOff?'<small data-official-palette-original style="display:block;font-size:12px;color:#777;margin-top:3px;">공식 이미지</small>':'')
      +`</${includeNavigation&&g.urls.length?'a':'div'}>`;
    }).join('')
@@ -274,8 +270,18 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
  if(includeVideo)body+=divider+brandVideoHtml(videoUrl||productVideoUrl(p));
  else body+=divider;
 
- // 9. 스토어 배너 (ONE 링크 연결 앵커 bannerTop 유지 — 각진 깔끔한 마무리)
- body+=`<div data-store-banner style="padding:36px 5%;background:#ffffff;">${common(storeBannerAsset(p),'여길 누르면 지오다노 다른 상품을 구경할 수 있어요')}</div>`;
+ // 9. 스토어 배너 (ONE 링크 연결 앵커 bannerTop 유지 · 웜 오트 톤 통일 + 공식 화보 우측 영역만 정밀 크롭)
+ const bannerFile=storeBannerAsset(p);
+ body+=`<div data-store-banner style="padding:36px 5%;background:#ffffff;">`
+  +`<div style="display:grid;grid-template-columns:minmax(0,1fr) 320px;align-items:stretch;background:#f4f1ea;border-top:1.5px solid #171717;border-bottom:1px solid #dfd9ce;overflow:hidden;">`
+  +`<div style="padding:40px 36px;display:flex;flex-direction:column;justify-content:center;">`
+  +`<p style="margin:0 0 10px;font-size:13px;font-weight:700;color:#7a5c3c;">롯데백화점 동탄점 · 지오다노</p>`
+  +`<h2 style="margin:0 0 12px;font-size:32px;font-weight:800;line-height:1.32;letter-spacing:-0.8px;color:#141414;">마음에 드는 옷,<br>더 살펴보세요.</h2>`
+  +`<p style="margin:0 0 26px;font-size:15px;color:#555;line-height:1.6;">여길 누르면 지오다노 다른 상품을 구경할 수 있어요.</p>`
+  +`<div style="display:inline-flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 20px;background:#171717;color:#faf9f6;font-size:16px;font-weight:700;max-width:240px;"><span>다른 상품 보러 가기</span><span aria-hidden="true">→</span></div>`
+  +`</div>`
+  +`<div style="width:320px;min-height:360px;overflow:hidden;background:#ece8df;">${common(bannerFile,'여길 누르면 지오다노 다른 상품을 구경할 수 있어요','width:860px;max-width:none;height:100%;min-height:360px;object-fit:cover;object-position:right center;margin-left:-540px;')}</div>`
+  +`</div></div>`;
 
  // 10. 통합 백화점 신뢰 · 출고/교환 안내 · 동탄 매장 및 상담 전화 안내 (1px 헤어라인 백화점 에디토리얼)
  body+=`<div data-store-footer style="background:#faf9f6;border-top:1px solid #e6e2d9;padding:52px 5%;">`
@@ -328,6 +334,8 @@ h1,h2,h3,b,strong{word-break:keep-all;overflow-wrap:break-word;text-wrap:pretty}
  [data-product-intro] [data-attention-benefit]{font-size:28px!important}
  [data-product-points]{display:flex!important;flex-direction:column!important;gap:12px!important}
  [data-shipping-promo] > div:last-child{grid-template-columns:1fr!important}
+ [data-store-banner] > div{grid-template-columns:1fr!important}
+ [data-store-banner] > div > div:last-child{display:none!important}
  [data-store-footer] > div:nth-child(2){grid-template-columns:1fr!important}
  [data-store-footer] section{grid-template-columns:1fr!important}
 }
