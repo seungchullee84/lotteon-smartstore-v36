@@ -399,6 +399,38 @@ export async function insertSmartstoreTopSeoText(editor,text,{check=()=>{},log=(
  return true;
 }
 
+async function ensureTrailingEditorTextComponent(editor,{check=()=>{}}={}){
+ const isLastText=async()=>editor.evaluate(()=>{
+  const comps=[...document.querySelectorAll('.se-component')].filter(c=>c.offsetParent!==null||c.getBoundingClientRect().height>0);
+  if(!comps.length)return true;
+  return comps[comps.length-1].classList.contains('se-text');
+ }).catch(()=>true);
+ if(await isLastText())return true;
+ // 마지막 컴포넌트가 이미지/영상이면 그 이미지를 선택하고 아래로 내려 새 텍스트 블록을 맨 끝에 만든다.
+ for(let attempt=0;attempt<3;attempt++){
+  check();
+  const lastMedia=editor.locator('.se-component.se-image, .se-component.se-video').last();
+  if(await lastMedia.count()){
+   await lastMedia.scrollIntoViewIfNeeded().catch(()=>{});
+   await lastMedia.click({force:true}).catch(()=>{});
+  }
+  await editor.keyboard.press(attempt===0?'ArrowDown':'End').catch(()=>{});
+  await editor.keyboard.press('Enter').catch(()=>{});
+  await editor.evaluate(()=>new Promise(requestAnimationFrame)).catch(()=>{});
+  if(await isLastText())return true;
+ }
+ // 마지막 폴백: 문서 맨 끝 빈 영역 클릭 후 Enter
+ check();
+ await editor.evaluate(()=>{
+  const wrap=document.querySelector('.se-components-wrap, .se-main-container');
+  if(wrap)wrap.scrollTop=wrap.scrollHeight;
+ }).catch(()=>{});
+ await editor.keyboard.press('Control+End').catch(()=>{});
+ await editor.keyboard.press('Enter').catch(()=>{});
+ await editor.evaluate(()=>new Promise(requestAnimationFrame)).catch(()=>{});
+ return await isLastText();
+}
+
 export async function insertSmartstoreBottomSeoText(editor,text,{check=()=>{},log=()=>{}}={}){
  const rawLines=String(text||'').replace(/\r\n?/g,'\n').split('\n').map(s=>s.trim());
  const paragraphs=[];
@@ -416,6 +448,10 @@ export async function insertSmartstoreBottomSeoText(editor,text,{check=()=>{},lo
  if(current.length)paragraphs.push(current);
  if(!paragraphs.length)return false;
  check();
+ const trailingReady=await ensureTrailingEditorTextComponent(editor,{check});
+ if(!trailingReady){
+  throw Error('마지막 이미지 아래에 새 텍스트 칸을 만들지 못해 이미지 사이 끼임을 방지하고 건너뛰었습니다.');
+ }
  await focusSmartstoreEditorInput(editor,{check});
  check();
  await editor.keyboard.press('End');
