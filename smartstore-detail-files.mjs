@@ -307,7 +307,7 @@ export async function renderPreparedSmartstoreDetail(p,folder,output,{signal,...
  // Keep the functional HTML preview links out of a non-interactive PNG.
  const document=smartstoreDetailDocument(p,{imageUrl,fontUrl,pretendardFonts,includeVideo:false,includeNavigation:false,interactiveProductTags:false});
  const cacheRoot=options.renderCacheRoot||path.join(options.renderCacheBase||path.join(options.dataRoot||path.join(appRoot,'data'),'smartstore-render-cache'),'template-'+document.templateVariant);
- const cacheKey=await renderCacheKey(document.html);let height,brandIntroHeight,videoAfterTop,footerTop,bannerTop,officialTop,photoRegions,renderCacheHit=false;
+ const cacheKey=await renderCacheKey(document.html+'<!--tile-12000-v2-->');let height,brandIntroHeight,videoAfterTop,footerTop,bannerTop,officialTop,photoRegions,renderCacheHit=false;
  let browser,page;const closePage=()=>page?.close().catch(()=>{});signal?.addEventListener('abort',closePage,{once:true});
  const partial=output+'.partial';
  try{
@@ -324,10 +324,20 @@ export async function renderPreparedSmartstoreDetail(p,folder,output,{signal,...
   bannerTop=await page.locator('[data-store-banner]').evaluate(n=>Math.floor(n.getBoundingClientRect().top+scrollY));
   footerTop=await page.locator('[data-store-footer]').evaluate(n=>Math.floor(n.getBoundingClientRect().top+scrollY));
   if(height>150000)throw Error('상세페이지가 너무 깁니다. 사진 개수와 원본 길이를 확인해 주세요.');
-  if(height<=30000){await page.screenshot({type:'png',fullPage:true,path:partial});check();}
+  if(height<=12000){await page.screenshot({type:'png',fullPage:true,path:partial});check();}
   else{
-  const layers=[];for(let top=0;top<height;top+=4096){check();layers.push({input:await page.screenshot({type:'png',fullPage:true,clip:{x:0,y:top,width:860,height:Math.min(4096,height-top)}}),left:0,top});}
-  await sharp({create:{width:860,height,channels:3,background:'#fff'},limitInputPixels:false}).composite(layers).png({compressionLevel:6}).toFile(partial);check();
+   const layers=[];
+   for(let top=0;top<height;top+=4096){
+    check();
+    const sliceH=Math.min(4096,height-top);
+    await page.setViewportSize({width:860,height:sliceH});
+    await page.evaluate(y=>window.scrollTo(0,y),top);
+    const actualY=await page.evaluate(()=>window.scrollY);
+    const offsetY=Math.max(0,top-actualY);
+    const shot=await page.screenshot({type:'png',clip:{x:0,y:offsetY,width:860,height:sliceH}});
+    layers.push({input:shot,left:0,top});
+   }
+   await sharp({create:{width:860,height,channels:3,background:'#fff'},limitInputPixels:false}).composite(layers).png({compressionLevel:6}).toFile(partial);check();
   }
   const {rename}=await import('node:fs/promises');await rename(partial,output);
   await cacheRenderedDetail(cacheRoot,p.style,cacheKey,output,height,{brandIntroHeight,videoAfterTop,footerTop,bannerTop,officialTop,photoRegions});
