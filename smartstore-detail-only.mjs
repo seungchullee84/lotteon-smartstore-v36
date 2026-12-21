@@ -19,7 +19,7 @@ export function wrapSmartstoreScope(page){
   get(target,prop){
    if(prop==='__isSmartstoreScope')return true;
    if(prop==='__rawPage')return target;
-   if(SCOPE_DOM_METHODS.has(prop)){
+   if(!Object.hasOwn(target,prop)&&SCOPE_DOM_METHODS.has(prop)){
     const frame=findSmartstoreContentFrame(target);
     if(frame&&typeof frame[prop]==='function')return (...args)=>frame[prop](...args);
    }
