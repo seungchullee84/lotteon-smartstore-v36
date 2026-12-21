@@ -520,10 +520,10 @@ test('buildSmartstoreSeoMiddleText는 공식 포인트·마네킹 착용 기준�
   },
  };
  const middle=buildSmartstoreSeoMiddleText(product);
- assert.match(middle,/■ 공식 핵심 포인트 & 착용 가이드/);
- assert.match(middle,/• 가벼운 경량 보온/);
- assert.match(middle,/• 매장 마네킹 착용 기준: 여성 상의 · S 사이즈 착용/);
- assert.match(middle,/• 사이즈 구성: XS, S, M, L/);
+ assert.match(middle,/■ 상품 핵심 포인트 및 매장 착용 안내/);
+ assert.match(middle,/• 가벼운 경량 보온: 가볍고 따뜻하게 입기 좋습니다\./);
+ assert.match(middle,/• 깔끔한 기모 마감: 부드러운 착용감을 제공합니다\./);
+ assert.match(middle,/• 매장 마네킹 착용 기준: 여성 상의 · S 사이즈 착용 \(XS, S, M, L 사이즈 구성\)/);
  assert.equal(/youtu\.be|브러시드|375908/.test(middle),false,'중단 텍스트에 URL·브러시드·품번이 들어가지 않아야 합니다');
 
  const sharp=(await import('sharp')).default;
