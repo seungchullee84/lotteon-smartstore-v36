@@ -87,7 +87,7 @@ export function buildComplementaryDetailTitle(product){
  if(genderTok)pushToken(genderTok);
 
  // 2. 상품명에 없는 공식 계절 1개 보완 (실제 팩트 근거 있을 때만)
- const isWinterFact=hasAny(factPool,/기모|패딩|다운|플리스|후리스|코듀로이|골덴|캐시미어|메리노울|울\s*\d|모\s*\d/);
+ const isWinterFact=hasAny(factPool,/기모|패딩|다운|충전재|플리스|후리스|코듀로이|골덴|캐시미어|메리노울|(?:^|\s)웜(?:\s|$)|발열|울\s*\d|모\s*\d/);
  const isSummerFact=!isWinterFact&&hasAny(factPool,/반팔|민소매|나시|반바지|버뮤다|린넨|냉감|쿨/);
  if(isWinterFact&&!title.includes('겨울'))pushToken('겨울');
  else if(isSummerFact&&!title.includes('여름'))pushToken('여름');
@@ -169,6 +169,7 @@ export function buildComplementaryDetailTitle(product){
   [/카라티|폴로/,()=>['카라티셔츠']],
   [/반팔/,()=>[title.includes('반팔티')?'반팔 티셔츠':'반팔티']],
   [/긴팔/,()=>[title.includes('긴팔티')?'긴팔 티셔츠':'긴팔티']],
+  [/티셔츠/,()=>['티셔츠']],
   [/셔츠/,()=>['셔츠']],
   [/바지|팬츠/,()=>[title.includes('바지')?'팬츠':'바지']],
  ];
@@ -271,8 +272,8 @@ export function buildSmartstoreStyleLine(product,keywords,{maxKeywords=4}={}){
  const naturalFragments=fragments.map(f=>formatNaturalKoreanKeyword(f));
  const bodyJoined=naturalFragments.join(', ');
  const endingNoun=bodyJoined.includes(noun)?'아이템':noun;
- const hasGarmentWord=/패딩|점퍼|자켓|재킷|조끼|베스트|코트|바지|팬츠|니트|스웨터|가디건|후드|맨투맨|티셔츠|셔츠|원피스|스커트/.test(bodyJoined);
- const wearVerb=endingNoun==='아우터'?'가볍게 걸치기 좋은':'부담 없이 입기 좋은';
+ const hasGarmentWord=/패딩|점퍼|자켓|재킷|조끼|베스트|코트|바지|팬츠|니트|스웨터|가디건|후드|맨투맨|티셔츠|셔츠|원피스|스커트|벨트|우산|머플러|모자|장갑|양말|가방/.test(bodyJoined);
+ const wearVerb=wearVerbForNoun(endingNoun);
  return hasGarmentWord
   ?`${bodyJoined} 찾으실 때 ${wearVerb} ${endingNoun}입니다.`
   :`${bodyJoined} 스타일로 ${wearVerb} ${endingNoun}입니다.`;
@@ -292,10 +293,14 @@ export function buildSmartstoreSeoTopText(product,keywords=[]){
  }else{
   const noun=inferCategoryNoun(product);
   const factPool=cleanInline(`${title} ${product.rawName||''} ${product.material||''}`);
-  const isWinter=hasAny(factPool,/기모|패딩|다운|플리스|후리스|코듀로이|골덴|캐시미어|메리노울|(?<![가-힣])울\s*\d|(?<![가-힣])모\s*\d/);
+  const isWinter=hasAny(factPool,/기모|패딩|다운|충전재|플리스|후리스|코듀로이|골덴|캐시미어|메리노울|(?:^|\s)웜(?:\s|$)|발열|(?<![가-힣])울\s*\d|(?<![가-힣])모\s*\d/);
   const isSummer=!isWinter&&hasAny(factPool,/반팔|민소매|나시|반바지|버뮤다|린넨|냉감|쿨/);
-  const wearVerb=noun==='아우터'?'가볍게 걸치기 좋은':'부담 없이 입기 좋은';
-  if(isWinter){
+  const wearVerb=wearVerbForNoun(noun);
+  if(noun==='우산'){
+   lines.push(`비 오는 날 가볍게 휴대하기 좋은 지오다노 우산입니다.`);
+  }else if(isAccessoryNoun(noun)){
+   lines.push(`일상에서 ${wearVerb} 지오다노 ${noun}입니다.`);
+  }else if(isWinter){
    lines.push(`겨울철 ${wearVerb} 지오다노 ${noun}입니다.`);
   }else if(isSummer){
    lines.push(`여름철 쾌적하게 입기 좋은 지오다노 ${noun}입니다.`);
@@ -350,6 +355,13 @@ export async function loadCachedProductForSeoText(dataRoot,style,{productEdits}=
 
 function inferCategoryNoun(product){
  const pool=cleanInline(`${product?.smartstoreName||''} ${product?.name||''} ${product?.rawName||''}`);
+ if(/우산/.test(pool))return '우산';
+ if(/벨트/.test(pool))return '벨트';
+ if(/머플러|목도리/.test(pool))return '머플러';
+ if(/장갑/.test(pool))return '장갑';
+ if(/양말/.test(pool))return '양말';
+ if(/모자|볼캡|비니/.test(pool))return '모자';
+ if(/가방|백팩|토트백|에코백/.test(pool))return '가방';
  if(/패딩|다운|코트|자켓|점퍼|바람막이|베스트|조끼|플리스|후리스|아우터/.test(pool))return '아우터';
  if(/트레이닝|스웻팬츠|조거|슬랙스|청바지|데님|반바지|쇼츠|바지|팬츠|레깅스/.test(pool))return '팬츠';
  if(/니트|스웨터|가디건/.test(pool))return '니트';
@@ -357,6 +369,18 @@ function inferCategoryNoun(product){
  if(/원피스/.test(pool))return '원피스';
  if(/스커트|치마/.test(pool))return '스커트';
  return '아이템';
+}
+
+function isAccessoryNoun(noun){
+ return ['우산','벨트','머플러','장갑','양말','모자','가방'].includes(noun);
+}
+
+function wearVerbForNoun(noun){
+ if(noun==='우산')return '가볍게 휴대하기 좋은';
+ if(noun==='가방')return '편하게 들기 좋은';
+ if(isAccessoryNoun(noun))return '부담 없이 착용하기 좋은';
+ if(noun==='아우터')return '가볍게 걸치기 좋은';
+ return '부담 없이 입기 좋은';
 }
 
 export function filterSeasonalKeywords(product,keywords){
@@ -481,6 +505,7 @@ function formatWashingLinesForMobile(washing){
  // OCR에서 쉼표·띄어쓰기가 뒤섞인 세탁 지침을 표준 표기로 정규화
  let norm=clean
   .replace(/드라이\s*크리닝|드라이\s*클리닝/g,'드라이클리닝')
+  .replace(/천\s*대고\s*다림질/g,'천 대고 다림질')
   .replace(/표백제\s*금지/g,'표백제 금지')
   .replace(/다림질\s*금지/g,'다림질 금지')
   .replace(/약하게\s*짜기/g,'약하게 짜기')
@@ -491,32 +516,39 @@ function formatWashingLinesForMobile(washing){
   .replace(/그늘\s*건조/g,'그늘 건조')
   .replace(/뉘어서\s*건조/g,'뉘어서 건조');
  const knownPhrases=[
-  '찬물 단독 손세탁','단독 손세탁','단독 세탁','약하게 손세탁','손세탁','물세탁','기계세탁','드라이클리닝',
+  '석유계 드라이클리닝','드라이클리닝 금지','찬물 단독 손세탁','단독 손세탁','단독 세탁','약하게 손세탁','손세탁','물세탁','기계세탁','드라이클리닝',
   '표백제 금지','다림질 금지','약하게 짜기','건조기 금지','그늘 건조','뉘어서 건조',
  ];
  for(const phrase of knownPhrases){
-  norm=norm.replace(new RegExp(`(?<!^|,\\s*)(?<!단독\\s)(?<!찬물\\s)(?<!약하게\\s)${phrase}`,'g'),`, ${phrase}`);
+  const guard=phrase==='드라이클리닝'?'(?<!석유계\\s)(?!\\s*금지)':phrase==='손세탁'?'(?<!단독\\s)(?<!찬물\\s)(?<!약하게\\s)':'';
+  norm=norm.replace(new RegExp(`(?<!^|,\\s*)${guard}${phrase}`,'g'),`, ${phrase}`);
  }
  const items=[...new Set(norm.split(/\s*,\s*/).map(s=>s.trim()).filter(Boolean))];
  return items.length>1?wrapCommaListForMobile(items,28):[items[0]||clean];
 }
 
-function summarizeMaterialForQa(material){
- const clean=cleanInline(material);
+function summarizeMaterialForQa(material,noun=''){
+ const clean=cleanInline(material)
+  .replace(/([가-힣a-zA-Z])(\d{1,3})\s*%/g,'$1 $2%')
+  .replace(/([가-힣a-zA-Z])(\d{1,3})(?!\s*%|\d)/g,'$1 $2%');
  if(!clean)return '';
  const hasFill=/충전재|다운|오리털|거위털/.test(clean);
  if(hasFill){
   const shell=clean.match(/겉감[^/,\n]*(나일론|폴리에스터|면|울|모)/)?.[1]
    ||(/나일론/.test(clean)?'나일론':/면|코튼/.test(clean)?'면':'');
-  const fill=/거위털|구스다운/.test(clean)?'거위털 충전재'
-   :/오리털|덕다운/.test(clean)?'오리털 충전재'
-   :/폴리에스터/.test(clean)?'폴리에스터 충전재'
-   :'가벼운 충전재';
+  const fillFiber=/거위털|구스다운/.test(clean)?'거위털'
+   :/오리털|덕다운/.test(clean)?'오리털'
+   :/폴리에스터/.test(clean)?'폴리에스터'
+   :'';
+  const fill=fillFiber?`${fillFiber} 충전재`:'가벼운 충전재';
+  if(shell&&fillFiber&&shell===fillFiber)return `${shell} 겉감과 충전재`;
   return shell?`${shell} 겉감과 ${fill}`:fill;
  }
- if(clean.length<=34)return `${clean} 원단`;
+ const unit=(/가죽|피혁|천연|인조/.test(clean)||isAccessoryNoun(noun))?'소재':'원단';
+ if(clean.length<=34)return `${clean} ${unit}`;
  const fibers=[];
  for(const [re,label] of [
+  [/소가죽|양가죽|천연가죽|가죽/,'가죽'],
   [/캐시미어/,'캐시미어'],
   [/메리노울/,'메리노울'],
   [/(?<![가-힣])(?:울|모)(?:\s*\d|%|$|\s)/,'울'],
@@ -532,7 +564,7 @@ function summarizeMaterialForQa(material){
   if(re.test(clean)&&!fibers.includes(label))fibers.push(label);
   if(fibers.length>=3)break;
  }
- return fibers.length?`${fibers.join('·')} 혼방 원단`:`${clean.slice(0,32).trimEnd()} 원단`;
+ return fibers.length?`${fibers.join('·')} ${unit==='소재'?'소재':'혼방 원단'}`:`${clean.slice(0,32).trimEnd()} ${unit}`;
 }
 
 const NATURAL_SPACE_COMPOUNDS=[
@@ -677,29 +709,35 @@ export function buildSmartstoreSeoBottomText(product,keywords=[],opts={}){
  blocks.push('[자주 묻는 질문]');
  blocks.push('Q. 정품인가요? 어디에서 출고되나요?\nA. 네, 롯데백화점 동탄점 지오다노 공식 매장에서 직접 검수해 보내드리는 100% 정품입니다.');
 
+ const noun=inferCategoryNoun(product);
  const factPool=`${title} ${raw} ${material} ${points.map(p=>`${p.title} ${p.description}`).join(' ')}`;
- const isWinterFact=hasAny(factPool,/기모|패딩|다운|플리스|후리스|코듀로이|골덴|캐시미어|메리노울|(?<![가-힣])울\s*\d|(?<![가-힣])모\s*\d/);
+ const isWinterFact=hasAny(factPool,/기모|패딩|다운|충전재|플리스|후리스|코듀로이|골덴|캐시미어|메리노울|(?:^|\s)웜(?:\s|$)|발열|(?<![가-힣])울\s*\d|(?<![가-힣])모\s*\d/);
  const isSummerFact=!isWinterFact&&hasAny(factPool,/반팔|민소매|나시|반바지|버뮤다|린넨|냉감|쿨/);
  if(material){
-  const matShort=summarizeMaterialForQa(material);
+  const matShort=summarizeMaterialForQa(material,noun);
+  const matParticle=matShort.endsWith('소재')?'로':'으로';
   let matSentence='';
-  if(/충전재/.test(matShort)){
+  if(noun==='우산'){
+   matSentence=`${matShort}${matParticle} 비 오는 날 가볍고 편하게 사용하기 좋습니다.`;
+  }else if(isAccessoryNoun(noun)){
+   matSentence=`${matShort}${matParticle} 일상에서 부담 없이 착용하기 좋습니다.`;
+  }else if(/충전재/.test(matShort)){
    matSentence=hasAny(factPool,/경량/)
     ?`${matShort}를 가볍게 넣어 겨울철에도 부담 없이 입기 좋습니다.`
     :`${matShort}를 사용해 겨울철 따뜻하게 입기 좋습니다.`;
   }else if(hasAny(factPool,/기모/)){
    matSentence=`${matShort}에 기모 가공을 더해 겨울철 따뜻하게 입기 좋습니다.`;
   }else if(hasAny(factPool,/린넨/)){
-   matSentence=`통기성이 좋은 ${matShort}으로 여름철 쾌적하게 입기 좋습니다.`;
+   matSentence=`통기성이 좋은 ${matShort}${matParticle} 여름철 쾌적하게 입기 좋습니다.`;
   }else if(hasAny(factPool,/냉감/)){
-   matSentence=`시원한 촉감의 ${matShort}으로 여름철 쾌적하게 입기 좋습니다.`;
+   matSentence=`시원한 촉감의 ${matShort}${matParticle} 여름철 쾌적하게 입기 좋습니다.`;
   }else{
    const seasonHint=isWinterFact
     ?'겨울철 따뜻하고 편하게 입기 좋습니다.'
     :isSummerFact
      ?'여름철 가볍고 쾌적하게 입기 좋습니다.'
      :'일상에서 부담 없이 입기 좋습니다.';
-   matSentence=`${matShort}으로 ${seasonHint}`;
+   matSentence=`${matShort}${matParticle} ${seasonHint}`;
   }
   blocks.push(`Q. 어떤 계절과 소재의 상품인가요?\nA. ${matSentence}`);
  }
@@ -850,8 +888,8 @@ function mergeStyleLineKeywords(product,rawKeywords,{currentStyleLine='',mode='a
  const naturalFragments=fragments.map(f=>formatNaturalKoreanKeyword(f));
  const bodyJoined=naturalFragments.join(', ');
  const endingNoun=bodyJoined.includes(noun)?'아이템':noun;
- const hasGarmentWord=/패딩|점퍼|자켓|재킷|조끼|베스트|코트|바지|팬츠|니트|스웨터|가디건|후드|맨투맨|티셔츠|셔츠|원피스|스커트/.test(bodyJoined);
- const wearVerb=endingNoun==='아우터'?'가볍게 걸치기 좋은':'부담 없이 입기 좋은';
+ const hasGarmentWord=/패딩|점퍼|자켓|재킷|조끼|베스트|코트|바지|팬츠|니트|스웨터|가디건|후드|맨투맨|티셔츠|셔츠|원피스|스커트|벨트|우산|머플러|모자|장갑|양말|가방/.test(bodyJoined);
+ const wearVerb=wearVerbForNoun(endingNoun);
  return {
   line:hasGarmentWord
    ?`${bodyJoined} 찾으실 때 ${wearVerb} ${endingNoun}입니다.`

@@ -586,3 +586,30 @@ test('소재·세탁 OCR 원문 정규화 및 중단 포인트 문체 통일(이
  assert.match(bottom,/겉감: 나일론 100%\n안감: 나일론 100%\n충전재: 폴리에스터 100%/);
  assert.match(bottom,/손세탁, 표백제 금지, 다림질 금지, 약하게 짜기,\n건조기 금지, 드라이클리닝/);
 });
+
+test('24종 전수 감사 회귀: 티셔츠→셔츠 오변환·잡화 입기·동일 겉감/충전재 중복·석유계 드라이클리닝 쪼개짐을 차단한다',()=>{
+ const tee=buildSmartstoreSeoTopText({style:'026952',rawName:'[변우석] 퍼펙트 크루넥 티셔츠',gender:'남성',material:'면 100%'});
+ assert.match(tee,/티셔츠 \(026952\)/);
+ assert.equal(/라운드넥 셔츠/.test(tee),false,'티셔츠가 셔츠로 오변환되지 않아야 합니다');
+
+ const beltTop=buildSmartstoreSeoTopText({style:'130004',rawName:'베이직 가죽 벨트',gender:'남성',material:'소가죽'});
+ const beltBot=buildSmartstoreSeoBottomText({style:'130004',rawName:'베이직 가죽 벨트',gender:'남성',material:'소가죽'});
+ assert.equal(/입기 좋은|원단/.test(beltTop+'\n'+beltBot),false,'벨트에 입기 좋은/원단 표현이 들어가지 않아야 합니다');
+ assert.match(beltBot,/소가죽 소재로 일상에서 부담 없이 착용하기 좋습니다\./);
+
+ const umbTop=buildSmartstoreSeoTopText({style:'264501',rawName:'단우산',gender:'남성',material:'폴리에스터 100%'});
+ const umbBot=buildSmartstoreSeoBottomText({style:'264501',rawName:'단우산',gender:'남성',material:'폴리에스터 100%'});
+ assert.equal(/입기 좋은|원단/.test(umbTop+'\n'+umbBot),false,'우산에 입기 좋은/원단 표현이 들어가지 않아야 합니다');
+ assert.match(umbTop,/휴대하기 좋은 지오다노 우산입니다\./);
+
+ const polyBot=buildSmartstoreSeoBottomText({
+  style:'076910',
+  rawName:'경량 패딩 자켓',
+  gender:'남성',
+  material:'겉감: 폴리에스터 100% / 충전재: 폴리에스터 100%',
+  washing:'손세탁, 석유계 드라이클리닝, 천대고다림질',
+ });
+ assert.equal(/폴리에스터 겉감과 폴리에스터 충전재/.test(polyBot),false,'동일 소재 반복이 없어야 합니다');
+ assert.match(polyBot,/폴리에스터 겉감과 충전재를 가볍게 넣어/);
+ assert.match(polyBot,/석유계 드라이클리닝, 천 대고 다림질/);
+});
