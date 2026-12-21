@@ -200,11 +200,14 @@ function extractVerifiedSellingPoints(product,{maxCount=4}={}){
   :(Array.isArray(product?.sellingPoints)?product.sellingPoints:[]);
  const normalized=displaySellingPoints(rawPoints);
  const source=normalized.length?normalized:rawPoints;
+ const noun=inferCategoryNoun(product);
+ const isAcc=isAccessoryNoun(noun);
  const seen=new Set();
  const out=[];
  for(const pt of source){
   const title=cleanFeatureTitle(pt?.title);
-  const description=cleanFeatureTitle(pt?.description);
+  let description=cleanFeatureTitle(pt?.description);
+  if(isAcc&&description)description=description.replace(/원단/g,'소재');
   if(!title||title.length<2)continue;
   const key=title.toLowerCase();
   if(seen.has(key))continue;
@@ -520,7 +523,13 @@ function formatWashingLinesForMobile(washing){
   '표백제 금지','다림질 금지','약하게 짜기','건조기 금지','그늘 건조','뉘어서 건조',
  ];
  for(const phrase of knownPhrases){
-  const guard=phrase==='드라이클리닝'?'(?<!석유계\\s)(?!\\s*금지)':phrase==='손세탁'?'(?<!단독\\s)(?<!찬물\\s)(?<!약하게\\s)':'';
+  const guard=phrase==='드라이클리닝'
+   ?'(?<!석유계\\s)(?!\\s*금지)'
+   :phrase==='단독 손세탁'
+    ?'(?<!찬물\\s)'
+    :phrase==='손세탁'
+     ?'(?<!단독\\s)(?<!찬물\\s)(?<!약하게\\s)'
+     :'';
   norm=norm.replace(new RegExp(`(?<!^|,\\s*)${guard}${phrase}`,'g'),`, ${phrase}`);
  }
  const items=[...new Set(norm.split(/\s*,\s*/).map(s=>s.trim()).filter(Boolean))];
