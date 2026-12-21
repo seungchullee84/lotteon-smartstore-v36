@@ -31,6 +31,7 @@ import {
   sanitizeCustomSeoTopText,
   sanitizeCustomSeoBottomText,
   resolveSmartstoreSeoText,
+  injectSmartstorePreviewSeoBlocks,
   pickDistinctTopKeywords,
   loadCachedProductForSeoText,
 } from './smartstore-seo-text.mjs';
@@ -546,7 +547,19 @@ export function createSmartstoreRoutes({
         'Cache-Control': 'no-store',
         'Content-Security-Policy': "default-src 'none'; img-src " + imageSources + "; media-src 'self'; font-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'",
       });
-      const preview = localSmartstorePreview(p).html;
+      let preview = localSmartstorePreview(p).html;
+      try {
+        const resolvedSeo = resolveSmartstoreSeoText(p, {
+          text: buildSmartstoreSeoTopText(p),
+          bottomText: buildSmartstoreSeoBottomText(p, []),
+        });
+        const middleText = buildSmartstoreSeoMiddleText(p);
+        preview = injectSmartstorePreviewSeoBlocks(preview, {
+          topText: resolvedSeo.text,
+          middleText,
+          bottomText: resolvedSeo.bottomText,
+        });
+      } catch {}
       res.end(comparison ? preview.replace('<body>', () => '<body>' + linkedComparisonPreview(comparison)) : preview);
       return true;
     }

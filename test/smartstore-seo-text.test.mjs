@@ -6,6 +6,7 @@ import path from 'node:path';
 import {
  buildSmartstoreSeoTopText,
  buildSmartstoreSeoMiddleText,
+ injectSmartstorePreviewSeoBlocks,
  buildSmartstoreStyleLine,
  buildComplementaryDetailTitle,
  normalizeSeoTextForCompare,
@@ -536,4 +537,21 @@ test('buildSmartstoreSeoMiddleText는 공식 포인트·마네킹 착용 기준�
  }finally{
   await rm(tmp,{recursive:true,force:true});
  }
+});
+
+test('injectSmartstorePreviewSeoBlocks는 미리보기 HTML의 최상단·중단(공식 상세 직전)·최하단에 3단 실제 텍스트를 순서대로 표시하고 XSS를 차단한다',()=>{
+ const baseHtml='<!doctype html><html><body><div data-smartstore-template="test"><section data-product-intro>상단</section><section data-official-detail>공식</section></div></body></html>';
+ const injected=injectSmartstorePreviewSeoBlocks(baseHtml,{
+  topText:'지오다노 여자 경량 패딩 (375908)\n<script>alert(1)</script>',
+  middleText:'■ 상품 핵심 포인트 및 매장 착용 안내\n\n• 가벼운 착용감: 우수합니다.',
+  bottomText:'■ 자주 묻는 질문 (Q&A)\n\nQ. 정품인가요?\nA. 네, 100% 정품입니다.',
+ });
+ assert.equal(/<script>/.test(injected),false,'스크립트 태그가 이스케이프되어야 합니다');
+ assert.match(injected,/&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+ const idxTop=injected.indexOf('data-preview-seo-block="top"');
+ const idxTpl=injected.indexOf('data-smartstore-template="test"');
+ const idxMid=injected.indexOf('data-preview-seo-block="middle"');
+ const idxOff=injected.indexOf('<section data-official-detail');
+ const idxBot=injected.indexOf('data-preview-seo-block="bottom"');
+ assert(idxTop>=0&&idxTop<idxTpl&&idxTpl<idxMid&&idxMid<idxOff&&idxOff<idxBot,'최상단 → 템플릿 상단 → 중단 → 공식 상세 → 최하단 순서를 지켜야 합니다');
 });

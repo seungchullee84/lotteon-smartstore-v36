@@ -917,3 +917,54 @@ export function resolveSmartstoreSeoText(product,autoResult={}){
   isCustomBottom:Boolean(customBottom),
  };
 }
+
+function escapePreviewHtml(v){
+ return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function renderPreviewSeoBlock(position,badge,text){
+ const clean=String(text||'').trim();
+ if(!clean)return '';
+ const blocks=clean.split(/\n{2,}/).map(part=>part.trim()).filter(Boolean);
+ const inner=blocks.map(block=>{
+  const lines=block.split('\n').map(l=>l.trim()).filter(Boolean);
+  if(lines.length===1&&lines[0].startsWith('■ ')){
+   return `<h3 style="margin:14px 0 6px;font-size:17px;font-weight:800;color:#141414;letter-spacing:-0.3px;">${escapePreviewHtml(lines[0])}</h3>`;
+  }
+  const rendered=lines.map(line=>{
+   if(/^Q\.\s*/.test(line))return `<strong style="display:block;color:#141414;font-weight:700;margin-bottom:2px;">${escapePreviewHtml(line)}</strong>`;
+   if(/^•\s*/.test(line)&&lines.length>1)return `<strong style="display:block;color:#222;font-weight:700;">${escapePreviewHtml(line)}</strong>`;
+   return `<span>${escapePreviewHtml(line)}</span>`;
+  }).join('<br>');
+  return `<p style="margin:0 0 10px;font-size:15px;line-height:1.68;color:#333;word-break:keep-all;">${rendered}</p>`;
+ }).join('');
+ const topBorder=position==='top'?'border-bottom:1px solid #e6e2d9;':position==='middle'?'border-top:1px solid #e6e2d9;border-bottom:1px solid #e6e2d9;':'border-top:2px solid #171717;';
+ return `<aside data-preview-seo-block="${position}" style="max-width:860px;margin:0 auto;padding:20px 5%;background:#ffffff;${topBorder}font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;text-align:left;box-sizing:border-box;">`
+  +`<div style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#f4f1ea;border:1px solid #e2dccf;color:#7a5c3c;font-size:12px;font-weight:700;margin-bottom:12px;">${escapePreviewHtml(badge)}</div>`
+  +`<div style="padding-left:12px;border-left:3px solid #c5b39b;">${inner}</div>`
+  +`</aside>`;
+}
+
+/**
+ * 로컬 미리보기 HTML 전용: 실제 SmartEditor ONE 업로드 시 자동 삽입되는
+ * 최상단 · 중단(공식 상세 직전) · 최하단 HTML 실제 텍스트를 동일 위치에 미리보기로 표시한다.
+ * (실제 업로드 PNG 생성 경로에는 사용하지 않는다.)
+ */
+export function injectSmartstorePreviewSeoBlocks(html,{topText='',middleText='',bottomText=''}={}){
+ let out=String(html||'');
+ const topBlock=renderPreviewSeoBlock('top','HTML 실제 텍스트 · 최상단 자동 입력 (SEO · GEO)',topText);
+ const middleBlock=renderPreviewSeoBlock('middle','HTML 실제 텍스트 · 중단 자동 입력 (공식 상세 직전)',middleText);
+ const bottomBlock=renderPreviewSeoBlock('bottom','HTML 실제 텍스트 · 최하단 자동 입력 (공식 스펙 · AEO Q&A)',bottomText);
+ if(topBlock){
+  if(/<div data-smartstore-template="/.test(out))out=out.replace(/<div data-smartstore-template="/,m=>topBlock+m);
+  else if(/<body[^>]*>/.test(out))out=out.replace(/<body[^>]*>/,m=>m+topBlock);
+ }
+ if(middleBlock&&/<section data-official-detail\b/.test(out)){
+  out=out.replace(/<section data-official-detail\b/,m=>middleBlock+m);
+ }
+ if(bottomBlock){
+  if(/<\/body>/i.test(out))out=out.replace(/<\/body>/i,m=>bottomBlock+m);
+  else out+=bottomBlock;
+ }
+ return out;
+}
