@@ -31,7 +31,7 @@ export function buildManualSeoTextDocument({
     `[지오다노 동탄롯데점 · 스마트스토어 수동 업로드 패키지]`,
     `품번: ${style || '-'} | 템플릿 ${template}` + (title ? ` | ${title}` : ''),
     ``,
-    `▶ 편집기 업로드 권장 순서`,
+    `▶ 편집기 업로드 권장 순서 (모든 이미지: 클릭 후 툴바 '옆트임' 적용 권장)`,
     `  1) [최상단 SEO 텍스트] 붙여넣기`,
     ...(partNames.length
       ? partNames.map((name, i) => {
