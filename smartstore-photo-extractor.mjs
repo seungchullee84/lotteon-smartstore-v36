@@ -393,17 +393,24 @@ export async function extractPhotosFromImageBytes(bytes, { sourceLabel = '이미
 // 2. 전용 크롬 열린 탭 조회 & 모든 프레임(iframe 포함) 이미지 수집
 // ---------------------------------------------------------------------------
 
-async function connectExistingRegistrarChrome(root) {
-  const profile = path.join(root, 'browser-profile-chrome-v2');
+async function connectExistingRegistrarChrome(dataRoot) {
+  const candidates = [
+    path.join(dataRoot, 'browser-profile-chrome-v2'),
+    path.join(path.dirname(dataRoot), 'data', 'browser-profile-chrome-v2'),
+  ];
   let port;
-  try {
-    const text = await readFile(path.join(profile, 'DevToolsActivePort'), 'utf8');
-    port = Number(text.split('\n')[0]);
-  } catch {
-    throw Error('전용 크롬이 열려 있지 않습니다. 먼저 [1. 스마트스토어 열기] 또는 [🖥️ 전용 크롬 열기]로 크롬을 열고 추출할 상품 페이지를 띄워 주세요.');
+  for (const profile of candidates) {
+    try {
+      const text = await readFile(path.join(profile, 'DevToolsActivePort'), 'utf8');
+      const parsed = Number(text.split('\n')[0]);
+      if (Number.isInteger(parsed) && parsed >= 1024 && parsed <= 65535) {
+        port = parsed;
+        break;
+      }
+    } catch {}
   }
-  if (!Number.isInteger(port) || port < 1024 || port > 65535) {
-    throw Error('전용 크롬 연결 포트를 확인하지 못했습니다. 전용 크롬을 다시 열어 주세요.');
+  if (!port) {
+    throw Error('전용 크롬이 열려 있지 않습니다. 먼저 [1. 스마트스토어 열기] 또는 [🖥️ 전용 크롬 열기]로 크롬을 열고 추출할 상품 페이지를 띄워 주세요.');
   }
   let browser;
   try {

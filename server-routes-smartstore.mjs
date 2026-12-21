@@ -582,7 +582,7 @@ export function createSmartstoreRoutes({
       let photoRoot = '';
       try { photoRoot = await resolvePrimaryPhotoParent(); } catch {}
       try {
-        const tabs = await listOpenChromeTabs(root);
+        const tabs = await listOpenChromeTabs(dataRoot);
         json(res, 200, { ok: true, chromeOpen: true, tabs, photoRoot });
       } catch (err) {
         json(res, 200, { ok: true, chromeOpen: false, tabs: [], photoRoot, message: err.message });
@@ -1422,7 +1422,7 @@ export function createSmartstoreRoutes({
       if (state.busy) throw Error('다른 크롬 자동화 작업이 끝난 뒤 사진을 추출해 주세요.');
       const tabIndex = Number.isInteger(b.tabIndex) ? b.tabIndex : undefined;
       const tabUrl = typeof b.tabUrl === 'string' ? b.tabUrl : undefined;
-      const manifest = await extractPhotosFromChromeTab(root, dataRoot, { tabIndex, tabUrl, log });
+      const manifest = await extractPhotosFromChromeTab(dataRoot, dataRoot, { tabIndex, tabUrl, log });
       json(res, 200, { ok: true, ...manifest });
       return true;
     }
