@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
-import {applySmartstoreImageLayout,commitSmartstoreEditor,applySmartstoreBannerLink} from '../smartstore-detail-upload.mjs';
+import {applySmartstoreImageLayout,commitSmartstoreEditor,applySmartstoreBannerLink,ensureSmartstoreEditorFontSize16} from '../smartstore-detail-upload.mjs';
 import {STORE_BANNER_URL} from '../smartstore-store-banner.mjs';
 test('최종 반영 전에 업로드 완료와 옆트임 누락 보정을 나누고 해당 이미지 배치만 고친다',async()=>{
  const browser=await chromium.launch({headless:true});try{
@@ -46,5 +46,21 @@ test('배치 전환으로 이미지 컴포넌트 ID가 바뀌어도 현재 이�
  const browser=await chromium.launch({headless:true});try{const page=await browser.newPage();await page.setContent('<style>img{width:200px;height:150px;display:block}</style><button data-name="content-mode-without-pagefull" data-value="fit">문서 너비</button><div class="se-component se-image" id="before"><div class="se-component-content"><img src="https://example.com/photo.png"></div></div>');
  await page.locator('button').evaluate(n=>n.onclick=()=>{document.querySelector('.se-component').id='after';document.querySelector('.se-component-content').classList.add('se-component-content-fit');});
  await applySmartstoreImageLayout(page,page.locator('img'),{layout:'fit'});assert.equal(await page.locator('#after .se-component-content-fit').count(),1);assert.equal(await page.locator('#before').count(),0);
+ }finally{await browser.close();}
+});
+
+test('글자 크기가 16이 아니면 SmartEditor ONE 드롭다운에서 fs16(16)으로 고정하고 이미 16이면 다시 클릭하지 않는다',async()=>{
+ const browser=await chromium.launch({headless:true});try{
+  const page=await browser.newPage();
+  await page.setContent(`
+   <button data-name="font-size" id="fsToggle" onclick="window.toggled=(window.toggled||0)+1;document.getElementById('fsMenu').hidden=false">15\n글자 크기 변경</button>
+   <div id="fsMenu" hidden>
+    <button data-name="font-size" data-value="fs15">15</button>
+    <button data-name="font-size" data-value="fs16" onclick="window.picked16=(window.picked16||0)+1;document.getElementById('fsToggle').textContent='16\\n글자 크기 변경';document.getElementById('fsMenu').hidden=true">16</button>
+   </div>
+   <iframe id="input_buffer-test"></iframe>
+  `);
+  assert.equal(await ensureSmartstoreEditorFontSize16(page),true);
+  assert.equal(await page.evaluate(()=>[window.toggled,window.picked16]),undefined);
  }finally{await browser.close();}
 });
