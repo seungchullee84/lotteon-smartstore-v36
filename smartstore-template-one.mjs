@@ -2,13 +2,12 @@ import {templateMainHeadline} from './smartstore-template-headline.mjs';
 import {fitGuideSection} from './smartstore-fit-guide.mjs';
 import {storeBannerAsset,STORE_BANNER_ASSET_NAMES} from './smartstore-store-banner.mjs';
 import {buildDetailContent} from './detail-html.mjs';
-import {sellingPointIcon} from './smartstore-point-icons.mjs';
 import {colorCaption} from './smartstore-color-copy.mjs';
 import {brandVideoHtml,brandVideoHeadingHtml,productVideoUrl} from './smartstore-brand-video.mjs';
 import {officialSellingPoints,displaySellingPoints,sellingPointIntro} from './smartstore-selling-points.mjs';
 import {officialTemplateTitle} from './smartstore-template-title.mjs';
 
-export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-aida-lower-film-20261101';
+export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-minimal-geo-20261221-v4';
 export const STORE_SHIPPING_PROMO_ASSET='shipping-promo.png';
 export const STORE_SHIPPING_PROMO_ALT='롯데백화점 동탄점 지오다노의 공휴일 포함 주 7일 배송 안내. 주말 출고 상품은 배송 상황에 따라 월요일에 받으실 수 있어요. 오전 11시 30분까지 구매하시면 당일 발송해요. 백화점 정기휴무일은 제외하며, 매장에 재고가 없으면 발송까지 2~3일 더 걸릴 수 있어요.';
 export const OFFICIAL_DETAIL_TITLE='디테일까지, 차근차근 살펴보세요.';
@@ -16,14 +15,14 @@ const STORE_BENEFITS_ASSET='benefits-store-reasons.jpg';
 export const TEMPLATE_ASSET_NAMES=['giordano-official.png','lotte-department-official.png','benefits.jpg',STORE_BENEFITS_ASSET,STORE_SHIPPING_PROMO_ASSET,'shipping.jpg','returns.jpg','store.jpg',...STORE_BANNER_ASSET_NAMES,'GowunDodum-Regular.ttf'];
 export const TEMPLATE_ASSET_BASE='https://raw.githubusercontent.com/seungchullee84/lotteon-smartstore-v36/main/public/smartstore-template/';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const style='font-family:GowunDodum,\'Malgun Gothic\',sans-serif;color:#25372e;word-break:keep-all;overflow-wrap:break-word;line-height:2.1;';
-const openingBackground='#f4f3ec';
-const colorSectionBackground=index=>index%2?'#f6f3ef':'#fff';
+const cleanText=value=>String(value??'').replace(/\s+/g,' ').trim();
+const baseStyle="font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#171717;word-break:keep-all;overflow-wrap:break-word;line-height:1.7;";
 
 export function colorPhotoDetailLabel(photoCount){
- return photoCount>1?'<p data-photo-note style="font-size:19px;margin:16px 4% 0;line-height:1.9;">DETAIL</p>':'';
+ return photoCount>1?'<p data-photo-note style="font-size:15px;font-weight:700;letter-spacing:1.8px;color:#7a5c3c;margin:14px 4% 0;line-height:1.6;">DETAIL VIEW</p>':'';
 }
 
+// 템플릿 2 등 기존 호출처 호환 유지
 export function shippingPromoSection(image,{start='#fff',end='#fff'}={}){
  const background='linear-gradient(180deg,'+start+','+end+')';
  return `<section data-shipping-promo aria-labelledby="store-shipping-heading" style="background:${background};">
@@ -52,12 +51,50 @@ export function mannequinWearingNote(p){
  const wearingSize=bottom&&!letterSizing?(male?'32':'26'):(male?'L':'S');
  return `${male?'남성':'여성'} ${bottom?'하의':'상의'} · ${wearingSize} 사이즈 착용`;
 }
+
 function safeImage(src){
  if(typeof src!=='string'||!(/^(https?:\/\/|\/image\/|\/smartstore-photo\/|\/smartstore-template\/|data:image\/(png|jpeg|webp);base64,|file:\/\/)/.test(src)))throw Error('상세페이지 이미지 주소를 확인해 주세요.');
  return esc(src);
 }
+
 export function productSellingPoints(p){
  return officialSellingPoints(p.officialDetailText||p.officialDescription||'');
+}
+
+function summarizeHeroMaterial(material){
+ const clean=cleanText(material);
+ if(!clean)return '';
+ if(clean.length<=24)return clean;
+ const fibers=[];
+ for(const [re,label] of [
+  [/캐시미어/,'캐시미어'],
+  [/메리노울/,'메리노울'],
+  [/(?<![가-힣])(?:울|모)(?:\s*\d|%|$|\s)/,'울'],
+  [/린넨|리넨/,'린넨'],
+  [/나일론/,'나일론'],
+  [/면|코튼/,'면'],
+  [/레이온/,'레이온'],
+  [/모달/,'모달'],
+  [/아크릴/,'아크릴'],
+  [/충전재|다운|오리털|거위털/,'경량 충전재'],
+  [/폴리에스터/,'폴리에스터'],
+  [/폴리우레탄|스판/,'스판'],
+ ]){
+  if(re.test(clean)&&!fibers.includes(label))fibers.push(label);
+  if(fibers.length>=2)break;
+ }
+ return fibers.length?fibers.join(' · '):clean.slice(0,22);
+}
+
+function inferHeroCategoryBadge(p){
+ const g=/남성|남자|MEN/i.test(String(p?.gender||''))?'MEN':/여성|여자|WOMEN/i.test(String(p?.gender||''))?'WOMEN':'GIORDANO';
+ const pool=cleanText(`${p?.rawName||''} ${p?.name||''} ${(p?.sourceCategory||[]).join(' ')}`);
+ if(/패딩|다운|코트|자켓|재킷|점퍼|바람막이|베스트|조끼|플리스|OUTER/i.test(pool))return `${g} OUTERWEAR`;
+ if(/바지|팬츠|슬랙스|청바지|데님|스커트|치마|레깅스|PANTS/i.test(pool))return `${g} BOTTOMS`;
+ if(/니트|스웨터|가디건|카디건/.test(pool))return `${g} KNITWEAR`;
+ if(/원피스/.test(pool))return `${g} DRESS`;
+ if(/벨트|머플러|양말|모자|장갑|우산/.test(pool))return `${g} ACCESSORIES`;
+ return `${g} COLLECTION`;
 }
 
 export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=src=>src,includeVideo=true,videoUrl,includeNavigation=false,interactiveProductTags=true}={}){
@@ -69,11 +106,15 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
  const groups=allGroups.filter(g=>g.urls.length);
  const points=displaySellingPoints(draft?.sellingPoints?.length?draft.sellingPoints.slice(0,4):productSellingPoints(p));
  const sources=[];
- const photo=(src,alt='',extra='')=>{const url=imageUrl(src);sources.push(src);return `<img src="${safeImage(url)}" alt="${esc(draft?.photoSources?.[src]==='official-model'?alt.replace(/디테일$/,'공식 모델 착용 모습'):alt)}" style="display:block;width:100%;height:auto;border:0;margin:0;${extra}">${draft?.photoSources?.[src]==='official-model'?'<p data-official-model-note style="font-size:19px;line-height:1.7;margin:12px 0 0;text-align:center;">지오다노 공식 모델 착용사진</p>':''}`;};
- const common=(name,alt)=>photo(assetBase+name,alt);
- const header=(kicker,title,{emphasized=false,kickerTone}={})=>`<div data-section-heading${emphasized?' data-color-heading':''} style="border-left:${emphasized?6:5}px solid #294c3b;padding-left:${emphasized?22:18}px;margin:0 0 40px;"><p style="font:${emphasized?'700 22px':'16px'}/1.7 Arial,sans-serif;letter-spacing:1.8px;margin:0;color:${emphasized&&/^#[0-9a-f]{6}$/i.test(kickerTone||'')?kickerTone:emphasized?'#36513f':'#53694d'};">${esc(kicker)}</p><h2 style="font-size:${emphasized?48:40}px;line-height:1.4;margin:16px 0 0;letter-spacing:-.5px;font-weight:700;color:#213c2e;">${title}</h2></div>`;
- const pointHeading='<div data-section-heading data-product-point-heading style="margin:0 0 40px;"><p style="font:16px/1.7 Arial,sans-serif;letter-spacing:1.8px;margin:0;color:#8a5a22;">PRODUCT POINT</p><div style="display:flex;align-items:center;gap:16px;margin-top:16px;"><span aria-hidden="true" style="display:flex;align-items:center;justify-content:center;flex:0 0 54px;height:60px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="60" height="60" fill="none"><g transform="rotate(-10 30 32)" stroke="#a56a20" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M29 7 35 22 51 25 39 36 41 52 28 44 13 50 17 35 6 24 22 22Z" fill="#f7dfa3"/><path d="m22 31 3-1 2 2m6-2h.2M25 37q4 4 8-1"/><path d="M52 6v9m-4-5h8M7 46l-3 3m48-5 4 2"/></g></svg></span><h2 style="font-size:44px;line-height:1.4;margin:0;letter-spacing:-.5px;font-weight:700;color:#213c2e;">고를 때 <span style="color:#92551c;">확인할 포인트.</span></h2></div></div>';
- const divider='<div role="separator" style="height:0;margin:0 6%;border-top:1px solid #dce1d9;"></div>';
+ const photo=(src,alt='',extra='')=>{
+  const url=imageUrl(src);
+  sources.push(src);
+  return `<img src="${safeImage(url)}" alt="${esc(draft?.photoSources?.[src]==='official-model'?alt.replace(/디테일$/,'공식 모델 착용 모습'):alt)}" style="display:block;width:100%;height:auto;border:0;margin:0;${extra}">${draft?.photoSources?.[src]==='official-model'?'<p data-official-model-note style="font-size:15px;font-weight:600;color:#555;line-height:1.6;margin:10px 0 0;text-align:center;">지오다노 공식 모델 착용사진</p>':''}`;
+ };
+ const common=(name,alt,extra='')=>photo(assetBase+name,alt,extra);
+ const sectionHead=(kicker,title,rightMeta='')=>`<div data-section-heading style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding-bottom:20px;border-bottom:2px solid #171717;margin:0 0 34px;"><div><p class="ss1-en" style="margin:0 0 8px;font-size:13px;font-weight:700;letter-spacing:2.2px;color:#7a5c3c;">${esc(kicker)}</p><h2 style="margin:0;font-size:34px;font-weight:800;line-height:1.3;letter-spacing:-0.8px;color:#141414;">${title}</h2></div>${rightMeta?`<span class="ss1-en" style="font-size:15px;font-weight:700;letter-spacing:1.2px;color:#777;white-space:nowrap;">${esc(rightMeta)}</span>`:''}</div>`;
+ const divider='<div role="separator" style="height:0;margin:0 5%;border-top:1px solid #e6e2d9;"></div>';
+
  const name=p.name||p.rawName||'지오다노';
  const titleText=String(draft?.headline||name).trim().replace(/^(?:(?:지오다노|GIORDANO)\s*)+/i,'');
  const headlineBody=titleText?officialTemplateTitle({rawName:titleText,style:p.style}):'';
@@ -82,72 +123,204 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
  const hero=draft?.heroImage?.startsWith('/smartstore-photo/')?draft.heroImage:null;
  const heroAlt='현재 상품 '+p.style+' 매장 마네킹 착용 모습';
  const introLead=sellingPointIntro(points);
- const styleNumber=p.style?'<small data-style-number style="display:block;margin:0 0 16px;font-size:14px;letter-spacing:.07em;color:#53694d;">STYLE NO. '+esc(p.style)+'</small>':'';
- let body=`<section data-product-intro data-aida="attention" style="padding:56px 6% 64px;background:${openingBackground};"><div data-header-logos style="display:flex;align-items:center;justify-content:space-between;gap:32px;margin:0 0 32px;"><div data-giordano-logo style="width:245px;max-width:45%;">${photo(assetBase+'giordano-official.png','지오다노 공식 로고')}</div><div data-lotte-logo style="width:220px;max-width:45%;margin-left:auto;">${photo(assetBase+'lotte-department-official.png','롯데백화점 공식 로고')}</div></div><div data-product-intro-layout style="display:grid;grid-template-columns:${hero?'minmax(0,.9fr) minmax(0,1.1fr)':'minmax(0,1fr)'};gap:32px;align-items:center;"><div><h1 style="font-size:30px;line-height:1.6;margin:0 0 6px;color:#465149;">${esc(headline)}</h1>${styleNumber}<h2 data-attention-benefit data-template-main-title data-template-default-title="${esc(introLead)}" style="white-space:pre-line;overflow-wrap:anywhere;font-size:38px;line-height:1.5;margin:0;letter-spacing:-.6px;">${esc(templateMainHeadline(p,introLead,1))}</h2></div>${hero?'<div data-product-hero>'+photo(hero,heroAlt,'border-radius:16px;')+'</div>':''}</div></section>`;
- let palette='';
+ const mainHeadlineText=templateMainHeadline(p,introLead,1);
+ const wearing=mannequinWearingNote(p);
+
+ // 핵심 스펙 칩 (공식 팩트 확인 항목만)
+ const specChips=[];
+ const matShort=summarizeHeroMaterial(p.material);
+ if(matShort)specChips.push(['소재',matShort]);
+ if(allGroups.length)specChips.push(['컬러',`총 ${allGroups.length} COLORS`]);
+ const cleanSizes=(Array.isArray(p.sizes)?p.sizes:[]).map(cleanText).filter(Boolean);
+ if(cleanSizes.length)specChips.push(['사이즈',cleanSizes.join(' · ')]);
+
+ const heroKicker=inferHeroCategoryBadge(p);
+ const styleNumber=p.style?`<small data-style-number class="ss1-en" style="font-size:14px;font-weight:600;letter-spacing:1.4px;color:#666;">STYLE NO. ${esc(p.style)}</small>`:'';
+ const heroSubtitle=points[0]?.description?`<p style="margin:0 0 24px;font-size:19px;font-weight:500;line-height:1.6;color:#4a4a4a;">${esc(points[0].description)}</p>`:'';
+ const chipsHtml=specChips.length
+  ?`<div data-hero-specs style="display:flex;flex-wrap:wrap;gap:10px;margin:0 0 30px;">${specChips.map(([k,v])=>`<div style="padding:9px 16px;background:#ffffff;border:1px solid #e4e0d7;border-radius:8px;font-size:15px;font-weight:600;color:#222;"><strong style="color:#7a5c3c;margin-right:6px;font-weight:700;">${esc(k)}</strong>${esc(v)}</div>`).join('')}</div>`
+  :'';
+
+ // 1. 백화점 미니멀 히어로 (OCR 고대비 + 매장 실착 극대화)
+ let body=`<section data-product-intro data-aida="attention" style="padding:38px 5% 52px;background:#faf9f6;">`
+  +`<div data-header-logos style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:22px;border-bottom:1px solid #e6e2d9;margin:0 0 30px;">`
+  +`<div style="display:flex;align-items:center;gap:18px;min-width:0;">`
+  +`<div data-giordano-logo style="width:175px;max-width:44%;">${photo(assetBase+'giordano-official.png','지오다노 공식 로고')}</div>`
+  +`<span aria-hidden="true" style="width:1px;height:18px;background:#d4cfc4;flex-shrink:0;"></span>`
+  +`<div data-lotte-logo style="width:155px;max-width:40%;">${photo(assetBase+'lotte-department-official.png','롯데백화점 공식 로고')}</div>`
+  +`</div>`
+  +`<span style="padding:7px 14px;border-radius:999px;background:#171717;color:#faf9f6;font-size:13px;font-weight:700;letter-spacing:-0.2px;white-space:nowrap;">동탄롯데백화점 공식 매장</span>`
+  +`</div>`
+  +`<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;">`
+  +`<span class="ss1-en" style="font-size:14px;font-weight:700;letter-spacing:2px;color:#7a5c3c;">${esc(heroKicker)}</span>${styleNumber}</div>`
+  +`<h1 style="margin:0 0 10px;font-size:21px;font-weight:700;line-height:1.45;color:#555;">${esc(headline)}</h1>`
+  +`<h2 data-attention-benefit data-template-main-title data-template-default-title="${esc(introLead)}" style="white-space:pre-line;overflow-wrap:anywhere;margin:0 0 16px;font-size:42px;font-weight:800;line-height:1.28;letter-spacing:-1px;color:#141414;">${esc(mainHeadlineText)}</h2>`
+  +heroSubtitle
+  +chipsHtml
+  +(hero?`<div data-product-hero style="border-radius:16px;overflow:hidden;background:#eeece6;">${photo(hero,heroAlt,'aspect-ratio:4/5;object-fit:cover;object-position:center 15%;')}<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 18px;background:#ffffff;border:1px solid #ece8df;border-top:0;border-radius:0 0 16px 16px;font-size:14px;font-weight:600;color:#555;"><span class="ss1-en">GIORDANO · DONGTAN LOTTE</span><span>매장 마네킹 실제 착용사진${wearing?' ('+esc(wearing)+')':''}</span></div></div>`:'')
+  +`</section>`;
+
+ // 2. 공식 팩트 핵심 포인트 2×2 에디토리얼 카드
+ if(points.length){
+  body+=`<section data-aida="interest" style="padding:64px 5%;background:#ffffff;">`
+   +`<div data-product-point-heading>${sectionHead('PRODUCT POINTS','고를 때 확인할 포인트',`01 — ${String(points.length).padStart(2,'0')}`)}</div>`
+   +`<div data-product-points data-point-count="${points.length}" style="display:${points.length===4?'grid;grid-template-columns:repeat(2,minmax(0,1fr))':'flex'};gap:16px;align-items:stretch;">`
+   +points.map((point,i)=>`<div style="flex:1;min-width:0;padding:28px 26px;background:#faf9f6;border:1px solid #ebe7de;border-radius:14px;"><span class="ss1-en" style="display:inline-block;font-size:13px;font-weight:700;letter-spacing:1.5px;color:#7a5c3c;padding-bottom:8px;border-bottom:2px solid #c5b39b;margin-bottom:16px;">POINT ${String(i+1).padStart(2,'0')}</span><h3 style="margin:0 0 10px;font-size:24px;font-weight:700;line-height:1.35;letter-spacing:-0.4px;color:#141414;">${esc(point.title)}</h3><p style="margin:0;font-size:17px;font-weight:500;line-height:1.65;color:#444;">${esc(point.description)}</p></div>`).join('')
+   +`</div></section>`;
+ }
+
+ // 3. 핏 가이드 (해당 품목일 때만)
+ body+=fitGuideSection({...p,detailTemplate:1},photo,{interactiveProductTags});
+
+ // 4. 컬러 팔레트 (4열 3:4 고대비 카드)
  const paletteGroups=allGroups.map(g=>({...g,paletteUrl:(draft?.acceptAllFolderPhotos?draft.paletteImages?.[g.color]:g.urls[0])||draft?.paletteImages?.[g.color]}));
  if(paletteGroups.length){
-  palette=divider+`<section data-aida="desire" style="padding:72px 3% 64px;">${header('COLOR PALETTE',paletteGroups.length>=10?'취향대로 <strong data-color-count style="font-size:56px;font-weight:900;color:#92551c;white-space:nowrap;">'+esc(paletteGroups.length)+'가지</strong>':'취향에 맞춰, '+esc(paletteGroups.length)+'가지.')}${includeNavigation?'<p style="padding:12px 16px;background:#fff1e7;color:#a43c23;border-left:3px solid #c35b36;font-size:19px;font-weight:700;">색상 사진을 클릭하면 해당 색상으로 이동합니다.</p>':''}<div data-color-palette style="display:grid;grid-template-columns:repeat(${Math.min(4,paletteGroups.length)},minmax(0,1fr));gap:28px 12px;align-items:start;">${paletteGroups.map(g=>`<${includeNavigation&&g.urls.length?'a href="#smartstore-color-'+g.index+'"':'div'} style="flex:1;min-width:0;text-decoration:none;color:inherit;">${g.paletteUrl?photo(g.paletteUrl,g.color+(draft?.paletteSources?.[g.color]==='official'?' 공식몰 원본':''),'aspect-ratio:3/4;object-fit:'+(draft?.paletteSources?.[g.color]==='official'?'contain':'cover')+';border-radius:10px;'):'<div data-palette-photo-pending style="aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;background:#f3f3f0;border-radius:10px;color:#667064;text-align:center;font-size:18px;padding:8px;">사진 준비 중</div>'}<b style="display:block;font-size:22px;line-height:1.65;margin-top:20px;">${esc(g.color)}</b>${draft?.paletteSources?.[g.color]==='official'?'<small data-official-palette-original style="display:block;font-size:15px;color:#667064;">공식몰 원본</small>':''}</${includeNavigation&&g.urls.length?'a':'div'}>`).join('')}</div><p style="font-size:20px;line-height:1.9;margin:36px 0 0;color:#465149;">촬영 조명과 화면 설정에 따라 실제 색상과 차이가 있을 수 있습니다. 공식 상품 이미지도 함께 확인해 주세요.</p></section>`;
+  const palTitle=paletteGroups.length>=10
+   ?`취향대로 <strong data-color-count style="font-size:44px;font-weight:800;color:#7a5c3c;white-space:nowrap;">${esc(paletteGroups.length)}가지</strong>`
+   :`취향에 맞춰, ${esc(paletteGroups.length)}가지.`;
+  body+=`<section data-aida="desire" style="padding:64px 5% 56px;background:#faf9f6;border-top:1px solid #ece8df;">`
+   +sectionHead('COLOR PALETTE',palTitle,`${paletteGroups.length} COLORS`)
+   +(includeNavigation?'<p style="padding:12px 16px;background:#ffffff;color:#7a5c3c;border-left:3px solid #7a5c3c;font-size:16px;font-weight:700;margin:0 0 20px;">색상 사진을 클릭하면 해당 색상으로 이동합니다.</p>':'')
+   +`<div data-color-palette style="display:grid;grid-template-columns:repeat(${Math.min(4,paletteGroups.length)},minmax(0,1fr));gap:24px 14px;align-items:start;">`
+   +paletteGroups.map(g=>{
+    const isOff=draft?.paletteSources?.[g.color]==='official';
+    const tag=includeNavigation&&g.urls.length?`a href="#smartstore-color-${g.index}"`:'div';
+    const badgeLabel=isOff?'공식 원본':'매장 실착';
+    return `<${tag} style="flex:1;min-width:0;text-decoration:none;color:inherit;">`
+     +`<div style="position:relative;border-radius:10px;overflow:hidden;background:#f0ede6;">`
+     +(g.paletteUrl
+      ?photo(g.paletteUrl,g.color+(isOff?' 공식몰 원본':''),'aspect-ratio:3/4;object-fit:'+(isOff?'contain':'cover')+';')
+        +`<span style="position:absolute;top:8px;left:8px;padding:4px 8px;border-radius:4px;background:rgba(23,23,23,0.78);color:#fff;font-size:12px;font-weight:600;line-height:1.2;">${badgeLabel}</span>`
+      :'<div data-palette-photo-pending style="aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;background:#f0ede6;color:#666;text-align:center;font-size:16px;padding:8px;">사진 준비 중</div>')
+     +`</div>`
+     +`<b style="display:block;font-size:17px;font-weight:700;line-height:1.4;margin-top:12px;color:#171717;">${esc(g.color)}</b>`
+     +(isOff?'<small data-official-palette-original style="display:block;font-size:13px;color:#666;margin-top:2px;">공식몰 원본</small>':'')
+     +`</${includeNavigation&&g.urls.length?'a':'div'}>`;
+   }).join('')
+   +`</div>`
+   +`<p style="font-size:15px;line-height:1.7;margin:26px 0 0;color:#666;">※ 촬영 조명과 화면 설정에 따라 실제 색상과 미세한 차이가 있을 수 있습니다. 공식 상품 이미지도 함께 확인해 주세요.</p>`
+   +`</section>`;
  }
- if(points.length)body+=divider+`<section data-aida="interest" style="padding:72px 6%;">${pointHeading}<div data-product-points data-point-count="${points.length}" style="display:${points.length===4?'grid;grid-template-columns:repeat(2,minmax(0,1fr))':'flex'};gap:16px;align-items:stretch;">${points.map((point,i)=>`<div style="flex:1;min-width:0;border:1px solid #e0e5dc;border-radius:12px;background:#f7f8f4;padding:28px 24px;"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">${sellingPointIcon(point,p)}<span style="font-size:17px;color:#6b785f;">${String(i+1).padStart(2,'0')}</span></div><h3 style="font-size:28px;line-height:1.6;margin:20px 0 18px;">${esc(point.title)}</h3><p style="font-size:24px;line-height:1.9;margin:0;color:#303d35;">${esc(point.description)}</p></div>`).join('')}</div></section>`;
- body+=fitGuideSection({...p,detailTemplate:1},photo,{interactiveProductTags});
- body+=palette;
+
+ // 5. 매장 마네킹 실착 안내 바 + 색상별 상세 갤러리
  if(groups.length){
   if(draft?.photoCount>0&&groups.some(group=>draft.colorSources?.[group.color]!=='official')){
-   const wearing=mannequinWearingNote(p);
-   body+=divider+'<section data-mannequin-intro style="padding:56px 6% 24px;text-align:center;"><p style="font-size:26px;font-weight:600;letter-spacing:.2px;line-height:1.7;margin:0;">매장 마네킹 실제 착용사진</p>'+(wearing?'<p data-mannequin-size style="font-size:22px;margin:10px 0 0;color:#465149;">'+esc(wearing)+'</p>':'')+'</section>';
+   body+=`<section data-mannequin-intro style="padding:36px 5% 8px;background:#ffffff;">`
+    +`<div style="padding:20px 26px;background:#171717;color:#ffffff;border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;">`
+    +`<p style="margin:0;font-size:22px;font-weight:700;letter-spacing:-0.4px;color:#ffffff;">매장 마네킹 실제 착용사진</p>`
+    +(wearing?`<p data-mannequin-size style="margin:0;font-size:16px;font-weight:600;color:#d8d2c7;">${esc(wearing)}</p>`:'')
+    +`</div></section>`;
   }
   for(const group of groups){
-   const mixed=Object.values(draft?.colorSources||{}).some(source=>source==='official'||source==='mixed'),official=draft?.colorSources?.[group.color]==='official';
-   const sourceLabel=official?'<p style="text-align:center;font-size:26px;margin:0 0 28px;">지오다노 공식 상품 사진</p>':'';
+   const official=draft?.colorSources?.[group.color]==='official';
+   const bg=group.index%2?'#faf9f6':'#ffffff';
+   const num=group.color.match(/^\s*(\d+)/)?.[1]||String(group.index+1).padStart(2,'0');
+   const cleanColor=group.color.replace(/^\s*\d+\s*/,'')||group.color;
+   const caption=colorCaption(group.color,{style:p.style});
    const photoAlt=index=>group.color+(official?' 공식 상품 사진':index===0?' 착용 모습':' 디테일');
    const photos=group.urls.length>=4
-    ? '<div data-photo-layout="four" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;align-items:start;">'+group.urls.map((url,i)=>'<div>'+photo(url,photoAlt(i),'border-radius:14px;')+'</div>').join('')+'</div>'
-    : group.urls.length===3
-    ? '<div data-photo-layout="three"><div>'+photo(group.urls[0],photoAlt(0),'border-radius:14px;')+'</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-top:4px;align-items:start;">'+group.urls.slice(1).map(url=>'<div>'+photo(url,photoAlt(1),'border-radius:14px;')+'</div>').join('')+'</div></div>'
-    : `<div style="display:flex;gap:4px;align-items:start;"><div style="flex:1;min-width:0;">${photo(group.urls[0],photoAlt(0),'border-radius:14px;')}</div>${group.urls.length>1?`<div style="flex:1;min-width:0;">${group.urls.slice(1).map(url=>photo(url,photoAlt(1),'margin-bottom:0;border-radius:14px;')).join('')}</div>`:''}</div>`;
-   body+=`<section id="smartstore-color-${group.index}" style="padding:52px 0;background:${colorSectionBackground(group.index)};"><div style="padding:0 4%;">${header(colorCaption(group.color,{style:p.style}),esc(group.color),{emphasized:true,kickerTone:draft?.captionTones?.[group.color]})}${sourceLabel}</div>${photos}${colorPhotoDetailLabel(group.urls.length)}</section>`;
+    ?`<div data-photo-layout="four" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start;">${group.urls.map((url,i)=>'<div>'+photo(url,photoAlt(i),'border-radius:12px;')+'</div>').join('')}</div>`
+    :group.urls.length===3
+    ?`<div data-photo-layout="three"><div>${photo(group.urls[0],photoAlt(0),'border-radius:12px;')}</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px;align-items:start;">${group.urls.slice(1).map(url=>'<div>'+photo(url,photoAlt(1),'border-radius:12px;')+'</div>').join('')}</div></div>`
+    :`<div style="display:flex;gap:8px;align-items:start;"><div style="flex:1;min-width:0;">${photo(group.urls[0],photoAlt(0),'border-radius:12px;')}</div>${group.urls.length>1?`<div style="flex:1;min-width:0;">${group.urls.slice(1).map(url=>photo(url,photoAlt(1),'border-radius:12px;')).join('')}</div>`:''}</div>`;
+   body+=`<section id="smartstore-color-${group.index}" style="padding:44px 4%;background:${bg};">`
+    +`<div data-section-heading data-color-heading style="display:flex;align-items:baseline;justify-content:space-between;gap:14px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid #e6e2d9;margin:0 0 20px;">`
+    +`<div style="display:flex;align-items:baseline;gap:12px;"><span class="ss1-en" style="font-size:28px;font-weight:700;color:#7a5c3c;">${esc(num)}</span><h2 style="margin:0;font-size:28px;font-weight:800;letter-spacing:-0.5px;color:#141414;">${esc(cleanColor)}</h2></div>`
+    +`<p style="margin:0;font-size:15px;font-weight:500;color:#666;">${esc(caption)}</p></div>`
+    +(official?'<p style="margin:0 0 18px;font-size:15px;font-weight:600;color:#666;">지오다노 공식 상품 사진</p>':'')
+    +photos+colorPhotoDetailLabel(group.urls.length)+`</section>`;
   }
  }
+
  const folderPhotos=draft?.acceptAllFolderPhotos?(draft.providedImages||[]):[];
  if(folderPhotos.length){
-  if(!groups.length)body+='<div style="padding:56px 6% 24px;text-align:center;font-size:26px;">매장 마네킹 실제 착용사진</div>';
-  body+='<div data-folder-photos>'+folderPhotos.map(src=>photo(src,'현재 상품 '+p.style+' 착용사진')).join('')+'</div>';
+  if(!groups.length)body+='<div style="padding:44px 5% 16px;text-align:center;font-size:22px;font-weight:700;">매장 마네킹 실제 착용사진</div>';
+  body+='<div data-folder-photos style="padding:0 4% 36px;">'+folderPhotos.map(src=>photo(src,'현재 상품 '+p.style+' 착용사진','border-radius:12px;margin-bottom:8px;')).join('')+'</div>';
  }
- const lastColorGroup=groups.at(-1);
- let shippingStart='#fff';
- if(!folderPhotos.length&&lastColorGroup)shippingStart=colorSectionBackground(lastColorGroup.index);
- if(!folderPhotos.length&&!lastColorGroup&&!points.length&&!palette)shippingStart=openingBackground;
- body+=shippingPromoSection(common(STORE_SHIPPING_PROMO_ASSET,STORE_SHIPPING_PROMO_ALT),{start:shippingStart});
- body+=`<section data-official-detail data-aida="desire"><div style="padding:var(--official-detail-top,80px) 6% var(--official-detail-bottom,24px);"><div data-section-heading style="border-left:5px solid #294c3b;padding-left:18px;"><h2 style="font-size:30px;line-height:1.5;margin:0;color:#213c2e;">${OFFICIAL_DETAIL_TITLE}</h2></div></div>`;
- // Preserve the complete original, including size/INFORMATION. Never crop or substitute it.
+
+ // 6. 주 7일 · 오전 11:30 당일 출고 다크 백화점 카드 (고대비 OCR + 전환력 강화)
+ body+=`<section data-shipping-promo aria-labelledby="store-shipping-heading" style="padding:44px 5%;background:#1c1b19;color:#faf9f6;">`
+  +`<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px;">`
+  +`<span style="padding:6px 14px;border-radius:999px;background:#c5a880;color:#141414;font-size:13px;font-weight:700;">주 7일 · 당일 출고</span>`
+  +`<span style="font-size:14px;font-weight:500;color:#c9c3b8;">롯데백화점 동탄점 지오다노 공식 매장</span></div>`
+  +`<h2 id="store-shipping-heading" style="margin:0 0 10px;font-size:32px;font-weight:800;letter-spacing:-0.8px;line-height:1.35;color:#ffffff;">주말과 공휴일에도<br>백화점 매장에서 직접 보내드립니다.</h2>`
+  +`<p style="margin:0 0 26px;font-size:17px;color:#d5cfc4;line-height:1.6;">공식 매장 직출고 상품으로, 꼼꼼한 검수 후 빠르게 발송해 드립니다.</p>`
+  +`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;">`
+  +`<div style="padding:20px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:12px;"><div class="ss1-en" style="font-size:12px;font-weight:700;letter-spacing:1.2px;color:#c5a880;margin-bottom:8px;">SAME-DAY</div><div style="font-size:20px;font-weight:700;color:#ffffff;margin-bottom:6px;">오전 11:30 마감</div><div style="font-size:14px;color:#bbb5aa;line-height:1.5;">평일·주말·공휴일 오전 11시 30분 이전 결제 시 당일 출고</div></div>`
+  +`<div style="padding:20px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:12px;"><div class="ss1-en" style="font-size:12px;font-weight:700;letter-spacing:1.2px;color:#c5a880;margin-bottom:8px;">WEEKEND</div><div style="font-size:20px;font-weight:700;color:#ffffff;margin-bottom:6px;">주 7일 출고</div><div style="font-size:14px;color:#bbb5aa;line-height:1.5;">주말 출고 건은 택배사 일정에 따라 월요일 수령 가능</div></div>`
+  +`<div style="padding:20px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:12px;"><div class="ss1-en" style="font-size:12px;font-weight:700;letter-spacing:1.2px;color:#c5a880;margin-bottom:8px;">NOTICE</div><div style="font-size:20px;font-weight:700;color:#ffffff;margin-bottom:6px;">백화점 휴무 안내</div><div style="font-size:14px;color:#bbb5aa;line-height:1.5;">정기휴무일 제외 · 매장 재고 소진 시 2~3일 추가 소요</div></div>`
+  +`</div></section>`;
+
+ // 7. 공식 상세 원본 (ONE 업로드 officialTop 앵커 100% 보존 — 중단 네이티브 텍스트가 바로 이 직전에 삽입됨)
+ body+=`<section data-official-detail data-aida="desire" style="background:#ffffff;">`
+  +`<div style="padding:var(--official-detail-top,56px) 5% var(--official-detail-bottom,28px);text-align:center;">`
+  +`<div style="width:165px;margin:0 auto 14px;">${photo(assetBase+'giordano-official.png','지오다노 공식 로고')}</div>`
+  +`<h2 style="margin:0 0 8px;font-size:28px;font-weight:800;letter-spacing:-0.6px;color:#141414;">${OFFICIAL_DETAIL_TITLE}</h2>`
+  +`<p style="margin:0;font-size:16px;color:#666;">지오다노 공식 원본 이미지와 정확한 사이즈·소재 정보를 확인해 주세요.</p>`
+  +`<span aria-hidden="true" style="display:block;width:44px;height:2px;background:#171717;margin:20px auto 0;"></span>`
+  +`</div>`;
  const embedded=new Set(p.images.detail?(draft?.embeddedOfficialSections||[]).map(key=>p.images[key]).filter(Boolean):[]);
  const officialSources=(p.images.detail||!groups.length?original.sources:[...new Set(['size','check','info'].map(key=>p.images[key]).filter(Boolean))]).filter(src=>src===p.images.detail||!embedded.has(src));
  for(const src of officialSources)body+=photo(src,'해당 상품의 공식 상세 및 상품정보');
  body+='</section>';
- // Preview, PNG boundaries and ONE insertion all use this lower film position.
+
+ // 8. 브랜드 필름 (88px 앵커 videoAfterTop 유지) + 공통 MP4
  body+=divider+(includeVideo?brandVideoHtml(videoUrl||productVideoUrl(p)):brandVideoHeadingHtml());
 
- body+='<div data-store-banner style="padding:48px 0;">'+common(storeBannerAsset(p),'여길 누르면 지오다노 다른 상품을 구경할 수 있어요')+'</div><div data-store-footer>'+common(STORE_BENEFITS_ASSET,'동탄롯데 지오다노 구매 혜택 · 넉넉한 물량, 5만 명 이상 스토어 관심 등록, 문의 응대')+common('shipping.jpg','정품 상품 출고 안내')+'<div data-returns-guide style="position:relative;">'+common('returns.jpg','교환 및 반품 안내')+'<svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 1164" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply;"><g data-return-highlight fill="#ffe14f" fill-opacity=".5"><rect x="44" y="243" width="290" height="36" rx="4"/><rect x="44" y="313" width="684" height="36" rx="4"/><rect x="44" y="370" width="132" height="36" rx="4"/><rect x="44" y="432" width="689" height="35" rx="4"/></g></svg></div>';
- body+=`<section style="padding:48px 6%;background:#e7ede4;">${header('GIORDANO · DONGTAN','지오다노<br>롯데백화점 동탄점')}<p style="font-size:24px;margin:0 0 28px;">경기도 화성시 동탄역로 160<br>지하 1층 지오다노</p>${common('store.jpg','매장 안내')}</section></div>`;
- return {html:`<div data-smartstore-template="${SMARTSTORE_DETAIL_TEMPLATE}" style="${style}max-width:848px;margin:0 auto;background:#fff;text-align:left;">${body}</div>`,sources:[...new Set(sources)],template:SMARTSTORE_DETAIL_TEMPLATE,points,brandIntro:null};
+ // 9. 스토어 배너 (ONE 링크 연결 앵커 bannerTop 유지)
+ body+=`<div data-store-banner style="padding:36px 5%;background:#ffffff;">${common(storeBannerAsset(p),'여길 누르면 지오다노 다른 상품을 구경할 수 있어요','border-radius:14px;')}</div>`;
+
+ // 10. 통합 백화점 신뢰 · 출고/교환 안내 · 동탄 매장 카드 (footerTop 앵커 유지, 구식 JPG/형광펜 제거)
+ body+=`<div data-store-footer style="background:#faf9f6;border-top:1px solid #e8e4db;padding:52px 5%;">`
+  +sectionHead('OFFICIAL STORE PROMISE','동탄 롯데백화점 공식 매장의 약속','AUTH · CARE')
+  +`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:28px;">`
+  +`<div style="background:#ffffff;border:1px solid #e8e4db;border-radius:12px;padding:24px 20px;"><div class="ss1-en" style="font-size:12px;font-weight:700;letter-spacing:1.4px;color:#7a5c3c;margin-bottom:10px;">01 · AUTHENTIC</div><h3 style="margin:0 0 8px;font-size:19px;font-weight:700;color:#141414;">100% 백화점 정품</h3><p style="margin:0;font-size:14px;color:#555;line-height:1.6;">롯데백화점 동탄점 지하 1층 지오다노 공식 매장에서 직접 검수 후 출고됩니다.</p></div>`
+  +`<div style="background:#ffffff;border:1px solid #e8e4db;border-radius:12px;padding:24px 20px;"><div class="ss1-en" style="font-size:12px;font-weight:700;letter-spacing:1.4px;color:#7a5c3c;margin-bottom:10px;">02 · STOCK</div><h3 style="margin:0 0 8px;font-size:19px;font-weight:700;color:#141414;">넉넉한 매장 물량</h3><p style="margin:0;font-size:14px;color:#555;line-height:1.6;">5만 명 이상 관심 등록 공식 스토어로 인기 컬러·사이즈 재고를 안정적으로 운영합니다.</p></div>`
+  +`<div style="background:#ffffff;border:1px solid #e8e4db;border-radius:12px;padding:24px 20px;"><div class="ss1-en" style="font-size:12px;font-weight:700;letter-spacing:1.4px;color:#7a5c3c;margin-bottom:10px;">03 · SUPPORT</div><h3 style="margin:0 0 8px;font-size:19px;font-weight:700;color:#141414;">빠른 1:1 매장 응대</h3><p style="margin:0;font-size:14px;color:#555;line-height:1.6;">사이즈·컬러 고민이 있으시면 네이버 톡톡 문의로 매장에서 직접 안내해 드립니다.</p></div>`
+  +`</div>`
+  +`<div data-returns-guide style="background:#ffffff;border:1px solid #e8e4db;border-radius:12px;padding:26px 28px;margin-bottom:28px;">`
+  +`<h3 style="margin:0 0 16px;font-size:21px;font-weight:800;color:#141414;">출고 · 교환 및 반품 안내</h3>`
+  +`<div style="display:flex;gap:16px;padding:10px 0;font-size:15px;line-height:1.6;"><span style="width:110px;flex-shrink:0;font-weight:700;color:#222;">정품 출고</span><span style="color:#444;">모든 상품은 출고 전 오염·불량·부자재 2차 검수 후 안전하게 포장해 발송됩니다.</span></div>`
+  +`<div style="display:flex;gap:16px;padding:10px 0;border-top:1px solid #f0ede6;font-size:15px;line-height:1.6;"><span style="width:110px;flex-shrink:0;font-weight:700;color:#222;">교환 · 반품</span><span style="color:#444;">수령 후 7일 이내, 상품 택(TAG) 미제거 및 미착용·미세탁 상태에 한해 가능합니다.</span></div>`
+  +`<div style="display:flex;gap:16px;padding:10px 0;border-top:1px solid #f0ede6;font-size:15px;line-height:1.6;"><span style="width:110px;flex-shrink:0;font-weight:700;color:#222;">불가 사유</span><span style="color:#444;">착용 흔적, 향수·화장품 오염, 세탁·수선, 택 훼손 시 교환 및 반품이 어렵습니다.</span></div>`
+  +`</div>`
+  +`<section style="display:grid;grid-template-columns:1fr 1.15fr;gap:24px;align-items:center;background:#ffffff;border:1px solid #e8e4db;border-radius:14px;padding:24px;">`
+  +`<div style="border-radius:10px;overflow:hidden;">${common('store.jpg','매장 안내','aspect-ratio:4/3;object-fit:cover;')}</div>`
+  +`<div><p class="ss1-en" style="margin:0 0 8px;font-size:13px;font-weight:700;letter-spacing:1.8px;color:#7a5c3c;">GIORDANO · DONGTAN</p><h3 style="margin:0 0 10px;font-size:25px;font-weight:800;line-height:1.35;color:#141414;">지오다노<br>롯데백화점 동탄점</h3><p style="margin:0;font-size:15px;color:#444;line-height:1.7;">경기도 화성시 동탄역로 160<br>롯데백화점 동탄점 지하 1층 지오다노 공식 매장</p></div>`
+  +`</section></div>`;
+
+ return {html:`<div data-smartstore-template="${SMARTSTORE_DETAIL_TEMPLATE}" style="${baseStyle}max-width:860px;margin:0 auto;background:#ffffff;text-align:left;">${body}</div>`,sources:[...new Set(sources)],template:SMARTSTORE_DETAIL_TEMPLATE,points,brandIntro:null};
 }
 
 export function smartstoreDetailDocument(p,options={}){
  const result=buildSmartstoreDetail(p,options);
  const font=options.fontUrl;
- return {...result,html:`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(p.style)} · 스마트스토어 상세페이지</title><style>${font?`@font-face{font-family:GowunDodum;src:url('${esc(font)}') format('truetype');font-weight:400;font-display:swap}`:''}*{box-sizing:border-box}html{scrollbar-width:none}html::-webkit-scrollbar{display:none}body{margin:0;background:#ecebe7}body>div{max-width:860px!important}img{max-width:100%}h1,h2,h3,b,strong{font-weight:700}p{font-weight:500;line-height:2.1;-webkit-text-stroke:.24px currentColor}h1,h2,h3{word-break:keep-all;overflow-wrap:break-word;text-wrap:pretty}@media(max-width:600px){[data-product-points]{flex-direction:column;gap:12px!important}[data-product-points]>div{padding:18px 20px!important}[data-product-points] h3{margin:6px 0!important}h1{font-size:36px!important}h2{font-size:27px!important}h3{font-size:19px!important}p{font-size:16px!important}b{font-size:15px!important}}
-section[id^="smartstore-color-"]+[data-shipping-promo],
-[data-folder-photos]+[data-shipping-promo]{padding-top:var(--shipping-gallery-gap,72px)}
+ const pf=options.pretendardFonts||{};
+ const fontFaces=[
+  pf.pretSemi?`@font-face{font-family:'Pretendard';src:url('${esc(pf.pretSemi)}') format('woff2');font-weight:500;font-display:swap}`:'',
+  pf.pretSemi?`@font-face{font-family:'Pretendard';src:url('${esc(pf.pretSemi)}') format('woff2');font-weight:600;font-display:swap}`:'',
+  pf.pretBold?`@font-face{font-family:'Pretendard';src:url('${esc(pf.pretBold)}') format('woff2');font-weight:700;font-display:swap}`:'',
+  pf.pretExtra?`@font-face{font-family:'Pretendard';src:url('${esc(pf.pretExtra)}') format('woff2');font-weight:800;font-display:swap}`:'',
+  pf.pop500?`@font-face{font-family:'Poppins';src:url('${esc(pf.pop500)}') format('woff2');font-weight:500;font-display:swap}`:'',
+  pf.pop700?`@font-face{font-family:'Poppins';src:url('${esc(pf.pop700)}') format('woff2');font-weight:700;font-display:swap}`:'',
+  font?`@font-face{font-family:GowunDodum;src:url('${esc(font)}') format('truetype');font-weight:400;font-display:swap}`:'',
+ ].filter(Boolean).join('\n');
+
+ return {...result,html:`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(p.style)} · 스마트스토어 상세페이지</title><style>${fontFaces}
+*{box-sizing:border-box}html{scrollbar-width:none}html::-webkit-scrollbar{display:none}
+body{margin:0;background:#ecebe7;-webkit-font-smoothing:antialiased}
+body>div{max-width:860px!important}
+img{max-width:100%}
+.ss1-en{font-family:'Poppins','Pretendard',sans-serif}
+h1,h2,h3,b,strong{word-break:keep-all;overflow-wrap:break-word;text-wrap:pretty}
 [data-attention-benefit]:empty{display:none}
 @media(max-width:600px){
- [data-shipping-promo]{--shipping-gallery-gap:44px}
- [data-official-detail]{--official-detail-top:56px;--official-detail-bottom:16px}
- [data-product-intro]{padding:28px 6% 32px!important}
- [data-product-intro-layout]{grid-template-columns:minmax(0,1fr)!important;gap:20px!important}
- [data-header-logos]{gap:12px!important;margin-bottom:22px!important}
- [data-product-intro] h1{font-size:25px!important}
- [data-product-intro] [data-attention-benefit]{font-size:24px!important}
+ [data-product-intro]{padding:26px 5% 34px!important}
+ [data-product-intro] [data-attention-benefit]{font-size:28px!important}
+ [data-product-points]{display:flex!important;flex-direction:column!important;gap:12px!important}
+ [data-shipping-promo] > div:last-child{grid-template-columns:1fr!important}
+ [data-store-footer] > div:nth-child(2){grid-template-columns:1fr!important}
+ [data-store-footer] section{grid-template-columns:1fr!important}
 }
 </style></head><body>${result.html}</body></html>`};
 }

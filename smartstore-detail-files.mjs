@@ -26,6 +26,14 @@ import * as cheerio from 'cheerio';
 import {styleFromDetail} from './product.mjs';
 const appRoot=path.dirname(fileURLToPath(import.meta.url));
 const assetsRoot=path.join(appRoot,'public/smartstore-template');
+const fontsRoot=path.join(appRoot,'public/fonts');
+const PRETENDARD_FONT_FILES={
+ pretSemi:'Pretendard-SemiBold.woff2',
+ pretBold:'Pretendard-Bold.woff2',
+ pretExtra:'Pretendard-ExtraBold.woff2',
+ pop500:'Poppins-500.woff2',
+ pop700:'Poppins-700.woff2',
+};
 let cachedTemplateAssetsPromise=null;
 function loadStaticTemplateAssets(){
  if(!cachedTemplateAssetsPromise){
@@ -37,7 +45,13 @@ function loadStaticTemplateAssets(){
     })
    );
    const fontUrl='data:font/ttf;base64,'+(await readFile(path.join(assetsRoot,'GowunDodum-Regular.ttf'))).toString('base64');
-   return {assets:entries,fontUrl};
+   const pretendardFonts={};
+   await Promise.all(Object.entries(PRETENDARD_FONT_FILES).map(async([k,fname])=>{
+    try{
+     pretendardFonts[k]='data:font/woff2;base64,'+(await readFile(path.join(fontsRoot,fname))).toString('base64');
+    }catch{}
+   }));
+   return {assets:entries,fontUrl,pretendardFonts};
   })().catch(err=>{cachedTemplateAssetsPromise=null;throw err;});
  }
  return cachedTemplateAssetsPromise;
@@ -251,7 +265,8 @@ export async function prepareSmartstoreDetail(product,folder,{dataRoot=path.join
 export function localSmartstorePreview(p){
  const map=new Map(Object.entries(p.images).map(([key,src])=>[src,'/image/'+key]));
  if(p.images.main)map.set(p.images.main,'/image/main-original');
- return smartstoreDetailDocument(p,{assetBase:'/smartstore-template/',fontUrl:'/smartstore-template/GowunDodum-Regular.ttf',imageUrl:src=>map.get(src)||src});
+ const pretendardFonts=Object.fromEntries(Object.entries(PRETENDARD_FONT_FILES).map(([k,fname])=>[k,'/fonts/'+fname]));
+ return smartstoreDetailDocument(p,{assetBase:'/smartstore-template/',fontUrl:'/smartstore-template/GowunDodum-Regular.ttf',pretendardFonts,imageUrl:src=>map.get(src)||src});
 }
 
 export async function saveSmartstoreDetail(product,folder,output,options={}){
@@ -264,7 +279,7 @@ export async function renderPreparedSmartstoreDetail(p,folder,output,{signal,...
  await requireBrandVideo(options.dataRoot,videoOptions);
  assertRequiredSellingPoints(p.smartstoreDetail);const data=new Map();
  const check=()=>{if(signal?.aborted)throw Error('상세페이지 만들기를 중단했습니다.');};check();
- const {assets:staticAssets,fontUrl}=await loadStaticTemplateAssets();
+ const {assets:staticAssets,fontUrl,pretendardFonts}=await loadStaticTemplateAssets();
  for(const [k,v] of staticAssets)data.set(k,v);
  const officialEntries=Object.entries(p.images).filter(([key])=>/^(detail|size|check|info|main|extra[12]|color[1-9]\d*_[123])$/.test(key));
  const photoEntries=Object.entries(p.smartstoreDetail.photoFiles);
@@ -289,7 +304,7 @@ export async function renderPreparedSmartstoreDetail(p,folder,output,{signal,...
  const imageUrl=src=>{if(!data.has(src))throw Error('현재 상품에 연결되지 않은 상세 이미지: '+src);return data.get(src);};
  // Native ONE product tags are added by the editor, not baked into a bitmap.
  // Keep the functional HTML preview links out of a non-interactive PNG.
- const document=smartstoreDetailDocument(p,{imageUrl,fontUrl,includeVideo:false,includeNavigation:false,interactiveProductTags:false});
+ const document=smartstoreDetailDocument(p,{imageUrl,fontUrl,pretendardFonts,includeVideo:false,includeNavigation:false,interactiveProductTags:false});
  const cacheRoot=options.renderCacheRoot||path.join(options.renderCacheBase||path.join(options.dataRoot||path.join(appRoot,'data'),'smartstore-render-cache'),'template-'+document.templateVariant);
  const cacheKey=await renderCacheKey(document.html);let height,brandIntroHeight,videoAfterTop,footerTop,bannerTop,officialTop,photoRegions,renderCacheHit=false;
  let browser,page;const closePage=()=>page?.close().catch(()=>{});signal?.addEventListener('abort',closePage,{once:true});
@@ -328,7 +343,7 @@ export async function renderPreparedSmartstoreDetail(p,folder,output,{signal,...
   const footerPath=stem+'_구매혜택부터하단.png';
   const videoGuidePath=stem+'_영상안내.txt';
   await Promise.all([
-   writeFile(stem+'.html',smartstoreDetailDocument(p,{imageUrl,fontUrl,videoUrl:encodeURIComponent(video.filename)}).html),
+   writeFile(stem+'.html',smartstoreDetailDocument(p,{imageUrl,fontUrl,pretendardFonts,videoUrl:encodeURIComponent(video.filename)}).html),
    sharp(output,{limitInputPixels:false}).extract({left:0,top:bannerTop,width:860,height:footerTop-bannerTop}).png({compressionLevel:6}).toFile(bannerPath),
    writeFile(stem+'_배너연결주소.txt','https://shopping.naver.com/window/department/store/101731950\n자동 업로드 마지막 단계에서 ONE 편집기의 사진 링크로 연결하고 재진입 검증합니다.\n'),
    sharp(output,{limitInputPixels:false}).extract({left:0,top:footerTop,width:860,height:height-footerTop}).png({compressionLevel:6}).toFile(footerPath),
