@@ -11,6 +11,10 @@ import {
   fetchKeywordGenderSummary,
   resolveKeywordMainCategory,
   saveUserVerifiedCategory,
+  parseCategoryDistributionText,
+  inspectItemscoutCategoryViaChrome,
+  inspectNaverShopCategoryViaChrome,
+  detectItemscoutExtensionInProfile,
   buildProductCompareSets,
   resolveProductByStyle,
 } from './keyword-finder.mjs';
@@ -111,10 +115,12 @@ export function createSeoRoutes({
 
     // 키워드 파인더
     if (req.method === 'GET' && url.pathname === '/api/keyword-finder/status') {
+      const extInfo = await detectItemscoutExtensionInProfile(dataRoot);
       json(res, 200, {
         searchAdConfigured: hasSearchAdCredentials(searchAdState.credentials),
         searchAdCustomerIdMasked: maskCustomerId(searchAdState.credentials.customerId),
         shoppingInsightConfigured: hasShoppingInsightCredentials(naverState.credentials),
+        itemscoutExtensionInstalled: !!extInfo.installed,
         categories: INSIGHT_CATEGORY_OPTIONS,
         apparelCategories: COMMON_APPAREL_CATEGORIES,
       });
@@ -184,6 +190,54 @@ export function createSeoRoutes({
       });
       const mainCategory = resolveKeywordMainCategory(b.keyword, genderSummary);
       json(res, 200, { ok: true, keyword: b.keyword, mainCategory });
+      return true;
+    }
+    if (req.method === 'POST' && url.pathname === '/api/keyword-finder/category/parse-paste') {
+      const b = await body(req);
+      const parsed = parseCategoryDistributionText(b.text || '');
+      json(res, 200, parsed);
+      return true;
+    }
+    if (req.method === 'POST' && url.pathname === '/api/keyword-finder/category/live-check') {
+      const b = await body(req);
+      const kw = String(b.keyword || '').trim();
+      if (!kw) {
+        json(res, 400, { ok: false, error: '확인할 키워드를 입력해 주세요.' });
+        return true;
+      }
+      const checked = await inspectItemscoutCategoryViaChrome({ keyword: kw, dataRoot, log });
+      if (!checked.ok) {
+        json(res, 200, { ...checked, keyword: kw });
+        return true;
+      }
+      await saveUserVerifiedCategory({
+        keyword: kw,
+        primary: checked.primary,
+        percent: checked.percent,
+        secondary: checked.secondary,
+      });
+      const genderSummary = b.gender || await fetchKeywordGenderSummary(kw, {
+        category: b.category,
+        naverCredentials: naverState.credentials,
+      });
+      const mainCategory = resolveKeywordMainCategory(kw, genderSummary);
+      json(res, 200, {
+        ok: true,
+        keyword: kw,
+        sourceType: checked.sourceType,
+        sourceUrl: checked.sourceUrl || '',
+        itemCount: checked.itemCount ?? null,
+        competitionRatio: checked.competitionRatio ?? null,
+        sampleCount: checked.sampleCount || null,
+        note: checked.note || '',
+        parsed: {
+          primary: checked.primary,
+          percent: checked.percent,
+          secondary: checked.secondary,
+          items: checked.items || [],
+        },
+        mainCategory,
+      });
       return true;
     }
 

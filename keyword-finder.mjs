@@ -7,7 +7,7 @@ import {hasSearchAdCredentials,scoreKeywordOpportunity} from './naver-searchad.m
 import {hasShoppingInsightCredentials} from './naver-shopping.mjs';
 import {detectKind} from './lotte-seo.mjs';
 import {parseProduct,findAdultProductUrl,styleFromDetail} from './product.mjs';
-import {acquireSharedHeadlessBrowser,releaseSharedHeadlessBrowser} from './browser-connection.mjs';
+import {acquireSharedHeadlessBrowser,releaseSharedHeadlessBrowser,BrowserAutomation} from './browser-connection.mjs';
 
 const MODULE_DIR=path.dirname(fileURLToPath(import.meta.url));
 const ITEMSCOUT_DB_PATH=path.join(MODULE_DIR,'data','category-itemscout-verified.json');
@@ -1186,4 +1186,477 @@ export function buildProductCompareSets(product){
 // 기존 호환 유지
 export function buildProductCompareKeywords(product){
   return buildProductCompareSets(product);
+}
+
+const KNOWN_NAVER_CAT_ROOTS=/^(?:패션의류|패션잡화|여성의류|남성의류|여성언더웨어\/잠옷|남성언더웨어\/잠옷|언더웨어\/잠옷|스포츠\/레저|출산\/육아|화장품\/미용|디지털\/가전|가구\/인테리어|생활\/건강|식품|여가\/생활편의|도서|면세점)(?=\s*>)/;
+
+function normalizeCatBreadcrumb(raw){
+  let s=String(raw||'')
+    .replace(/[\u200B-\u200D\uFEFF]/g,'')
+    .replace(/^\s*(?:\d+\s*(?:위|순위|\.)\s*|대표\s*카테고리\s*[:：]?\s*|카테고리\s*[:：]?\s*|[•·▪■▶\-]+)\s*/i,'')
+    .replace(/\s*[>›»→]\s*/g,' > ')
+    .replace(/\s+/g,' ')
+    .trim();
+  // 뒤쪽 괄호/퍼센트/건수 제거
+  s=s.replace(/\s*[\(\[\|:]?\s*\d+(?:\.\d+)?\s*%.*$/,'').trim();
+  s=s.replace(/\s*[\(\[]\s*[\d,]+\s*개?\s*[\)\]]\s*$/,'').trim();
+  s=s.replace(/\s*>\s*$/,'').trim();
+  const parts=s.split(/\s*>\s*/).map(p=>p.trim()).filter(Boolean);
+  if(parts.length<2||parts.length>5)return '';
+  const joined=parts.join(' > ');
+  if(!KNOWN_NAVER_CAT_ROOTS.test(joined))return '';
+  if(joined.length>90)return '';
+  return compactCategoryPath(joined);
+}
+
+/**
+ * 아이템스카우트 확장 프로그램 / 판다랭크 / 네이버 쇼핑 페이지 텍스트에서
+ * 카테고리 경로와 점유율(%) 분포를 자동 추출합니다.
+ */
+export function parseCategoryDistributionText(rawText){
+  const text=String(rawText||'').replace(/\r\n?/g,'\n');
+  if(!text.trim())return {ok:false,primary:'',percent:null,secondary:'',items:[],sourceType:'none'};
+
+  const lines=text.split('\n').map(l=>l.trim()).filter(Boolean);
+  const found=new Map();
+
+  const addEntry=(pathStr,pct)=>{
+    const clean=normalizeCatBreadcrumb(pathStr);
+    if(!clean)return;
+    const num=Number(pct);
+    const validPct=Number.isFinite(num)&&num>0&&num<=100?Math.round(num):null;
+    const prev=found.get(clean);
+    if(!prev||(validPct!==null&&(prev.percent===null||validPct>prev.percent))){
+      found.set(clean,{path:clean,percent:validPct});
+    }
+  };
+
+  // 1) 한 줄에 카테고리 + %가 함께 있는 경우 (복수 항목 한 줄 포함)
+  const inlineRe=/((?:패션의류|패션잡화|여성의류|남성의류|여성언더웨어\/잠옷|남성언더웨어\/잠옷|언더웨어\/잠옷|스포츠\/레저|출산\/육아|화장품\/미용|디지털\/가전|가구\/인테리어|생활\/건강|식품|여가\/생활편의)(?:\s*[>›»→]\s*[가-힣A-Za-z0-9\/&·\s]{1,24}){1,4})\s*[\(\[\s:\-|]*(\d{1,3}(?:\.\d+)?)\s*%/g;
+  for(const line of lines){
+    let matchedInline=false;
+    for(const m of line.matchAll(inlineRe)){
+      matchedInline=true;
+      addEntry(m[1],m[2]);
+    }
+    if(matchedInline)continue;
+
+    // 2) 줄 자체가 카테고리 경로이고, 다음 1~2줄에 퍼센트만 따로 나오는 경우
+    const pathOnlyRe=/((?:패션의류|패션잡화|여성의류|남성의류|여성언더웨어\/잠옷|남성언더웨어\/잠옷|언더웨어\/잠옷|스포츠\/레저|출산\/육아|화장품\/미용|디지털\/가전|가구\/인테리어|생활\/건강|식품|여가\/생활편의)(?:\s*[>›»→]\s*[가-힣A-Za-z0-9\/&·\s]{1,24}){1,4})/;
+    const pm=line.match(pathOnlyRe);
+    if(pm){
+      const idx=lines.indexOf(line);
+      let pct=null;
+      for(let offset=1;offset<=2&&idx+offset<lines.length;offset++){
+        const nxt=lines[idx+offset];
+        const pctM=nxt.match(/^[\(\[\s]*(\d{1,3}(?:\.\d+)?)\s*%[\)\]\s]*$/);
+        if(pctM){pct=pctM[1];break;}
+        if(pathOnlyRe.test(nxt))break;
+      }
+      if(pct!==null){
+        addEntry(pm[1],pct);
+      }
+    }
+  }
+
+  // 퍼센트가 하나도 없는 단일/복수 경로 붙여넣기도 1순위 경로는 인식
+  if(!found.size){
+    const pathOnlyRe=/((?:패션의류|패션잡화|여성의류|남성의류|여성언더웨어\/잠옷|남성언더웨어\/잠옷|언더웨어\/잠옷|스포츠\/레저|출산\/육아|화장품\/미용|디지털\/가전|가구\/인테리어|생활\/건강|식품|여가\/생활편의)(?:\s*[>›»→]\s*[가-힣A-Za-z0-9\/&·\s]{1,24}){1,4})/g;
+    const rawPaths=[];
+    for(const line of lines){
+      for(const m of line.matchAll(pathOnlyRe)){
+        const clean=normalizeCatBreadcrumb(m[1]);
+        if(clean)rawPaths.push(clean);
+      }
+    }
+    if(rawPaths.length>=3){
+      return aggregateShopCategoryPaths(rawPaths);
+    }
+    if(rawPaths.length>=1){
+      const uniq=[...new Set(rawPaths)];
+      return {
+        ok:true,
+        primary:uniq[0],
+        percent:null,
+        secondary:uniq[1]||'',
+        items:uniq.map(p=>({path:p,percent:null})),
+        sourceType:'path-only',
+      };
+    }
+    return {ok:false,primary:'',percent:null,secondary:'',items:[],sourceType:'none'};
+  }
+
+  const items=[...found.values()].sort((a,b)=>(b.percent??-1)-(a.percent??-1));
+  const top=items[0];
+  const second=items[1]||null;
+  return {
+    ok:true,
+    primary:top.path,
+    percent:top.percent,
+    secondary:second?`${second.path}${second.percent!==null?` ${second.percent}%`:''}`:'',
+    items,
+    sourceType:'percentage-text',
+  };
+}
+
+/**
+ * 네이버 쇼핑 상위 노출 상품들의 카테고리 경로 목록을 빈도 집계해 대표·2순위 비율(%)을 산출합니다.
+ */
+export function aggregateShopCategoryPaths(paths){
+  const counts=new Map();
+  let total=0;
+  for(const raw of (paths||[])){
+    const clean=normalizeCatBreadcrumb(raw);
+    if(!clean)continue;
+    counts.set(clean,(counts.get(clean)||0)+1);
+    total++;
+  }
+  if(total<3){
+    return {ok:false,primary:'',percent:null,secondary:'',sampleCount:total,items:[],sourceType:'none'};
+  }
+  const items=[...counts.entries()]
+    .map(([p,c])=>({path:p,count:c,percent:Math.max(1,Math.round((c/total)*100))}))
+    .sort((a,b)=>b.count-a.count);
+  const top=items[0];
+  const second=items[1]||null;
+  return {
+    ok:true,
+    primary:top.path,
+    percent:top.percent,
+    secondary:second?`${second.path} ${second.percent}%`:'',
+    sampleCount:total,
+    items,
+    sourceType:'naver-shop-items',
+  };
+}
+
+export function detectNaverShopBlockReason(url,bodyText){
+  const u=String(url||'').toLowerCase();
+  const t=String(bodyText||'');
+  if(/nid\.naver\.com\/nidlogin|accounts\.naver\.com/.test(u))return 'login';
+  if(/자동입력\s*방지|보안\s*문자|captcha|비정상적인\s*접근|일시적으로\s*제한|쇼핑\s*서비스\s*접속이\s*일시적으로/.test(t)){
+    return 'captcha';
+  }
+  return '';
+}
+
+export function parseItemscoutKeywordMetrics(bodyText){
+  const text=String(bodyText||'').replace(/\r\n?/g,'\n');
+  let itemCount=null;
+  let competitionRatio=null;
+  const prodM=text.match(/(?:총\s*)?상품수[\s:：\n]{1,12}([\d,]+)\s*개?/);
+  if(prodM){
+    const n=Number(prodM[1].replace(/,/g,''));
+    if(Number.isFinite(n)&&n>=0)itemCount=Math.round(n);
+  }
+  const compM=text.match(/경쟁\s*강도[\s:：\n]{1,12}(\d+(?:\.\d+)?)/);
+  if(compM){
+    const r=Number(compM[1]);
+    if(Number.isFinite(r)&&r>=0&&r<=100000)competitionRatio=Math.round(r*100)/100;
+  }
+  return {itemCount,competitionRatio};
+}
+
+/**
+ * 상품등록기 전용 크롬의 itemscout.io 키워드분석 페이지에서
+ * 대표 카테고리·비율(%)·2순위 카테고리·상품수·경쟁강도를 직접 읽어옵니다.
+ * 로그인 필요 또는 보안문자 감지 시 절대 우회하지 않고 즉시 중단·안내합니다.
+ */
+export async function inspectItemscoutCategoryViaChrome({keyword,dataRoot,log=()=>{}}={}){
+  const clean=String(keyword||'').trim();
+  if(!clean)throw Error('확인할 키워드를 입력해 주세요.');
+  if(!dataRoot)throw Error('전용 크롬 프로필 경로를 찾을 수 없습니다.');
+
+  const entryUrl='https://itemscout.io/keyword';
+  const auto=new BrowserAutomation(dataRoot,log);
+  let page=null;
+  let shouldCloseTab=false;
+
+  try{
+    await auto.connectChrome(entryUrl,{restoreLastSession:true});
+    const ctx=auto.context;
+    if(!ctx)throw Error('전용 크롬 컨텍스트 연결에 실패했습니다.');
+
+    page=await ctx.newPage();
+    shouldCloseTab=true;
+    await page.goto(entryUrl,{waitUntil:'domcontentloaded',timeout:15000});
+
+    const input=page.locator('input[placeholder*="검색어"]').first();
+    await input.waitFor({state:'visible',timeout:10000});
+    await input.click();
+    await input.fill('');
+    await input.type(clean,{delay:30});
+    await page.waitForTimeout(200);
+
+    const searchBtn=page.locator('button').filter({hasText:/^검색$/}).first();
+    if(await searchBtn.count()){
+      await searchBtn.click();
+    }else{
+      await input.press('Enter');
+    }
+
+    let parsed=null;
+    let metrics={itemCount:null,competitionRatio:null};
+    let blocked='';
+    let finalUrl='';
+
+    for(let attempt=0;attempt<14;attempt++){
+      await page.waitForTimeout(500);
+      const snap=await page.evaluate(()=>({
+        url:location.href,
+        bodyText:(document.body?.innerText||'').slice(0,18000),
+      })).catch(()=>null);
+      if(!snap)continue;
+      finalUrl=snap.url;
+
+      if(/\/signin\b|\/login\b/i.test(snap.url)||(/카카오\s*로그인/.test(snap.bodyText)&&/이메일\s*로그인/.test(snap.bodyText))){
+        blocked='login';
+        break;
+      }
+      if(/자동입력\s*방지|보안\s*문자|captcha|비정상적인\s*접근/i.test(snap.bodyText)){
+        blocked='captcha';
+        break;
+      }
+
+      if(/\/keyword\/\d+/.test(snap.url)){
+        const p=parseCategoryDistributionText(snap.bodyText);
+        metrics=parseItemscoutKeywordMetrics(snap.bodyText);
+        if(p.ok&&(p.percent!==null||attempt>=5)){
+          parsed=p;
+          break;
+        }
+      }
+    }
+
+    if(blocked==='login'){
+      shouldCloseTab=false;
+      await page.bringToFront().catch(()=>{});
+      return {
+        ok:false,
+        blocked:'login',
+        sourceType:'itemscout-web',
+        error:'전용 크롬의 itemscout.io 웹 로그인이 필요합니다. 전용 크롬에 열린 로그인 창에서 1회 로그인(로그인 유지 체크)하신 뒤 다시 [🔎 실측 확인]을 눌러 주세요.',
+      };
+    }
+    if(blocked==='captcha'){
+      shouldCloseTab=false;
+      return {
+        ok:false,
+        blocked:'captcha',
+        sourceType:'itemscout-web',
+        error:'아이템스카우트 보안문자/접속 제한이 표시되어 자동 확인을 중단했습니다. 직접 확인 후 [수정] 창의 붙여넣기 칸을 이용해 주세요.',
+      };
+    }
+    if(parsed?.ok){
+      const extraParts=[];
+      if(metrics.itemCount!==null)extraParts.push(`상품수 ${metrics.itemCount.toLocaleString()}개`);
+      if(metrics.competitionRatio!==null)extraParts.push(`경쟁강도 ${metrics.competitionRatio}`);
+      return {
+        ok:true,
+        ...parsed,
+        sourceType:'itemscout-web',
+        sourceUrl:finalUrl,
+        itemCount:metrics.itemCount,
+        competitionRatio:metrics.competitionRatio,
+        note:`itemscout.io 실측${extraParts.length?` · ${extraParts.join(' · ')}`:''}`,
+      };
+    }
+
+    shouldCloseTab=false;
+    return {
+      ok:false,
+      blocked:'not-found',
+      sourceType:'itemscout-web',
+      sourceUrl:finalUrl,
+      error:'itemscout.io에서 카테고리 분포 수치를 읽지 못했습니다. 열린 전용 크롬 탭의 화면을 확인하거나, 텍스트를 복사해 [수정] 창에 붙여넣어 주세요.',
+    };
+  }finally{
+    if(shouldCloseTab&&page){
+      await page.close().catch(()=>{});
+    }
+    await auto.releaseConnection();
+  }
+}
+
+export async function detectItemscoutExtensionInProfile(dataRoot){
+  if(!dataRoot)return {installed:false,extensionName:''};
+  const extDir=path.join(dataRoot,'browser-profile-chrome-v2','Default','Extensions');
+  try{
+    const ids=await readdir(extDir);
+    for(const id of ids){
+      const idPath=path.join(extDir,id);
+      const vers=await readdir(idPath).catch(()=>[]);
+      for(const ver of vers){
+        const raw=await readFile(path.join(idPath,ver,'manifest.json'),'utf8').catch(()=>'');
+        if(!raw)continue;
+        if(/itemscout|아이템스카우트/i.test(raw)){
+          let name='아이템스카우트';
+          try{const m=JSON.parse(raw);if(m?.name&&!/^__MSG_/.test(m.name))name=m.name;}catch{}
+          return {installed:true,extensionName:name,extensionId:id};
+        }
+      }
+    }
+  }catch{}
+  return {installed:false,extensionName:''};
+}
+
+/**
+ * 상품등록기 전용 크롬으로 네이버 쇼핑 검색 페이지를 열어
+ * 아이템스카우트 확장 프로그램(1순위) 또는 네이버 쇼핑 상위 상품 카테고리(2순위)를 실측 확인합니다.
+ * 보안문자·로그인 차단 시 절대 우회하지 않고 즉시 중단·안내합니다.
+ */
+export async function inspectNaverShopCategoryViaChrome({keyword,dataRoot,log=()=>{}}={}){
+  const clean=String(keyword||'').trim();
+  if(!clean)throw Error('확인할 키워드를 입력해 주세요.');
+  if(!dataRoot)throw Error('전용 크롬 프로필 경로를 찾을 수 없습니다.');
+
+  const extInfo=await detectItemscoutExtensionInProfile(dataRoot);
+  const targetUrl=`https://search.shopping.naver.com/search/all?query=${encodeURIComponent(clean)}`;
+  const auto=new BrowserAutomation(dataRoot,log);
+  let page=null;
+  let shouldCloseTab=false;
+
+  try{
+    await auto.connectChrome(targetUrl,{restoreLastSession:true});
+    const ctx=auto.context;
+    if(!ctx)throw Error('전용 크롬 컨텍스트 연결에 실패했습니다.');
+
+    // 기존 탭이 이미 같은 URL을 열었는지 확인하고, 아니면 임시 새 탭에서 조회
+    const existing=ctx.pages().find(p=>p.url().includes(`query=${encodeURIComponent(clean)}`));
+    if(existing){
+      page=existing;
+    }else{
+      page=await ctx.newPage();
+      shouldCloseTab=true;
+      await page.goto(targetUrl,{waitUntil:'domcontentloaded',timeout:15000});
+    }
+
+    // 페이지 및 아이템스카우트 확장 위젯 렌더링 대기 (최대 4.5초, 500ms 폴링)
+    let bestExtParsed=null;
+    let bestShopItems=null;
+    let blocked='';
+
+    for(let attempt=0;attempt<9;attempt++){
+      await page.waitForTimeout(500);
+      const snapshot=await page.evaluate(()=>{
+        const extChunks=[];
+        const itemPaths=[];
+        const collectFromRoot=(root,inExt=false)=>{
+          if(!root)return;
+          const all=root.querySelectorAll('*');
+          for(const el of all){
+            const tag=(el.tagName||'').toLowerCase();
+            if(tag==='script'||tag==='style'||tag==='noscript')continue;
+            const idCls=`${el.id||''} ${typeof el.className==='string'?el.className:''}`.toLowerCase();
+            const isExtNode=inExt||/itemscout|item-scout|is-ext|scout/.test(idCls);
+            if(isExtNode&&!inExt){
+              const txt=(el.innerText||el.textContent||'').trim();
+              if(txt&&txt.length<4000)extChunks.push(txt);
+            }
+            if(el.shadowRoot){
+              const sTxt=(el.shadowRoot.textContent||'').trim();
+              if(sTxt&&(isExtNode||/아이템스카우트|itemscout|대표\s*카테고리|카테고리/i.test(sTxt))){
+                extChunks.push(sTxt.slice(0,4000));
+              }
+              collectFromRoot(el.shadowRoot,isExtNode);
+            }
+          }
+        };
+        collectFromRoot(document,false);
+
+        // 네이버 쇼핑 상품 카드의 카테고리 브레드크럼 수집
+        const catNodes=document.querySelectorAll('[class*="depth"], [class*="category"], [data-testid*="category"]');
+        for(const node of catNodes){
+          const txt=(node.innerText||'').replace(/\s*\n\s*/g,' > ').replace(/\s+/g,' ').trim();
+          if(txt.includes('>')&&txt.length>=5&&txt.length<=90){
+            itemPaths.push(txt);
+          }
+        }
+
+        const bodyText=(document.body?.innerText||'').slice(0,15000);
+        return {
+          url:location.href,
+          bodyText,
+          extText:extChunks.join('\n'),
+          itemPaths:itemPaths.slice(0,80),
+        };
+      }).catch(()=>null);
+
+      if(!snapshot)continue;
+      blocked=detectNaverShopBlockReason(snapshot.url,snapshot.bodyText);
+      if(blocked)break;
+
+      const extParsed=snapshot.extText?parseCategoryDistributionText(snapshot.extText):null;
+      if(extParsed?.ok&&extParsed.percent!==null){
+        bestExtParsed={...extParsed,sourceType:'itemscout-extension'};
+        break;
+      }
+      const bodyParsed=parseCategoryDistributionText(snapshot.bodyText);
+      if(bodyParsed?.ok&&bodyParsed.sourceType==='percentage-text'){
+        bestExtParsed={...bodyParsed,sourceType:extInfo.installed?'itemscout-extension':'page-percentage'};
+        break;
+      }
+      if(!bestShopItems&&snapshot.itemPaths.length>=3){
+        const agg=aggregateShopCategoryPaths(snapshot.itemPaths);
+        if(agg.ok)bestShopItems=agg;
+      }
+      // 확장이 설치돼 있지 않고 상위 상품 카테고리가 충분히 잡혔으면 2초 후 종료
+      if(!extInfo.installed&&bestShopItems&&attempt>=3)break;
+    }
+
+    if(blocked==='captcha'){
+      shouldCloseTab=false; // 사용자가 전용 크롬에서 직접 확인할 수 있게 유지
+      return {
+        ok:false,
+        blocked:'captcha',
+        extensionInstalled:extInfo.installed,
+        error:'네이버 쇼핑 보안문자(접속 제한)가 표시되어 자동 확인을 중단했습니다. 일반 크롬 [N 네이버 쇼핑 ↗]에서 확인 후 [수정] 창의 붙여넣기 칸을 이용해 주세요.',
+      };
+    }
+    if(blocked==='login'){
+      shouldCloseTab=false;
+      return {
+        ok:false,
+        blocked:'login',
+        extensionInstalled:extInfo.installed,
+        error:'네이버 로그인이 필요합니다. 전용 크롬에서 로그인하거나 일반 크롬 [N 네이버 쇼핑 ↗]에서 확인해 주세요.',
+      };
+    }
+
+    if(bestExtParsed){
+      return {
+        ok:true,
+        ...bestExtParsed,
+        extensionInstalled:extInfo.installed,
+        note:bestExtParsed.sourceType==='itemscout-extension'
+          ?'전용 크롬 아이템스카우트 확장 실측'
+          :'네이버 쇼핑 화면 비율 실측',
+      };
+    }
+    if(bestShopItems){
+      return {
+        ok:true,
+        ...bestShopItems,
+        extensionInstalled:extInfo.installed,
+        note:extInfo.installed
+          ?`확장 비율 미노출 — 네이버 쇼핑 상위 ${bestShopItems.sampleCount}개 상품 카테고리 집계`
+          :`전용 크롬에 아이템스카우트 확장 미설치 — 네이버 쇼핑 상위 ${bestShopItems.sampleCount}개 상품 카테고리 집계`,
+      };
+    }
+
+    shouldCloseTab=false;
+    return {
+      ok:false,
+      blocked:'not-found',
+      extensionInstalled:extInfo.installed,
+      error:extInfo.installed
+        ?'전용 크롬에서 아이템스카우트 카테고리 수치를 읽지 못했습니다. 열린 전용 크롬 탭에서 확장 로그인 상태를 확인하거나, 텍스트를 복사해 [수정] 창에 붙여넣어 주세요.'
+        :'전용 크롬에 아이템스카우트 확장이 아직 설치되어 있지 않습니다. 전용 크롬에 1회 설치하시거나, 일반 크롬 [N 네이버 쇼핑 ↗]에서 카테고리 텍스트를 복사해 [수정] 창에 붙여넣어 주세요.',
+    };
+  }finally{
+    if(shouldCloseTab&&page){
+      await page.close().catch(()=>{});
+    }
+    await auto.releaseConnection();
+  }
 }

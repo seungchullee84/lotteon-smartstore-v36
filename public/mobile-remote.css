@@ -1334,58 +1334,53 @@
 
   body > header,
   body[data-channel="smartstore"] > header {
-    display: grid !important;
-    grid-template-columns: minmax(0, 1fr) auto !important;
-    align-items: center !important;
-    gap: 8px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+    width: 100% !important;
     max-width: 100% !important;
-    padding: 12px 12px 10px !important;
+    padding: 10px 12px 8px !important;
     margin: 0 !important;
+    box-sizing: border-box !important;
     border-bottom: 1px solid rgba(15, 23, 42, 0.1) !important;
   }
   body > header h1,
   body[data-channel="smartstore"] > header h1 {
-    grid-column: 1 !important;
-    grid-row: 1 !important;
     min-width: 0 !important;
+    width: 100% !important;
     margin: 0 !important;
-    padding: 0 0 0 8px !important;
-    font-size: 15.5px !important;
+    padding: 0 !important;
+    font-size: 18px !important;
     line-height: 1.25 !important;
-    letter-spacing: -0.7px !important;
+    letter-spacing: -0.03em !important;
     white-space: nowrap !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
-    border-left-width: 4px !important;
   }
   body > header > .bar,
   body[data-channel="smartstore"] > header > .bar {
-    grid-column: 2 !important;
-    grid-row: 1 !important;
+    width: 100% !important;
+    max-width: 100% !important;
     margin: 0 !important;
-    gap: 4px !important;
-    flex-wrap: nowrap !important;
-    justify-content: flex-end !important;
-  }
-  header > .bar #openPriceChanger {
-    display: none !important;
-  }
-  body.mobile-meta-open header > .bar #openPriceChanger {
-    display: inline-flex !important;
+    gap: 5px !important;
+    flex-wrap: wrap !important;
+    justify-content: flex-start !important;
+    box-sizing: border-box !important;
   }
   header > .bar #refreshPage,
   header > .bar #shutdownApp,
   header > .bar #openPriceChanger {
     min-height: 32px !important;
-    padding: 4px 7px !important;
-    font-size: 11px !important;
+    padding: 4px 8px !important;
+    font-size: 11.5px !important;
     border-radius: 8px !important;
     margin: 0 !important;
   }
   header > .bar #shutdownApp svg,
   header > .bar #openPriceChanger svg {
-    width: 15px !important;
-    height: 15px !important;
+    width: 14px !important;
+    height: 14px !important;
   }
 
   /* 2) 배포·GitHub·네이버·홈페이지 상태는 기본 접힘 아코디언 */
