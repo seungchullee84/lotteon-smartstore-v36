@@ -276,7 +276,7 @@ export function buildSmartstoreStyleLine(product,keywords,{maxKeywords=4}={}){
  const bodyJoined=naturalFragments.join(', ');
  const endingNoun=bodyJoined.includes(noun)?'아이템':noun;
  const hasGarmentWord=/패딩|점퍼|자켓|재킷|조끼|베스트|코트|바지|팬츠|니트|스웨터|가디건|후드|맨투맨|티셔츠|셔츠|원피스|스커트|벨트|우산|머플러|모자|장갑|양말|가방/.test(bodyJoined);
- const wearVerb=wearVerbForNoun(endingNoun);
+ const wearVerb=wearVerbForNoun(noun);
  return hasGarmentWord
   ?`${bodyJoined} 찾으실 때 ${wearVerb} ${endingNoun}입니다.`
   :`${bodyJoined} 스타일로 ${wearVerb} ${endingNoun}입니다.`;
@@ -491,6 +491,7 @@ function formatMaterialLinesForMobile(material){
   .replace(/\s*[:：]\s*/g,': ')
   .replace(/([가-힣a-zA-Z])(\d{1,3})(?!\s*%|\d)/g,'$1 $2%')
   .replace(/(\d{1,3})\s*%/g,'$1%')
+  .replace(/(\d{1,3}%)\s*([가-힣a-zA-Z])/g,'$1, $2')
   .replace(/,\s*/g,', ')
   .replace(/\s+/g,' ')
   .trim()
@@ -528,8 +529,10 @@ function formatWashingLinesForMobile(washing){
    :phrase==='단독 손세탁'
     ?'(?<!찬물\\s)'
     :phrase==='손세탁'
-     ?'(?<!단독\\s)(?<!찬물\\s)(?<!약하게\\s)'
-     :'';
+     ?'(?<!단독\\s)(?<!찬물\\s)(?<!약하게\\s)(?<!오염 부위\\s)'
+     :phrase==='그늘 건조'
+      ?'(?<!사용 후\\s)'
+      :'';
   norm=norm.replace(new RegExp(`(?<!^|,\\s*)${guard}${phrase}`,'g'),`, ${phrase}`);
  }
  const items=[...new Set(norm.split(/\s*,\s*/).map(s=>s.trim()).filter(Boolean))];
@@ -554,7 +557,8 @@ function summarizeMaterialForQa(material,noun=''){
   return shell?`${shell} 겉감과 ${fill}`:fill;
  }
  const unit=(/가죽|피혁|천연|인조/.test(clean)||isAccessoryNoun(noun))?'소재':'원단';
- if(clean.length<=34)return `${clean} ${unit}`;
+ const hasPartLabels=/(?:겉감|안감|충전재|배색|주머니감)\s*[:：]|\//.test(clean);
+ if(!hasPartLabels&&clean.length<=34)return `${clean} ${unit}`;
  const fibers=[];
  for(const [re,label] of [
   [/소가죽|양가죽|천연가죽|가죽/,'가죽'],
@@ -784,10 +788,17 @@ export function buildSmartstoreSeoBottomText(product,keywords=[],opts={}){
   if(naturalPhrases.length>=3)break;
  }
  if(naturalPhrases.length>=2){
-  const noun=inferCategoryNoun(product);
   const seasonWord=isWinterFact?'겨울철 외출이나 출근길에':isSummerFact?'여름철 일상이나 외출할 때':'평소 외출이나 일상에서';
-  const wearAction=noun==='아우터'?'가볍게 걸쳐 입기 좋습니다.':'편하게 코디해 입기 좋습니다.';
-  blocks.push(`Q. 어떤 스타일로 입기 좋나요?\nA. ${naturalPhrases.join(', ')} 등을 찾으시는 분들께 잘 어울리며, ${seasonWord} ${wearAction}`);
+  if(noun==='우산'){
+   blocks.push(`Q. 어떤 용도나 스타일에 활용하기 좋나요?\nA. ${naturalPhrases.join(', ')} 등을 찾으시는 분들께 잘 어울리며, 비 오는 날 외출이나 출퇴근길에 가볍게 휴대하기 좋습니다.`);
+  }else if(noun==='가방'){
+   blocks.push(`Q. 어떤 용도나 스타일에 활용하기 좋나요?\nA. ${naturalPhrases.join(', ')} 등을 찾으시는 분들께 잘 어울리며, 평소 외출이나 일상에서 편하게 들고 다니기 좋습니다.`);
+  }else if(isAccessoryNoun(noun)){
+   blocks.push(`Q. 어떤 용도나 스타일에 활용하기 좋나요?\nA. ${naturalPhrases.join(', ')} 등을 찾으시는 분들께 잘 어울리며, ${seasonWord} 부담 없이 착용하기 좋습니다.`);
+  }else{
+   const wearAction=noun==='아우터'?'가볍게 걸쳐 입기 좋습니다.':'편하게 코디해 입기 좋습니다.';
+   blocks.push(`Q. 어떤 스타일로 입기 좋나요?\nA. ${naturalPhrases.join(', ')} 등을 찾으시는 분들께 잘 어울리며, ${seasonWord} ${wearAction}`);
+  }
  }
 
  blocks.push('Q. 오늘 주문하면 언제 발송되나요?\nA. 평일·주말·공휴일 모두 오전 11시 30분 전까지 결제하시면 당일 매장에서 출고됩니다. (백화점 정기휴무일 제외, 매장 재고 소진 시 2~3일 정도 걸릴 수 있습니다.)');
@@ -898,7 +909,7 @@ function mergeStyleLineKeywords(product,rawKeywords,{currentStyleLine='',mode='a
  const bodyJoined=naturalFragments.join(', ');
  const endingNoun=bodyJoined.includes(noun)?'아이템':noun;
  const hasGarmentWord=/패딩|점퍼|자켓|재킷|조끼|베스트|코트|바지|팬츠|니트|스웨터|가디건|후드|맨투맨|티셔츠|셔츠|원피스|스커트|벨트|우산|머플러|모자|장갑|양말|가방/.test(bodyJoined);
- const wearVerb=wearVerbForNoun(endingNoun);
+ const wearVerb=wearVerbForNoun(noun);
  return {
   line:hasGarmentWord
    ?`${bodyJoined} 찾으실 때 ${wearVerb} ${endingNoun}입니다.`
