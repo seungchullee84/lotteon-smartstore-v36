@@ -8,6 +8,11 @@ import { listTwoChoicePackages, readTwoChoicePackage, saveTwoChoicePackage, twoC
 import { prepareCareLabelImages } from './smartstore-care-label.mjs';
 import { applyImportedPhotos, assertImportedPhotoCoverage } from './smartstore-photo-import.mjs';
 import { prepareSmartstoreDetail, localSmartstorePreview, saveSmartstoreDetail, renderPreparedSmartstoreDetail } from './smartstore-detail-files.mjs';
+import {
+  createSmartstoreBatchDetailQueue,
+  findReusableLocalFolder,
+  cleanupTempRenderOutput,
+} from './smartstore-batch-detail.mjs';
 import { loadSmartstoreLinkedComparison, prependSmartstoreLinkedComparison, linkedComparisonPreview } from './smartstore-linked-comparison.mjs';
 import { TEMPLATE_ASSET_NAMES } from './smartstore-detail.mjs';
 import { resolveDetailTemplate } from './smartstore-template-choice.mjs';
@@ -89,6 +94,7 @@ export function createSmartstoreRoutes({
   searchAdClient,
   shoppingClient,
   storeConversionStore,
+  storeSalesDiagnostics,
   backgroundApiKeyState,
 }) {
   let pendingSmartstoreRun = null;
@@ -249,6 +255,114 @@ export function createSmartstoreRoutes({
     uploadWarmup?.controller.abort();
   }
 
+  async function prepareAndRenderStyleForBatch(style, detailTemplate, { signal } = {}) {
+    signal?.throwIfAborted();
+    const resolvedTemplate = resolveDetailTemplate(detailTemplate);
+    let reusable = await findReusableLocalFolder(dataRoot, style);
+    let folder = reusable?.folder;
+    let product = reusable?.product;
+
+    if (!folder || !product) {
+      folder = path.join(dataRoot, `batch-detail-${style}-${Date.now()}`);
+      await mkdir(folder, { recursive: true });
+      product = await collect(style, folder, () => {}, () => Boolean(signal?.aborted), signal, {
+        ...smartstoreCollectionOptions,
+        allowMissingDetail: true,
+      });
+    }
+    signal?.throwIfAborted();
+
+    product = await productEdits.apply({ ...product });
+    product.detailTemplate = resolvedTemplate;
+    if (!product.smartstoreName) {
+      try { product.smartstoreName = smartstoreTitle(product); } catch {}
+    }
+
+    let preparedProduct;
+    try {
+      preparedProduct = await prepareSmartstoreAuto(product, folder, {
+        dataRoot,
+        apiKey: backgroundApiKeyState.value,
+        signal,
+        log: () => {},
+      });
+    } catch (err) {
+      if (err?.code === 'PHOTO_FOLDER_EMPTY') {
+        preparedProduct = await prepareSmartstoreDetail(product, folder, {
+          dataRoot,
+          signal,
+          log: () => {},
+        });
+      } else {
+        throw err;
+      }
+    }
+    signal?.throwIfAborted();
+
+    preparedProduct.detailTemplate = resolvedTemplate;
+    preparedProduct.photoSelectionPending = false;
+    await writeFile(path.join(folder, 'product.json'), JSON.stringify(preparedProduct, null, 2));
+
+    const workRoot = await smartstoreUploadWorkRoot();
+    await mkdir(workRoot, { recursive: true });
+    const tempDir = await mkdtemp(path.join(workRoot, 'batch-render-'));
+    const output = path.join(tempDir, `${style}_batch_detail.png`);
+    try {
+      const detail = await renderPreparedSmartstoreDetail(preparedProduct, folder, output, {
+        signal,
+        dataRoot,
+        uploadOnly: true,
+        renderCacheBase: path.join(workRoot, 'render'),
+      });
+      const parts = await prepareSmartstoreParts(output, folder, detail, workRoot, {
+        signal,
+        log: () => {},
+        style: preparedProduct.style,
+      });
+      try {
+        const { text: seoTopText, middleText: seoMiddleText, bottomText: seoBottomText } = await buildSeoTextAndKeywords(preparedProduct);
+        if (seoTopText) parts.seoTopText = seoTopText;
+        if (seoMiddleText) parts.seoMiddleText = seoMiddleText;
+        if (seoBottomText) parts.seoBottomText = seoBottomText;
+      } catch {
+        const resolved = resolveSmartstoreSeoText(preparedProduct, {
+          text: buildSmartstoreSeoTopText(preparedProduct),
+          bottomText: buildSmartstoreSeoBottomText(preparedProduct, []),
+        });
+        const middleText = buildSmartstoreSeoMiddleText(preparedProduct);
+        if (resolved.text) parts.seoTopText = resolved.text;
+        if (middleText) parts.seoMiddleText = middleText;
+        if (resolved.bottomText) parts.seoBottomText = resolved.bottomText;
+      }
+      return {
+        product: preparedProduct,
+        folder,
+        parts,
+        title: preparedProduct.smartstoreName || preparedProduct.name || preparedProduct.rawName || style,
+        sourceUrl: preparedProduct.sourceUrl || '',
+        renderCacheHit: detail.renderCacheHit === true,
+      };
+    } finally {
+      await cleanupTempRenderOutput(output, tempDir);
+    }
+  }
+
+  const batchDetailQueue = createSmartstoreBatchDetailQueue({
+    dataRoot,
+    isBusy: () => state.busy,
+    renderItem: prepareAndRenderStyleForBatch,
+    log,
+  });
+  batchDetailQueue.start();
+
+  function pauseBatchDetail() {
+    batchDetailQueue.pause();
+  }
+
+  function stopBatchDetail() {
+    batchDetailQueue.stop();
+  }
+
   async function readExistingTagNames(style) {
     const cleanStyle = String(style || '').replace(/\D/g, '').slice(0, 6);
     if (cleanStyle.length !== 6) return [];
@@ -387,6 +501,63 @@ export function createSmartstoreRoutes({
         seasons: Object.entries(SEASONAL_TAG_SEEDS).map(([key, arr]) => ({ key, count: arr.length })),
       });
       return true;
+    }
+    if (req.method === 'GET' && url.pathname === '/api/smartstore-batch-detail/status') {
+      json(res, 200, await batchDetailQueue.status());
+      return true;
+    }
+    if (req.method === 'GET' && url.pathname === '/api/smartstore-batch-detail/sales-styles') {
+      const diagState = storeSalesDiagnostics ? await storeSalesDiagnostics.getState() : null;
+      const groups = diagState?.diagnostics?.groups || {};
+      const order = [
+        { key: 'inspect', label: '🚨 상세·환불 점검' },
+        { key: 'expand', label: '🔥 SEO 확장 1순위' },
+        { key: 'dropping', label: '📉 최근 14일 급락' },
+        { key: 'protect', label: '🏆 효자 보호' },
+      ];
+      const seen = new Set();
+      const styles = [];
+      const breakdown = {};
+      for (const { key, label } of order) {
+        const list = Array.isArray(groups[key]) ? groups[key] : [];
+        let count = 0;
+        for (const item of list) {
+          const code = String(item?.styleCode || item?.matchedStyleCode || '').replace(/\D/g, '');
+          if (code.length !== 6 || seen.has(code)) continue;
+          seen.add(code);
+          styles.push({ style: code, group: key, groupLabel: label, name: item?.productName || '' });
+          count++;
+        }
+        breakdown[key] = count;
+      }
+      json(res, 200, { ok: true, styles, count: styles.length, breakdown });
+      return true;
+    }
+    if (req.method === 'GET' && url.pathname === '/api/smartstore-batch-detail/detect') {
+      if (state.busy) {
+        json(res, 200, { ok: false, reason: 'busy', message: '다른 작업이 진행 중입니다. 완료 후 다시 감지해 주세요.' });
+        return true;
+      }
+      try {
+        const detected = await smartBot.detectDetailEditPage();
+        if (!detected.ok) {
+          json(res, 200, detected);
+          return true;
+        }
+        const qStatus = await batchDetailQueue.status();
+        const prepared = await batchDetailQueue.getPrepared(detected.style, qStatus.template);
+        const queueItem = await batchDetailQueue.getItem(detected.style);
+        json(res, 200, {
+          ...detected,
+          template: qStatus.template,
+          preparedReady: Boolean(prepared),
+          preparedPartsCount: prepared?.parts?.files?.length || 0,
+          queueItem,
+        });
+        return true;
+      } finally {
+        await smartBot.releaseConnection?.().catch(() => {});
+      }
     }
     if (req.method !== 'GET') return false;
 
@@ -1316,6 +1487,87 @@ export function createSmartstoreRoutes({
       return true;
     }
 
+    if (url.pathname === '/api/smartstore-batch-detail/enqueue') {
+      const result = await batchDetailQueue.enqueue({
+        text: b.text,
+        styles: b.styles,
+        template: b.template,
+        force: b.force === true,
+      });
+      json(res, 200, result);
+      return true;
+    }
+    if (url.pathname === '/api/smartstore-batch-detail/toggle') {
+      json(res, 200, await batchDetailQueue.toggle(b.enabled));
+      return true;
+    }
+    if (url.pathname === '/api/smartstore-batch-detail/template') {
+      json(res, 200, await batchDetailQueue.setTemplate(b.template));
+      return true;
+    }
+    if (url.pathname === '/api/smartstore-batch-detail/retry') {
+      json(res, 200, await batchDetailQueue.retry(b.style || null));
+      return true;
+    }
+    if (url.pathname === '/api/smartstore-batch-detail/remove') {
+      json(res, 200, await batchDetailQueue.remove(String(b.style || '').trim()));
+      return true;
+    }
+    if (url.pathname === '/api/smartstore-batch-detail/clear') {
+      json(res, 200, await batchDetailQueue.clear(b.mode === 'replaced' ? 'replaced' : 'all'));
+      return true;
+    }
+    if (url.pathname === '/api/smartstore-batch-detail/replace-active') {
+      if (state.busy) throw Error('진행 중인 작업이 끝난 뒤 실행해 주세요.');
+      const qStatus = await batchDetailQueue.status();
+      const targetTemplate = b.template !== undefined ? resolveDetailTemplate(b.template) : qStatus.template;
+      smartBot.stopped = false;
+      job('smartstore-detail-only', async () => {
+        const signal = getActiveAbort().signal;
+        const started = Date.now();
+        log(`열린 스마트스토어 조회/수정 화면 품번 자동감지 시작 · 적용 템플릿 ${targetTemplate}`);
+        const detected = await smartBot.detectDetailEditPage();
+        signal.throwIfAborted();
+        if (!detected.ok) throw Error(detected.message || '조회/수정 화면에서 품번을 감지하지 못했습니다.');
+        const style = detected.style;
+        log(`품번 자동감지 완료 · ${style} (판매자코드: ${detected.sellerCode})`);
+
+        let prepared = await batchDetailQueue.getPrepared(style, targetTemplate);
+        if (prepared) {
+          log(`사전 일괄 렌더본 즉시 재사용 · ${style} (템플릿 ${targetTemplate} · ${prepared.parts.files.length}장 · 수집/렌더 대기 0초)`);
+        } else {
+          log(`사전 렌더본 없음 · ${style} 즉석 준비·렌더 후 교체를 진행합니다…`);
+          prepared = await prepareAndRenderStyleForBatch(style, targetTemplate, { signal });
+          signal.throwIfAborted();
+          log(`즉석 준비·렌더 완료 · ${style} (${prepared.parts.files.length}장)`);
+        }
+
+        state.product = prepared.product;
+        state.folder = prepared.folder;
+        state.revision++;
+
+        await runSmartstoreDetailOnly({
+          product: prepared.product,
+          folder: prepared.folder,
+          signal,
+          log,
+          connect: p => smartBot.preflightDetailOnly(p),
+          render: async () => prepared.parts,
+          upload: (p, folder, parts) => smartBot.updateDetailOnly(p, folder, parts),
+        });
+
+        const durationSec = Number(((Date.now() - started) / 1000).toFixed(1));
+        await batchDetailQueue.markReplaced(style, {
+          title: prepared.product.smartstoreName || prepared.product.name || detected.productName || style,
+          template: targetTemplate,
+          durationSec,
+        });
+        log(`자동감지 상세 교체 완료 · ${style} (${durationSec}초) · 판매자센터에서 확인 후 [저장하기]를 누르세요.`);
+      });
+      json(res, 202, { ok: true, template: targetTemplate });
+      return true;
+    }
+
     if (url.pathname === '/api/smartstore-detail-only') {
       if (state.busy) throw Error('진행 중인 작업이 끝난 뒤 상세설명만 교체해 주세요.');
       if (!state.product || !state.folder) throw Error('먼저 현재 상품 정보와 상세 미리보기를 준비해 주세요.');
@@ -1392,5 +1644,5 @@ export function createSmartstoreRoutes({
     return false;
   }
 
-  return { handleGet, handlePost, abortWarmup };
+  return { handleGet, handlePost, abortWarmup, pauseBatchDetail, stopBatchDetail };
 }

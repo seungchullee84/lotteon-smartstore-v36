@@ -15,6 +15,7 @@ export const SMARTSTORE_HOME='https://sell.smartstore.naver.com/';
 import {uploadSmartstoreDetail} from './smartstore-detail-upload.mjs';
 import {readExistingPhotos,readIsolatedPhotoSource} from './smartstore-photo-import.mjs';
 import {bindSmartstoreDetailEdit,bindSmartstoreTwoChoiceEdit,twoChoiceSellerStyle,assertDetailOnlyProduct,readDetailOnlySellerCode,isSmartstoreDetailEditUrl} from './smartstore-detail-only.mjs';
+import {extractStyleFromSellerCode} from './smartstore-batch-detail.mjs';
 export class SmartstoreAutomation extends BrowserAutomation{
   async ensureLogin(){
     const result=await trySmartstoreLogin(this.page,{context:this.context,store:createBrowserLoginStore(this.root,{channel:'smartstore'}),log:this.log,check:()=>this.check()});
@@ -33,6 +34,18 @@ export class SmartstoreAutomation extends BrowserAutomation{
     this.stopped=false;await this.connectChrome(SMARTSTORE_HOME);
     const read=isolated?readIsolatedPhotoSource:readExistingPhotos;
     return read(this.context,product,{log:this.log,check:()=>{this.check();signal?.throwIfAborted();}});
+  }
+  async detectDetailEditPage(){
+    this.stopped=false;await this.connectChrome(SMARTSTORE_HOME);
+    const pages=this.context.pages().filter(p=>!p.isClosed()&&isSmartstoreDetailEditUrl(p.url()));
+    if(!pages.length)return {ok:false,reason:'no-edit-tab',message:'전용 크롬에서 바꿀 상품의 조회/수정 화면을 열어 주세요.'};
+    if(pages.length>1)return {ok:false,reason:'multiple-edit-tabs',count:pages.length,message:`조회/수정 창이 ${pages.length}개 열려 있습니다. 교체할 상품 창 하나만 남겨 주세요.`};
+    const page=pages[0];page.setDefaultTimeout(8000);await page.bringToFront();
+    const sellerCode=String(await readDetailOnlySellerCode(page)||'').trim();
+    const productName=await page.locator('input[name="product.name"]').inputValue().catch(()=>'');
+    const style=extractStyleFromSellerCode(sellerCode);
+    if(!style)return {ok:false,reason:'no-style-code',sellerCode,productName,editUrl:page.url(),message:'열린 조회/수정 화면의 판매자 상품코드에서 6자리 품번을 찾지 못했습니다.'};
+    return {ok:true,style,sellerCode,productName,editUrl:page.url()};
   }
   async preflightDetailOnly(product){
     this.stopped=false;await this.connectChrome(SMARTSTORE_HOME);
