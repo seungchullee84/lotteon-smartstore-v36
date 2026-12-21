@@ -10,7 +10,7 @@ test('두 템플릿 모두 공통 영상을 기본 제외하고 당일출고 3�
   const promo=$('[data-shipping-promo]');
   assert.equal(promo.length,1);assert.doesNotMatch(html,/MATERIAL & SIZE|소재와 사이즈/);
   assert.equal(promo.nextAll('section').first().is('[data-official-detail]'),true);
-  assert.match(promo.text(),/주 7일 · 당일 출고/);
+  assert.match(promo.text(),/주 7일/);
   assert.match(promo.text(),/오전 11:30 마감/);
   assert.match(promo.text(),/정기휴무일 제외/);
   if(detailTemplate===2){
