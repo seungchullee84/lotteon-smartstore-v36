@@ -61,6 +61,8 @@ test('글자 크기가 16이 아니면 SmartEditor ONE 드롭다운에서 fs16(1
    <iframe id="input_buffer-test"></iframe>
   `);
   assert.equal(await ensureSmartstoreEditorFontSize16(page),true);
-  assert.equal(await page.evaluate(()=>[window.toggled,window.picked16]),undefined);
+  assert.deepEqual(await page.evaluate(()=>[window.toggled,window.picked16]),[1,1]);
+  assert.equal(await ensureSmartstoreEditorFontSize16(page),true);
+  assert.deepEqual(await page.evaluate(()=>[window.toggled,window.picked16]),[1,1]);
  }finally{await browser.close();}
 });
