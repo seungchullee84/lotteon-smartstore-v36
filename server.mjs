@@ -596,6 +596,7 @@ const STATIC_PUBLIC_FILES = {
   'prequeue-panel.js': 'text/javascript',
   'sales-diagnostics.js': 'text/javascript',
   'smartstore-tag-harvest.js': 'text/javascript',
+  'photo-extract-panel.js': 'text/javascript',
   'seo-text-extractor.js': 'text/javascript',
   'smartstore-ctr-preview.js': 'text/javascript',
   'remote-browser.js': 'text/javascript',
@@ -776,7 +777,8 @@ const server = http.createServer(async (req, res) => {
           backgroundWorkflow.invalidate('품번 또는 사진을 변경하는 작업이 시작되어 이전 합성을 취소했습니다.');
         }
       }
-      const b = await body(req);
+      const bodyLimit = url.pathname === '/api/smartstore-photo-extract/upload' ? 50 * 1024 * 1024 : 1600000;
+      const b = await body(req, bodyLimit);
 
       if (await backgroundRoutes.handleWorkflowPost(req, res, url, b)) return;
 
