@@ -549,16 +549,22 @@ export function createSmartstoreRoutes({
       });
       let preview = localSmartstorePreview(p).html;
       try {
-        const resolvedSeo = resolveSmartstoreSeoText(p, {
-          text: buildSmartstoreSeoTopText(p),
-          bottomText: buildSmartstoreSeoBottomText(p, []),
-        });
+        const showAllSeo = url.searchParams.get('seoAll') === '1';
         const middleText = buildSmartstoreSeoMiddleText(p);
-        preview = injectSmartstorePreviewSeoBlocks(preview, {
-          topText: resolvedSeo.text,
-          middleText,
-          bottomText: resolvedSeo.bottomText,
-        });
+        if (showAllSeo) {
+          const resolvedSeo = resolveSmartstoreSeoText(p, {
+            text: buildSmartstoreSeoTopText(p),
+            bottomText: buildSmartstoreSeoBottomText(p, []),
+          });
+          preview = injectSmartstorePreviewSeoBlocks(preview, {
+            topText: resolvedSeo.text,
+            middleText,
+            bottomText: resolvedSeo.bottomText,
+          });
+        } else {
+          // 웹 UI 미리보기(#detailPreview) 위·아래에 직접 편집 가능한 상·하단 SEO 박스가 표시되므로 iframe 내부에는 중단 텍스트만 중복 없이 표시
+          preview = injectSmartstorePreviewSeoBlocks(preview, { middleText });
+        }
       } catch {}
       res.end(comparison ? preview.replace('<body>', () => '<body>' + linkedComparisonPreview(comparison)) : preview);
       return true;

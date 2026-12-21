@@ -2534,11 +2534,48 @@ html {
   font-size: 11px;
   color: #4b5563;
 }
+.detail-seo-preview-note[data-error="true"] {
+  color: #dc2626;
+  font-weight: 700;
+}
+.detail-seo-preview-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.detail-seo-preview-btn {
+  appearance: none;
+  border: 1px solid #16a34a;
+  background: #16a34a;
+  color: #ffffff;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.detail-seo-preview-btn:hover {
+  background: #15803d;
+}
+.detail-seo-preview-btn.is-subtle {
+  background: #ffffff;
+  color: #4b5563;
+  border-color: #d1d5db;
+}
+.detail-seo-preview-btn.is-subtle:hover {
+  background: #f3f4f6;
+  color: #111827;
+}
 .detail-seo-preview-body {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
   margin: 0;
   padding: 8px 10px;
   background: #ffffff;
-  border: 1px solid #dcfce7;
+  border: 1px solid #bbf7d0;
   border-radius: 7px;
   font-family: inherit;
   font-size: 12px;
@@ -2546,9 +2583,21 @@ html {
   color: #1f2937;
   white-space: pre-wrap;
   word-break: keep-all;
+  resize: vertical;
+  cursor: text;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.detail-seo-preview-body:hover {
+  border-color: #4ade80;
+}
+.detail-seo-preview-body:focus {
+  outline: none;
+  border-color: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.14);
 }
 .detail-seo-preview.is-bottom .detail-seo-preview-body {
-  max-height: 280px;
+  min-height: 180px;
+  max-height: 420px;
   overflow-y: auto;
 }
 
