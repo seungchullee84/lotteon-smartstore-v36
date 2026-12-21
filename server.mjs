@@ -437,7 +437,6 @@ function job(phase, fn) {
   if (state.busy) throw Error('진행 중인 작업이 있습니다.');
   newProductResearch.pause();
   newProductPrequeue.pause();
-  smartstoreRoutes?.pauseBatchDetail?.();
   const controller = new AbortController();
   activeAbort = controller;
   state.busy = true;
@@ -566,7 +565,6 @@ const smartstoreRoutes = createSmartstoreRoutes({
   searchAdClient,
   shoppingClient,
   storeConversionStore,
-  storeSalesDiagnostics,
   backgroundApiKeyState,
 });
 
@@ -577,7 +575,6 @@ function stopAllBackgroundServices() {
   sharedStateSync.stop?.();
   dataCleanup.stop?.();
   smartstoreRoutes.abortWarmup();
-  smartstoreRoutes.stopBatchDetail?.();
   colorDraftAbort?.abort();
   noticeReviewAbort?.abort();
   stopOpenMausReview();
@@ -597,7 +594,6 @@ const STATIC_PUBLIC_FILES = {
   'app.js': 'text/javascript',
   'mybox-deploy.js': 'text/javascript',
   'prequeue-panel.js': 'text/javascript',
-  'smartstore-batch-detail.js': 'text/javascript',
   'sales-diagnostics.js': 'text/javascript',
   'smartstore-tag-harvest.js': 'text/javascript',
   'seo-text-extractor.js': 'text/javascript',

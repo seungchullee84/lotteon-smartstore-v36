@@ -1,6 +1,6 @@
 import {requireMaterialInput} from './notice.mjs';
 import {isSmartstoreDetailEditUrl,readDetailOnlySellerCode} from './smartstore-detail-only.mjs';
-export function isSmartstoreInputUrl(url){return /^https:\/\/sell\.smartstore\.naver\.com\/(?:#\/)?products\/(?:create(?:[?]|$)|(?:copy|edit)\/\d+(?:[?]|$))/.test(url);}
+export function isSmartstoreInputUrl(url){return /^https:\/\/sell\.smartstore\.naver\.com\/#\/products\/(?:create(?:[?]|$)|(?:copy|edit)\/\d+(?:[?]|$))/.test(url);}
 import {buildSmartstoreDetail} from './smartstore-detail.mjs';
 import {fillProductAttributes} from './smartstore-attributes.mjs';
 import {smartstoreTitle,assertSmartstoreInputTitle} from './smartstore-title.mjs';
