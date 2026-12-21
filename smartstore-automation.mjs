@@ -14,7 +14,7 @@ import {bindSmartstoreDraft,createSmartstoreRecovery} from './smartstore-upload-
 export const SMARTSTORE_HOME='https://sell.smartstore.naver.com/';
 import {uploadSmartstoreDetail} from './smartstore-detail-upload.mjs';
 import {readExistingPhotos,readIsolatedPhotoSource} from './smartstore-photo-import.mjs';
-import {bindSmartstoreDetailEdit,bindSmartstoreTwoChoiceEdit,twoChoiceSellerStyle,assertDetailOnlyProduct,readDetailOnlySellerCode,isSmartstoreDetailEditUrl} from './smartstore-detail-only.mjs';
+import {bindSmartstoreDetailEdit,bindSmartstoreTwoChoiceEdit,twoChoiceSellerStyle,assertDetailOnlyProduct,readDetailOnlySellerCode,isSmartstoreDetailEditUrl,waitForSmartstoreScope} from './smartstore-detail-only.mjs';
 import {extractStyleFromSellerCode} from './smartstore-batch-detail.mjs';
 export class SmartstoreAutomation extends BrowserAutomation{
   async ensureLogin(){
@@ -48,7 +48,7 @@ export class SmartstoreAutomation extends BrowserAutomation{
       return {ok:false,reason:'no-edit-tab',openUrls:allPages.map(p=>p.url()).slice(0,5),message:hint};
     }
     if(pages.length>1)return {ok:false,reason:'multiple-edit-tabs',count:pages.length,message:`조회/수정 창이 ${pages.length}개 열려 있습니다. 교체할 상품 창 하나만 남겨 주세요.`};
-    const page=pages[0];page.setDefaultTimeout(8000);await page.bringToFront();
+    const page=await waitForSmartstoreScope(pages[0]);page.setDefaultTimeout(8000);await page.bringToFront();
     const sellerCode=String(await readDetailOnlySellerCode(page)||'').trim();
     const productName=await page.locator('input[name="product.name"]').inputValue().catch(()=>'');
     const style=extractStyleFromSellerCode(sellerCode);
@@ -190,7 +190,7 @@ export class SmartstoreAutomation extends BrowserAutomation{
     const forms=()=>this.context.pages().filter(p=>!p.isClosed()&&(/\/products\/copy\/\d+(?:[?]|$)/.test(p.url())||isSmartstoreDetailEditUrl(p.url()))&&isSmartstoreInputUrl(p.url()));
     let pages=forms();if(!pages.length){await this.open();pages=forms();}
     if(pages.length!==1)throw Error(pages.length?'수정·복사등록 창이 여러 개입니다. 사용할 창 하나만 남긴 뒤 시작을 눌러 주세요.':'스마트스토어에서 원하는 상품의 수정 또는 복사등록 화면을 열고 시작을 눌러 주세요.');
-    this.page=pages[0];this.page.setDefaultTimeout(8000);await this.page.bringToFront();await this.ensureLogin();
+    this.page=await waitForSmartstoreScope(pages[0]);this.page.setDefaultTimeout(8000);await this.page.bringToFront();await this.ensureLogin();
     if(!isSmartstoreInputUrl(this.page.url())||(!isSmartstoreDetailEditUrl(this.page.url())&&!/\/products\/copy\/\d+(?:[?]|$)/.test(this.page.url())))throw Error('로그인 후 수정 또는 복사등록 화면을 열고 다시 시작해 주세요.');
     this.formMode=isSmartstoreDetailEditUrl(this.page.url())?'edit':'copy';
     if(this.formMode==='edit'){

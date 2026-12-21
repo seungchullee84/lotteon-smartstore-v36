@@ -13,7 +13,7 @@ import sharp from 'sharp';
 import {createHash} from 'node:crypto';
 import {STORE_BANNER_URL} from './smartstore-store-banner.mjs';
 import {normalizeSmartstoreProductLink} from './smartstore-product-link.mjs';
-import {isSmartstoreDetailEditUrl} from './smartstore-detail-only.mjs';
+import {isSmartstoreDetailEditUrl,waitForSmartstoreScope} from './smartstore-detail-only.mjs';
 import {bindSmartstoreDraft} from './smartstore-upload-recovery.mjs';
 import {normalizeSeoTextForCompare} from './smartstore-seo-text.mjs';
 export async function waitForSmartstoreEditorInput(editor,{check=()=>{}}={}){
@@ -63,25 +63,27 @@ export async function attachSmartstorePhoto(editor,file,{check=()=>{},onSubmit=(
 }
 export async function openSmartstoreEditor(page,{check=()=>{}}={}){
  check();
+ const scope=await waitForSmartstoreScope(page);
+ const rawPage=scope.__rawPage||scope;
  // Reuse ONE's named window: Chrome does not emit a new popup event for it.
- const context=page.context?.();
+ const context=scope.context?.();
  if(context){
   const editors=context.pages().filter(p=>!p.isClosed()&&/^https:\/\/sell\.smartstore\.naver\.com\/(?:#\/)?editor(?:\?|$)/.test(p.url()));
-  const linked=[];for(const editor of editors)if(await editor.opener()===page)linked.push(editor);
+  const linked=[];for(const editor of editors)if(await editor.opener()===rawPage)linked.push(editor);
   const forms=[...new Set(context.pages().filter(p=>!p.isClosed()&&/\/(?:#\/)?products\/(?:edit|copy)\/\d+/.test(p.url())).map(p=>p.url()))];
-  const existing=linked.length===1?linked[0]:!linked.length&&editors.length===1&&forms.length===1&&forms[0]===page.url()?editors[0]:null;
-  if(existing){check();await existing.bringToFront();return existing;}
+  const existing=linked.length===1?linked[0]:!linked.length&&editors.length===1&&forms.length===1&&forms[0]===scope.url()?editors[0]:null;
+  if(existing){check();await existing.bringToFront();return waitForSmartstoreScope(existing);}
   if(editors.length)throw Error('상세 편집기의 상품 연결이 불명확합니다. 사용할 상품과 편집기 한 개를 남겨 주세요.');
  }
- const input=page.locator('button[data-nclicks-code="descrip.sebtn"]');
+ const input=scope.locator('button[data-nclicks-code="descrip.sebtn"]');
  if(!await input.isVisible()){
-  const heading=page.getByRole('button',{name:/^상세설명/});
+  const heading=scope.getByRole('button',{name:/^상세설명/});
   if(await heading.isVisible())await heading.click();
  }
  // ONE can rebuild/disable the launch button while applying its document to the form.
  await input.waitFor({state:'visible',timeout:30000});check();
- const [editor]=await Promise.all([page.waitForEvent('popup',{timeout:45000}),input.click({timeout:30000})]);
- await editor.bringToFront();return editor;
+ const [editor]=await Promise.all([scope.waitForEvent('popup',{timeout:45000}),input.click({timeout:30000})]);
+ await editor.bringToFront();return waitForSmartstoreScope(editor);
 }
 export async function smartstoreUploadParts(png,folder,brandFile,{includeVideo=false,dataRoot,partsCacheRoot,log=()=>{},videoOptions,brandIntroHeight,videoAfterTop,footerTop,bannerTop,officialTop,signal}={}){
  signal?.throwIfAborted();
