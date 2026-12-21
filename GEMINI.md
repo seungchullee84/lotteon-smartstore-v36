@@ -196,6 +196,7 @@
   - **템플릿 2 A안 업그레이드 (`smartstore-template-two-mixed.mjs`, `smartstore-template-two-style.mjs`, `dongtan-editorial-magazine-20261221-v4`)**: 기존 하프-다크 매거진 차별화는 유지하면서 `GowunDodum` 폰트를 `Pretendard` + `Poppins`로 전면 업그레이드하고, 구형 `shipping-promo-*.png` 이미지를 템플릿 1과 동일한 고대비 다크 당일출고 3카드로 통일.
   - **템플릿 1·2 모두 하단 공통 브랜드 영상(제목 + MP4 첨부) 기본 제거 (`smartstore-template-one.mjs`, `smartstore-template-two-mixed.mjs`, `smartstore-detail-files.mjs`, `smartstore-detail-upload.mjs`)**: 공식 상세 원본 직후 바로 스토어 배너 → 백화점 신뢰 푸터로 연결해 모바일 세로 스크롤 약 `1,440px` 단축 및 SmartEditor ONE 동영상 업로드 지연/오류 제거(`includeVideo: false` 기본값, 명시적 `includeVideo: true` 하위 호환 유지).
   - **SEO · AEO · GEO 3단 하이브리드 네이티브 텍스트 (`smartstore-seo-text.mjs`, `smartstore-detail-upload.mjs`, `server-routes-smartstore.mjs`)**: ① 최상단(SEO 유의어 교차 보완 + GEO 개체 선언), ② **중단 신설(`buildSmartstoreSeoMiddleText`)** — 공식 상세 PNG 직전(`officialIndex`)에 공식 핵심 포인트 + 매장 마네킹 착용 기준 + 사이즈 구성을 실제 HTML 텍스트로 자동 격리 삽입, ③ 최하단(공식 스펙 + AEO 두괄식 5문항 Q&A: 100% 정품/동탄 출고처 · 계절/소재 · 색상/사이즈/마네킹 기준 · 자연 띄어쓰기 코디 · 오전 11시 30분 주 7일 당일 발송 마감).
+  - **16,384px 초과 상세 PNG 하단 랩어라운드 버그 수정 (`smartstore-detail-files.mjs`)**: Windows Chromium GPU 텍스처 16,384px 한계로 16,384~30,000px 상세 PNG 하단이 상단 이미지로 덮어쓰기되던 문제를 육안 검수로 발견해, `12,000px` 초과 시 `4,096px` 뷰포트 스크롤 타일 분할 합성으로 영구 해결(`renderCacheKey` 자동 갱신 포함).
   - **검증**: 수정 파일 구문 검사 통과, 핵심 12개 스위트 **68/68 전부 통과**, 실제 `375908` 기준 템플릿 1·2 최종 860px 업로드 PNG 생성·분할·`read_file` 육안 검수 완료.
 
 
