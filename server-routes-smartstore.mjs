@@ -724,13 +724,14 @@ export function createSmartstoreRoutes({
             }
           }
 
-          const { text, bottomText, keywords, existingTags, keywordSource } = await buildSeoTextAndKeywords(product);
+          const { text, middleText, bottomText, keywords, existingTags, keywordSource } = await buildSeoTextAndKeywords(product);
           if (!text) throw Error('요약 텍스트를 만들 상품 정보가 부족합니다.');
           results.push({
             style,
             ok: true,
             title: product.smartstoreName || product.name || product.rawName || style,
             text,
+            middleText,
             bottomText,
             keywords,
             existingTags,
