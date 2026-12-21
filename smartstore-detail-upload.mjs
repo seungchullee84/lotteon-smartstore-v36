@@ -400,6 +400,8 @@ export async function insertSmartstoreTopSeoText(editor,text,{check=()=>{},log=(
 }
 
 async function ensureTrailingEditorTextComponent(editor,{check=()=>{}}={}){
+ const raw=editor?.__rawPage||editor;
+ if(!raw||typeof raw.frames!=='function')return true;
  const isLastText=async()=>editor.evaluate(()=>{
   const comps=[...document.querySelectorAll('.se-component')].filter(c=>c.offsetParent!==null||c.getBoundingClientRect().height>0);
   if(!comps.length)return true;
