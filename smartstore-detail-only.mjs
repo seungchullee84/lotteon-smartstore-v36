@@ -24,12 +24,17 @@ export function wrapSmartstoreScope(page){
   },
  });
 }
-export async function waitForSmartstoreScope(page,{timeout=8000}={}){
+export async function waitForSmartstoreScope(page,{timeout=20000}={}){
  const raw=page?.__rawPage||page;
  if(!raw||typeof raw.frames!=='function')return page;
+ const deadline=Date.now()+timeout;
+ while(Date.now()<deadline&&!raw.isClosed?.()){
+  const u=String(raw.url?.()||'');
+  if(u&&u!=='about:blank')break;
+  await new Promise(r=>setTimeout(r,100));
+ }
  const isModernShell=/^https:\/\/sell\.smartstore\.naver\.com\/(?!#\/)(?:products\/|editor(?:\?|$))/.test(String(raw.url?.()||''));
  if(isModernShell&&!findSmartstoreContentFrame(raw)){
-  const deadline=Date.now()+timeout;
   while(Date.now()<deadline&&!raw.isClosed?.()){
    if(findSmartstoreContentFrame(raw))break;
    await new Promise(r=>setTimeout(r,100));
