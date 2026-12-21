@@ -83,20 +83,22 @@ export async function openSmartstoreEditor(page,{check=()=>{}}={}){
  const [editor]=await Promise.all([page.waitForEvent('popup',{timeout:45000}),input.click({timeout:30000})]);
  await editor.bringToFront();return editor;
 }
-export async function smartstoreUploadParts(png,folder,brandFile,{includeVideo=true,dataRoot,partsCacheRoot,log=()=>{},videoOptions,brandIntroHeight,videoAfterTop,footerTop,bannerTop,officialTop,signal}={}){
+export async function smartstoreUploadParts(png,folder,brandFile,{includeVideo=false,dataRoot,partsCacheRoot,log=()=>{},videoOptions,brandIntroHeight,videoAfterTop,footerTop,bannerTop,officialTop,signal}={}){
  signal?.throwIfAborted();
  const video=includeVideo?await requireBrandVideo(dataRoot,videoOptions):null;
  const meta=await sharp(png,{limitInputPixels:false}).metadata();
- const brand=videoAfterTop===undefined&&brandIntroHeight===undefined?await sharp(brandFile).metadata():null;const firstHeight=videoAfterTop??(brandIntroHeight??Math.round(meta.width*brand.height/brand.width))+BRAND_VIDEO_HEADING_HEIGHT;
+ const hasVideoSplit=includeVideo||Number.isInteger(videoAfterTop);
+ const brand=hasVideoSplit&&videoAfterTop===undefined&&brandIntroHeight===undefined?await sharp(brandFile).metadata():null;
+ const firstHeight=hasVideoSplit?(videoAfterTop??(brandIntroHeight??Math.round(meta.width*brand.height/brand.width))+BRAND_VIDEO_HEADING_HEIGHT):0;
  if(meta.width!==860||meta.height<=firstHeight)throw Error('상세페이지 이미지 크기를 확인해 주세요.');
  if(footerTop!==undefined&&(!Number.isInteger(footerTop)||footerTop<firstHeight||footerTop>=meta.height))throw Error('구매 혜택부터 하단까지의 이미지 구간을 확인해 주세요.');
  if(bannerTop!==undefined&&(!Number.isInteger(bannerTop)||footerTop===undefined||bannerTop<firstHeight||bannerTop>=footerTop))throw Error('하단 안내 위 배너 이미지 구간을 확인해 주세요.');
- if(!Number.isInteger(firstHeight)||firstHeight<=0)throw Error('브랜드 영상 삽입 위치를 확인해 주세요.');
- if(officialTop!==undefined&&(!Number.isInteger(officialTop)||officialTop<=0||(videoAfterTop===undefined&&officialTop<=firstHeight)||officialTop>=(bannerTop??footerTop??meta.height)))throw Error('공식 디테일부터 INFORMATION까지의 이미지 구간을 확인해 주세요.');
+ if(hasVideoSplit&&(!Number.isInteger(firstHeight)||firstHeight<=0))throw Error('브랜드 영상 삽입 위치를 확인해 주세요.');
+ if(officialTop!==undefined&&(!Number.isInteger(officialTop)||officialTop<=0||(hasVideoSplit&&videoAfterTop===undefined&&officialTop<=firstHeight)||officialTop>=(bannerTop??footerTop??meta.height)))throw Error('공식 디테일부터 INFORMATION까지의 이미지 구간을 확인해 주세요.');
  // Content-addressed sections survive a new collection/output folder. The full
  // PNG and section boundaries still determine the key; every hit is hashed.
  const dest=partsCacheRoot||path.join(folder,'smartstore-upload');await mkdir(dest,{recursive:true});
- const boundaries=[...new Set([0,firstHeight,officialTop,bannerTop,footerTop,meta.height].filter(Number.isInteger))].sort((a,b)=>a-b);
+ const boundaries=[...new Set([0,...(hasVideoSplit?[firstHeight]:[]),officialTop,bannerTop,footerTop,meta.height].filter(Number.isInteger))].sort((a,b)=>a-b);
  const digest=createHash('sha256').update(await readFile(png)).update(JSON.stringify({rule:'semantic-sections-aida-3',boundaries})).digest('hex').slice(0,16);
  const cacheFile=path.join(dest,digest+'-parts.json');
  let cached;try{cached=JSON.parse(await readFile(cacheFile,'utf8'));}catch{}
@@ -123,7 +125,7 @@ export async function smartstoreUploadParts(png,folder,brandFile,{includeVideo=t
  }
  await writeFile(cacheFile,JSON.stringify({files:records}));
  log('업로드용 상세 '+parts.length+'장 준비 · 원본 일치 재사용 '+reusedCount+'장');
- return {files:parts,reusedCount,bannerLink,footerIndex,officialIndex:boundaries.indexOf(officialTop),videoAfterIndex:boundaries.indexOf(firstHeight)-1,video:video?{file:video.file,sha256:video.sha256}:null,includeVideo,dataRoot,videoOptions,hash:digest};
+ return {files:parts,reusedCount,bannerLink,footerIndex,officialIndex:boundaries.indexOf(officialTop),videoAfterIndex:hasVideoSplit?boundaries.indexOf(firstHeight)-1:null,video:video?{file:video.file,sha256:video.sha256}:null,includeVideo,dataRoot,videoOptions,hash:digest};
 }
 async function imageForLink(editor, link) {
  const image=editor.locator('.se-component.se-image img').nth(link.index);

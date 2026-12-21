@@ -23,7 +23,22 @@ export function colorPhotoDetailLabel(photoCount){
  return photoCount>1?'<p data-photo-note style="font-size:15px;font-weight:700;letter-spacing:1.8px;color:#7a5c3c;margin:14px 4% 0;line-height:1.6;">DETAIL</p>':'';
 }
 
-// 템플릿 2 등 기존 호출처 호환 유지
+// 템플릿 1·2 공통 고대비 다크 당일출고 3카드 섹션
+export function darkShippingPromoSection(){
+ return `<section data-shipping-promo aria-labelledby="store-shipping-heading" style="padding:44px 5%;background:#1c1b19;color:#faf9f6;">`
+  +`<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px;">`
+  +`<span style="padding:6px 14px;border-radius:999px;background:#c5a880;color:#141414;font-size:13px;font-weight:700;">주 7일 · 당일 출고</span>`
+  +`<span style="font-size:14px;font-weight:500;color:#c9c3b8;">롯데백화점 동탄점 지오다노 공식 매장</span></div>`
+  +`<h2 id="store-shipping-heading" style="margin:0 0 10px;font-size:32px;font-weight:800;letter-spacing:-0.8px;line-height:1.35;color:#ffffff;">주말과 공휴일에도<br>백화점 매장에서 직접 보내드립니다.</h2>`
+  +`<p style="margin:0 0 26px;font-size:17px;color:#d5cfc4;line-height:1.6;">공식 매장 직출고 상품으로, 꼼꼼한 검수 후 빠르게 발송해 드립니다.</p>`
+  +`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;">`
+  +`<div style="padding:20px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:12px;"><div class="ss1-en" style="font-size:12px;font-weight:700;letter-spacing:1.2px;color:#c5a880;margin-bottom:8px;">SAME-DAY</div><div style="font-size:20px;font-weight:700;color:#ffffff;margin-bottom:6px;">오전 11:30 마감</div><div style="font-size:14px;color:#bbb5aa;line-height:1.5;">평일·주말·공휴일 오전 11시 30분 이전 결제 시 당일 출고</div></div>`
+  +`<div style="padding:20px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:12px;"><div class="ss1-en" style="font-size:12px;font-weight:700;letter-spacing:1.2px;color:#c5a880;margin-bottom:8px;">WEEKEND</div><div style="font-size:20px;font-weight:700;color:#ffffff;margin-bottom:6px;">주 7일 출고</div><div style="font-size:14px;color:#bbb5aa;line-height:1.5;">주말 출고 건은 택배사 일정에 따라 월요일 수령 가능</div></div>`
+  +`<div style="padding:20px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:12px;"><div class="ss1-en" style="font-size:12px;font-weight:700;letter-spacing:1.2px;color:#c5a880;margin-bottom:8px;">NOTICE</div><div style="font-size:20px;font-weight:700;color:#ffffff;margin-bottom:6px;">백화점 휴무 안내</div><div style="font-size:14px;color:#bbb5aa;line-height:1.5;">정기휴무일 제외 · 매장 재고 소진 시 2~3일 추가 소요</div></div>`
+  +`</div></section>`;
+}
+
+// 구 호출처 호환 유지
 export function shippingPromoSection(image,{start='#fff',end='#fff'}={}){
  const background='linear-gradient(180deg,'+start+','+end+')';
  return `<section data-shipping-promo aria-labelledby="store-shipping-heading" style="background:${background};">
@@ -98,7 +113,7 @@ function inferHeroCategoryBadge(p){
  return `${g} COLLECTION`;
 }
 
-export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=src=>src,includeVideo=true,videoUrl,includeNavigation=false,interactiveProductTags=true}={}){
+export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=src=>src,includeVideo=false,videoUrl,includeNavigation=false,interactiveProductTags=true}={}){
  if(!p?.images)throw Error('먼저 상품 정보를 수집해 주세요.');
  const original=buildDetailContent(p.images,p.colors,p.colorImages,p.originalDetailUrl);
  const draft=p.smartstoreDetail;
@@ -241,17 +256,7 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
  }
 
  // 6. 주 7일 · 오전 11:30 당일 출고 다크 백화점 카드 (고대비 OCR + 전환력 강화)
- body+=`<section data-shipping-promo aria-labelledby="store-shipping-heading" style="padding:44px 5%;background:#1c1b19;color:#faf9f6;">`
-  +`<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px;">`
-  +`<span style="padding:6px 14px;border-radius:999px;background:#c5a880;color:#141414;font-size:13px;font-weight:700;">주 7일 · 당일 출고</span>`
-  +`<span style="font-size:14px;font-weight:500;color:#c9c3b8;">롯데백화점 동탄점 지오다노 공식 매장</span></div>`
-  +`<h2 id="store-shipping-heading" style="margin:0 0 10px;font-size:32px;font-weight:800;letter-spacing:-0.8px;line-height:1.35;color:#ffffff;">주말과 공휴일에도<br>백화점 매장에서 직접 보내드립니다.</h2>`
-  +`<p style="margin:0 0 26px;font-size:17px;color:#d5cfc4;line-height:1.6;">공식 매장 직출고 상품으로, 꼼꼼한 검수 후 빠르게 발송해 드립니다.</p>`
-  +`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;">`
-  +`<div style="padding:20px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:12px;"><div class="ss1-en" style="font-size:12px;font-weight:700;letter-spacing:1.2px;color:#c5a880;margin-bottom:8px;">SAME-DAY</div><div style="font-size:20px;font-weight:700;color:#ffffff;margin-bottom:6px;">오전 11:30 마감</div><div style="font-size:14px;color:#bbb5aa;line-height:1.5;">평일·주말·공휴일 오전 11시 30분 이전 결제 시 당일 출고</div></div>`
-  +`<div style="padding:20px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:12px;"><div class="ss1-en" style="font-size:12px;font-weight:700;letter-spacing:1.2px;color:#c5a880;margin-bottom:8px;">WEEKEND</div><div style="font-size:20px;font-weight:700;color:#ffffff;margin-bottom:6px;">주 7일 출고</div><div style="font-size:14px;color:#bbb5aa;line-height:1.5;">주말 출고 건은 택배사 일정에 따라 월요일 수령 가능</div></div>`
-  +`<div style="padding:20px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:12px;"><div class="ss1-en" style="font-size:12px;font-weight:700;letter-spacing:1.2px;color:#c5a880;margin-bottom:8px;">NOTICE</div><div style="font-size:20px;font-weight:700;color:#ffffff;margin-bottom:6px;">백화점 휴무 안내</div><div style="font-size:14px;color:#bbb5aa;line-height:1.5;">정기휴무일 제외 · 매장 재고 소진 시 2~3일 추가 소요</div></div>`
-  +`</div></section>`;
+ body+=darkShippingPromoSection();
 
  // 7. 공식 상세 원본 (ONE 업로드 officialTop 앵커 100% 보존 — 중단 네이티브 텍스트가 바로 이 직전에 삽입됨)
  body+=`<section data-official-detail data-aida="desire" style="background:#ffffff;">`
@@ -266,8 +271,9 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
  for(const src of officialSources)body+=photo(src,'해당 상품의 공식 상세 및 상품정보');
  body+='</section>';
 
- // 8. 브랜드 필름 (88px 앵커 videoAfterTop 유지) + 공통 MP4
- body+=divider+(includeVideo?brandVideoHtml(videoUrl||productVideoUrl(p)):brandVideoHeadingHtml());
+ // 8. 브랜드 필름 (기본 비활성 — 명시적 includeVideo:true일 때만 표시)
+ if(includeVideo)body+=divider+brandVideoHtml(videoUrl||productVideoUrl(p));
+ else body+=divider;
 
  // 9. 스토어 배너 (ONE 링크 연결 앵커 bannerTop 유지)
  body+=`<div data-store-banner style="padding:36px 5%;background:#ffffff;">${common(storeBannerAsset(p),'여길 누르면 지오다노 다른 상품을 구경할 수 있어요','border-radius:14px;')}</div>`;

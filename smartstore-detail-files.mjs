@@ -275,8 +275,9 @@ export async function saveSmartstoreDetail(product,folder,output,options={}){
 }
 
 export async function renderPreparedSmartstoreDetail(p,folder,output,{signal,...options}={}){
+ const includeVideo=options.includeVideo===true;
  const videoOptions={...productVideoOptions(p),...options.videoOptions};
- await requireBrandVideo(options.dataRoot,videoOptions);
+ if(includeVideo)await requireBrandVideo(options.dataRoot,videoOptions);
  assertRequiredSellingPoints(p.smartstoreDetail);const data=new Map();
  const check=()=>{if(signal?.aborted)throw Error('상세페이지 만들기를 중단했습니다.');};check();
  const {assets:staticAssets,fontUrl,pretendardFonts}=await loadStaticTemplateAssets();
@@ -311,14 +312,14 @@ export async function renderPreparedSmartstoreDetail(p,folder,output,{signal,...
  const partial=output+'.partial';
  try{
   const cached=await restoreRenderedDetail(cacheRoot,p.style,cacheKey,output);check();
-  if(cached&&Array.isArray(cached.photoRegions)&&Number.isFinite(cached.brandIntroHeight)&&Number.isInteger(cached.videoAfterTop)&&Number.isInteger(cached.footerTop)&&Number.isInteger(cached.bannerTop)&&Number.isInteger(cached.officialTop)){height=cached.height;photoRegions=cached.photoRegions;brandIntroHeight=cached.brandIntroHeight;videoAfterTop=cached.videoAfterTop;footerTop=cached.footerTop;bannerTop=cached.bannerTop;officialTop=cached.officialTop;renderCacheHit=true;options.log?.('사진·문구·템플릿 일치 · 상세이미지 재사용');}
+  if(cached&&Array.isArray(cached.photoRegions)&&Number.isFinite(cached.brandIntroHeight)&&(!includeVideo||Number.isInteger(cached.videoAfterTop))&&Number.isInteger(cached.footerTop)&&Number.isInteger(cached.bannerTop)&&Number.isInteger(cached.officialTop)){height=cached.height;photoRegions=cached.photoRegions;brandIntroHeight=cached.brandIntroHeight;videoAfterTop=includeVideo?cached.videoAfterTop:null;footerTop=cached.footerTop;bannerTop=cached.bannerTop;officialTop=cached.officialTop;renderCacheHit=true;options.log?.('사진·문구·템플릿 일치 · 상세이미지 재사용');}
   else{
   browser=await acquireSharedHeadlessBrowser();check();
   page=await browser.newPage({viewport:{width:860,height:1200},deviceScaleFactor:1});
   await page.setContent(document.html);await page.evaluate(()=>Promise.all([document.fonts.ready,...[...document.images].map(i=>i.decode())]));check();
   height=await page.evaluate(()=>document.documentElement.scrollHeight);photoRegions=await page.evaluate(mannequinPhotoRegions);
   brandIntroHeight=0;
-  videoAfterTop=await page.locator('[data-brand-video-heading]').evaluate(n=>Math.floor(n.getBoundingClientRect().bottom+scrollY));
+  videoAfterTop=includeVideo?await page.locator('[data-brand-video-heading]').evaluate(n=>Math.floor(n.getBoundingClientRect().bottom+scrollY)):null;
   officialTop=await page.locator('[data-official-detail]').evaluate(n=>Math.floor(n.getBoundingClientRect().top+scrollY));
   bannerTop=await page.locator('[data-store-banner]').evaluate(n=>Math.floor(n.getBoundingClientRect().top+scrollY));
   footerTop=await page.locator('[data-store-footer]').evaluate(n=>Math.floor(n.getBoundingClientRect().top+scrollY));
@@ -336,20 +337,23 @@ export async function renderPreparedSmartstoreDetail(p,folder,output,{signal,...
   // The editor upload only needs the rendered image, section boundaries and
   // existing brand video. Avoid generating the HTML, duplicate video and
   // separate banner/footer exports used by the manual download workflow.
-  if(options.uploadOnly||options.cacheOnly)return {width:860,height,brandIntroHeight,videoAfterTop,footerTop,bannerTop,officialTop,photoCount:p.smartstoreDetail.photoCount,includeVideo:true,videoOptions,renderCacheHit};
+  if(options.uploadOnly||options.cacheOnly)return {width:860,height,brandIntroHeight,videoAfterTop,footerTop,bannerTop,officialTop,photoCount:p.smartstoreDetail.photoCount,includeVideo,videoOptions,renderCacheHit};
   const stem=output.replace(/\.[^.]+$/,'');
-  const video=await exportBrandVideo(stem,options.dataRoot,videoOptions);check();
+  const video=includeVideo?await exportBrandVideo(stem,options.dataRoot,videoOptions):null;check();
   const bannerPath=stem+'_스토어배너.png';
   const footerPath=stem+'_구매혜택부터하단.png';
-  const videoGuidePath=stem+'_영상안내.txt';
-  await Promise.all([
-   writeFile(stem+'.html',smartstoreDetailDocument(p,{imageUrl,fontUrl,pretendardFonts,videoUrl:encodeURIComponent(video.filename)}).html),
+  const videoGuidePath=includeVideo?stem+'_영상안내.txt':null;
+  const writes=[
+   writeFile(stem+'.html',smartstoreDetailDocument(p,{imageUrl,fontUrl,pretendardFonts,includeVideo,videoUrl:video?encodeURIComponent(video.filename):undefined}).html),
    sharp(output,{limitInputPixels:false}).extract({left:0,top:bannerTop,width:860,height:footerTop-bannerTop}).png({compressionLevel:6}).toFile(bannerPath),
    writeFile(stem+'_배너연결주소.txt','https://shopping.naver.com/window/department/store/101731950\n자동 업로드 마지막 단계에서 ONE 편집기의 사진 링크로 연결하고 재진입 검증합니다.\n'),
    sharp(output,{limitInputPixels:false}).extract({left:0,top:footerTop,width:860,height:height-footerTop}).png({compressionLevel:6}).toFile(footerPath),
-   writeFile(videoGuidePath,'공통 MP4: '+video.filename+'\n선택한 템플릿의 브랜드 소개와 영상 제목 뒤에 SmartEditor ONE 동영상 첨부로 넣습니다.\n긴 PNG에는 동영상이 들어가지 않습니다. HTML은 로컬 미리보기용이며 판매자센터 동영상 업로드를 대신하지 않습니다.\n로컬 미리보기: 무음 자동재생·반복. 네이버 판매페이지 자동재생: 미검증.\n'),
-  ]);
-  const result={width:860,height,brandIntroHeight,videoAfterTop,footerTop,bannerTop,officialTop,bannerPath,footerPath,template:document.template,templateVariant:document.templateVariant,templateLabel:document.templateLabel,photoCount:p.smartstoreDetail.photoCount,points:document.points,htmlPath:stem+'.html',includeVideo:true,videoOptions,videoPath:video.path,videoSha256:video.sha256,videoGuidePath,previewVideoPlayback:video.previewPlayback,storeVideoPlayback:video.storePlayback,renderCacheHit};
+  ];
+  if(includeVideo&&video){
+   writes.push(writeFile(videoGuidePath,'공통 MP4: '+video.filename+'\n선택한 템플릿의 브랜드 소개와 영상 제목 뒤에 SmartEditor ONE 동영상 첨부로 넣습니다.\n긴 PNG에는 동영상이 들어가지 않습니다. HTML은 로컬 미리보기용이며 판매자센터 동영상 업로드를 대신하지 않습니다.\n로컬 미리보기: 무음 자동재생·반복. 네이버 판매페이지 자동재생: 미검증.\n'));
+  }
+  await Promise.all(writes);
+  const result={width:860,height,brandIntroHeight,videoAfterTop,footerTop,bannerTop,officialTop,bannerPath,footerPath,template:document.template,templateVariant:document.templateVariant,templateLabel:document.templateLabel,photoCount:p.smartstoreDetail.photoCount,points:document.points,htmlPath:stem+'.html',includeVideo,videoOptions,videoPath:video?.path||null,videoSha256:video?.sha256||null,videoGuidePath,previewVideoPlayback:video?.previewPlayback||null,storeVideoPlayback:video?.storePlayback||'disabled',renderCacheHit};
   await writeFile(stem+'_제작정보.json',JSON.stringify({style:p.style,sourceUrl:p.sourceUrl,...result},null,2));return result;
  }finally{signal?.removeEventListener('abort',closePage);await closePage();if(browser)releaseSharedHeadlessBrowser(browser);await unlink(partial).catch(e=>{if(e.code!=='ENOENT')throw e;});}
 }

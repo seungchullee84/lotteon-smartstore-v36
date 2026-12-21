@@ -2,7 +2,7 @@ import {templateMainHeadline} from './smartstore-template-headline.mjs';
 import {buildDetailContent} from './detail-html.mjs';
 import {colorCaption} from './smartstore-color-copy.mjs';
 import {displaySellingPoints} from './smartstore-selling-points.mjs';
-import {colorPhotoDetailLabel,mannequinWearingNote,productSellingPoints,STORE_SHIPPING_PROMO_ASSET,STORE_SHIPPING_PROMO_ALT,shippingPromoSection,OFFICIAL_DETAIL_TITLE} from './smartstore-template-one.mjs';
+import {colorPhotoDetailLabel,mannequinWearingNote,productSellingPoints,STORE_SHIPPING_PROMO_ASSET,STORE_SHIPPING_PROMO_ALT,darkShippingPromoSection,OFFICIAL_DETAIL_TITLE} from './smartstore-template-one.mjs';
 import {officialTemplateTitle} from './smartstore-template-title.mjs';
 import {productVideoUrl,BRAND_VIDEO_HEADING_HEIGHT} from './smartstore-brand-video.mjs';
 import {STORE_BANNER_URL} from './smartstore-store-banner.mjs';
@@ -12,14 +12,14 @@ import {templateTwoCss} from './smartstore-template-two-style.mjs';
 import {templateTwoSxoBody,templateTwoSxoCss} from './smartstore-template-two-sxo.mjs';
 
 export {mannequinWearingNote,productSellingPoints};
-export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-magazine-20261207-v3';
+export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-magazine-20261221-v4';
 const shippingPromoAssets={men:'shipping-promo-men.png',women:'shipping-promo-women.png',neutral:STORE_SHIPPING_PROMO_ASSET};
 export const TEMPLATE_ASSET_NAMES=['giordano-official.png','lotte-department-official.png','store.jpg','GowunDodum-Regular.ttf',...Object.values(shippingPromoAssets)];
 export const TEMPLATE_ASSET_BASE='https://raw.githubusercontent.com/seungchullee84/lotteon-smartstore-v36/main/public/smartstore-template/';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function safe(src){if(typeof src!=='string'||!(/^(https?:\/\/|\/image\/|\/smartstore-photo\/|\/smartstore-template\/|data:image\/(png|jpeg|webp);base64,|file:\/\/)/.test(src)))throw Error('상세페이지 이미지 주소를 확인해 주세요.');return esc(src);}
 
-export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=src=>src,includeVideo=true,videoUrl,includeNavigation=false}={}){
+export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=src=>src,includeVideo=false,videoUrl,includeNavigation=false}={}){
  if(!p?.images)throw Error('먼저 상품 정보를 수집해 주세요.');
  const original=buildDetailContent(p.images,p.colors,p.colorImages,p.originalDetailUrl),draft=p.smartstoreDetail;
  if(draft&&String(draft.style)!==String(p.style))throw Error('다른 품번의 상세페이지 자료는 적용하지 않습니다.');
@@ -35,8 +35,8 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
 
  body+=`<section data-product-intro data-intro-layout="benefit-and-mannequin" data-editorial-layout="magazine-half-dark" class="ss2-intro${hero?'':' ss2-no-hero'}"><div class="ss2-intro-band"><div class="ss2-intro-topbar"><span class="ss2-intro-store">동탄롯데백화점 공식 매장</span><div class="ss2-product-line"><span>${esc(name)}</span><small data-style-number>STYLE NO. ${esc(p.style)}</small></div></div><p class="ss2-kicker">${esc(name)}</p><h1 data-benefit-headline data-template-main-title data-template-default-title="${esc(headline.join('\n'))}" style="white-space:pre-line;overflow-wrap:anywhere;">${templateMainHeadline(p)?esc(templateMainHeadline(p)):headline.map(line=>'<span style="display:block">'+esc(line)+'</span>').join('')}</h1>${points[0]?.description?'<p class="ss2-description">'+esc(points[0].description)+'</p>':''}</div>${hero?'<div class="ss2-hero-wrap"><div class="ss2-hero-frame">'+photo(hero,'현재 상품 '+p.style+' 매장 마네킹 착용 모습')+'</div><div class="ss2-photo-signature"><span>GIORDANO</span><span>매장 마네킹 실제 착용사진</span></div></div>':'<div class="ss2-photo-signature ss2-photo-signature-empty"><span>GIORDANO</span><span></span></div>'}</section>`;
 
- body+=`<section data-brand-video-heading class="ss2-video-title" style="height:${BRAND_VIDEO_HEADING_HEIGHT}px"><p>GIORDANO FILM</p><h2>지오다노가 담은 일상의 순간</h2></section>`;
  if(includeVideo){
+  body+=`<section data-brand-video-heading class="ss2-video-title" style="height:${BRAND_VIDEO_HEADING_HEIGHT}px"><p>GIORDANO FILM</p><h2>지오다노가 담은 일상의 순간</h2></section>`;
   const videoSource=videoUrl||productVideoUrl(p);
   if(typeof videoSource!=='string'||/^(?:javascript|data):/i.test(videoSource))throw Error('브랜드 영상 주소를 확인해 주세요.');
   body+=`<section data-brand-video="mp4" class="ss2-video"><video src="${esc(videoSource)}" title="지오다노 브랜드 영상" controls autoplay muted loop playsinline preload="metadata"></video></section>`;
@@ -75,7 +75,7 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
   body+=`<section class="ss2-points"><div class="ss2-section-bar"><h2 data-product-point-heading class="ss2-section-title">이 옷을 고르는 이유</h2><span class="ss2-section-index">01 / ${String(points.length).padStart(2,'0')}</span></div><div data-product-points data-point-count="${points.length}" class="ss2-point-grid">${points.map((point,i)=>`<div><span class="ss2-point-num">${String(i+1).padStart(2,'0')}</span><h3>${esc(point.title)}</h3><p>${esc(point.description)}</p></div>`).join('')}</div></section>`;
  }
 
- body+=shippingPromoSection(common(shippingPromoAssets[theme.key],STORE_SHIPPING_PROMO_ALT),{start:'var(--shipping-start,var(--paper))',end:'var(--card)'});
+ body+=darkShippingPromoSection();
  body+=`<section data-official-detail-bridge class="ss2-detail-bridge"><div class="ss2-detail-bridge-logo">${common('giordano-official.png','지오다노 공식 홈페이지 로고')}</div><h2>상품을 조금 더 자세히</h2><p>공식 이미지와 상품 정보를 확인해 주세요.</p><span class="ss2-detail-bridge-rule" aria-hidden="true"></span></section>`;
 
  const embedded=new Set(p.images.detail?(draft?.embeddedOfficialSections||[]).map(k=>p.images[k]).filter(Boolean):[]);
@@ -91,6 +91,16 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
 }
 
 export function smartstoreDetailDocument(p,options={}){
- const result=buildSmartstoreDetail(p,options),font=options.fontUrl;
- return {...result,html:`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(p.style)} · 스마트스토어 상세페이지</title><style>${font?`@font-face{font-family:GowunDodum;src:url('${esc(font)}') format('truetype');font-weight:400;font-display:swap}`:''}html,body{margin:0;padding:0}html{scrollbar-width:none}body{background:#ece9e2}img{max-width:100%}</style></head><body>${result.html}</body></html>`};
+ const result=buildSmartstoreDetail(p,options),font=options.fontUrl,pf=options.pretendardFonts||{};
+ const fontFaces=[
+  pf.pretSemi?`@font-face{font-family:'Pretendard';src:url('${esc(pf.pretSemi)}') format('woff2');font-weight:500;font-display:swap}`:'',
+  pf.pretSemi?`@font-face{font-family:'Pretendard';src:url('${esc(pf.pretSemi)}') format('woff2');font-weight:600;font-display:swap}`:'',
+  pf.pretBold?`@font-face{font-family:'Pretendard';src:url('${esc(pf.pretBold)}') format('woff2');font-weight:700;font-display:swap}`:'',
+  pf.pretExtra?`@font-face{font-family:'Pretendard';src:url('${esc(pf.pretExtra)}') format('woff2');font-weight:800;font-display:swap}`:'',
+  pf.pop500?`@font-face{font-family:'Poppins';src:url('${esc(pf.pop500)}') format('woff2');font-weight:500;font-display:swap}`:'',
+  pf.pop700?`@font-face{font-family:'Poppins';src:url('${esc(pf.pop700)}') format('woff2');font-weight:700;font-display:swap}`:'',
+  font?`@font-face{font-family:GowunDodum;src:url('${esc(font)}') format('truetype');font-weight:400;font-display:swap}`:'',
+ ].filter(Boolean).join('\n');
+ return {...result,html:`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(p.style)} · 스마트스토어 상세페이지</title><style>${fontFaces}
+html,body{margin:0;padding:0}html{scrollbar-width:none}body{background:#ece9e2;-webkit-font-smoothing:antialiased}img{max-width:100%}.ss1-en{font-family:'Poppins','Pretendard',sans-serif}</style></head><body>${result.html}</body></html>`};
 }

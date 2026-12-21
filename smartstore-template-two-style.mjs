@@ -6,7 +6,7 @@ export const templateTwoCss=`
   margin:0 auto;
   background:var(--paper);
   color:var(--ink);
-  font:400 18px/1.7 'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif;
+  font:500 18px/1.7 'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
   word-break:keep-all;
   overflow-wrap:break-word;
   text-align:left;
@@ -89,8 +89,9 @@ export const templateTwoCss=`
   border-bottom:1px solid var(--openingRule);
 }
 .ss2-intro-store{
-  font-family:GowunDodum,'Malgun Gothic',sans-serif;
-  font-size:20px;
+  font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  font-size:18px;
+  font-weight:700;
   color:var(--openingMuted);
 }
 .ss2-product-line{
@@ -108,10 +109,11 @@ export const templateTwoCss=`
   font-variant-numeric:tabular-nums;
 }
 .ss2-intro h1{
-  font-family:GowunDodum,'Malgun Gothic',sans-serif;
-  font-size:46px;
+  font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  font-size:44px;
   line-height:1.28;
-  font-weight:400;
+  font-weight:800;
+  letter-spacing:-0.025em;
   margin:0 0 18px;
   color:var(--openingInk);
   text-wrap:balance;
@@ -167,15 +169,19 @@ export const templateTwoCss=`
   margin-bottom:32px;
 }
 .ss2-section-title{
-  font-family:GowunDodum,'Malgun Gothic',sans-serif;
-  font-size:36px;
+  font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  font-size:34px;
   line-height:1.32;
-  font-weight:400;
+  font-weight:800;
+  letter-spacing:-0.02em;
   color:var(--ink);
   text-wrap:balance;
 }
 .ss2-section-index{
-  font-size:17px;
+  font-family:'Poppins','Pretendard',sans-serif;
+  font-size:15px;
+  font-weight:700;
+  letter-spacing:0.06em;
   color:var(--accent);
   white-space:nowrap;
   font-variant-numeric:tabular-nums;
@@ -197,8 +203,10 @@ export const templateTwoCss=`
 }
 .ss2-point-num{
   display:block;
-  font-family:GowunDodum,'Malgun Gothic',sans-serif;
-  font-size:21px;
+  font-family:'Poppins','Pretendard',sans-serif;
+  font-size:18px;
+  font-weight:700;
+  letter-spacing:0.06em;
   color:var(--accent);
   margin-bottom:12px;
 }
@@ -278,9 +286,10 @@ export const templateTwoCss=`
   text-align:center;
 }
 .ss2-photo-heading{
-  font-family:GowunDodum,'Malgun Gothic',sans-serif;
-  font-size:30px;
-  font-weight:400;
+  font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  font-size:28px;
+  font-weight:800;
+  letter-spacing:-0.02em;
   color:var(--ink);
   margin:0;
 }
@@ -306,17 +315,18 @@ export const templateTwoCss=`
   border-bottom:1px solid var(--ink);
 }
 .ss2-color-number{
-  font-family:GowunDodum,'Malgun Gothic',sans-serif;
-  font-size:38px;
+  font-family:'Poppins','Pretendard',sans-serif;
+  font-size:34px;
   line-height:1;
-  font-weight:400;
+  font-weight:700;
   color:var(--accent);
   font-variant-numeric:tabular-nums;
 }
 .ss2-color-head h2{
-  font-family:GowunDodum,'Malgun Gothic',sans-serif;
-  font-size:34px;
-  font-weight:400;
+  font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  font-size:32px;
+  font-weight:800;
+  letter-spacing:-0.02em;
   line-height:1.3;
   color:var(--ink);
 }
@@ -378,10 +388,11 @@ export const templateTwoCss=`
   font-weight:700;
 }
 .ss2-video-title h2{
-  font-family:GowunDodum,'Malgun Gothic',sans-serif;
+  font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
   font-size:32px;
   line-height:1.35;
-  font-weight:400;
+  font-weight:800;
+  letter-spacing:-0.02em;
   color:var(--ink);
 }
 .ss2-video{
@@ -432,15 +443,16 @@ export const templateTwoCss=`
   margin-bottom:12px;
 }
 .ss2-banner h2{
-  font-family:GowunDodum,'Malgun Gothic',sans-serif;
-  font-size:38px;
+  font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  font-size:36px;
   line-height:1.36;
-  font-weight:400;
+  font-weight:800;
+  letter-spacing:-0.02em;
   color:var(--ink);
   margin:0 0 28px;
 }
 .ss2-banner strong{
-  font-weight:400;
+  font-weight:800;
   color:var(--ink);
   border-bottom:2px solid var(--accent);
   padding-bottom:2px;
@@ -506,10 +518,11 @@ export const templateTwoCss=`
   margin-bottom:28px;
 }
 .ss2-service h2{
-  font-family:GowunDodum,'Malgun Gothic',sans-serif;
-  font-size:32px;
+  font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  font-size:30px;
   line-height:1.38;
-  font-weight:400;
+  font-weight:800;
+  letter-spacing:-0.02em;
   color:var(--ink);
 }
 .ss2-service-index{
@@ -540,8 +553,9 @@ export const templateTwoCss=`
 .ss2-service-grid>div>span,
 .ss2-return-row>span{
   display:block;
-  font-family:GowunDodum,'Malgun Gothic',sans-serif;
-  font-size:20px;
+  font-family:'Poppins','Pretendard',sans-serif;
+  font-size:18px;
+  font-weight:700;
   color:var(--accent);
 }
 .ss2-service h3{
@@ -634,8 +648,9 @@ export const templateTwoCss=`
 }
 .ss2-contact-grid h3{margin:0 0 12px}
 .ss2-contact-grid .ss2-phone{
-  font-family:GowunDodum,'Malgun Gothic',sans-serif;
-  font-size:26px;
+  font-family:'Poppins','Pretendard',sans-serif;
+  font-size:25px;
+  font-weight:700;
   line-height:1.35;
   color:var(--ink);
   margin-bottom:10px;
@@ -687,5 +702,6 @@ export const templateTwoCss=`
   .ss2-official>.ss2-section-bar{padding:0 20px}
   .ss2-banner-copy{padding:32px 20px}
   .ss2-banner h2{font-size:26px}
+  [data-shipping-promo] > div:last-child{grid-template-columns:1fr!important}
 }
 `;
