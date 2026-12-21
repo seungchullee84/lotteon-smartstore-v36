@@ -559,3 +559,31 @@ test('injectSmartstorePreviewSeoBlocks는 미리보기 HTML의 최상단·중단
  const idxBot=injected.indexOf('data-preview-seo-block="bottom"');
  assert(idxTop>=0&&idxTop<idxTpl&&idxTpl<idxMid&&idxMid<idxOff&&idxOff<idxBot,'최상단 → 템플릿 상단 → 중단 → 공식 상세 → 최하단 순서를 지켜야 합니다');
 });
+
+test('소재·세탁 OCR 원문 정규화 및 중단 포인트 문체 통일(이지하게 제거)이 동작한다',()=>{
+ const product={
+  style:'375908',
+  rawName:'여성 경량 패딩 자켓',
+  smartstoreName:'지오다노 여성 경량 패딩 자켓 375908',
+  gender:'여성',
+  material:'겉감:나일론100, 안감:나일론100 충전재:폴리에스터100',
+  washing:'손세탁, 표백제 금지 다림질금지 약하게짜기 건조기금지 드라이 크리닝',
+  colors:['01블랙'],
+  sizes:['S','M'],
+  smartstoreDetail:{
+   sellingPoints:[
+    {title:'따뜻하고 탄탄하게',description:'보온성과 복원력이 뛰어난 PTT 충전재.'},
+    {title:'다양한 코디에 활용',description:'단정한 크루넥라인으로 다양한 이너 및 하의와 이지하게 매치 가능.'},
+   ],
+  },
+ };
+ const middle=buildSmartstoreSeoMiddleText(product);
+ assert.equal(/이지하게/.test(middle),false,'콩글리시 표현이 자연스럽게 정제되어야 합니다');
+ assert.match(middle,/충전재예요\./);
+ assert.match(middle,/편하게 매치 가능해요\./);
+
+ const bottom=buildSmartstoreSeoBottomText(product);
+ assert.match(bottom,/겉감: 나일론 100%\n안감: 나일론 100%\n충전재: 폴리에스터 100%/);
+ assert.match(bottom,/손세탁, 표백제 금지, 다림질 금지,/);
+ assert.match(bottom,/약하게 짜기, 건조기 금지, 드라이클리닝/);
+});

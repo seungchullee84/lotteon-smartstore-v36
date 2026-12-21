@@ -1,6 +1,7 @@
 import {readdir,readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {mannequinWearingNote} from './smartstore-template-one.mjs';
+import {displaySellingPoints} from './smartstore-selling-points.mjs';
 
 const URL_RE=/https?:\/\/\S+|(?:www\.)?(?:youtube\.com|youtu\.be)\S*/gi;
 const BRUSHED_RE=/브러쉬드|브러시드|brushed/gi;
@@ -26,9 +27,10 @@ function cleanTitleToken(value){
 }
 
 function cleanFeatureTitle(value){
- // Feature bullets are body copy, not product titles: keep natural Korean intact while removing URLs/brushed.
+ // Feature bullets are body copy, not product titles: keep natural Korean intact while removing URLs/brushed/Konglish.
  return cleanInline(value)
   .replace(/코튼/g,'면')
+  .replace(/이지하게/g,'편하게')
   .trim();
 }
 
@@ -195,9 +197,11 @@ function extractVerifiedSellingPoints(product,{maxCount=4}={}){
  const rawPoints=Array.isArray(product?.smartstoreDetail?.sellingPoints)
   ?product.smartstoreDetail.sellingPoints
   :(Array.isArray(product?.sellingPoints)?product.sellingPoints:[]);
+ const normalized=displaySellingPoints(rawPoints);
+ const source=normalized.length?normalized:rawPoints;
  const seen=new Set();
  const out=[];
- for(const pt of rawPoints){
+ for(const pt of source){
   const title=cleanFeatureTitle(pt?.title);
   const description=cleanFeatureTitle(pt?.description);
   if(!title||title.length<2)continue;
@@ -451,13 +455,50 @@ function wrapCommaListForMobile(items,maxLineChars=26){
 function formatMaterialLinesForMobile(material){
  const clean=cleanInline(material);
  if(!clean)return [];
- if(/\s\/\s/.test(clean)){
-  return clean.split(/\s*\/\s*/).map(s=>s.trim()).filter(Boolean);
+ // OCR 원문의 '겉감:나일론100, 안감:나일론100 충전재:폴리에스터100' 등을 파트별 줄 분리 + %·공백 정규화
+ const partSplit=clean
+  .replace(/\s*\/\s*/g,'\n')
+  .replace(/,?\s*(?=(?:겉감|안감|충전재|배색|주머니감|소매안감|후드안감|털|퍼|립|시보리)\s*[:：])/g,'\n');
+ const rawLines=partSplit.split('\n').map(s=>s.replace(/[,·/\s]+$/,'').trim()).filter(Boolean);
+ const normalized=rawLines.map(line=>line
+  .replace(/\s*[:：]\s*/g,': ')
+  .replace(/([가-힣a-zA-Z])(\d{1,3})(?!\s*%|\d)/g,'$1 $2%')
+  .replace(/(\d{1,3})\s*%/g,'$1%')
+  .replace(/,\s*/g,', ')
+  .replace(/\s+/g,' ')
+  .trim()
+ );
+ if(normalized.length>1)return normalized;
+ if(normalized[0].length>30&&normalized[0].includes(',')){
+  return wrapCommaListForMobile(normalized[0].split(','),28);
  }
- if(clean.length>30&&clean.includes(',')){
-  return wrapCommaListForMobile(clean.split(','),28);
+ return normalized;
+}
+
+function formatWashingLinesForMobile(washing){
+ const clean=cleanInline(washing);
+ if(!clean)return [];
+ // OCR에서 쉼표·띄어쓰기가 뒤섞인 세탁 지침을 표준 표기로 정규화
+ let norm=clean
+  .replace(/드라이\s*크리닝|드라이\s*클리닝/g,'드라이클리닝')
+  .replace(/표백제\s*금지/g,'표백제 금지')
+  .replace(/다림질\s*금지/g,'다림질 금지')
+  .replace(/약하게\s*짜기/g,'약하게 짜기')
+  .replace(/건조기\s*금지/g,'건조기 금지')
+  .replace(/기계\s*건조\s*금지/g,'건조기 금지')
+  .replace(/단독\s*손세탁/g,'단독 손세탁')
+  .replace(/단독\s*세탁/g,'단독 세탁')
+  .replace(/그늘\s*건조/g,'그늘 건조')
+  .replace(/뉘어서\s*건조/g,'뉘어서 건조');
+ const knownPhrases=[
+  '찬물 단독 손세탁','단독 손세탁','단독 세탁','약하게 손세탁','손세탁','물세탁','기계세탁','드라이클리닝',
+  '표백제 금지','다림질 금지','약하게 짜기','건조기 금지','그늘 건조','뉘어서 건조',
+ ];
+ for(const phrase of knownPhrases){
+  norm=norm.replace(new RegExp(`(?<!^|,\\s*)(?<!단독\\s)(?<!찬물\\s)(?<!약하게\\s)${phrase}`,'g'),`, ${phrase}`);
  }
- return [clean];
+ const items=[...new Set(norm.split(/\s*,\s*/).map(s=>s.trim()).filter(Boolean))];
+ return items.length>1?wrapCommaListForMobile(items,28):[items[0]||clean];
 }
 
 function summarizeMaterialForQa(material){
@@ -624,7 +665,7 @@ export function buildSmartstoreSeoBottomText(product,keywords=[],opts={}){
   specItems.push(`제조 정보\n${mfgParts.join(' / ')}`);
  }
  if(washing){
-  const washLines=washing.includes(',')?wrapCommaListForMobile(washing.split(','),26):[washing];
+  const washLines=formatWashingLinesForMobile(washing);
   specItems.push(['세탁·관리',...washLines].join('\n'));
  }
  if(specItems.length){
