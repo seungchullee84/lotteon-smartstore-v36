@@ -112,6 +112,8 @@
   let batchItems = [];
   let copiedStyles = new Set();
   let currentKeywords = [];
+  let currentMiddleText = '';
+  let currentBannerUrl = 'https://shopping.naver.com/window/department/store/101731950';
   let lastLoadedStyle = '';
   let lastLoadedSourceUrl = '';
   let currentIsCustom = false;
@@ -216,6 +218,9 @@
   let bottomPreviewBox = null;
   let bottomPreviewText = null;
   let bottomPreviewStatus = null;
+  let manualCopyBar = null;
+  let manualCopyStatus = null;
+  let manualOpenFolderBtn = null;
 
   function autoResizePreviewTextarea(el, minHeight, maxHeight) {
     if (!el) return;
@@ -323,6 +328,67 @@
 
     detailPreviewEl.before(topPreviewBox);
     detailPreviewEl.after(bottomPreviewBox);
+
+    manualCopyBar = document.createElement('div');
+    manualCopyBar.id = 'detailManualCopyBar';
+    manualCopyBar.className = 'detail-manual-copy-bar';
+    manualCopyBar.dataset.channelOnly = 'smartstore';
+    manualCopyBar.hidden = true;
+    manualCopyBar.innerHTML = `
+      <div class="detail-manual-copy-head">
+        <strong>📋 수동 복붙 바로가기</strong>
+        <span class="detail-manual-copy-status" data-manual-status>저장한 분할 PNG를 편집기에 드래그한 뒤 버튼 1번씩 눌러 Ctrl+V 하세요.</span>
+      </div>
+      <div class="detail-manual-copy-actions">
+        <button type="button" class="secondary" data-manual-copy="top">① 상단 SEO 복사</button>
+        <button type="button" class="secondary" data-manual-copy="middle">② 중단 포인트 복사</button>
+        <button type="button" class="secondary" data-manual-copy="bottom">③ 하단 스펙·Q&amp;A 복사</button>
+        <button type="button" class="secondary" data-manual-copy="banner">🔗 배너 링크 복사</button>
+        <button type="button" class="secondary" data-manual-open-folder>📂 저장 폴더 열기</button>
+      </div>
+    `;
+    manualCopyStatus = manualCopyBar.querySelector('[data-manual-status]');
+    manualOpenFolderBtn = manualCopyBar.querySelector('[data-manual-open-folder]');
+    bottomPreviewBox.after(manualCopyBar);
+
+    manualCopyBar.addEventListener('click', async e => {
+      const openBtn = e.target.closest('[data-manual-open-folder]');
+      if (openBtn) {
+        try {
+          const r = await fetch('/api/smartstore-open-package-folder', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ channel: 'smartstore' }),
+          });
+          const data = await r.json();
+          if (!r.ok) throw Error(data.error || '저장 폴더를 열지 못했습니다.');
+          if (manualCopyStatus) manualCopyStatus.textContent = `📂 폴더 열기 완료 · ${data.dir}`;
+        } catch (err) {
+          if (manualCopyStatus) manualCopyStatus.textContent = err.message;
+        }
+        return;
+      }
+      const btn = e.target.closest('[data-manual-copy]');
+      if (!btn) return;
+      const kind = btn.dataset.manualCopy;
+      const map = {
+        top: { text: (topPreviewText?.value || currentBox.value || '').trim(), label: '① 상단 SEO 텍스트 (편집기 맨 위에 Ctrl+V)' },
+        middle: { text: String(currentMiddleText || '').trim(), label: '② 중단 핵심 포인트 (01 이미지와 02 공식상세 사이에 Ctrl+V)' },
+        bottom: { text: (bottomPreviewText?.value || currentBottomBox.value || '').trim(), label: '③ 하단 스펙·Q&A (편집기 맨 아래에 Ctrl+V)' },
+        banner: { text: String(currentBannerUrl || '').trim(), label: '🔗 스토어 배너 링크 (03 배너 이미지 클릭 → 링크에 Ctrl+V)' },
+      };
+      const picked = map[kind];
+      if (!picked?.text) {
+        if (manualCopyStatus) manualCopyStatus.textContent = '복사할 내용이 아직 없습니다. 품번을 먼저 조회해 주세요.';
+        return;
+      }
+      try {
+        await copyTextSafe(picked.text);
+        if (manualCopyStatus) manualCopyStatus.textContent = `✓ 복사 완료 · ${picked.label}`;
+      } catch (err) {
+        if (manualCopyStatus) manualCopyStatus.textContent = err.message || '복사에 실패했습니다.';
+      }
+    });
   }
 
   function updateDetailSeoPreview(topText, bottomText) {
@@ -340,6 +406,9 @@
       bottomPreviewBox.hidden = !hasBottom && document.activeElement !== bottomPreviewText;
       if (!bottomPreviewBox.hidden) autoResizePreviewTextarea(bottomPreviewText, 180, 360);
     }
+    if (manualCopyBar) {
+      manualCopyBar.hidden = !(hasTop || hasBottom || Boolean(String(currentMiddleText || '').trim()));
+    }
   }
 
   currentBox.addEventListener('input', () => {
@@ -352,6 +421,8 @@
   function applyCurrentPayload(data, { quiet = false, customMsg = '' } = {}) {
     currentBox.value = data.text || '';
     currentBottomBox.value = data.bottomText || '';
+    currentMiddleText = data.middleText || '';
+    if (data.bannerUrl) currentBannerUrl = data.bannerUrl;
     currentKeywords = Array.isArray(data.keywords) ? data.keywords : [];
     lastLoadedStyle = data.style || '';
     lastLoadedSourceUrl = data.sourceUrl || '';

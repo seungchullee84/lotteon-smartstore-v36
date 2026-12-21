@@ -453,7 +453,7 @@ $('saveExtra1').onclick=()=>saveSelectedImage('extra1',$('saveExtra1'));
 $('saveExtra2').onclick=()=>saveSelectedImage('extra2',$('saveExtra2'));
 $('saveDetailImages').onclick=async()=>{
  const button=$('saveDetailImages');if(button.disabled)return;button.disabled=true;
- try{const smart=document.body.dataset.channel==='smartstore';await post('save-detail-images',smart?{channel:'smartstore',product:smartstoreDetailFields()}:{});announce(smart?'스마트스토어 템플릿 상세이미지·HTML·영상 코드를 바탕화면 이미지저장에 저장했습니다.':'상세이미지를 긴 사진 한 장으로 바탕화면의 이미지저장 폴더에 저장했습니다.','success');}
+ try{const smart=document.body.dataset.channel==='smartstore';const saved=await post('save-detail-images',smart?{channel:'smartstore',product:smartstoreDetailFields(),openFolder:true}:{});announce(smart?`스마트스토어 수동 업로드 패키지 저장 완료 (분할 PNG ${saved?.partNames?.length||0}장 + SEO 텍스트 파일) · 탐색기 폴더를 열었습니다.`:'상세이미지를 긴 사진 한 장으로 바탕화면의 이미지저장 폴더에 저장했습니다.','success');}
  catch(e){announce(e.message,'failed');}finally{button.disabled=false;}
 };
 
