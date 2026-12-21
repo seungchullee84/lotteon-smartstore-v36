@@ -87,7 +87,7 @@ export async function prepareSmartstoreDetail(product,folder,{dataRoot=path.join
  let draft=null;try{draft=JSON.parse(await readFile(path.join(draftRoot,'draft.json'),'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
  if(draft&&(String(draft.style)!==style||draft.sourceUrl!==product.sourceUrl))throw Error('상세페이지 준비 자료의 품번·공식 출처가 현재 상품과 다릅니다.');
  const imported=draft?.acceptAllFolderPhotos?null:importedPhotoSelection(product,draft);
- const prepared={style,includeBrandVideo:true,colorImages:{},colorSources:{},photoSources:{},storeColorPhotoHashes:{},sellingPoints:[],photoCount:0,photoFiles:{},providedImages:[],sourceUrl:product.sourceUrl,displayColors:[...product.colors]};
+ const prepared={style,includeBrandVideo:false,colorImages:{},colorSources:{},photoSources:{},storeColorPhotoHashes:{},sellingPoints:[],photoCount:0,photoFiles:{},providedImages:[],sourceUrl:product.sourceUrl,displayColors:[...product.colors]};
  let officialMainHash=null;
  if(product.images?.main)try{officialMainHash=createHash('sha256').update(await readFile(path.join(folder,'main.jpg'))).digest('hex');}catch(e){if(e.code!=='ENOENT')throw e;}
  if(draft){
