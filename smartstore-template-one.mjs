@@ -198,14 +198,18 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
    +paletteGroups.map(g=>{
     const isOff=draft?.paletteSources?.[g.color]==='official';
     const tag=includeNavigation&&g.urls.length?`a href="#smartstore-color-${g.index}"`:'div';
+    const numMatch=g.color.match(/^\s*(\d{2})\s*(.+)$/);
+    const colorLabelHtml=numMatch
+     ?`<span class="ss1-en" style="color:#7a5c3c;font-size:21px;font-weight:800;margin-right:4px;">${esc(numMatch[1])}</span>${esc(numMatch[2])}`
+     :esc(g.color);
     return `<${tag} style="flex:1;min-width:0;text-decoration:none;color:inherit;">`
      +`<div style="background:#f3f1ec;overflow:hidden;">`
      +(g.paletteUrl
       ?photo(g.paletteUrl,g.color+(isOff?' 공식몰 원본':''),'aspect-ratio:3/4;object-fit:'+(isOff?'contain':'cover')+';')
       :'<div data-palette-photo-pending style="aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;background:#f3f1ec;color:#666;text-align:center;font-size:15px;padding:8px;">사진 준비 중</div>')
      +`</div>`
-     +`<b style="display:block;font-size:16px;font-weight:700;line-height:1.4;margin-top:10px;padding-top:8px;border-top:1px solid #e6e2d9;color:#171717;">${esc(g.color)}</b>`
-     +(isOff?'<small data-official-palette-original style="display:block;font-size:12px;color:#777;margin-top:2px;">공식 이미지</small>':'')
+     +`<b style="display:block;font-size:19px;font-weight:800;line-height:1.38;letter-spacing:-0.4px;margin-top:11px;padding-top:9px;border-top:1px solid #d5cfc4;color:#141414;">${colorLabelHtml}</b>`
+     +(isOff?'<small data-official-palette-original style="display:block;font-size:12px;color:#777;margin-top:3px;">공식 이미지</small>':'')
      +`</${includeNavigation&&g.urls.length?'a':'div'}>`;
    }).join('')
    +`</div>`
@@ -235,10 +239,10 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
     :group.urls.length===3
     ?`<div data-photo-layout="three"><div>${photo(group.urls[0],photoAlt(0))}</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px;align-items:start;">${group.urls.slice(1).map(url=>'<div>'+photo(url,photoAlt(1))+'</div>').join('')}</div></div>`
     :`<div style="display:flex;gap:6px;align-items:start;"><div style="flex:1;min-width:0;">${photo(group.urls[0],photoAlt(0))}</div>${group.urls.length>1?`<div style="flex:1;min-width:0;">${group.urls.slice(1).map(url=>photo(url,photoAlt(1))).join('')}</div>`:''}</div>`;
-   body+=`<section id="smartstore-color-${group.index}" style="padding:44px 4%;background:${bg};">`
-    +`<div data-section-heading data-color-heading style="display:flex;align-items:baseline;justify-content:space-between;gap:14px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid #171717;margin:0 0 18px;">`
-    +`<div style="display:flex;align-items:baseline;gap:12px;"><span class="ss1-en" style="font-size:26px;font-weight:700;color:#7a5c3c;">${esc(num)}</span><h2 style="margin:0;font-size:28px;font-weight:800;letter-spacing:-0.5px;color:#141414;">${esc(cleanColor)}</h2></div>`
-    +`<p style="margin:0;font-size:15px;font-weight:600;color:${esc(captionTone)};">${esc(caption)}</p></div>`
+   body+=`<section id="smartstore-color-${group.index}" style="padding:48px 4%;background:${bg};">`
+    +`<div data-section-heading data-color-heading style="display:flex;align-items:baseline;justify-content:space-between;gap:14px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1.5px solid #171717;margin:0 0 20px;">`
+    +`<div style="display:flex;align-items:baseline;gap:14px;"><span class="ss1-en" style="font-size:44px;font-weight:800;line-height:1;letter-spacing:-0.5px;color:#7a5c3c;">${esc(num)}</span><h2 style="margin:0;font-size:36px;font-weight:800;line-height:1.25;letter-spacing:-0.7px;color:#141414;">${esc(cleanColor)}</h2></div>`
+    +`<p style="margin:0;font-size:16px;font-weight:600;color:${esc(captionTone)};">${esc(caption)}</p></div>`
     +(official?'<p style="margin:0 0 14px;font-size:14px;font-weight:500;color:#777;">지오다노 공식 상품 사진</p>':'')
     +photos+colorPhotoDetailLabel(group.urls.length)+`</section>`;
   }
