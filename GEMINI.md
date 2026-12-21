@@ -200,6 +200,14 @@
   - **68종(로컬 실상품 18종 + 전 품목·잡화·극한 OCR 50종 × 템플릿 1·2 동시 빌드) 초정밀 스트레스 검수 및 10개 예외 버그 일괄 수정 (`smartstore-seo-text.mjs`, `test/smartstore-seo-text.test.mjs`)**: ① 티셔츠→셔츠 오변환 차단(`026952`), ② 잡화(벨트·우산·머플러·모자·장갑·양말·가방)에서 키워드 포함 여부와 무관하게 `"입기 좋은"`/`"원단"` 대신 `"착용/휴대/들기 좋은"`/`"소재"` 및 전용 용도 Q&A 분기, ③ 겉감·충전재 동일 섬유 반복 제거 및 복합 파트 OCR(`겉감:모70폴리에스터30/안감:...`) 쉼표·요약 정제, ④ `석유계 드라이클리닝`·`찬물 단독 손세탁`·`사용 후 그늘 건조`·`오염 부위 손세탁`·`천 대고 다림질` 쪼개짐/공백 수정, ⑤ `충전재`·`웜` 겨울 계절 감지 통일, ⑥ 한국어 조사 받침(`으로/로`, `을/를`, `과/와`) 전수 검사 0건 오류 확인. **68/68 스트레스 PASS + 72/72 테스트 통과**.
   - **16,384px 초과 상세 PNG 하단 랩어라운드 버그 수정 (`smartstore-detail-files.mjs`)**: Windows Chromium GPU 텍스처 16,384px 한계로 16,384~30,000px 상세 PNG 하단이 상단 이미지로 덮어쓰기되던 문제를 육안 검수로 발견해, `12,000px` 초과 시 `4,096px` 뷰포트 스크롤 타일 분할 합성으로 영구 해결(`renderCacheKey` 자동 갱신 포함).
   - **검증**: 수정 파일 구문 검사 통과, 핵심 12개 스위트 **68/68 전부 통과**, 실제 `375908` 기준 템플릿 1·2 최종 860px 업로드 PNG 생성·분할·`read_file` 육안 검수 완료.
+- **2026-12-22 새벽 (`0.1978.0` · 최신 스마트스토어 NCP iframe/편집기 호환 복구 · 수동 업로드 패키지 · 막판 텍스트 끼임 수정 · 옆트임 항시 진행 · 상/중/하단 글자 크기 16 고정 완료)**:
+  - **최신 네이버 스마트스토어 비-해시 URL & NCP iframe 호환 복구 (`smartstore-detail-only.mjs`, `smartstore-detail-upload.mjs`, `smartstore-form.mjs`, `smartstore-photo-import.mjs`, `smartstore-automation.mjs`)**: 네이버 스마트스토어 최신 비-해시 경로(`/products/edit/`, `/products/copy/`, `/products/origin-list`, `/editor`)와 내부 NCP iframe(`/ncp/#/mg/`, `/ncp/#/mg-popup/editor`) 인식 복구. `wrapSmartstoreScope` `WeakMap` 싱글톤 캐시로 이어하기/자동 재시도 호환 유지 및 `waitForSmartstoreEditorInput` 전 프레임 동적 탐색·핀 고정으로 새 팝업(`/#/editor` → `/ncp/#/mg-popup/editor` 전환) 30초 타임아웃 영구 해결(실측 1.26초 통과).
+  - **막판(최하단) SEO 텍스트 이미지 사이 끼임 방지 (`smartstore-detail-upload.mjs`)**: `ensureTrailingEditorTextComponent` 추가로 문서의 진짜 마지막 요소가 `.se-text`인지 확인 후, 마지막이 이미지면 해당 이미지 아래에 새 텍스트 칸(`ArrowDown`→`Enter`)을 생성해 맨 아래에만 입력하도록 수정.
+  - **수동 업로드 패키지 저장 & 1줄 원클릭 복사 바 (`smartstore-manual-package.mjs`, `server.mjs`, `server-routes-smartstore.mjs`, `public/seo-text-extractor.js`, `public/app.js`, `public/mollie-editorial.css`)**: `[스마트스토어 상세페이지 만들기·저장]` 클릭 시 바탕화면 `이미지저장\<품번>_템플릿<1|2>_수동업로드\` 폴더에 20MB 이하 분할 PNG 3~4장(`01_상단_색상갤러리.png`~`04_하단_매장안내.png`) + `SEO_텍스트_상중하단_전체.txt`(상/중/하단 텍스트·배너 링크·순서 안내)를 일괄 저장하고 Windows 탐색기 자동 오픈. 상세 미리보기 하단에 `[① 상단 SEO 복사] [② 중단 포인트 복사] [③ 하단 스펙·Q&A 복사] [🔗 배너 링크 복사] [📂 저장 폴더 열기]` 1줄 바 추가.
+  - **모든 상세 이미지 「옆트임(`extend`)」 항시 적용 & 상/중/하단 텍스트 글자 크기 「16(`fs16`)」 고정 (`smartstore-detail-upload.mjs`, `smartstore-seo-text.mjs`, `PROJECT.md`)**: `smartstorePartLayout`·`commitSmartstoreEditor`·`verifySmartstoreDetail` 전체를 `extend`(옆트임) 기본으로 전환. 실제 SmartEditor ONE 툴바 DOM(`button[data-name="font-size"][data-value="fs16"]`) 기반 `ensureSmartstoreEditorFontSize16`으로 상·중·하단 자동 입력 텍스트 및 미리보기 글자 크기를 16으로 고정. 핵심 8개 스위트 **66/66 통과**.
+  - **보류 메모**: 「체형별 사이즈 추천 가이드」는 시안만 보관 중(실코드 미착수, 추후 필요 시 진행).
+  - **다음 PC(다른 쪽) 업데이트 방법**: GitHub `main` 반영 완료 — 다른 PC에서 `상품등록기 이어서하자`(또는 `git pull --ff-only origin main`)로 즉시 최신화 가능.
+
 
 
 
