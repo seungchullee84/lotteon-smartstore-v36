@@ -273,23 +273,24 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
  // 9. 스토어 배너 (ONE 링크 연결 앵커 bannerTop 유지 — 각진 깔끔한 마무리)
  body+=`<div data-store-banner style="padding:36px 5%;background:#ffffff;">${common(storeBannerAsset(p),'여길 누르면 지오다노 다른 상품을 구경할 수 있어요')}</div>`;
 
- // 10. 통합 백화점 신뢰 · 출고/교환 안내 · 동탄 매장 안내 (둥근 박스 전면 제거 → 1px 헤어라인 백화점 에디토리얼)
+ // 10. 통합 백화점 신뢰 · 출고/교환 안내 · 동탄 매장 및 상담 전화 안내 (1px 헤어라인 백화점 에디토리얼)
  body+=`<div data-store-footer style="background:#faf9f6;border-top:1px solid #e6e2d9;padding:52px 5%;">`
   +sectionHead('동탄 롯데백화점 공식 매장 안내')
   +`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;padding-bottom:36px;border-bottom:1px solid #e2ddd3;margin-bottom:36px;">`
   +`<div style="padding-right:18px;border-right:1px solid #e6e2d9;"><div class="ss1-en" style="font-size:14px;font-weight:700;color:#7a5c3c;margin-bottom:8px;">01</div><h3 style="margin:0 0 8px;font-size:18px;font-weight:700;color:#141414;">100% 백화점 정품</h3><p style="margin:0;font-size:14px;color:#555;line-height:1.65;">롯데백화점 동탄점 지하 1층 지오다노 공식 매장에서 직접 검수해 출고합니다.</p></div>`
   +`<div style="padding-right:18px;border-right:1px solid #e6e2d9;"><div class="ss1-en" style="font-size:14px;font-weight:700;color:#7a5c3c;margin-bottom:8px;">02</div><h3 style="margin:0 0 8px;font-size:18px;font-weight:700;color:#141414;">넉넉한 매장 물량</h3><p style="margin:0;font-size:14px;color:#555;line-height:1.65;">5만 명 이상 관심 등록된 공식 스토어로 인기 컬러와 사이즈 재고를 안정적으로 보유합니다.</p></div>`
-  +`<div><div class="ss1-en" style="font-size:14px;font-weight:700;color:#7a5c3c;margin-bottom:8px;">03</div><h3 style="margin:0 0 8px;font-size:18px;font-weight:700;color:#141414;">매장 직원 1:1 응대</h3><p style="margin:0;font-size:14px;color:#555;line-height:1.65;">사이즈나 색상 고민이 있으시면 네이버 톡톡으로 매장에서 직접 안내해 드립니다.</p></div>`
+  +`<div><div class="ss1-en" style="font-size:14px;font-weight:700;color:#7a5c3c;margin-bottom:8px;">03</div><h3 style="margin:0 0 8px;font-size:18px;font-weight:700;color:#141414;">상품 문의 · Q&amp;A 응대</h3><p style="margin:0;font-size:14px;color:#555;line-height:1.65;">사이즈나 색상 문의는 상품 문의 및 Q&amp;A로 남겨 주시면 매장 상담시간 내 순차 답변드립니다.</p></div>`
   +`</div>`
   +`<div data-returns-guide style="padding-bottom:36px;border-bottom:1px solid #e2ddd3;margin-bottom:36px;">`
   +`<h3 style="margin:0 0 18px;font-size:20px;font-weight:800;color:#141414;">출고 · 교환 및 반품 안내</h3>`
   +`<div style="display:flex;gap:18px;padding:11px 0;border-top:1px solid #e6e2d9;font-size:15px;line-height:1.6;"><span style="width:104px;flex-shrink:0;font-weight:700;color:#222;">정품 검수</span><span style="color:#444;">출고 전 오염·불량·부자재를 한 번 더 확인한 뒤 포장해 보내드립니다.</span></div>`
-  +`<div style="display:flex;gap:18px;padding:11px 0;border-top:1px solid #ece8df;font-size:15px;line-height:1.6;"><span style="width:104px;flex-shrink:0;font-weight:700;color:#222;">교환 · 반품</span><span style="color:#444;">수령 후 7일 이내, 상품 택(TAG)을 떼지 않은 미착용·미세탁 상태에서 가능합니다.</span></div>`
+  +`<div style="display:flex;gap:18px;padding:11px 0;border-top:1px solid #ece8df;font-size:15px;line-height:1.6;"><span style="width:104px;flex-shrink:0;font-weight:700;color:#222;">교환 · 반품</span><span style="color:#444;">수령 후 7일 이내 미착용·택 미제거 상태에서 가능합니다. (왕복 6,000원 동일 · 환불금 차감 권장)</span></div>`
+  +`<div style="display:flex;gap:18px;padding:11px 0;border-top:1px solid #ece8df;font-size:15px;line-height:1.6;"><span style="width:104px;flex-shrink:0;font-weight:700;color:#222;">빠른 교환</span><span style="color:#444;">일반 교환은 5~8일 정도 소요되므로, 기존 상품 반품 후 재주문하시면 가장 빠르게 받으실 수 있습니다.</span></div>`
   +`<div style="display:flex;gap:18px;padding:11px 0;border-top:1px solid #ece8df;font-size:15px;line-height:1.6;"><span style="width:104px;flex-shrink:0;font-weight:700;color:#222;">불가 사유</span><span style="color:#444;">착용 흔적, 향수·화장품 오염, 세탁·수선, 택 훼손 시 교환 및 반품이 어렵습니다.</span></div>`
   +`</div>`
   +`<section style="display:grid;grid-template-columns:1fr 1.15fr;gap:28px;align-items:center;">`
   +`<div>${common('store.jpg','매장 안내','aspect-ratio:4/3;object-fit:cover;')}</div>`
-  +`<div><p style="margin:0 0 8px;font-size:13px;font-weight:700;color:#7a5c3c;">오프라인 공식 매장</p><h3 style="margin:0 0 10px;font-size:24px;font-weight:800;line-height:1.35;color:#141414;">지오다노 롯데백화점 동탄점</h3><p style="margin:0;font-size:15px;color:#444;line-height:1.75;">경기도 화성시 동탄역로 160<br>롯데백화점 동탄점 지하 1층 지오다노</p></div>`
+  +`<div><p style="margin:0 0 6px;font-size:13px;font-weight:700;color:#7a5c3c;">오프라인 공식 매장 · 상담 안내</p><h3 style="margin:0 0 10px;font-size:24px;font-weight:800;line-height:1.35;color:#141414;">지오다노 롯데백화점 동탄점</h3><p style="margin:0 0 14px;font-size:15px;color:#444;line-height:1.65;">경기도 화성시 동탄역로 160<br>롯데백화점 동탄점 지하 1층 지오다노</p><div style="padding-top:14px;border-top:1px solid #e2ddd3;"><div class="ss1-en" style="font-size:22px;font-weight:700;color:#141414;letter-spacing:0.3px;margin-bottom:4px;">031-8036-3539</div><p style="margin:0;font-size:14px;color:#555;line-height:1.6;">평일 10:30 ~ 20:00 · 주말 10:30 ~ 20:30<br><span style="color:#777;font-size:13px;">매장 응대로 통화가 지연될 수 있어 상품 문의·Q&amp;A 이용을 권장합니다.</span></p></div></div>`
   +`</section></div>`;
 
  return {html:`<div data-smartstore-template="${SMARTSTORE_DETAIL_TEMPLATE}" style="${baseStyle}max-width:860px;margin:0 auto;background:#ffffff;text-align:left;">${body}</div>`,sources:[...new Set(sources)],template:SMARTSTORE_DETAIL_TEMPLATE,points,brandIntro:null};
