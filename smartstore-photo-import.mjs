@@ -9,7 +9,7 @@ import sharp from 'sharp';
 import {findPhotos,resolveStylePhotoFolders} from './smartstore-photo-files.mjs';
 import {resolvePrimaryPhotoParent} from './photo-root.mjs';
 import {imageDownloadFolder} from './desktop-downloads.mjs';
-import {assertDetailOnlyProduct,readDetailOnlySellerCode,isSmartstoreDetailEditUrl} from './smartstore-detail-only.mjs';
+import {assertDetailOnlyProduct,readDetailOnlySellerCode,isSmartstoreDetailEditUrl,waitForSmartstoreScope} from './smartstore-detail-only.mjs';
 import {openSmartstoreEditor} from './smartstore-detail-upload.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const safeStyle=style=>{if(!/^\d{6}$/.test(style||''))throw Error('사진을 가져올 품번 6자리를 확인해 주세요.');};
@@ -77,13 +77,13 @@ export async function preparePhotoSourceList(list,{check=()=>{},log=()=>{}}={}){
 }
 export async function findPhotoSourceForm(context,style,{check=()=>{},log=()=>{}}={}){
  safeStyle(style);check();
- const lists=context.pages().filter(p=>!p.isClosed()&&/^https:\/\/sell\.smartstore\.naver\.com\/#\/products\/origin-list(?:\?|$)/.test(p.url()));
+ const lists=context.pages().filter(p=>!p.isClosed()&&/^https:\/\/sell\.smartstore\.naver\.com\/(?:#\/)?products\/origin-list(?:\?|$)/.test(p.url()));
  if(lists.length>1)throw Error('상품조회 창이 여러 개입니다. 검색할 상품조회 창 하나만 남겨 주세요.');
  if(!lists.length){
   const list=await context.newPage();await list.goto('https://sell.smartstore.naver.com/#/products/origin-list',{waitUntil:'domcontentloaded'});check();lists.push(list);
  }
  if(lists.length){
-  const list=lists[0];await list.bringToFront();check();
+  const list=await waitForSmartstoreScope(lists[0]);await list.bringToFront();check();
   try{await preparePhotoSourceList(list,{check,log});}catch{check();throw Error('등록기 전용 크롬에서 스마트스토어 로그인을 완료해 주세요. 현재 로그인 세션을 재사용하며 상품 저장은 하지 않습니다.');}check();
   await selectSearchChoice(list.getByRole('radio',{name:'판매자상품코드',exact:true}));
   await list.getByRole('textbox',{name:'검색어 입력',exact:true}).fill(style);
@@ -130,17 +130,19 @@ export async function readIsolatedPhotoSource(context,product,{check=()=>{},log=
 }
 
 export async function readExistingPhotos(context,product,{check=()=>{},log=()=>{}}={}){
- const {page,sellerCode}=await findPhotoSourceForm(context,product.style,{check,log});check();
+ const found=await findPhotoSourceForm(context,product.style,{check,log});check();
+ const page=await waitForSmartstoreScope(found.page),sellerCode=found.sellerCode;
+ const rawPage=page.__rawPage||page;
  const formUrl=page.url(),editors=[];
- const openEditors=context.pages().filter(p=>!p.isClosed()&&/^https:\/\/sell\.smartstore\.naver\.com\/#\/editor(?:\?|$)/.test(p.url()));
- for(const p of context.pages())if(!p.isClosed()&&/^https:\/\/sell\.smartstore\.naver\.com\/#\/editor(?:\?|$)/.test(p.url())&&await p.opener()===page)editors.push(p);
+ const openEditors=context.pages().filter(p=>!p.isClosed()&&/^https:\/\/sell\.smartstore\.naver\.com\/(?:#\/)?editor(?:\?|$)/.test(p.url()));
+ for(const p of context.pages())if(!p.isClosed()&&/^https:\/\/sell\.smartstore\.naver\.com\/(?:#\/)?editor(?:\?|$)/.test(p.url())&&await p.opener()===rawPage)editors.push(p);
  if(!editors.length&&openEditors.length){
   const formUrls=[...new Set(context.pages().filter(p=>!p.isClosed()&&isSmartstoreDetailEditUrl(p.url())).map(p=>p.url()))];
   if(openEditors.length!==1||formUrls.length!==1||formUrls[0]!==formUrl)throw Error('열린 상세 편집기의 상품 연결이 불명확합니다. 현재 상품의 편집기 한 개를 남겨 주세요.');
   editors.push(openEditors[0]);log('현재 열린 상세 편집기 사용 · 부모 창 연결 복구');
  }
  if(editors.length>1)throw Error('이 상품의 상세 편집기가 여러 개입니다. 사용할 편집기 하나만 남겨 주세요.');
- let editor=editors[0]||await openSmartstoreEditor(page,{check}),fresh=null;
+ let editor=editors[0]?await waitForSmartstoreScope(editors[0]):await openSmartstoreEditor(page,{check}),fresh=null;
  // ONE initially exposes an empty text component while restoring the saved document.
  // Wait for the restored image components before looking for their color headings.
  await editor.locator('.se-component.se-image,.se-component.se-imageStrip').first().waitFor({state:'attached',timeout:20000});
@@ -151,6 +153,7 @@ export async function readExistingPhotos(context,product,{check=()=>{},log=()=>{
   // A named edit window may still hold an unsaved replacement. Read the saved
   // product in a fresh window, preserving that existing editor and its contents.
   fresh=await context.newPage();await fresh.goto(formUrl,{waitUntil:'domcontentloaded'});
+  fresh=await waitForSmartstoreScope(fresh);
   await fresh.locator('input[name="product.name"]').waitFor({state:'attached',timeout:20000});check();
   assertDetailOnlyProduct(await readDetailOnlySellerCode(fresh),product.style);
   editor=await openSmartstoreEditor(fresh,{check});
