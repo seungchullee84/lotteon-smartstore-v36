@@ -4111,6 +4111,31 @@ body[data-channel="smartstore"] .sales-diag-tab.is-active {
   background: #fef3c7;
   color: #92400e;
 }
+.batch-detect-tag.is-recover {
+  background: #e0f2fe;
+  color: #075985;
+}
+.batch-detail-recover-opt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #166534;
+  cursor: pointer;
+}
+.batch-detail-recover-opt input {
+  width: 15px;
+  height: 15px;
+  accent-color: #15803d;
+  margin: 0;
+  flex: 0 0 auto;
+}
 .batch-detail-live-actions {
   display: flex;
   flex-wrap: wrap;

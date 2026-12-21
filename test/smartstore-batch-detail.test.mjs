@@ -12,6 +12,10 @@ import {
 import { requireChannel } from '../channel-routing.mjs';
 import { publishable } from '../github-sync.mjs';
 import { updatePath } from '../mybox-apply-update.mjs';
+import { importSmartstoreColorPhotos } from '../smartstore-color-recovery.mjs';
+import { prepareSmartstoreDetail } from '../smartstore-detail-files.mjs';
+import sharp from 'sharp';
+import { readFile } from 'node:fs/promises';
 
 test('extractStyleFromSellerCode extracts 6-digit style codes safely', () => {
   assert.equal(extractStyleFromSellerCode('375908'), '375908');
@@ -41,8 +45,8 @@ test('batch detail queue pre-renders, verifies artifacts, handles template chang
       isBusy: () => false,
       idleDelayMs: 20,
       busyRetryMs: 30,
-      renderItem: async (style, template) => {
-        renderedCalls.push({ style, template });
+      renderItem: async (style, template, opts) => {
+        renderedCalls.push({ style, template, recoverFromSmartstore: opts?.recoverFromSmartstore });
         if (shouldFail && style === '026982') throw Error('임시 렌더 오류');
         const folder = path.join(root, `batch-detail-${style}-1`);
         await mkdir(folder, { recursive: true });
@@ -58,6 +62,7 @@ test('batch detail queue pre-renders, verifies artifacts, handles template chang
           title: `테스트 상품 ${style}`,
           sourceUrl: `https://www.giordano.co.kr/product/${style}`,
           folder,
+          recoveredPhotoCount: style === '375908' ? 6 : 0,
           parts: {
             files: [partFile],
             hash: `hash-${style}-${template}`,
@@ -82,6 +87,12 @@ test('batch detail queue pre-renders, verifies artifacts, handles template chang
     assert.equal(st1.readyCount, 1);
     assert.equal(st1.failedCount, 1);
     assert.equal(st1.template, 2);
+    assert.equal(st1.recoverFromSmartstore, true);
+    assert.equal(st1.items.find(i => i.style === '375908')?.recoveredPhotoCount, 6);
+    assert.equal(renderedCalls[0].recoverFromSmartstore, true);
+
+    const optState = await queue.setOptions({ recoverFromSmartstore: false });
+    assert.equal(optState.recoverFromSmartstore, false);
 
     // 템플릿 2로 검증 시 준비본 반환, 템플릿 1로 요청 시 null
     const preparedT2 = await queue.getPrepared('375908', 2);
@@ -152,11 +163,77 @@ test('findReusableLocalFolder selects latest valid snapshot with official html',
 
 test('channel routing and portable deployment whitelist allow new batch detail files', () => {
   assert.equal(requireChannel('smartstore-batch-detail/replace-active', 'smartstore'), 'smartstore');
+  assert.equal(requireChannel('smartstore-batch-detail/options', 'smartstore'), 'smartstore');
   assert.throws(() => requireChannel('smartstore-batch-detail/replace-active', 'lotte'));
+  assert.throws(() => requireChannel('smartstore-batch-detail/options', 'lotte'));
   assert.equal(publishable('smartstore-batch-detail.mjs'), true);
   assert.equal(publishable('public/smartstore-batch-detail.js'), true);
   assert.equal(publishable('data/smartstore-batch-detail.json'), false);
   assert.equal(updatePath('smartstore-batch-detail.mjs'), true);
   assert.equal(updatePath('public/smartstore-batch-detail.js'), true);
   assert.equal(updatePath('data/smartstore-batch-detail.json'), false);
+});
+
+test('detail-only photo recovery imports seller photos and attaches all colors without main-selection', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'ss-batch-recover-'));
+  const desktop = path.join(root, 'desktop');
+  const dataRoot = path.join(root, 'data');
+  const folder = path.join(dataRoot, '375908-run');
+  try {
+    await mkdir(path.join(desktop, '상품등록기사진폴더'), { recursive: true });
+    await mkdir(folder, { recursive: true });
+    const img1 = await sharp({ create: { width: 420, height: 560, channels: 3, background: { r: 220, g: 220, b: 220 } } }).jpeg().toBuffer();
+    const img2 = await sharp({ create: { width: 420, height: 560, channels: 3, background: { r: 30, g: 30, b: 35 } } }).jpeg().toBuffer();
+    await writeFile(path.join(folder, 'main.jpg'), img1);
+    await writeFile(path.join(folder, 'detail.jpg'), img2);
+    await writeFile(
+      path.join(folder, 'smartstore-official.html'),
+      '<html><body><img src="https://www.giordano.co.kr/img/375908_info.jpg"><div class="prd_detail_content_gio">품번 375908 가벼운 경량 패딩으로 보온성이 뛰어나고 일상 코디에 활용하기 좋습니다.</div></body></html>',
+      'utf8'
+    );
+    const product = {
+      style: '375908',
+      name: '지오다노 경량 패딩',
+      rawName: '경량 패딩',
+      gender: '여성',
+      colors: ['01 화이트', '09 블랙'],
+      sizes: ['S', 'M'],
+      material: '겉감 나일론 100%',
+      sourceUrl: 'https://www.giordano.co.kr/product/375908',
+      images: { main: 'https://www.giordano.co.kr/main.jpg', detail: 'https://www.giordano.co.kr/detail.jpg' },
+    };
+    const fakePhotos = {
+      'https://shop-phinf.pstatic.net/p1.jpg': img1,
+      'https://shop-phinf.pstatic.net/p2.jpg': img2,
+    };
+    const imported = await importSmartstoreColorPhotos(product, folder, {
+      dataRoot,
+      desktop,
+      recognizePhoto: async () => '',
+      fetchImpl: async url => new Response(fakePhotos[url], { status: 200, headers: { 'content-type': 'image/jpeg' } }),
+      readSource: async () => ({
+        style: '375908',
+        colors: product.colors,
+        sourceUrl: product.sourceUrl,
+        formUrl: 'https://sell.smartstore.naver.com/#/products/edit/999',
+        sellerCode: '375908',
+        candidates: [
+          { index: 0, colorHint: '01 화이트', width: 420, height: 560, url: 'https://shop-phinf.pstatic.net/p1.jpg' },
+          { index: 1, colorHint: '09 블랙', width: 420, height: 560, url: 'https://shop-phinf.pstatic.net/p2.jpg' },
+        ],
+      }),
+      prepare: async (p, f, opts) => {
+        const draftFile = path.join(dataRoot, 'smartstore-details', p.style, 'draft.json');
+        const draft = JSON.parse(await readFile(draftFile, 'utf8'));
+        draft.acceptAllFolderPhotos = true;
+        await writeFile(draftFile, JSON.stringify(draft, null, 2));
+        return prepareSmartstoreDetail(p, f, { ...opts, desktop, officialPaletteOptions: { enabled: false } });
+      },
+    });
+    assert.equal(imported.result.selectedCount, 2);
+    assert.equal(imported.product.smartstoreDetail.storeColorPhotoCounts['01 화이트'], 1);
+    assert.equal(imported.product.smartstoreDetail.storeColorPhotoCounts['09 블랙'], 1);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

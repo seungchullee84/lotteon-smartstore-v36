@@ -8,6 +8,7 @@ import { listTwoChoicePackages, readTwoChoicePackage, saveTwoChoicePackage, twoC
 import { prepareCareLabelImages } from './smartstore-care-label.mjs';
 import { applyImportedPhotos, assertImportedPhotoCoverage } from './smartstore-photo-import.mjs';
 import { prepareSmartstoreDetail, localSmartstorePreview, saveSmartstoreDetail, renderPreparedSmartstoreDetail } from './smartstore-detail-files.mjs';
+import { findPhotos } from './smartstore-photo-files.mjs';
 import {
   createSmartstoreBatchDetailQueue,
   findReusableLocalFolder,
@@ -255,8 +256,9 @@ export function createSmartstoreRoutes({
     uploadWarmup?.controller.abort();
   }
 
-  async function prepareAndRenderStyleForBatch(style, detailTemplate, { signal } = {}) {
+  async function prepareAndRenderStyleForBatch(style, detailTemplate, { signal, photoRecoveryMode = 'none', verboseLog = null } = {}) {
     signal?.throwIfAborted();
+    const stepLog = verboseLog || (() => {});
     const resolvedTemplate = resolveDetailTemplate(detailTemplate);
     let reusable = await findReusableLocalFolder(dataRoot, style);
     let folder = reusable?.folder;
@@ -278,7 +280,61 @@ export function createSmartstoreRoutes({
       try { product.smartstoreName = smartstoreTitle(product); } catch {}
     }
 
+    // 상세설명만 교체할 때는 대표이미지(main-selection)가 없어도 저장된 photoMapping으로
+    // 회수/로컬 사진을 100% 색상별 상세에 연결할 수 있게 draft.acceptAllFolderPhotos를 활성화한다.
+    const prepareDetailWithoutMainRequirement = async (p, f, opts) => {
+      const draftFile = path.join(dataRoot, 'smartstore-details', p.style, 'draft.json');
+      try {
+        const draft = JSON.parse(await readFile(draftFile, 'utf8'));
+        if (draft?.style === p.style && draft.sourceUrl === p.sourceUrl && draft.photoMapping?.files?.length && !draft.acceptAllFolderPhotos) {
+          draft.acceptAllFolderPhotos = true;
+          await writeFile(draftFile, JSON.stringify(draft, null, 2));
+        }
+      } catch (e) {
+        if (e.code !== 'ENOENT') throw e;
+      }
+      return prepareSmartstoreDetail(p, f, opts);
+    };
+
+    const recoverPhotosFromSeller = async reason => {
+      if (photoRecoveryMode === 'none') {
+        throw Error('품번 폴더에 사진이 없습니다. [기존 상세에서 사진 자동 회수]를 켜거나 열린 수정 화면에서 즉시 교체를 사용해 주세요.');
+      }
+      const isolated = photoRecoveryMode === 'isolated';
+      const preferOpenEdit = photoRecoveryMode === 'open-edit';
+      stepLog(
+        preferOpenEdit
+          ? `${reason} · 현재 열린 수정 화면에서 기존 마네킹 사진을 직접 추출합니다…`
+          : `${reason} · 스마트스토어 기존 상품에서 사진을 자동 회수합니다…`
+      );
+      try {
+        const imported = await importSmartstoreColorPhotos(product, folder, {
+          dataRoot,
+          signal,
+          apiKey: backgroundApiKeyState.value,
+          log: stepLog,
+          isolatedSource: isolated,
+          prepare: prepareDetailWithoutMainRequirement,
+          readSource: (p, opts) => smartBot.importExistingPhotos(p, {
+            ...opts,
+            isolated,
+            preferOpenEdit,
+          }),
+        });
+        stepLog(`기존 상세 사진 ${imported.result.selectedCount}장 자동 회수·품번 폴더 보존 완료 · 새 템플릿 ${resolvedTemplate}로 재조립합니다.`);
+        return {
+          product: imported.product,
+          recoveredPhotoCount: imported.result.selectedCount || 0,
+        };
+      } finally {
+        if (isolated) {
+          await smartBot.releaseConnection?.().catch(() => {});
+        }
+      }
+    };
+
     let preparedProduct;
+    let recoveredPhotoCount = 0;
     try {
       preparedProduct = await prepareSmartstoreAuto(product, folder, {
         dataRoot,
@@ -286,13 +342,29 @@ export function createSmartstoreRoutes({
         signal,
         log: () => {},
       });
+      if (preparedProduct.smartstoreDetail?.pendingPhotoCount > 0 && photoRecoveryMode !== 'none') {
+        const recovered = await recoverPhotosFromSeller(`미연결 사진 ${preparedProduct.smartstoreDetail.pendingPhotoCount}장 확인`);
+        preparedProduct = recovered.product;
+        recoveredPhotoCount = recovered.recoveredPhotoCount;
+      }
     } catch (err) {
-      if (err?.code === 'PHOTO_FOLDER_EMPTY') {
-        preparedProduct = await prepareSmartstoreDetail(product, folder, {
+      if (err?.code === 'MAIN_PHOTO_SELECTION_REQUIRED') {
+        // 상세설명만 교체는 대표이미지를 건드리지 않으므로, 기존 저장된 색상 매핑으로 상세만 조립 시도
+        preparedProduct = await prepareDetailWithoutMainRequirement(product, folder, {
           dataRoot,
           signal,
           log: () => {},
         });
+        const hasStorePhotos = Object.values(preparedProduct.smartstoreDetail?.storeColorPhotoCounts || {}).some(n => n > 0);
+        if ((!hasStorePhotos || preparedProduct.smartstoreDetail?.pendingPhotoCount > 0) && photoRecoveryMode !== 'none') {
+          const recovered = await recoverPhotosFromSeller('로컬 색상 연결 정보 미확정');
+          preparedProduct = recovered.product;
+          recoveredPhotoCount = recovered.recoveredPhotoCount;
+        }
+      } else if (err?.code === 'PHOTO_FOLDER_EMPTY') {
+        const recovered = await recoverPhotosFromSeller('로컬 품번 폴더에 사진 없음');
+        preparedProduct = recovered.product;
+        recoveredPhotoCount = recovered.recoveredPhotoCount;
       } else {
         throw err;
       }
@@ -338,6 +410,7 @@ export function createSmartstoreRoutes({
         product: preparedProduct,
         folder,
         parts,
+        recoveredPhotoCount,
         title: preparedProduct.smartstoreName || preparedProduct.name || preparedProduct.rawName || style,
         sourceUrl: preparedProduct.sourceUrl || '',
         renderCacheHit: detail.renderCacheHit === true,
@@ -350,7 +423,10 @@ export function createSmartstoreRoutes({
   const batchDetailQueue = createSmartstoreBatchDetailQueue({
     dataRoot,
     isBusy: () => state.busy,
-    renderItem: prepareAndRenderStyleForBatch,
+    renderItem: (style, tpl, { signal, recoverFromSmartstore }) => prepareAndRenderStyleForBatch(style, tpl, {
+      signal,
+      photoRecoveryMode: recoverFromSmartstore ? 'isolated' : 'none',
+    }),
     log,
   });
   batchDetailQueue.start();
@@ -547,11 +623,14 @@ export function createSmartstoreRoutes({
         const qStatus = await batchDetailQueue.status();
         const prepared = await batchDetailQueue.getPrepared(detected.style, qStatus.template);
         const queueItem = await batchDetailQueue.getItem(detected.style);
+        const localPhotos = await findPhotos({ style: detected.style }, { dataRoot }).catch(() => []);
         json(res, 200, {
           ...detected,
           template: qStatus.template,
           preparedReady: Boolean(prepared),
           preparedPartsCount: prepared?.parts?.files?.length || 0,
+          localPhotoCount: localPhotos.length,
+          willRecoverFromEdit: !prepared && localPhotos.length === 0,
           queueItem,
         });
         return true;
@@ -1492,6 +1571,7 @@ export function createSmartstoreRoutes({
         text: b.text,
         styles: b.styles,
         template: b.template,
+        recoverFromSmartstore: b.recoverFromSmartstore,
         force: b.force === true,
       });
       json(res, 200, result);
@@ -1503,6 +1583,13 @@ export function createSmartstoreRoutes({
     }
     if (url.pathname === '/api/smartstore-batch-detail/template') {
       json(res, 200, await batchDetailQueue.setTemplate(b.template));
+      return true;
+    }
+    if (url.pathname === '/api/smartstore-batch-detail/options') {
+      json(res, 200, await batchDetailQueue.setOptions({
+        template: b.template,
+        recoverFromSmartstore: b.recoverFromSmartstore,
+      }));
       return true;
     }
     if (url.pathname === '/api/smartstore-batch-detail/retry') {
@@ -1533,13 +1620,19 @@ export function createSmartstoreRoutes({
         log(`품번 자동감지 완료 · ${style} (판매자코드: ${detected.sellerCode})`);
 
         let prepared = await batchDetailQueue.getPrepared(style, targetTemplate);
+        let recoveredPhotoCount = 0;
         if (prepared) {
           log(`사전 일괄 렌더본 즉시 재사용 · ${style} (템플릿 ${targetTemplate} · ${prepared.parts.files.length}장 · 수집/렌더 대기 0초)`);
         } else {
-          log(`사전 렌더본 없음 · ${style} 즉석 준비·렌더 후 교체를 진행합니다…`);
-          prepared = await prepareAndRenderStyleForBatch(style, targetTemplate, { signal });
+          log(`사전 렌더본 없음 · ${style} 사진 확인(없으면 열린 수정 화면에서 기존 사진 자동 추출) 후 템플릿 ${targetTemplate}로 재조립합니다…`);
+          prepared = await prepareAndRenderStyleForBatch(style, targetTemplate, {
+            signal,
+            photoRecoveryMode: 'open-edit',
+            verboseLog: log,
+          });
+          recoveredPhotoCount = Number(prepared.recoveredPhotoCount || 0);
           signal.throwIfAborted();
-          log(`즉석 준비·렌더 완료 · ${style} (${prepared.parts.files.length}장)`);
+          log(`새 템플릿 재조립·렌더 완료 · ${style} (${prepared.parts.files.length}장${recoveredPhotoCount > 0 ? ` · 기존사진 ${recoveredPhotoCount}장 회수 보존` : ''})`);
         }
 
         state.product = prepared.product;
@@ -1561,8 +1654,9 @@ export function createSmartstoreRoutes({
           title: prepared.product.smartstoreName || prepared.product.name || detected.productName || style,
           template: targetTemplate,
           durationSec,
+          recoveredPhotoCount,
         });
-        log(`자동감지 상세 교체 완료 · ${style} (${durationSec}초) · 판매자센터에서 확인 후 [저장하기]를 누르세요.`);
+        log(`자동감지 상세 이식 완료 · ${style} (${durationSec}초${recoveredPhotoCount > 0 ? ` · 기존사진 ${recoveredPhotoCount}장 회수·품번 폴더 보존` : ''}) · 판매자센터에서 확인 후 [저장하기]를 누르세요.`);
       });
       json(res, 202, { ok: true, template: targetTemplate });
       return true;

@@ -166,6 +166,7 @@ export function createSmartstoreBatchDetailQueue({
   let store = {
     template: 2,
     enabled: true,
+    recoverFromSmartstore: true,
     items: [],
   };
 
@@ -177,6 +178,7 @@ export function createSmartstoreBatchDetailQueue({
       if (raw && typeof raw === 'object') {
         store.template = raw.template === 1 ? 1 : 2;
         store.enabled = raw.enabled !== false;
+        store.recoverFromSmartstore = raw.recoverFromSmartstore !== false;
         store.items = Array.isArray(raw.items)
           ? raw.items
             .filter(item => item && /^\d{6}$/.test(String(item.style || '')))
@@ -202,6 +204,7 @@ export function createSmartstoreBatchDetailQueue({
       status: item.status,
       title: item.title || '',
       partsCount: Number(item.partsCount || 0),
+      recoveredPhotoCount: Number(item.recoveredPhotoCount || 0),
       renderCacheHit: item.renderCacheHit === true,
       durationSec: Number(item.durationSec || 0),
       error: item.error || '',
@@ -224,6 +227,7 @@ export function createSmartstoreBatchDetailQueue({
     return {
       template: store.template,
       enabled: store.enabled,
+      recoverFromSmartstore: store.recoverFromSmartstore !== false,
       runningStyle: renderingItem?.style || null,
       totalCount,
       readyCount,
@@ -266,7 +270,10 @@ export function createSmartstoreBatchDetailQueue({
     const started = Date.now();
     activePromise = (async () => {
       try {
-        const result = await renderItem(next.style, next.template, { signal: controller.signal });
+        const result = await renderItem(next.style, next.template, {
+          signal: controller.signal,
+          recoverFromSmartstore: store.recoverFromSmartstore !== false,
+        });
         if (controller.signal.aborted || stopped) {
           next.status = 'queued';
           next.updatedAt = new Date().toISOString();
@@ -278,6 +285,7 @@ export function createSmartstoreBatchDetailQueue({
         next.folder = result.folder || '';
         next.partsFiles = Array.isArray(result.parts?.files) ? [...result.parts.files] : [];
         next.partsCount = next.partsFiles.length;
+        next.recoveredPhotoCount = Number(result.recoveredPhotoCount || 0);
         next.partsHash = result.parts?.hash || '';
         next.bannerLink = result.parts?.bannerLink || null;
         next.footerIndex = result.parts?.footerIndex ?? null;
@@ -293,7 +301,8 @@ export function createSmartstoreBatchDetailQueue({
         next.error = '';
         next.renderedAt = new Date().toISOString();
         next.updatedAt = next.renderedAt;
-        log(`사전 일괄 렌더 완료 · ${next.style} (템플릿 ${next.template} · ${next.partsCount}장 · ${next.durationSec}초)`);
+        const recoverNote = next.recoveredPhotoCount > 0 ? ` · 기존사진 ${next.recoveredPhotoCount}장 회수` : '';
+        log(`사전 일괄 렌더 완료 · ${next.style} (템플릿 ${next.template} · ${next.partsCount}장${recoverNote} · ${next.durationSec}초)`);
       } catch (err) {
         if (controller.signal.aborted || stopped) {
           next.status = 'queued';
@@ -318,10 +327,13 @@ export function createSmartstoreBatchDetailQueue({
     await activePromise;
   }
 
-  async function enqueue({ text = '', styles = null, template, force = false } = {}) {
+  async function enqueue({ text = '', styles = null, template, recoverFromSmartstore, force = false } = {}) {
     await ensureLoaded();
     const resolvedTemplate = resolveDetailTemplate(template ?? store.template);
     store.template = resolvedTemplate;
+    if (recoverFromSmartstore !== undefined) {
+      store.recoverFromSmartstore = Boolean(recoverFromSmartstore);
+    }
     const parsed = parseBatchDetailStyles(styles ?? text, { maxItems: MAX_BATCH_DETAIL_ITEMS });
     if (!parsed.styles.length) {
       throw Error('유효한 6자리 품번을 한 개 이상 입력해 주세요.');
@@ -417,6 +429,14 @@ export function createSmartstoreBatchDetailQueue({
     return status();
   }
 
+  async function setOptions({ template, recoverFromSmartstore } = {}) {
+    await ensureLoaded();
+    if (template !== undefined) store.template = resolveDetailTemplate(template);
+    if (recoverFromSmartstore !== undefined) store.recoverFromSmartstore = Boolean(recoverFromSmartstore);
+    await persist();
+    return status();
+  }
+
   async function retry(style = null) {
     await ensureLoaded();
     const now = new Date().toISOString();
@@ -475,7 +495,7 @@ export function createSmartstoreBatchDetailQueue({
     return item ? summarizeItem(item) : null;
   }
 
-  async function markReplaced(style, { title, template, durationSec } = {}) {
+  async function markReplaced(style, { title, template, durationSec, recoveredPhotoCount } = {}) {
     await ensureLoaded();
     const now = new Date().toISOString();
     const resolvedTemplate = resolveDetailTemplate(template ?? store.template);
@@ -490,6 +510,7 @@ export function createSmartstoreBatchDetailQueue({
         folder: '',
         partsFiles: [],
         partsCount: 0,
+        recoveredPhotoCount: Number(recoveredPhotoCount || 0),
         partsHash: '',
         bannerLink: null,
         footerIndex: null,
@@ -513,6 +534,7 @@ export function createSmartstoreBatchDetailQueue({
       item.template = resolvedTemplate;
       if (title) item.title = title;
       if (durationSec !== undefined) item.durationSec = Number(durationSec || 0);
+      if (recoveredPhotoCount !== undefined) item.recoveredPhotoCount = Number(recoveredPhotoCount || 0);
       item.error = '';
       item.replacedAt = now;
       item.updatedAt = now;
@@ -551,6 +573,7 @@ export function createSmartstoreBatchDetailQueue({
     enqueue,
     toggle,
     setTemplate,
+    setOptions,
     retry,
     remove,
     clear,

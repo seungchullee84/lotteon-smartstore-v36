@@ -22,11 +22,11 @@
           </span>
         </div>
         <p id="batchDetailDetectBox" class="batch-detail-detect-box" role="status" aria-live="polite">
-          전용 크롬에서 바꿀 상품의 <strong>조회/수정 화면</strong>을 연 뒤 아래 초록 버튼을 누르면 판매자 상품코드에서 품번을 자동 감지해 상세설명만 즉시 교체합니다.
+          전용 크롬에서 바꿀 상품의 <strong>조회/수정 화면</strong>을 연 뒤 아래 초록 버튼을 누르세요. 로컬에 사진이 없어도 <strong>열린 수정 화면의 기존 사진을 자동 추출 → 새 템플릿으로 갈아끼워 다시 이식</strong>합니다.
         </p>
         <div class="batch-detail-live-actions">
-          <button type="button" id="batchDetailReplaceBtn" class="batch-replace-primary">⚡ 열린 수정 화면 자동감지 → 상세설명만 즉시 교체</button>
-          <button type="button" id="batchDetailDetectBtn" class="secondary">🔍 열린 화면 품번 확인</button>
+          <button type="button" id="batchDetailReplaceBtn" class="batch-replace-primary">⚡ 열린 수정 화면 자동감지 → 기존사진 보존·새 템플릿 즉시 이식</button>
+          <button type="button" id="batchDetailDetectBtn" class="secondary">🔍 열린 화면 품번·사진 확인</button>
         </div>
         <p class="batch-detail-safety">안전 원칙: 상세 교체 후 상품 저장·최종 등록은 자동으로 누르지 않습니다. 교체 결과를 눈으로 확인한 뒤 판매자센터에서 직접 저장해 주세요.</p>
       </section>
@@ -40,6 +40,10 @@
           <div id="batchDetailProgressFill" class="batch-detail-progress-fill" style="width:0%"></div>
         </div>
         <p class="batch-detail-hint">교체할 6자리 품번을 한 번에 넣어두면 PC가 백그라운드에서 새 템플릿 PNG·분할 이미지·상하단 SEO 텍스트를 미리 모두 만들어 둡니다. (최대 100개)</p>
+        <label class="batch-detail-recover-opt">
+          <input type="checkbox" id="batchDetailRecoverCheck" checked>
+          <span>로컬 폴더에 사진이 없으면 스마트스토어 기존 상세에서 자동 회수 후 새 템플릿 렌더 (품번 폴더 자동 보존)</span>
+        </label>
         <div class="batch-detail-input-row">
           <textarea id="batchDetailInput" rows="2" placeholder="품번 여러 개 입력 (공백·쉼표·줄바꿈 구분 · 최대 100개) 예: 375908 026982 416972" spellcheck="false"></textarea>
           <div class="batch-detail-actions">
@@ -78,6 +82,7 @@
   const progressTextEl = panel.querySelector('#batchDetailProgressText');
   const progressFillEl = panel.querySelector('#batchDetailProgressFill');
   const inputEl = panel.querySelector('#batchDetailInput');
+  const recoverCheckEl = panel.querySelector('#batchDetailRecoverCheck');
   const enqueueBtn = panel.querySelector('#batchDetailEnqueueBtn');
   const salesBtn = panel.querySelector('#batchDetailSalesBtn');
   const toggleBtn = panel.querySelector('#batchDetailToggleBtn');
@@ -119,6 +124,7 @@
     if (!st) return;
     currentState = st;
     const tpl = st.template === 1 ? 1 : 2;
+    if (recoverCheckEl) recoverCheckEl.checked = st.recoverFromSmartstore !== false;
     for (const btn of tplBtns) {
       const active = Number(btn.dataset.tpl) === tpl;
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
@@ -164,10 +170,10 @@
           <div class="batch-detail-group-label">✅ 사전 렌더 완료 · 즉시 교체 대기 (${readyItems.length}건)</div>
           <div class="batch-detail-chips">
             ${readyItems.map(item => `
-              <div class="batch-detail-chip is-ready" title="${escapeHtml(item.title || item.style)} · 템플릿 ${item.template} · ${item.partsCount}장 · ${item.durationSec}초">
+              <div class="batch-detail-chip is-ready" title="${escapeHtml(item.title || item.style)} · 템플릿 ${item.template} · ${item.partsCount}장${item.recoveredPhotoCount > 0 ? ` · 기존사진 ${item.recoveredPhotoCount}장 회수` : ''} · ${item.durationSec}초">
                 <span class="batch-chip-main">
                   <strong>${escapeHtml(item.style)}</strong>
-                  <span>T${item.template} · ${item.partsCount}장${item.title ? ' · ' + escapeHtml(item.title.slice(0, 16)) + (item.title.length > 16 ? '…' : '') : ''}</span>
+                  <span>T${item.template} · ${item.partsCount}장${item.recoveredPhotoCount > 0 ? ` · 📷회수${item.recoveredPhotoCount}` : ''}${item.title ? ' · ' + escapeHtml(item.title.slice(0, 14)) + (item.title.length > 14 ? '…' : '') : ''}</span>
                 </span>
                 <button type="button" class="batch-chip-btn" data-remove="${escapeHtml(item.style)}" title="목록에서 제거" aria-label="${escapeHtml(item.style)} 제거">×</button>
               </div>
@@ -202,10 +208,10 @@
           <div class="batch-detail-group-label">🎉 상세설명 교체 완료 (${replacedItems.length}건)</div>
           <div class="batch-detail-chips">
             ${replacedItems.map(item => `
-              <div class="batch-detail-chip is-replaced" title="${escapeHtml(item.title || item.style)} · 교체 ${item.durationSec}초">
+              <div class="batch-detail-chip is-replaced" title="${escapeHtml(item.title || item.style)} · 교체 ${item.durationSec}초${item.recoveredPhotoCount > 0 ? ` · 기존사진 ${item.recoveredPhotoCount}장 회수 보존` : ''}">
                 <span class="batch-chip-main">
                   <strong>${escapeHtml(item.style)}</strong>
-                  <span>T${item.template} 교체완료${item.durationSec ? ` (${item.durationSec}초)` : ''}</span>
+                  <span>T${item.template} 교체완료${item.recoveredPhotoCount > 0 ? ` · 📷회수${item.recoveredPhotoCount}` : ''}${item.durationSec ? ` (${item.durationSec}초)` : ''}</span>
                 </span>
                 <button type="button" class="batch-chip-btn" data-retry="${escapeHtml(item.style)}" title="새 템플릿으로 다시 렌더">↻</button>
                 <button type="button" class="batch-chip-btn" data-remove="${escapeHtml(item.style)}" title="목록에서 제거">×</button>
@@ -284,7 +290,9 @@
       }
       const badge = data.preparedReady
         ? `<span class="batch-detect-tag is-ready">✅ 템플릿 ${data.template} 사전 렌더 완료 (${data.preparedPartsCount}장 · 대기 0초)</span>`
-        : `<span class="batch-detect-tag is-instant">⏱ 사전 렌더 없음 · 즉시 교체 시 자동 준비·렌더 후 진행</span>`;
+        : data.willRecoverFromEdit
+          ? `<span class="batch-detect-tag is-recover">🔄 로컬 사진 없음 · 열린 수정 화면에서 기존 사진 자동 추출 → 새 템플릿 이식</span>`
+          : `<span class="batch-detect-tag is-instant">📷 로컬 사진 ${data.localPhotoCount || 0}장 확인 · 즉시 렌더 후 이식</span>`;
       setDetectBox(
         `<strong>감지됨: ${escapeHtml(data.style)}</strong> (${escapeHtml(data.productName || data.sellerCode)}) ${badge}`,
         data.preparedReady ? 'good' : 'info'
@@ -326,9 +334,10 @@
     }
     enqueueBtn.disabled = true;
     const tpl = currentState?.template === 1 ? 1 : 2;
+    const recoverFromSmartstore = recoverCheckEl ? recoverCheckEl.checked : true;
     setMessage(`템플릿 ${tpl} 사전 일괄 렌더 대기열에 등록 중…`);
     try {
-      const data = await postJson('/api/smartstore-batch-detail/enqueue', { text, template: tpl });
+      const data = await postJson('/api/smartstore-batch-detail/enqueue', { text, template: tpl, recoverFromSmartstore });
       inputEl.value = '';
       const notes = [];
       if (data.added?.length) notes.push(`신규 ${data.added.length}건 예약`);
@@ -368,6 +377,20 @@
       salesBtn.disabled = false;
     }
   };
+
+  if (recoverCheckEl) {
+    recoverCheckEl.onchange = async () => {
+      try {
+        const st = await postJson('/api/smartstore-batch-detail/options', { recoverFromSmartstore: recoverCheckEl.checked });
+        renderState(st);
+        setMessage(recoverCheckEl.checked
+          ? '사전 일괄 렌더 시 로컬 사진이 없으면 기존 스마트스토어 상세에서 자동 회수합니다.'
+          : '사전 일괄 렌더 시 로컬 폴더에 사진이 있는 품번만 처리합니다.');
+      } catch (e) {
+        setMessage(e.message, true);
+      }
+    };
+  }
 
   toggleBtn.onclick = async () => {
     toggleBtn.disabled = true;

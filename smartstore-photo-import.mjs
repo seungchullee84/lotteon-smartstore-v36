@@ -129,8 +129,25 @@ export async function readIsolatedPhotoSource(context,product,{check=()=>{},log=
  }
 }
 
-export async function readExistingPhotos(context,product,{check=()=>{},log=()=>{}}={}){
- const {page,sellerCode}=await findPhotoSourceForm(context,product.style,{check,log});check();
+export async function readExistingPhotos(context,product,{check=()=>{},log=()=>{},preferOpenEdit=false}={}){
+ let page,sellerCode;
+ if(preferOpenEdit){
+  const openEdits=context.pages().filter(p=>!p.isClosed()&&isSmartstoreDetailEditUrl(p.url()));
+  if(openEdits.length===1){
+   const candidate=openEdits[0];
+   candidate.setDefaultTimeout(8000);
+   await candidate.bringToFront();
+   const code=await readDetailOnlySellerCode(candidate);
+   assertDetailOnlyProduct(code,product.style);
+   page=candidate;sellerCode=code;
+   log('현재 열린 수정 화면에서 기존 상세사진을 직접 추출합니다 · 품번 '+product.style);
+  }
+ }
+ if(!page){
+  const found=await findPhotoSourceForm(context,product.style,{check,log});
+  page=found.page;sellerCode=found.sellerCode;
+ }
+ check();
  const formUrl=page.url(),editors=[];
  const openEditors=context.pages().filter(p=>!p.isClosed()&&/^https:\/\/sell\.smartstore\.naver\.com\/#\/editor(?:\?|$)/.test(p.url()));
  for(const p of context.pages())if(!p.isClosed()&&/^https:\/\/sell\.smartstore\.naver\.com\/#\/editor(?:\?|$)/.test(p.url())&&await p.opener()===page)editors.push(p);

@@ -30,10 +30,10 @@ export class SmartstoreAutomation extends BrowserAutomation{
     const result=await uploadSmartstoreDetail(page,bundle.parts,{check,log:this.log,mode:'edit',applyEditor:false});
     const {writeFile}=await import('node:fs/promises');await writeFile(path.join(bundle.folder,'last-upload-result.json'),JSON.stringify({...result,id:bundle.manifest.id,revision:bundle.manifest.revision,style,saved:false,published:false},null,2));return result;
   }
-  async importExistingPhotos(product,{signal,isolated=false}={}){
+  async importExistingPhotos(product,{signal,isolated=false,preferOpenEdit=false}={}){
     this.stopped=false;await this.connectChrome(SMARTSTORE_HOME);
     const read=isolated?readIsolatedPhotoSource:readExistingPhotos;
-    return read(this.context,product,{log:this.log,check:()=>{this.check();signal?.throwIfAborted();}});
+    return read(this.context,product,{log:this.log,preferOpenEdit,check:()=>{this.check();signal?.throwIfAborted();}});
   }
   async detectDetailEditPage(){
     this.stopped=false;await this.connectChrome(SMARTSTORE_HOME);
