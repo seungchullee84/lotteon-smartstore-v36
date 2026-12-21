@@ -52,7 +52,9 @@ test('스마트스토어에만 확정 템플릿·공식 원본·INFORMATION 뒤 
  assert(!approved.includes('data-brand-intro'));assert(!approved.includes('영상으로 만나는 지오다노'));
  assert.ok(approved.indexOf('/info.jpg')<approved.indexOf('data-store-footer'));
  assert.match(approved,/100% 백화점 정품/);
- assert.doesNotMatch(approved,/\/benefits\.jpg|benefits-store-reasons\.jpg/);
+ assert.match(approved,/031-8036-3539/);
+ assert.match(approved,/상품 문의 및 Q&amp;A/);
+ assert.doesNotMatch(approved,/네이버 톡톡|\/benefits\.jpg|benefits-store-reasons\.jpg/);
  assert.doesNotMatch(approved,/<video|youtube|클릭하면 해당 색상|href="#smartstore-color-/);assert.doesNotMatch(approved,/26920|모달|기모|CARE GUIDE/);
  assert.deepEqual(productSellingPoints(product),[]);assert.equal(productSellingPoints({...product,officialDescription:'가벼운 원단을 사용한 경량 패딩 상품입니다.'})[0].evidence,'가벼운 원단을 사용한 경량 패딩 상품입니다.');
  assert.equal((approved.match(/\/detail.jpg/g)||[]).length,1);
