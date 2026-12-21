@@ -18,10 +18,12 @@ import {bindSmartstoreDraft} from './smartstore-upload-recovery.mjs';
 import {normalizeSeoTextForCompare} from './smartstore-seo-text.mjs';
 export async function waitForSmartstoreEditorInput(editor,{check=()=>{}}={}){
  check();
- await editor.locator('iframe[id^="input_buffer"]').waitFor({state:'attached',timeout:30000});
+ const scope=await waitForSmartstoreScope(editor,{timeout:20000});
+ check();
+ await scope.locator('iframe[id^="input_buffer"]').waitFor({state:'attached',timeout:30000});
  // Image captions also use se-text-paragraph, including hidden captions at
  // the start of restored documents. Wait for an actual visible text component.
- await editor.locator('.se-component.se-text .se-text-paragraph').filter({visible:true}).first().waitFor({state:'visible',timeout:30000});
+ await scope.locator('.se-component.se-text .se-text-paragraph').filter({visible:true}).first().waitFor({state:'visible',timeout:30000});
  check();
 }
 export async function focusSmartstoreEditorInput(editor,{check=()=>{}}={}){
@@ -72,7 +74,7 @@ export async function openSmartstoreEditor(page,{check=()=>{}}={}){
   const linked=[];for(const editor of editors)if(await editor.opener()===rawPage)linked.push(editor);
   const forms=[...new Set(context.pages().filter(p=>!p.isClosed()&&/\/(?:#\/)?products\/(?:edit|copy)\/\d+/.test(p.url())).map(p=>p.url()))];
   const existing=linked.length===1?linked[0]:!linked.length&&editors.length===1&&forms.length===1&&forms[0]===scope.url()?editors[0]:null;
-  if(existing){check();await existing.bringToFront();return waitForSmartstoreScope(existing);}
+  if(existing){check();await existing.bringToFront();return waitForSmartstoreScope(existing,{timeout:20000});}
   if(editors.length)throw Error('상세 편집기의 상품 연결이 불명확합니다. 사용할 상품과 편집기 한 개를 남겨 주세요.');
  }
  const input=scope.locator('button[data-nclicks-code="descrip.sebtn"]');
@@ -83,7 +85,7 @@ export async function openSmartstoreEditor(page,{check=()=>{}}={}){
  // ONE can rebuild/disable the launch button while applying its document to the form.
  await input.waitFor({state:'visible',timeout:30000});check();
  const [editor]=await Promise.all([scope.waitForEvent('popup',{timeout:45000}),input.click({timeout:30000})]);
- await editor.bringToFront();return waitForSmartstoreScope(editor);
+ await editor.bringToFront();return waitForSmartstoreScope(editor,{timeout:20000});
 }
 export async function smartstoreUploadParts(png,folder,brandFile,{includeVideo=false,dataRoot,partsCacheRoot,log=()=>{},videoOptions,brandIntroHeight,videoAfterTop,footerTop,bannerTop,officialTop,signal}={}){
  signal?.throwIfAborted();
@@ -423,7 +425,7 @@ export async function uploadSmartstoreDetail(page,parts,{check:checkForm=()=>{},
  const {editor,from}=await measure('editor',async()=>{
   const existing=resume?.binding;
   if(existing)await existing.verify();
-  const editor=existing?.page??await openSmartstoreEditor(page,{check});
+  const editor=existing?.page?await waitForSmartstoreScope(existing.page,{timeout:20000}):await openSmartstoreEditor(page,{check});
   if(resume&&!existing)resume.binding=await bindSmartstoreDraft(editor,'html');
   check();await waitForSmartstoreEditorInput(editor,{check});
   if(resume?.cleared||resume?.clearing){
