@@ -5,13 +5,14 @@ import os from 'node:os';
 import path from 'node:path';
 import {
  buildSmartstoreSeoTopText,
+ buildSmartstoreSeoMiddleText,
  buildSmartstoreStyleLine,
  buildComplementaryDetailTitle,
  normalizeSeoTextForCompare,
  loadCachedProductForSeoText,
  formatNaturalKoreanKeyword,
 } from '../smartstore-seo-text.mjs';
-import {insertSmartstoreTopSeoText} from '../smartstore-detail-upload.mjs';
+import {insertSmartstoreTopSeoText,smartstoreUploadParts} from '../smartstore-detail-upload.mjs';
 
 test('보완형 상단 SEO 제목: 매장명 없이 상품명과 유의어를 교차 보완한다 (여성↔여자, 퀼팅↔누빔, 점퍼→아우터)',()=>{
  const title=buildComplementaryDetailTitle({
@@ -105,7 +106,8 @@ test('트레이닝팬츠 상품은 상단 2줄 + 최하단 2·3·4번(포인트�
  assert.match(bottom,/• 제조 정보\n제조국 베트남 \/ 제조년월 2026-08/);
  assert.match(bottom,/• 세탁·관리\n찬물 단독 손세탁, 건조기 금지/);
  assert.match(bottom,/■ 자주 묻는 질문 \(Q&A\)/);
- assert.match(bottom,/롯데백화점 동탄점 지오다노 공식 매장에서 검수 후 출고되는 정품입니다\./);
+ assert.match(bottom,/네, 롯데백화점 동탄점 지오다노 공식 매장에서 검수 후 출고되는 100% 정품입니다\./);
+ assert.match(bottom,/오전 11시 30분 이전 결제/);
  assert.equal(/\(품번 416972\)/.test(bottom),false,'Q&A 정품 안내에 품번을 넣지 않아야 합니다');
 });
 
@@ -501,4 +503,37 @@ test('learnedFields는 공식 팩트 기반으로 핏·충전재·특징·소재
  assert.ok(summerWide.materials.includes('린넨/마'));
  assert.ok(summerWide.attributes['특징'].includes('신축성/스판'));
  assert.deepEqual(summerWide.materialFinishes,[],'비기모 상품에 기모 가공을 오판하지 않아야 합니다');
+});
+
+test('buildSmartstoreSeoMiddleText는 공식 포인트·마네킹 착용 기준·사이즈 요약을 중단 네이티브 텍스트로 생성하고 officialIndex를 제공한다',async()=>{
+ const product={
+  style:'375908',
+  rawName:'여성 경량 패딩 자켓',
+  smartstoreName:'지오다노 여성 경량 패딩 자켓 375908',
+  gender:'여성',
+  sizes:['XS','S','M','L'],
+  smartstoreDetail:{
+   sellingPoints:[
+    {title:'가벼운 경량 보온',description:'가볍고 따뜻하게 입기 좋습니다.'},
+    {title:'깔끔한 브러시드 마감 https://youtu.be/abc',description:'부드러운 착용감을 제공합니다.'},
+   ],
+  },
+ };
+ const middle=buildSmartstoreSeoMiddleText(product);
+ assert.match(middle,/■ 공식 핵심 포인트 & 착용 가이드/);
+ assert.match(middle,/• 가벼운 경량 보온/);
+ assert.match(middle,/• 매장 마네킹 착용 기준: 여성 상의 · S 사이즈 착용/);
+ assert.match(middle,/• 사이즈 구성: XS, S, M, L/);
+ assert.equal(/youtu\.be|브러시드|375908/.test(middle),false,'중단 텍스트에 URL·브러시드·품번이 들어가지 않아야 합니다');
+
+ const sharp=(await import('sharp')).default;
+ const tmp=await mkdtemp(path.join(os.tmpdir(),'seo-middle-parts-'));
+ try{
+  const png=path.join(tmp,'detail.png');
+  await sharp({create:{width:860,height:2400,channels:3,background:'white'}}).png().toFile(png);
+  const parts=await smartstoreUploadParts(png,tmp,null,{includeVideo:false,brandIntroHeight:0,officialTop:900,videoAfterTop:1600,bannerTop:1900,footerTop:2100});
+  assert.equal(parts.officialIndex,1,'officialTop 경계에 해당하는 분할 인덱스를 정확히 반환해야 합니다');
+ }finally{
+  await rm(tmp,{recursive:true,force:true});
+ }
 });

@@ -5,6 +5,7 @@ import {buildDetailContent} from './detail-html.mjs';
 import {colorCaption} from './smartstore-color-copy.mjs';
 import {brandVideoHtml,brandVideoHeadingHtml,productVideoUrl} from './smartstore-brand-video.mjs';
 import {officialSellingPoints,displaySellingPoints,sellingPointIntro} from './smartstore-selling-points.mjs';
+import {sellingPointIcon} from './smartstore-point-icons.mjs';
 import {officialTemplateTitle} from './smartstore-template-title.mjs';
 
 export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-minimal-geo-20261221-v4';
@@ -19,7 +20,7 @@ const cleanText=value=>String(value??'').replace(/\s+/g,' ').trim();
 const baseStyle="font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#171717;word-break:keep-all;overflow-wrap:break-word;line-height:1.7;";
 
 export function colorPhotoDetailLabel(photoCount){
- return photoCount>1?'<p data-photo-note style="font-size:15px;font-weight:700;letter-spacing:1.8px;color:#7a5c3c;margin:14px 4% 0;line-height:1.6;">DETAIL VIEW</p>':'';
+ return photoCount>1?'<p data-photo-note style="font-size:15px;font-weight:700;letter-spacing:1.8px;color:#7a5c3c;margin:14px 4% 0;line-height:1.6;">DETAIL</p>':'';
 }
 
 // 템플릿 2 등 기존 호출처 호환 유지
@@ -165,7 +166,7 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
   body+=`<section data-aida="interest" style="padding:64px 5%;background:#ffffff;">`
    +`<div data-product-point-heading>${sectionHead('PRODUCT POINTS','고를 때 확인할 포인트',`01 — ${String(points.length).padStart(2,'0')}`)}</div>`
    +`<div data-product-points data-point-count="${points.length}" style="display:${points.length===4?'grid;grid-template-columns:repeat(2,minmax(0,1fr))':'flex'};gap:16px;align-items:stretch;">`
-   +points.map((point,i)=>`<div style="flex:1;min-width:0;padding:28px 26px;background:#faf9f6;border:1px solid #ebe7de;border-radius:14px;"><span class="ss1-en" style="display:inline-block;font-size:13px;font-weight:700;letter-spacing:1.5px;color:#7a5c3c;padding-bottom:8px;border-bottom:2px solid #c5b39b;margin-bottom:16px;">POINT ${String(i+1).padStart(2,'0')}</span><h3 style="margin:0 0 10px;font-size:24px;font-weight:700;line-height:1.35;letter-spacing:-0.4px;color:#141414;">${esc(point.title)}</h3><p style="margin:0;font-size:17px;font-weight:500;line-height:1.65;color:#444;">${esc(point.description)}</p></div>`).join('')
+   +points.map((point,i)=>`<div style="flex:1;min-width:0;padding:28px 26px;background:#faf9f6;border:1px solid #ebe7de;border-radius:14px;"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;"><span class="ss1-en" style="display:inline-block;font-size:13px;font-weight:700;letter-spacing:1.5px;color:#7a5c3c;padding-bottom:8px;border-bottom:2px solid #c5b39b;">POINT ${String(i+1).padStart(2,'0')}</span><div style="width:36px;height:36px;display:flex;align-items:center;justify-content:center;color:#7a5c3c;flex-shrink:0;">${sellingPointIcon(point,p)}</div></div><h3 style="margin:0 0 10px;font-size:24px;font-weight:700;line-height:1.35;letter-spacing:-0.4px;color:#141414;">${esc(point.title)}</h3><p style="margin:0;font-size:17px;font-weight:500;line-height:1.65;color:#444;">${esc(point.description)}</p></div>`).join('')
    +`</div></section>`;
  }
 
@@ -217,6 +218,7 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
    const num=group.color.match(/^\s*(\d+)/)?.[1]||String(group.index+1).padStart(2,'0');
    const cleanColor=group.color.replace(/^\s*\d+\s*/,'')||group.color;
    const caption=colorCaption(group.color,{style:p.style});
+   const captionTone=/^#[0-9a-f]{6}$/i.test(String(draft?.captionTones?.[group.color]||''))?draft.captionTones[group.color]:'#666';
    const photoAlt=index=>group.color+(official?' 공식 상품 사진':index===0?' 착용 모습':' 디테일');
    const photos=group.urls.length>=4
     ?`<div data-photo-layout="four" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start;">${group.urls.map((url,i)=>'<div>'+photo(url,photoAlt(i),'border-radius:12px;')+'</div>').join('')}</div>`
@@ -226,7 +228,7 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
    body+=`<section id="smartstore-color-${group.index}" style="padding:44px 4%;background:${bg};">`
     +`<div data-section-heading data-color-heading style="display:flex;align-items:baseline;justify-content:space-between;gap:14px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid #e6e2d9;margin:0 0 20px;">`
     +`<div style="display:flex;align-items:baseline;gap:12px;"><span class="ss1-en" style="font-size:28px;font-weight:700;color:#7a5c3c;">${esc(num)}</span><h2 style="margin:0;font-size:28px;font-weight:800;letter-spacing:-0.5px;color:#141414;">${esc(cleanColor)}</h2></div>`
-    +`<p style="margin:0;font-size:15px;font-weight:500;color:#666;">${esc(caption)}</p></div>`
+    +`<p style="margin:0;font-size:15px;font-weight:600;color:${esc(captionTone)};">${esc(caption)}</p></div>`
     +(official?'<p style="margin:0 0 18px;font-size:15px;font-weight:600;color:#666;">지오다노 공식 상품 사진</p>':'')
     +photos+colorPhotoDetailLabel(group.urls.length)+`</section>`;
   }

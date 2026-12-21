@@ -51,8 +51,9 @@ test('스마트스토어에만 확정 템플릿·영상·공식 원본·INFORMAT
  assert.match(smartstorePlan(product,50000).html,/data-smartstore-template=/);
  assert.doesNotMatch(lotte,/smartstore-template|youtube|benefits|data-shipping-promo/);
  assert(!approved.includes('data-brand-intro'));assert(approved.includes('영상으로 만나는 지오다노'));
- assert.ok(approved.indexOf('/info.jpg')<approved.indexOf('benefits-store-reasons.jpg'));
- assert.doesNotMatch(approved,/\/benefits\.jpg/);
+ assert.ok(approved.indexOf('/info.jpg')<approved.indexOf('data-store-footer'));
+ assert.match(approved,/100% 백화점 정품/);
+ assert.doesNotMatch(approved,/\/benefits\.jpg|benefits-store-reasons\.jpg/);
  assert.match(approved,/controls autoplay muted loop playsinline/);assert.doesNotMatch(approved,/youtube|클릭하면 해당 색상|href="#smartstore-color-/);assert.doesNotMatch(approved,/26920|모달|기모|CARE GUIDE/);
  assert.deepEqual(productSellingPoints(product),[]);assert.equal(productSellingPoints({...product,officialDescription:'가벼운 원단을 사용한 경량 패딩 상품입니다.'})[0].evidence,'가벼운 원단을 사용한 경량 패딩 상품입니다.');
  assert.equal((approved.match(/\/detail.jpg/g)||[]).length,1);

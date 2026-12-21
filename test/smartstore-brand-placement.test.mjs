@@ -8,13 +8,17 @@ test('두 템플릿 모두 구매 이유와 공식 상세 다음 하단에 영�
   for(const selector of ['[data-brand-video-heading]','[data-brand-video]','[data-product-point-heading]'])assert.equal($(selector).length,1);
   const promo=$('[data-shipping-promo]');
   assert.equal(promo.length,1);assert.doesNotMatch(html,/MATERIAL & SIZE|소재와 사이즈/);
-  assert.equal(promo.find('header p').text(),'동탄 롯데 지오다노');
-  assert.equal(promo.find('h2').text(),'주말과 공휴일에도 매장에서 직접 보내드려요.');
-  assert.match(promo.find('img').attr('alt'),/공휴일 포함 주 7일 배송.*오전 11시 30분.*정기휴무일.*2~3일/);
   assert.equal(promo.nextAll('section').first().is('[data-official-detail]'),true);
-  const asset=detailTemplate===1||gender==='공용'?'shipping-promo.png':gender==='남성'?'shipping-promo-men.png':'shipping-promo-women.png';
-  assert.equal(promo.find('img').attr('src').split('/').at(-1),asset);
-  if(detailTemplate===2){
+  if(detailTemplate===1){
+   assert.match(promo.text(),/주 7일 · 당일 출고/);
+   assert.match(promo.text(),/오전 11:30 마감/);
+   assert.match(promo.text(),/정기휴무일 제외/);
+  }else{
+   assert.equal(promo.find('header p').text(),'동탄 롯데 지오다노');
+   assert.equal(promo.find('h2').text(),'주말과 공휴일에도 매장에서 직접 보내드려요.');
+   assert.match(promo.find('img').attr('alt'),/공휴일 포함 주 7일 배송.*오전 11시 30분.*정기휴무일.*2~3일/);
+   const asset=gender==='공용'?'shipping-promo.png':gender==='남성'?'shipping-promo-men.png':'shipping-promo-women.png';
+   assert.equal(promo.find('img').attr('src').split('/').at(-1),asset);
    const footer=$('[data-store-footer]');
    assert.deepEqual(footer.find('.ss2-service-grid>div>span').map((_,node)=>$(node).text()).get(),['01','02','03']);
    assert.doesNotMatch(footer.text(),/주 7일/);
