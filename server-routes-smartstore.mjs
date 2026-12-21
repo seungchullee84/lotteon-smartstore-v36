@@ -50,14 +50,6 @@ import { optimizeSmartstoreTitleSeo, optimizeSmartstoreTagsSeo } from './smartst
 import { collect, parseProductInput, buildKeywords } from './product.mjs';
 import { prepareMainImage } from './main-image.mjs';
 import { desktopDirectory } from './desktop-downloads.mjs';
-import { resolvePrimaryPhotoParent, clearPhotoRootCache } from './photo-root.mjs';
-import {
-  listOpenChromeTabs,
-  extractPhotosFromChromeTab,
-  extractPhotosFromUploadedFiles,
-  readExtractSessionImage,
-  saveExtractedPhotosToStyleFolder,
-} from './smartstore-photo-extractor.mjs';
 
 export function extractSmartstoreEdits(source, currentTemplate, { sliceStrings = false } = {}) {
   const edits = {};
@@ -575,27 +567,6 @@ export function createSmartstoreRoutes({
         }
       } catch {}
       res.end(comparison ? preview.replace('<body>', () => '<body>' + linkedComparisonPreview(comparison)) : preview);
-      return true;
-    }
-
-    if (url.pathname === '/api/smartstore-photo-extract/tabs') {
-      let photoRoot = '';
-      try { photoRoot = await resolvePrimaryPhotoParent(); } catch {}
-      try {
-        const tabs = await listOpenChromeTabs(dataRoot);
-        json(res, 200, { ok: true, chromeOpen: true, tabs, photoRoot });
-      } catch (err) {
-        json(res, 200, { ok: true, chromeOpen: false, tabs: [], photoRoot, message: err.message });
-      }
-      return true;
-    }
-
-    if (url.pathname === '/api/smartstore-photo-extract/image') {
-      const sessionId = url.searchParams.get('session') || '';
-      const itemId = url.searchParams.get('item') || '';
-      const bytes = await readExtractSessionImage(dataRoot, sessionId, itemId);
-      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=3600' });
-      res.end(bytes);
       return true;
     }
 
@@ -1415,52 +1386,6 @@ export function createSmartstoreRoutes({
       smartBot.stopped = false;
       job('smartstore', () => smartBot.run(p, state.folder, plan.salePrice, b.includeImages === true));
       json(res, 202, { ok: true });
-      return true;
-    }
-
-    if (url.pathname === '/api/smartstore-photo-extract/from-tab') {
-      if (state.busy) throw Error('다른 크롬 자동화 작업이 끝난 뒤 사진을 추출해 주세요.');
-      const tabIndex = Number.isInteger(b.tabIndex) ? b.tabIndex : undefined;
-      const tabUrl = typeof b.tabUrl === 'string' ? b.tabUrl : undefined;
-      const manifest = await extractPhotosFromChromeTab(dataRoot, dataRoot, { tabIndex, tabUrl, log });
-      json(res, 200, { ok: true, ...manifest });
-      return true;
-    }
-
-    if (url.pathname === '/api/smartstore-photo-extract/upload') {
-      const rawFiles = Array.isArray(b.files) ? b.files.slice(0, 20) : [];
-      const files = [];
-      for (const item of rawFiles) {
-        const dataUrl = String(item?.dataUrl || '');
-        const comma = dataUrl.indexOf(',');
-        if (comma < 0) continue;
-        const header = dataUrl.slice(0, comma);
-        if (!/^data:image\/(?:jpeg|jpg|png|webp);base64$/i.test(header)) continue;
-        const bytes = Buffer.from(dataUrl.slice(comma + 1), 'base64');
-        if (bytes.length) {
-          files.push({ name: String(item?.name || '이미지').slice(0, 140), bytes });
-        }
-      }
-      const manifest = await extractPhotosFromUploadedFiles(dataRoot, files, {
-        detectedStyle: typeof b.style === 'string' ? b.style : '',
-        log,
-      });
-      json(res, 200, { ok: true, ...manifest });
-      return true;
-    }
-
-    if (url.pathname === '/api/smartstore-photo-extract/save') {
-      const result = await saveExtractedPhotosToStyleFolder(dataRoot, {
-        sessionId: b.sessionId,
-        itemIds: b.itemIds,
-        style: b.style,
-        log,
-      });
-      clearPhotoRootCache();
-      json(res, 200, {
-        ...result,
-        matchesActiveProduct: Boolean(state.product?.style && state.product.style === result.style),
-      });
       return true;
     }
 
