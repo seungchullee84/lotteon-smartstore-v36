@@ -99,7 +99,7 @@ test('트레이닝팬츠 상품은 상단 2줄 + 최하단 2·3·4번(포인트�
 
  const middle=buildSmartstoreSeoMiddleText(product);
  assert.match(middle,/\[상품 핵심 포인트 및 착용 안내\]/);
- assert.match(middle,/- 부드러운 기모 안감: 기모 가공으로 보온성을 높였습니다\./);
+ assert.match(middle,/- 부드러운 기모 안감: 기모 가공으로 보온성을 높였어요\./);
 
  const bottom=buildSmartstoreSeoBottomText(product);
  assert.equal(bottom.includes('부드러운 기모 안감'),false,'중단에 들어간 핵심 포인트는 최하단에 중복 노출하지 않아야 합니다');
@@ -526,8 +526,8 @@ test('buildSmartstoreSeoMiddleText는 공식 포인트·마네킹 착용 기준�
  };
  const middle=buildSmartstoreSeoMiddleText(product);
  assert.match(middle,/\[상품 핵심 포인트 및 착용 안내\]/);
- assert.match(middle,/- 가벼운 경량 보온: 가볍고 따뜻하게 입기 좋습니다\./);
- assert.match(middle,/- 깔끔한 기모 마감: 부드러운 착용감을 제공합니다\./);
+ assert.match(middle,/- 가벼운 경량 보온: 가볍고 따뜻하게 입기 좋아요\./);
+ assert.match(middle,/- 깔끔한 기모 마감: 부드러운 착용감을 제공해요\./);
  assert.match(middle,/- 매장 마네킹 착용 기준: 여성 상의 · S 사이즈 착용 \(XS, S, M, L 사이즈 구성\)/);
  assert.equal(/youtu\.be|브러시드|375908/.test(middle),false,'중단 텍스트에 URL·브러시드·품번이 들어가지 않아야 합니다');
 
@@ -584,6 +584,5 @@ test('소재·세탁 OCR 원문 정규화 및 중단 포인트 문체 통일(이
 
  const bottom=buildSmartstoreSeoBottomText(product);
  assert.match(bottom,/겉감: 나일론 100%\n안감: 나일론 100%\n충전재: 폴리에스터 100%/);
- assert.match(bottom,/손세탁, 표백제 금지, 다림질 금지,/);
- assert.match(bottom,/약하게 짜기, 건조기 금지, 드라이클리닝/);
+ assert.match(bottom,/손세탁, 표백제 금지, 다림질 금지, 약하게 짜기,\n건조기 금지, 드라이클리닝/);
 });
