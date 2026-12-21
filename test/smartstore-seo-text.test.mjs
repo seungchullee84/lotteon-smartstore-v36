@@ -612,4 +612,15 @@ test('24종 전수 감사 회귀: 티셔츠→셔츠 오변환·잡화 입기·�
  assert.equal(/폴리에스터 겉감과 폴리에스터 충전재/.test(polyBot),false,'동일 소재 반복이 없어야 합니다');
  assert.match(polyBot,/폴리에스터 겉감과 충전재를 가볍게 넣어/);
  assert.match(polyBot,/석유계 드라이클리닝, 천 대고 다림질/);
+
+ // 68종 스트레스 회귀: 잡화 키워드 포함 시에도 '입기' 미노출 + 복합 파트 OCR 소재·사용 후 그늘 건조 보존
+ const beltKwTop=buildSmartstoreSeoTopText({style:'800040',rawName:'천연 소가죽 정장 벨트',gender:'남성',material:'천연가죽(소가죽) 100%'},[{name:'가죽벨트'},{name:'소가죽벨트'}]);
+ const beltKwBot=buildSmartstoreSeoBottomText({style:'800040',rawName:'천연 소가죽 정장 벨트',gender:'남성',material:'천연가죽(소가죽) 100%',washing:'사용 후 그늘 건조'},[{name:'가죽벨트'},{name:'소가죽벨트'}]);
+ assert.equal(/입기 좋은|입기 좋습니다/.test(beltKwTop+'\n'+beltKwBot),false,'잡화에 키워드가 붙어도 입기 표현이 나오지 않아야 합니다');
+ assert.match(beltKwBot,/사용 후 그늘 건조/);
+ assert.match(beltKwBot,/Q\. 어떤 용도나 스타일에 활용하기 좋나요\?/);
+
+ const coatBot=buildSmartstoreSeoBottomText({style:'800007',rawName:'발마칸 울 코트',gender:'남성',material:'겉감:모70폴리에스터30/안감:폴리에스터100'});
+ assert.match(coatBot,/겉감: 모 70%, 폴리에스터 30%\n안감: 폴리에스터 100%/);
+ assert.match(coatBot,/A\. 울·폴리에스터 혼방 원단으로/);
 });
