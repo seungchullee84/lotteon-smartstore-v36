@@ -4225,3 +4225,205 @@ body[data-channel="smartstore"] .sales-diag-tab.is-active {
   padding: 6px 12px !important;
   font-size: 12.5px !important;
 }
+
+
+/* ── 동탄점 매장 스태프 착용 참고 UI (smartstore-size-guide.js) ── */
+.size-guide-staff-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  background: #faf8f4;
+  border: 1px solid var(--me-line, #e6e0d6);
+}
+.size-guide-inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--me-ink-soft, #5f574d);
+  cursor: pointer;
+}
+.size-guide-inline-check input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+.staff-profiles-editor {
+  border: 1px solid var(--me-line-strong, #ded7cb);
+  border-radius: 8px;
+  background: #ffffff;
+  overflow: hidden;
+}
+.staff-profiles-summary {
+  padding: 7px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #7a5c3c;
+  cursor: pointer;
+  user-select: none;
+  background: #f6f4ef;
+}
+.staff-profiles-body {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid var(--me-line, #e6e0d6);
+}
+.staff-profiles-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.staff-profile-head,
+.staff-profile-row {
+  display: grid;
+  grid-template-columns: minmax(76px, 1.1fr) 64px 56px 60px minmax(68px, 1fr) minmax(68px, 1fr) 26px;
+  gap: 5px;
+  align-items: center;
+}
+.staff-profile-head {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #7a7165;
+  padding: 0 2px;
+}
+.staff-profile-row input,
+.staff-profile-row select {
+  min-height: 30px !important;
+  padding: 3px 6px !important;
+  font-size: 11.5px !important;
+  border-radius: 6px !important;
+  min-width: 0;
+}
+.staff-profile-row .sp-del {
+  min-height: 28px !important;
+  height: 28px !important;
+  padding: 0 !important;
+  font-size: 14px !important;
+  line-height: 1 !important;
+}
+.staff-profiles-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.size-guide-staff-reviews {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.staff-review-card {
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--me-line, #e6e0d6);
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.staff-review-card.is-checked {
+  border-color: #171717;
+  box-shadow: 0 0 0 1px rgba(23, 23, 23, 0.08);
+}
+.staff-review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.staff-review-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.staff-review-check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #171717;
+}
+.sr-gender-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f3f0e8;
+  color: #7a5c3c;
+}
+.staff-review-specs {
+  font-size: 11.5px;
+  color: #666;
+  font-weight: 600;
+}
+.staff-review-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sr-size-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.sr-sub-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #7a7165;
+  margin-right: 2px;
+}
+.sr-size-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sr-size-pill {
+  min-height: 26px !important;
+  padding: 2px 9px !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  border-radius: 6px !important;
+}
+.sr-size-pill.is-active {
+  background: #171717 !important;
+  color: #ffffff !important;
+  border-color: #171717 !important;
+}
+.sr-worn-size {
+  width: 96px !important;
+  min-height: 28px !important;
+  padding: 3px 7px !important;
+  font-size: 11.5px !important;
+  border-radius: 6px !important;
+}
+.sr-note-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.sr-note-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sr-note-chip {
+  min-height: 24px !important;
+  padding: 2px 8px !important;
+  font-size: 11px !important;
+  border-radius: 999px !important;
+}
+.sr-note {
+  width: 100%;
+  min-height: 30px !important;
+  padding: 4px 8px !important;
+  font-size: 12px !important;
+  border-radius: 7px !important;
+}

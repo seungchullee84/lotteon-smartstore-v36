@@ -8,6 +8,8 @@ import {
   defaultSizeGuide,
   resolveSizeGuide,
   saveSizeGuideConfig,
+  readStaffProfiles,
+  saveStaffProfiles,
   sizeGuideSection,
   isApparelSizeGuideEligible,
 } from '../smartstore-size-guide.mjs';
@@ -141,5 +143,49 @@ test('템플릿 1·2 모두 색상별 사진 아래, 당일출고 바 바로 위
     assert.match($('[data-size-guide]').text(), /동탄 매장 매니저 한마디/);
     assert.ok(html.indexOf('id="smartstore-color-0"') < html.indexOf('data-size-guide'));
     assert.ok(html.indexOf('data-size-guide') < html.indexOf('<section data-shipping-promo'));
+  }
+});
+
+test('매장 스태프 기본 프로필 저장 및 착용 사이즈 선택 직원만 상세에 노출된다', async () => {
+  const dataRoot = await mkdtemp(path.join(os.tmpdir(), 'staff-profiles-'));
+  try {
+    const defaults = await readStaffProfiles(dataRoot);
+    assert.deepEqual(defaults.map(p => p.label), ['남매니저', '여직원 1', '여직원 2']);
+
+    const savedProfiles = await saveStaffProfiles(dataRoot, [
+      { id: 'male-manager', label: '남매니저', gender: 'men', height: '178', weight: '76', usualTop: '100~105', usualBottom: '32인치' },
+      { id: 'female-staff-1', label: '여직원 1', gender: 'women', height: '162', weight: '52', usualTop: '55', usualBottom: '26인치' },
+      { id: 'female-staff-2', label: '여직원 2', gender: 'women', height: '167', weight: '58', usualTop: '66', usualBottom: '28인치' },
+    ]);
+    assert.equal(savedProfiles[0].height, '178');
+    const reloaded = await readStaffProfiles(dataRoot);
+    assert.equal(reloaded[1].usualTop, '55');
+
+    const product = {
+      style: '026980',
+      sourceUrl: 'https://www.giordano.co.kr/shop/detail.php?pno=s1',
+      gender: '공용',
+      rawName: '공용 기모 맨투맨',
+      sizes: ['S', 'M', 'L', 'XL'],
+    };
+    const guide = await saveSizeGuideConfig(product, dataRoot, {
+      enabled: true,
+      fitFeel: 'loose',
+      staffReviews: [
+        { id: 'male-manager', label: '남매니저', gender: 'men', height: '178', weight: '76', usual: '100~105', wornSize: 'L', note: '어깨와 품이 적당히 여유롭게 맞아요.', enabled: true },
+        { id: 'female-staff-1', label: '여직원 1', gender: 'women', height: '162', weight: '52', usual: '55', wornSize: 'S', note: '소매 기장이 깔끔하게 떨어져요.', enabled: true },
+        { id: 'female-staff-2', label: '여직원 2', gender: 'women', height: '167', weight: '58', usual: '66', wornSize: '', note: '미착용', enabled: true },
+      ],
+    });
+    const html = sizeGuideSection({ ...product, smartstoreDetail: { sizeGuide: guide } });
+    const $ = load(html);
+    assert.equal($('[data-size-guide-staff]').length, 1);
+    assert.equal($('[data-staff-review]').length, 2);
+    assert.match(html, /남매니저/);
+    assert.match(html, /178cm · 76kg · 평소 100~105/);
+    assert.match(html, /L 착용/);
+    assert.doesNotMatch(html, /여직원 2/);
+  } finally {
+    await rm(dataRoot, { recursive: true, force: true });
   }
 });
