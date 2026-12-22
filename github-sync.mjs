@@ -14,6 +14,7 @@ export function publishable(file){
  if(/^public\/fonts\/Poppins-(?:(?:300|400|500|700)\.woff2|OFL\.txt)$/.test(file))return true;
  if(/^public\/smartstore-template\/(?:shipping-promo(?:-men|-women)?\.png|benefits-store-reasons\.jpg)$/.test(file))return true;
  if(/^public\/smartstore-template\/(?:brand-intro-pair-(?:0[1-9]|10)\.jpg|brand-intro-variants\.json)$/.test(file))return true;
+ if(/^public\/smartstore-template\/staff-(?:female-[12]|male-(?:manager|staff))\.jpg$/.test(file))return true;
  if(['giordano-official.png','giordano-logo-source.json','lotte-department-official.png','lotte-department-logo-source.json','store-discovery-men-2.jpg','store-discovery-men-3.jpg','store-discovery-men-4.jpg','store-discovery-women-2.jpg','store-discovery-women-3.jpg','store-discovery-women-4.jpg','store-discovery-men.jpg','store-discovery-women.jpg','store-discovery-unisex.jpg','store-discovery-sources.json','brand-intro.jpg','benefits.jpg','shipping.jpg','returns.jpg','store.jpg','GowunDodum-Regular.ttf'].some(name=>file==='public/smartstore-template/'+name))return true;
  if(file.includes('..')||file.includes('\\'))return false;
  if(['.gitignore','.gitattributes','.app-release.json','package.json','pnpm-lock.yaml'].includes(file))return true;
