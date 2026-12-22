@@ -2,6 +2,7 @@ import {templateMainHeadline} from './smartstore-template-headline.mjs';
 import {buildDetailContent} from './detail-html.mjs';
 import {colorCaption} from './smartstore-color-copy.mjs';
 import {displaySellingPoints} from './smartstore-selling-points.mjs';
+import {sellingPointEditorialIcon} from './smartstore-point-icons.mjs';
 import {colorPhotoDetailLabel,mannequinWearingNote,productSellingPoints,STORE_SHIPPING_PROMO_ASSET,STORE_SHIPPING_PROMO_ALT,darkShippingPromoSection,OFFICIAL_DETAIL_TITLE} from './smartstore-template-one.mjs';
 import {officialTemplateTitle} from './smartstore-template-title.mjs';
 import {productVideoUrl,BRAND_VIDEO_HEADING_HEIGHT} from './smartstore-brand-video.mjs';
@@ -12,7 +13,7 @@ import {templateTwoCss} from './smartstore-template-two-style.mjs';
 import {templateTwoSxoBody,templateTwoSxoCss} from './smartstore-template-two-sxo.mjs';
 
 export {mannequinWearingNote,productSellingPoints};
-export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-magazine-20261221-v4';
+export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-magazine-20261222-v5';
 const shippingPromoAssets={men:'shipping-promo-men.png',women:'shipping-promo-women.png',neutral:STORE_SHIPPING_PROMO_ASSET};
 export const TEMPLATE_ASSET_NAMES=['giordano-official.png','lotte-department-official.png','store.jpg','GowunDodum-Regular.ttf',...Object.values(shippingPromoAssets)];
 export const TEMPLATE_ASSET_BASE='https://raw.githubusercontent.com/seungchullee84/lotteon-smartstore-v36/main/public/smartstore-template/';
@@ -43,10 +44,11 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
  }
 
  if(groups.length){
-  body+=`<section class="ss2-palette"><div class="ss2-section-bar"><h2 class="ss2-section-title">색상, 한눈에 비교해 보세요.</h2><span class="ss2-section-index">${groups.length} COLORS</span></div><div data-color-palette class="ss2-palette-grid" style="--columns:${Math.min(4,groups.length)}">`;
+  const paletteCols=groups.length<=4?Math.min(2,groups.length):3;
+  body+=`<section class="ss2-palette"><div class="ss2-section-bar"><h2 class="ss2-section-title">색상, 한눈에 비교해 보세요.</h2><span class="ss2-section-index">${groups.length} COLORS</span></div><div data-color-palette class="ss2-palette-grid" data-palette-cols="${paletteCols}" style="--columns:${paletteCols}">`;
   for(const g of groups){
    const front=(draft?.acceptAllFolderPhotos?draft.paletteImages?.[g.color]:g.urls[0])||draft?.paletteImages?.[g.color],tag=includeNavigation&&g.urls.length?'a':'div';
-   body+=`<${tag} class="ss2-palette-item"${tag==='a'?' href="#smartstore-color-'+g.index+'"':''}><div class="ss2-palette-photo">${front?photo(front,g.color+(draft?.paletteSources?.[g.color]==='official'?' 공식 상품 사진':' 정면')):'<div data-palette-photo-pending class="ss2-pending">사진 준비 중</div>'}</div><span class="ss2-palette-name">${esc(g.color)}</span>${draft?.paletteSources?.[g.color]==='official'?'<small data-official-palette-original style="display:block;font-size:15px;">공식몰 원본</small>':''}</${tag}>`;
+   body+=`<${tag} class="ss2-palette-item"${tag==='a'?' href="#smartstore-color-'+g.index+'"':''}><div class="ss2-palette-photo">${front?photo(front,g.color+(draft?.paletteSources?.[g.color]==='official'?' 공식 상품 사진':' 정면')):'<div data-palette-photo-pending class="ss2-pending">사진 준비 중</div>'}</div><span class="ss2-palette-name">${esc(g.color)}</span>${draft?.paletteSources?.[g.color]==='official'?'<small data-official-palette-original style="display:block;font-size:21px;font-weight:600;color:#666;margin-top:4px;">공식몰 원본</small>':''}</${tag}>`;
   }
   body+='</div><p class="ss2-source-note">촬영 조명과 화면 설정에 따라 실제 색상과 차이가 있을 수 있습니다.</p></section>';
 
@@ -72,7 +74,7 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
  if(draft?.acceptAllFolderPhotos&&draft.providedImages?.length)body+='<div data-folder-photos>'+draft.providedImages.map(src=>photo(src,'현재 상품 '+p.style+' 착용사진')).join('')+'</div>';
 
  if(points.length){
-  body+=`<section class="ss2-points"><div class="ss2-section-bar"><h2 data-product-point-heading class="ss2-section-title">이 옷을 고르는 이유</h2><span class="ss2-section-index">01 / ${String(points.length).padStart(2,'0')}</span></div><div data-product-points data-point-count="${points.length}" class="ss2-point-grid">${points.map((point,i)=>`<div><span class="ss2-point-num">${String(i+1).padStart(2,'0')}</span><h3>${esc(point.title)}</h3><p>${esc(point.description)}</p></div>`).join('')}</div></section>`;
+  body+=`<section class="ss2-points"><div class="ss2-section-bar"><h2 data-product-point-heading class="ss2-section-title">이 옷을 고르는 이유</h2><span class="ss2-section-index">01 / ${String(points.length).padStart(2,'0')}</span></div><div data-product-points data-point-count="${points.length}" class="ss2-point-grid">${points.map((point,i)=>`<div class="ss2-point-row"><div class="ss2-point-icon">${sellingPointEditorialIcon(point,p,{size:76})}</div><div class="ss2-point-copy"><span class="ss2-point-num">POINT ${String(i+1).padStart(2,'0')}</span><h3>${esc(point.title)}</h3><p>${esc(point.description)}</p></div></div>`).join('')}</div></section>`;
  }
 
  body+=darkShippingPromoSection();
