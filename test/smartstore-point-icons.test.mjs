@@ -29,5 +29,14 @@ test('히든밴딩은 허리 안쪽 밴드로, 테이퍼드·하의 핏은 바�
  assert.equal(sellingPointIconKind({title:'편안한 실루엣'},{rawName:'여성 니트'}),'fit');
  assert.equal(sellingPointIconKind({title:'허리 밴딩'},pants),'banding');
  const p={style:'115915',...pants,images:{detail:'https://example.com/detail.jpg'},colors:[],smartstoreDetail:{style:'115915',sellingPoints:[{title:'히든밴딩',description:'허리 안쪽에 밴드를 넣었어요.'},{title:'테이퍼드핏',description:'밑단으로 좁아지는 핏'}]}};
- const html=buildSmartstoreDetail(p).html;assert.match(html,/data-point-icon="hidden-banding"/);assert.match(html,/data-point-icon="tapered-pants"/);assert.doesNotMatch(html,/data-point-icon="fit"/);
+ for(const detailTemplate of [1,2]){
+  const html=buildSmartstoreDetail({...p,detailTemplate}).html;
+  assert.match(html,/<svg[^>]*data-point-icon="hidden-banding"/);
+  assert.match(html,/<svg[^>]*data-point-icon="tapered-pants"/);
+  assert.doesNotMatch(html,/data-point-icon="fit"/);
+ }
+ assert.equal(sellingPointIconKind({title:'세탁 후에도 깔끔하게',description:'형태 변형 최소화'}),'wash');
+ assert.equal(sellingPointIconKind({title:'웰론 충전재 적용',description:'보온성 좋은 퀼팅 패딩'}),'warmth');
+ assert.equal(sellingPointIconKind({title:'웰론 충전재 적용',description:'가벼운 퀼팅 패딩'}),'light');
+ assert.equal(sellingPointIconKind({title:'퀼팅 패딩 충전재',description:'충전재가 고르게 들어가요.'}),'padding');
 });
