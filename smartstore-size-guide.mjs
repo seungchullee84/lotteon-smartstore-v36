@@ -24,13 +24,39 @@ export const DEFAULT_STAFF_PROFILES=Object.freeze([
  {id:'female-staff-2',label:'여직원 2',gender:'women',height:'',weight:'',usualTop:'',usualBottom:''},
 ]);
 
-export const STAFF_FIT_NOTE_PRESETS=Object.freeze([
- {id:'neat',label:'깔끔 정사이즈',text:'어깨와 품이 정사이즈로 깔끔하게 맞아요.'},
- {id:'relaxed',label:'적당히 여유',text:'품이 적당히 여유롭게 떨어져 편하게 입기 좋아요.'},
- {id:'oversized',label:'넉넉한 오버핏',text:'전체적으로 넉넉한 오버핏으로 여유 있게 맞아요.'},
- {id:'layering',label:'이너 겹쳐입기',text:'안에 니트나 후드를 겹쳐 입기 좋은 여유감이에요.'},
- {id:'size-up',label:'한 치수 업 추천',text:'살짝 슬림한 편이라 여유 있게 입으시려면 한 치수 업 추천해요.'},
-]);
+export const STAFF_FIT_NOTES_BY_FIT=Object.freeze({
+ slim:Object.freeze([
+  {id:'slim-1',label:'한 치수 업 추천',text:'전체적으로 슬림하게 붙는 핏이라 여유 있게 입으시려면 한 치수 업을 추천드려요.'},
+  {id:'slim-2',label:'이너 활용 딱 좋음',text:'몸에 가볍게 밀착되는 슬림 핏으로 아우터 안 이너로 입기 딱 좋아요.'},
+  {id:'slim-3',label:'단정한 어깨·라인',text:'어깨와 팔 라인이 단정하게 잡히는 핏이라 깔끔하게 떨어져요.'},
+  {id:'slim-4',label:'딱 맞는 정핏감',text:'평소 호수 착용 시 딱 맞는 핏감이고, 넉넉한 핏은 한 사이즈 크게 선택하세요.'},
+  {id:'slim-5',label:'단품·레이어드',text:'라인이 슬림하게 정리돼 단품으로도, 레이어드 이너로도 활용하기 좋아요.'},
+ ]),
+ regular:Object.freeze([
+  {id:'regular-1',label:'평소 호수 추천',text:'어깨와 품이 정사이즈로 깔끔하게 떨어져 평소 호수 그대로 추천드려요.'},
+  {id:'regular-2',label:'스탠다드 핏',text:'부담 없는 스탠다드 핏이라 평소 입으시는 사이즈 선택 시 딱 보기 좋아요.'},
+  {id:'regular-3',label:'편안한 데일리',text:'팔·어깨 움직임이 편하고 기장감도 적당해 데일리로 자주 손이 가요.'},
+  {id:'regular-4',label:'단품·이너 겸용',text:'딱 맞지도 크지도 않은 정석 핏이라 이너와 단품 모두 활용하기 좋아요.'},
+  {id:'regular-5',label:'여유 원하면 업',text:'평소 호수로 깔끔하게 맞고, 여유 있는 실루엣을 원하시면 한 치수 업해 주세요.'},
+ ]),
+ loose:Object.freeze([
+  {id:'loose-1',label:'자연스러운 루즈핏',text:'품과 어깨가 여유 있게 나온 핏이라 평소 호수로도 자연스럽게 루즈하게 떨어져요.'},
+  {id:'loose-2',label:'이너 겹쳐입기 여유',text:'넉넉한 세미 오버핏이라 활동하기 편하고, 안에 이너를 겹쳐 입어도 여유 있어요.'},
+  {id:'loose-3',label:'체형 커버 여유핏',text:'어깨선이 자연스럽게 내려오는 여유 핏이라 체형 커버에도 부담이 없어요.'},
+  {id:'loose-4',label:'트렌디 실루엣',text:'여유 있는 실루엣으로 나와 평소 호수 선택 시 트렌디하게 입기 좋아요.'},
+  {id:'loose-5',label:'단정 원하면 다운',text:'넉넉하게 입는 핏이 매력적이고, 단정하게 딱 맞게 입으시려면 한 치수 다운도 괜찮아요.'},
+ ]),
+});
+
+export const STAFF_FIT_NOTE_PRESETS=STAFF_FIT_NOTES_BY_FIT.regular;
+
+export const STAFF_AVATAR_ASSETS=Object.freeze({
+ 'male-manager':'staff-male-manager.jpg',
+ 'male-staff':'staff-male-staff.jpg',
+ 'female-1':'staff-female-1.jpg',
+ 'female-2':'staff-female-2.jpg',
+});
+export const STAFF_AVATAR_ASSET_NAMES=Object.freeze(Object.values(STAFF_AVATAR_ASSETS));
 
 const ACCESSORY_RE=/벨트|머플러|목도리|양말|삭스|모자|볼캡|캡모자|비니|장갑|글러브|우산|가방|백팩|에코백|크로스백|토트백|파우치|스카프|넥워머|신발|슬리퍼|슈즈|지갑|키링|잡화|액세서리/i;
 const BOTTOM_RE=/의류하의|PANTS|TROUSERS|바지|팬츠|슬랙스|청바지|데님\s*팬츠|반바지|스커트|치마|레깅스|조거|카고/i;
