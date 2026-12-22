@@ -9,7 +9,7 @@ import {sellingPointEditorialIcon} from './smartstore-point-icons.mjs';
 import {officialTemplateTitle} from './smartstore-template-title.mjs';
 import {sizeGuideSection} from './smartstore-size-guide.mjs';
 
-export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-mobile-20261222-v14';
+export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-mobile-20261222-v15';
 export const STORE_SHIPPING_PROMO_ASSET='shipping-promo.png';
 export const STORE_SHIPPING_PROMO_ALT='롯데백화점 동탄점 지오다노의 공휴일 포함 주 7일 배송 안내. 주말 출고 상품은 배송 상황에 따라 월요일에 받으실 수 있어요. 오전 11시 30분까지 구매하시면 당일 발송해요. 백화점 정기휴무일은 제외하며, 매장에 재고가 없으면 발송까지 2~3일 더 걸릴 수 있어요.';
 export const OFFICIAL_DETAIL_TITLE='디테일까지, 차근차근 살펴보세요.';
@@ -170,7 +170,7 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
   +`</div>`
   +`<div style="display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0 0 26px;">`
   +`<h1 style="margin:0;font-size:28px;font-weight:600;line-height:1.52;letter-spacing:-0.2px;color:#444;">${esc(headline)}</h1>${styleNumber}</div>`
-  +`<h2 data-attention-benefit data-template-main-title data-template-default-title="${esc(introLead)}" style="white-space:pre-line;overflow-wrap:anywhere;margin:0 0 38px;font-size:54px;font-weight:800;line-height:1.4;letter-spacing:-0.6px;color:#141414;">${esc(mainHeadlineText)}</h2>`
+  +(mainHeadlineText?`<h2 data-attention-benefit data-template-main-title data-template-default-title="${esc(introLead)}" style="white-space:pre-line;overflow-wrap:anywhere;margin:0 0 38px;font-size:54px;font-weight:800;line-height:1.4;letter-spacing:-0.6px;color:#141414;">${esc(mainHeadlineText)}</h2>`:'')
   +chipsHtml
   +(hero?`<div data-product-hero style="background:#f5f3ee;">${photo(hero,heroAlt,isFullLengthGarment(p)?'':'aspect-ratio:4/5;object-fit:cover;object-position:center 15%;')}</div>`:'')
   +`</section>`
@@ -192,9 +192,11 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
  const paletteGroups=allGroups.map(g=>({...g,paletteUrl:(draft?.acceptAllFolderPhotos?draft.paletteImages?.[g.color]:g.urls[0])||draft?.paletteImages?.[g.color]}));
  if(paletteGroups.length){
   const paletteCols=Math.min(4,paletteGroups.length);
-  const palTitle=paletteGroups.length>=10
-   ?`취향대로 <strong data-color-count style="font-size:52px;font-weight:800;color:#7a5c3c;white-space:nowrap;">${esc(paletteGroups.length)}가지</strong>`
-   :`취향에 맞춰, ${esc(paletteGroups.length)}가지.`;
+  const palTitle=paletteGroups.length===1
+   ?'컬러 안내'
+   :paletteGroups.length>=10
+    ?`취향대로 <strong data-color-count style="font-size:52px;font-weight:800;color:#7a5c3c;white-space:nowrap;">${esc(paletteGroups.length)}가지</strong>`
+    :`취향에 맞춰, ${esc(paletteGroups.length)}가지.`;
   body+=`<section data-aida="desire" style="padding:64px 36px 56px;background:#ffffff;border-top:1px solid #ece8df;">`
    +sectionHead(palTitle)
    +(includeNavigation?'<p style="padding:14px 18px;background:#faf9f6;color:#7a5c3c;border-left:3px solid #7a5c3c;font-size:23px;font-weight:600;margin:0 0 24px;">색상 사진을 클릭하면 해당 색상으로 이동합니다.</p>':'')
