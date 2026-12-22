@@ -29,10 +29,30 @@
     return 'staff-male-staff.jpg';
   }
 
-  function notesForFit(fitKey, kind) {
-    const k = ['slim', 'regular', 'loose'].includes(fitKey) ? fitKey : 'regular';
+  const BOTTOM_STYLE_LABELS = { straight: '스트레이트', wide: '와이드', slim: '슬림·테이퍼드' };
+
+  function currentBucketKey(kind, bottomStyle) {
     const gKind = kind || currentGuide?.kind || 'top';
-    const bucket = currentStaffFitNotesByKind?.[gKind] || currentStaffFitNotesByKind?.top;
+    if (gKind === 'bottom') {
+      const bs = bottomStyle || currentGuide?.bottomStyle || 'straight';
+      const normalized = ['straight', 'wide', 'slim'].includes(bs) ? bs : 'straight';
+      return `bottom_${normalized}`;
+    }
+    return gKind === 'outer' ? 'outer' : 'top';
+  }
+
+  function currentKindTag() {
+    if (currentGuide?.kind === 'bottom') {
+      return `바지 · ${BOTTOM_STYLE_LABELS[currentGuide.bottomStyle] || '스트레이트'}`;
+    }
+    if (currentGuide?.kind === 'outer') return '아우터';
+    return '상의';
+  }
+
+  function notesForFit(fitKey, kind, bottomStyle) {
+    const k = ['slim', 'regular', 'loose'].includes(fitKey) ? fitKey : 'regular';
+    const bKey = currentBucketKey(kind, bottomStyle);
+    const bucket = currentStaffFitNotesByKind?.[bKey] || currentStaffFitNotesByKind?.[kind || currentGuide?.kind || 'top'] || currentStaffFitNotesByKind?.top;
     if (Array.isArray(bucket?.[k]) && bucket[k].length) return bucket[k];
     const list = currentStaffFitNotesByFit?.[k];
     if (Array.isArray(list) && list.length) return list;
@@ -101,6 +121,14 @@
             <button type="button" class="secondary size-guide-fit-btn" data-fit="loose">여유 · 오버핏</button>
           </div>
         </div>
+        <div id="sizeGuideBottomStyleRow" class="size-guide-row" hidden>
+          <span class="size-guide-label">바지 핏 스타일 <small>(스트레이트·와이드·슬림/테이퍼드 자동 판별 · 클릭 시 전용 멘트 전환)</small></span>
+          <div id="sizeGuideBottomStyleGroup" class="size-guide-fit-group" role="group" aria-label="바지 핏 스타일 선택">
+            <button type="button" class="secondary size-guide-bottom-style-btn" data-bottom-style="straight">스트레이트</button>
+            <button type="button" class="secondary size-guide-bottom-style-btn" data-bottom-style="wide">와이드</button>
+            <button type="button" class="secondary size-guide-bottom-style-btn" data-bottom-style="slim">슬림 · 테이퍼드</button>
+          </div>
+        </div>
         <div class="size-guide-two-col">
           <div class="size-guide-row">
             <label class="size-guide-label" for="sizeGuideMannequinInput">매장 마네킹 착용 기준 <small>(비우면 숨김)</small></label>
@@ -166,8 +194,7 @@
       saveGuide({ enabledOnly: true });
     });
 
-      const KIND_LABELS = { top: '상의', outer: '아우터', bottom: '하의·바지' };
-      details.querySelectorAll('.size-guide-fit-btn').forEach((btn) => {
+    details.querySelectorAll('.size-guide-fit-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (!currentGuide) return;
         const nextFit = btn.dataset.fit;
@@ -177,8 +204,21 @@
         renderStaffReviews();
         autoMapStaffNotesForFit(nextFit, { forceAll: false });
         const status = details.querySelector('#sizeGuideStatus');
-        const kindTag = KIND_LABELS[currentGuide.kind] || '상의';
-        if (status) status.textContent = `[${kindTag} · ${FIT_LABELS[nextFit] || nextFit}] 맞춤 직원 멘트 5종으로 전환·자동 매핑했습니다.`;
+        if (status) status.textContent = `[${currentKindTag()} · ${FIT_LABELS[nextFit] || nextFit}] 맞춤 직원 멘트 5종으로 전환·자동 매핑했습니다.`;
+      });
+    });
+
+    details.querySelectorAll('.size-guide-bottom-style-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!currentGuide) return;
+        const nextStyle = btn.dataset.bottomStyle;
+        currentGuide.bottomStyle = nextStyle;
+        syncFitButtons();
+        currentGuide.staffReviews = collectStaffReviews();
+        renderStaffReviews();
+        autoMapStaffNotesForFit(currentGuide.fitFeel || 'regular', { forceAll: false });
+        const status = details.querySelector('#sizeGuideStatus');
+        if (status) status.textContent = `[${currentKindTag()} · ${FIT_LABELS[currentGuide.fitFeel] || '정사이즈'}] 맞춤 직원 멘트 5종으로 전환·자동 매핑했습니다.`;
       });
     });
 
@@ -186,8 +226,7 @@
       if (!currentGuide) return;
       autoMapStaffNotesForFit(currentGuide.fitFeel || 'regular', { forceAll: true });
       const status = details.querySelector('#sizeGuideStatus');
-      const kindTag = KIND_LABELS[currentGuide.kind] || '상의';
-      if (status) status.textContent = `✓ [${kindTag} · ${FIT_LABELS[currentGuide.fitFeel] || '정사이즈'}] 멘트를 직원별로 자동 매핑했습니다.`;
+      if (status) status.textContent = `✓ [${currentKindTag()} · ${FIT_LABELS[currentGuide.fitFeel] || '정사이즈'}] 멘트를 직원별로 자동 매핑했습니다.`;
     });
 
     details.querySelector('#sizeGuideAddRowBtn').addEventListener('click', () => {
@@ -236,6 +275,19 @@
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
+    const bottomRow = panel.querySelector('#sizeGuideBottomStyleRow');
+    if (bottomRow) {
+      const isBottom = currentGuide.kind === 'bottom';
+      bottomRow.hidden = !isBottom;
+      if (isBottom) {
+        const curStyle = currentGuide.bottomStyle || 'straight';
+        bottomRow.querySelectorAll('.size-guide-bottom-style-btn').forEach((btn) => {
+          const active = btn.dataset.bottomStyle === curStyle;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+      }
+    }
   }
 
   function renderRows() {
@@ -593,6 +645,7 @@
             sourceUrl: currentSourceUrl,
             enabled: toggle.checked === true,
             fitFeel: currentGuide.fitFeel || 'regular',
+            ...(currentGuide.kind === 'bottom' ? { bottomStyle: currentGuide.bottomStyle || 'straight' } : {}),
             usualHeader: enabledOnly ? currentGuide.usualHeader : (usualHeaderInput.value || '').trim(),
             mannequinNote: enabledOnly ? currentGuide.mannequinNote : (mannequinInput.value || '').trim(),
             rows: cleanedRows,

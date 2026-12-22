@@ -147,42 +147,56 @@ test('템플릿 1·2 모두 색상별 사진 아래, 당일출고 바 바로 위
     assert.ok(html.indexOf('data-size-guide') < html.indexOf('data-official-detail'));
     assert.ok(html.indexOf('data-official-detail') < html.indexOf('<section data-shipping-promo'), '주 7일 당일출고 안내는 공식 상세(INFORMATION) 아래에 배치되어야 합니다');
   }
-  for (const kind of ['top', 'outer', 'bottom']) {
+  for (const kind of ['top', 'outer', 'bottom', 'bottom_straight', 'bottom_wide', 'bottom_slim']) {
     for (const fit of ['slim', 'regular', 'loose']) {
       assert.equal(STAFF_FIT_NOTES_BY_KIND[kind][fit].length, 5, `${kind}/${fit} 멘트는 5종이어야 합니다`);
     }
   }
-  const bottomAll = Object.values(STAFF_FIT_NOTES_BY_KIND.bottom).flat().map(x => x.text).join('\n');
+  const bottomAll = ['bottom_straight', 'bottom_wide', 'bottom_slim']
+    .flatMap(k => Object.values(STAFF_FIT_NOTES_BY_KIND[k]).flat())
+    .map(x => x.text).join('\n');
   assert.equal(/어깨|소매|암홀/.test(bottomAll), false, '하의·바지 멘트에는 상의 표현(어깨·소매·암홀)이 없어야 합니다');
   assert.match(bottomAll, /허리|허벅지|밑단/);
+  const wideAll = Object.values(STAFF_FIT_NOTES_BY_KIND.bottom_wide).flat().map(x => x.text).join('\n');
+  assert.match(wideAll, /와이드/);
+  assert.equal(/종아리 라인이 슬림하게/.test(wideAll), false, '와이드 바지 멘트에 슬림 종아리 표현이 없어야 합니다');
 });
 
-test('바지 상품에 과거 상의 프리셋 멘트가 저장돼 있어도 바지 전용 멘트로 자동 교정되고 수기 멘트는 보존된다', async () => {
+test('바지 상품은 스트레이트·와이드·슬림 핏 스타일을 구별해 자동 교정하고 수기 멘트는 보존된다', async () => {
   const dataRoot = await mkdtemp(path.join(os.tmpdir(), 'bottom-note-align-'));
   try {
-    const pants = {
+    const straightPants = {
       style: '416965',
       sourceUrl: 'https://www.giordano.co.kr/shop/detail.php?pno=416965',
       gender: '여성',
       name: '여성 스트레이트 코듀로이 팬츠 416965',
       sizes: ['25', '26', '27', '28'],
     };
-    const saved = await saveSizeGuideConfig(pants, dataRoot, {
+    const saved = await saveSizeGuideConfig(straightPants, dataRoot, {
       enabled: true,
       fitFeel: 'slim',
       staffReviews: [
         { id: 'male-manager', label: '남매니저', gender: 'men', height: '175', weight: '77', usual: '32인치', wornSize: '28', note: '어깨와 품이 정사이즈로 깔끔하게 떨어져 평소 호수 그대로 추천드려요.', enabled: true },
-        { id: 'female-staff-1', label: '여직원 1', gender: 'women', height: '162', weight: '51', usual: '26인치', wornSize: '26', note: '발목까지 딱 떨어지는 기장이라 단화랑 잘 어울려요.', enabled: true },
+        { id: 'female-staff-1', label: '여직원 1', gender: 'women', height: '162', weight: '51', usual: '26인치', wornSize: '26', note: '허벅지와 종아리 라인이 슬림하게 잡히는 핏이라 여유 있게 입으시려면 한 치수 업 추천드려요.', enabled: true },
+        { id: 'female-staff-2', label: '여직원 2', gender: 'women', height: '165', weight: '58', usual: '27인치', wornSize: '27', note: '발목까지 딱 떨어지는 기장이라 단화랑 잘 어울려요.', enabled: true },
       ],
     });
     assert.equal(saved.kind, 'bottom');
-    assert.equal(/어깨|소매|암홀/.test(saved.staffReviews[0].note), false);
-    assert.ok(STAFF_FIT_NOTES_BY_KIND.bottom.slim.some((p) => p.text === saved.staffReviews[0].note));
-    assert.equal(saved.staffReviews[1].note, '발목까지 딱 떨어지는 기장이라 단화랑 잘 어울려요.');
+    assert.equal(saved.bottomStyle, 'straight');
+    assert.ok(STAFF_FIT_NOTES_BY_KIND.bottom_straight.slim.some((p) => p.text === saved.staffReviews[0].note));
+    assert.ok(STAFF_FIT_NOTES_BY_KIND.bottom_straight.slim.some((p) => p.text === saved.staffReviews[1].note), '스트레이트 바지에 저장된 슬림·테이퍼드 프리셋도 스트레이트 전용으로 교정되어야 합니다');
+    assert.equal(saved.staffReviews[2].note, '발목까지 딱 떨어지는 기장이라 단화랑 잘 어울려요.');
 
-    const loaded = await resolveSizeGuide(pants, dataRoot);
-    assert.equal(/어깨|소매|암홀/.test(loaded.staffReviews[0].note), false);
-    assert.equal(loaded.staffReviews[1].note, '발목까지 딱 떨어지는 기장이라 단화랑 잘 어울려요.');
+    const widePants = {
+      style: '416999',
+      sourceUrl: 'https://www.giordano.co.kr/shop/detail.php?pno=416999',
+      gender: '여성',
+      name: '여성 세미와이드 코튼 팬츠 416999',
+      sizes: ['25', '26', '27', '28'],
+    };
+    const wideGuide = defaultSizeGuide(widePants);
+    assert.equal(wideGuide.kind, 'bottom');
+    assert.equal(wideGuide.bottomStyle, 'wide');
   } finally {
     await rm(dataRoot, { recursive: true, force: true });
   }
