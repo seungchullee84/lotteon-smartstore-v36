@@ -9,7 +9,7 @@ import {sellingPointEditorialIcon} from './smartstore-point-icons.mjs';
 import {officialTemplateTitle} from './smartstore-template-title.mjs';
 import {sizeGuideSection} from './smartstore-size-guide.mjs';
 
-export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-mobile-20261222-v11';
+export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-mobile-20261222-v12';
 export const STORE_SHIPPING_PROMO_ASSET='shipping-promo.png';
 export const STORE_SHIPPING_PROMO_ALT='롯데백화점 동탄점 지오다노의 공휴일 포함 주 7일 배송 안내. 주말 출고 상품은 배송 상황에 따라 월요일에 받으실 수 있어요. 오전 11시 30분까지 구매하시면 당일 발송해요. 백화점 정기휴무일은 제외하며, 매장에 재고가 없으면 발송까지 2~3일 더 걸릴 수 있어요.';
 export const OFFICIAL_DETAIL_TITLE='디테일까지, 차근차근 살펴보세요.';
@@ -154,7 +154,6 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
  if(cleanSizes.length)specChips.push(['사이즈',cleanSizes.join(' · ')]);
 
  const styleNumber=p.style?`<small data-style-number class="ss1-en" style="font-size:22px;font-weight:700;letter-spacing:0.8px;color:#666;white-space:nowrap;">STYLE NO. ${esc(p.style)}</small>`:'';
- const heroSubtitle=points[0]?.description?`<p style="margin:0 0 28px;font-size:28px;font-weight:500;line-height:1.58;color:#4a4a4a;">${esc(points[0].description)}</p>`:'';
  const chipsHtml=specChips.length
   ?`<div data-hero-specs style="display:flex;flex-direction:column;gap:12px;padding:20px 0;border-top:1px solid #d8d2c6;border-bottom:1px solid #d8d2c6;margin:0 0 36px;">${specChips.map(([k,v])=>`<div style="display:flex;align-items:baseline;gap:18px;font-size:25px;font-weight:600;line-height:1.45;color:#1c1b19;"><span style="width:92px;flex-shrink:0;color:#7a5c3c;font-weight:700;">${esc(k)}</span><span style="min-width:0;flex:1;">${esc(v)}</span></div>`).join('')}</div>`
   :'';
@@ -171,8 +170,7 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
   +`</div>`
   +`<div style="display:flex;align-items:baseline;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:0 0 14px;">`
   +`<h1 style="margin:0;font-size:28px;font-weight:600;line-height:1.42;color:#444;">${esc(headline)}</h1>${styleNumber}</div>`
-  +`<h2 data-attention-benefit data-template-main-title data-template-default-title="${esc(introLead)}" style="white-space:pre-line;overflow-wrap:anywhere;margin:0 0 18px;font-size:54px;font-weight:800;line-height:1.28;letter-spacing:-1.2px;color:#141414;">${esc(mainHeadlineText)}</h2>`
-  +heroSubtitle
+  +`<h2 data-attention-benefit data-template-main-title data-template-default-title="${esc(introLead)}" style="white-space:pre-line;overflow-wrap:anywhere;margin:0 0 28px;font-size:54px;font-weight:800;line-height:1.28;letter-spacing:-1.2px;color:#141414;">${esc(mainHeadlineText)}</h2>`
   +chipsHtml
   +(hero?`<div data-product-hero style="background:#f5f3ee;">${photo(hero,heroAlt,isFullLengthGarment(p)?'':'aspect-ratio:4/5;object-fit:cover;object-position:center 15%;')}</div>`:'')
   +`</section>`

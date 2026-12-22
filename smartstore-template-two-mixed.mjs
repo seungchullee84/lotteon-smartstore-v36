@@ -14,7 +14,7 @@ import {templateTwoSxoBody,templateTwoSxoCss} from './smartstore-template-two-sx
 import {sizeGuideSection} from './smartstore-size-guide.mjs';
 
 export {mannequinWearingNote,productSellingPoints};
-export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-magazine-20261222-v9';
+export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-magazine-20261222-v10';
 const shippingPromoAssets={men:'shipping-promo-men.png',women:'shipping-promo-women.png',neutral:STORE_SHIPPING_PROMO_ASSET};
 export const TEMPLATE_ASSET_NAMES=['giordano-official.png','lotte-department-official.png','store.jpg','GowunDodum-Regular.ttf',...Object.values(shippingPromoAssets)];
 export const TEMPLATE_ASSET_BASE='https://raw.githubusercontent.com/seungchullee84/lotteon-smartstore-v36/main/public/smartstore-template/';
@@ -35,7 +35,7 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
 
  let body=`<header class="ss2-header"><div class="ss2-logo" data-giordano-logo>${common('giordano-official.png','지오다노 공식 홈페이지 로고')}</div><div class="ss2-lotte-logo" data-lotte-logo>${common('lotte-department-official.png','롯데백화점 공식 로고')}</div><span class="ss2-meta">${theme.key==='women'?'WOMEN':theme.key==='men'?'MEN':''}</span></header>`;
 
- body+=`<section data-product-intro data-intro-layout="benefit-and-mannequin" data-editorial-layout="magazine-half-dark" class="ss2-intro${hero?'':' ss2-no-hero'}"><div class="ss2-intro-band"><div class="ss2-intro-topbar"><span class="ss2-intro-store">동탄롯데백화점 공식 매장</span><div class="ss2-product-line"><span>${esc(name)}</span><small data-style-number>STYLE NO. ${esc(p.style)}</small></div></div><p class="ss2-kicker">${esc(name)}</p><h1 data-benefit-headline data-template-main-title data-template-default-title="${esc(headline.join('\n'))}" style="white-space:pre-line;overflow-wrap:anywhere;">${templateMainHeadline(p)?esc(templateMainHeadline(p)):headline.map(line=>'<span style="display:block">'+esc(line)+'</span>').join('')}</h1>${points[0]?.description?'<p class="ss2-description">'+esc(points[0].description)+'</p>':''}</div>${hero?'<div class="ss2-hero-wrap"><div class="ss2-hero-frame">'+photo(hero,'현재 상품 '+p.style+' 매장 마네킹 착용 모습')+'</div><div class="ss2-photo-signature"><span>GIORDANO</span><span>매장 마네킹 실제 착용사진</span></div></div>':'<div class="ss2-photo-signature ss2-photo-signature-empty"><span>GIORDANO</span><span></span></div>'}</section>`;
+ body+=`<section data-product-intro data-intro-layout="benefit-and-mannequin" data-editorial-layout="magazine-half-dark" class="ss2-intro${hero?'':' ss2-no-hero'}"><div class="ss2-intro-band"><div class="ss2-intro-topbar"><span class="ss2-intro-store">동탄롯데백화점 공식 매장</span><div class="ss2-product-line"><span>${esc(name)}</span><small data-style-number>STYLE NO. ${esc(p.style)}</small></div></div><p class="ss2-kicker">${esc(name)}</p><h1 data-benefit-headline data-template-main-title data-template-default-title="${esc(headline.join('\n'))}" style="white-space:pre-line;overflow-wrap:anywhere;">${templateMainHeadline(p)?esc(templateMainHeadline(p)):headline.map(line=>'<span style="display:block">'+esc(line)+'</span>').join('')}</h1></div>${hero?'<div class="ss2-hero-wrap"><div class="ss2-hero-frame">'+photo(hero,'현재 상품 '+p.style+' 매장 마네킹 착용 모습')+'</div><div class="ss2-photo-signature"><span>GIORDANO</span><span>매장 마네킹 실제 착용사진</span></div></div>':'<div class="ss2-photo-signature ss2-photo-signature-empty"><span>GIORDANO</span><span></span></div>'}</section>`;
  body+=topShippingStripSection();
 
  if(includeVideo){
