@@ -588,6 +588,11 @@ export function createSmartstoreRoutes({
       }
       const fields = JSON.parse(url.searchParams.get('fields') || '{}');
       const { edits, detailTemplate } = extractSmartstoreEdits(fields, current.detailTemplate);
+      if (Array.isArray(current.customColors) && current.customColors.length && Array.isArray(edits.colors)) {
+        const mergedColors = [...new Set([...edits.colors, ...current.customColors])];
+        const cNum = c => { const n = Number(String(c).match(/^\s*(\d{1,2})(?!\d)/)?.[1]); return n >= 1 && n <= 99 ? n : 100; };
+        edits.colors = mergedColors.sort((a, b) => cNum(a) - cNum(b));
+      }
       const p = await prepareSmartstoreDetail({ ...current, ...edits, detailTemplate }, state.folder);
       const comparison = await loadSmartstoreLinkedComparison(dataRoot, current.style, { preview: true });
       if (state.product !== current) {
@@ -944,6 +949,8 @@ export function createSmartstoreRoutes({
       } else {
         await productEdits.clearFields(current.style, ['customColors']);
       }
+      // 과거 수동 colors 편집값이 남아 있으면 customColors 병합을 덮어쓰지 않도록 함께 정리
+      await productEdits.clearFields(current.style, ['colors']).catch(() => {});
       const updated = await productEdits.apply({ ...current, officialColors, colors: [...officialColors] });
       if (updated.smartstoreDetail) {
         updated.smartstoreDetail = { ...updated.smartstoreDetail, displayColors: [...updated.colors] };
@@ -1448,6 +1455,11 @@ export function createSmartstoreRoutes({
       if (!state.product || !state.folder) throw Error('먼저 현재 상품 정보와 상세 미리보기를 준비해 주세요.');
       if (b.product?.style !== state.product.style) throw Error('현재 상품의 품번을 다시 확인해 주세요.');
       const { edits, detailTemplate } = extractSmartstoreEdits(b.product, state.product.detailTemplate, { sliceStrings: true });
+      if (Array.isArray(state.product.customColors) && state.product.customColors.length && Array.isArray(edits.colors)) {
+        const mergedColors = [...new Set([...edits.colors, ...state.product.customColors])];
+        const cNum = c => { const n = Number(String(c).match(/^\s*(\d{1,2})(?!\d)/)?.[1]); return n >= 1 && n <= 99 ? n : 100; };
+        edits.colors = mergedColors.sort((a, b) => cNum(a) - cNum(b));
+      }
       const product = { ...state.product, ...edits, detailTemplate };
       const folder = state.folder;
       smartBot.stopped = false;

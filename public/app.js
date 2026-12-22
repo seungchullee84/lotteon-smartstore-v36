@@ -1483,6 +1483,24 @@ function setProductInput(field,value,p){
  // Avoid normalizing and restoring an edited value, which moves its caret and interrupts IME.
  if(field.value!==next)field.value=next;
 }
+window.syncCustomColorsToForm=function syncCustomColorsToForm(style,colors){
+ if(!style||!Array.isArray(colors))return;
+ const mem=localProductEdits.get(style);
+ if(mem&&Object.hasOwn(mem,'colors')){delete mem.colors;}
+ try{
+  const saved=JSON.parse(localStorage.getItem('product-edits.v1.'+style)||'{}');
+  if(saved&&Object.hasOwn(saved,'colors')){
+   delete saved.colors;
+   if(Object.keys(saved).length)localStorage.setItem('product-edits.v1.'+style,JSON.stringify(saved));
+   else localStorage.removeItem('product-edits.v1.'+style);
+  }
+ }catch{}
+ if(product&&product.style===style){
+  product.colors=[...colors];
+  const form=$('form');
+  if(form?.elements?.colors)form.elements.colors.value=colors.join(',');
+ }
+};
 function editedValuesFor(p){
  if(!localProductEdits.has(p.style)){
   let saved={};try{saved=JSON.parse(localStorage.getItem('product-edits.v1.'+p.style)||'{}');}catch{}
