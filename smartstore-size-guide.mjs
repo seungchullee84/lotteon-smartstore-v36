@@ -18,6 +18,20 @@ export const SIZE_GUIDE_TIP_PRESETS=Object.freeze([
  {id:'pants-thigh',label:'하의 허리·허벅지',text:'정사이즈로 나와 평소 입으시는 허리 인치에 맞춰 선택하시면 됩니다. 허벅지가 탄탄하신 분은 한 치수 업을 권장합니다.'},
 ]);
 
+export const DEFAULT_STAFF_PROFILES=Object.freeze([
+ {id:'male-manager',label:'남매니저',gender:'men',height:'',weight:'',usualTop:'',usualBottom:''},
+ {id:'female-staff-1',label:'여직원 1',gender:'women',height:'',weight:'',usualTop:'',usualBottom:''},
+ {id:'female-staff-2',label:'여직원 2',gender:'women',height:'',weight:'',usualTop:'',usualBottom:''},
+]);
+
+export const STAFF_FIT_NOTE_PRESETS=Object.freeze([
+ {id:'neat',label:'깔끔 정사이즈',text:'어깨와 품이 정사이즈로 깔끔하게 맞아요.'},
+ {id:'relaxed',label:'적당히 여유',text:'품이 적당히 여유롭게 떨어져 편하게 입기 좋아요.'},
+ {id:'oversized',label:'넉넉한 오버핏',text:'전체적으로 넉넉한 오버핏으로 여유 있게 맞아요.'},
+ {id:'layering',label:'이너 겹쳐입기',text:'안에 니트나 후드를 겹쳐 입기 좋은 여유감이에요.'},
+ {id:'size-up',label:'한 치수 업 추천',text:'살짝 슬림한 편이라 여유 있게 입으시려면 한 치수 업 추천해요.'},
+]);
+
 const ACCESSORY_RE=/벨트|머플러|목도리|양말|삭스|모자|볼캡|캡모자|비니|장갑|글러브|우산|가방|백팩|에코백|크로스백|토트백|파우치|스카프|넥워머|신발|슬리퍼|슈즈|지갑|키링|잡화|액세서리/i;
 const BOTTOM_RE=/의류하의|PANTS|TROUSERS|바지|팬츠|슬랙스|청바지|데님\s*팬츠|반바지|스커트|치마|레깅스|조거|카고/i;
 const OUTER_RE=/의류아우터|\bOUTER\b|패딩|점퍼|자켓|재킷|코트|블루종|무스탕|바람막이|윈드브레이커|야상|트렌치|베스트|조끼/i;
@@ -192,8 +206,70 @@ export function defaultSizeGuide(product){
   fitFeel,
   usualHeader:kind==='bottom'?'평소 허리':'평소 호수',
   rows,
+  staffReviews:[],
   managerTip:defaultTip(kind,fitFeel),
  };
+}
+
+function staffProfilesPath(dataRoot){
+ return path.join(dataRoot,'store-staff-profiles.json');
+}
+
+function sanitizeStaffProfile(raw,index){
+ const id=clean(raw?.id||`staff-${index+1}`).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,32)||`staff-${index+1}`;
+ const label=clean(raw?.label).slice(0,24);
+ if(!label)return null;
+ const gender=['men','women','unisex'].includes(raw?.gender)?raw.gender:'unisex';
+ const height=clean(raw?.height).replace(/[^0-9.~-]/g,'').slice(0,12);
+ const weight=clean(raw?.weight).replace(/[^0-9.~-]/g,'').slice(0,12);
+ const usualTop=clean(raw?.usualTop).slice(0,24);
+ const usualBottom=clean(raw?.usualBottom).slice(0,24);
+ return {id,label,gender,height,weight,usualTop,usualBottom};
+}
+
+export async function readStaffProfiles(dataRoot){
+ if(!dataRoot)return DEFAULT_STAFF_PROFILES.map(p=>({...p}));
+ try{
+  const parsed=JSON.parse(await readFile(staffProfilesPath(dataRoot),'utf8'));
+  const list=Array.isArray(parsed?.profiles)?parsed.profiles:Array.isArray(parsed)?parsed:[];
+  const cleaned=list.map(sanitizeStaffProfile).filter(Boolean);
+  if(cleaned.length)return cleaned;
+ }catch(e){
+  if(e.code!=='ENOENT'&&!(e instanceof SyntaxError))throw e;
+ }
+ return DEFAULT_STAFF_PROFILES.map(p=>({...p}));
+}
+
+export async function saveStaffProfiles(dataRoot,profiles){
+ if(!dataRoot)throw Error('저장 경로를 확인해 주세요.');
+ const list=(Array.isArray(profiles)?profiles:[]).slice(0,12).map(sanitizeStaffProfile).filter(Boolean);
+ if(!list.length)throw Error('최소 1명 이상의 스태프 이름을 입력해 주세요.');
+ const file=staffProfilesPath(dataRoot);
+ await mkdir(path.dirname(file),{recursive:true});
+ const tmp=file+'.tmp';
+ const payload={version:1,updatedAt:new Date().toISOString(),profiles:list};
+ await writeFile(tmp,JSON.stringify(payload,null,2),'utf8');
+ await rename(tmp,file);
+ return list;
+}
+
+function sanitizeStaffReviews(reviews){
+ if(!Array.isArray(reviews))return [];
+ const out=[];
+ for(const item of reviews.slice(0,10)){
+  const label=clean(item?.label).slice(0,24);
+  if(!label)continue;
+  const id=clean(item?.id).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,32);
+  const gender=['men','women','unisex'].includes(item?.gender)?item.gender:'unisex';
+  const height=clean(item?.height).replace(/[^0-9.~-]/g,'').slice(0,12);
+  const weight=clean(item?.weight).replace(/[^0-9.~-]/g,'').slice(0,12);
+  const usual=clean(item?.usual).slice(0,28);
+  const wornSize=clean(item?.wornSize).slice(0,24);
+  const note=clean(item?.note).slice(0,120);
+  const enabled=item?.enabled===true;
+  out.push({id,label,gender,height,weight,usual,wornSize,note,enabled});
+ }
+ return out;
 }
 
 function validStyle(style){
@@ -245,6 +321,7 @@ export async function resolveSizeGuide(product,dataRoot){
   usualHeader:typeof saved.usualHeader==='string'&&clean(saved.usualHeader)?clean(saved.usualHeader).slice(0,24):base.usualHeader,
   mannequinNote:typeof saved.mannequinNote==='string'?clean(saved.mannequinNote).slice(0,80):null,
   rows:sanitizeRows(saved.rows,base.rows),
+  staffReviews:sanitizeStaffReviews(saved.staffReviews),
   managerTip:typeof saved.managerTip==='string'?clean(saved.managerTip).slice(0,220):base.managerTip,
   updatedAt:saved.updatedAt||null,
  };
@@ -260,6 +337,7 @@ export async function saveSizeGuideConfig(product,dataRoot,payload={}){
  const base=defaultSizeGuide(product);
  const fitFeel=SIZE_GUIDE_FITS.some(f=>f.key===payload.fitFeel)?payload.fitFeel:base.fitFeel;
  const rows=sanitizeRows(payload.rows,base.rows);
+ const staffReviews=sanitizeStaffReviews(payload.staffReviews);
  const managerTip=typeof payload.managerTip==='string'?clean(payload.managerTip).slice(0,220):base.managerTip;
  const usualHeader=typeof payload.usualHeader==='string'&&clean(payload.usualHeader)?clean(payload.usualHeader).slice(0,24):base.usualHeader;
  const mannequinNote=typeof payload.mannequinNote==='string'?clean(payload.mannequinNote).slice(0,80):null;
@@ -272,6 +350,7 @@ export async function saveSizeGuideConfig(product,dataRoot,payload={}){
   usualHeader,
   ...(mannequinNote!==null?{mannequinNote}:{}),
   rows,
+  staffReviews,
   managerTip,
   updatedAt:new Date().toISOString(),
  };
@@ -286,9 +365,20 @@ export async function saveSizeGuideConfig(product,dataRoot,payload={}){
  };
 }
 
+function formatStaffSpecs(staff){
+ const parts=[];
+ if(staff.height)parts.push(`${staff.height}cm`);
+ if(staff.weight)parts.push(`${staff.weight}kg`);
+ if(staff.usual)parts.push(`평소 ${staff.usual}`);
+ return parts.join(' · ');
+}
+
 export function sizeGuideSection(product,{mannequinNote=''}={}){
  const guide=product?.smartstoreDetail?.sizeGuide||defaultSizeGuide(product);
- if(!guide||guide.enabled!==true||!Array.isArray(guide.rows)||!guide.rows.length)return '';
+ if(!guide||guide.enabled!==true)return '';
+ const hasRows=Array.isArray(guide.rows)&&guide.rows.length>0;
+ const activeStaff=(Array.isArray(guide.staffReviews)?guide.staffReviews:[]).filter(s=>s.enabled===true&&clean(s.wornSize));
+ if(!hasRows&&!activeStaff.length)return '';
  const usualHeader=guide.usualHeader||(guide.kind==='bottom'?'평소 허리':'평소 호수');
  const resolvedMannequin=typeof guide.mannequinNote==='string'?guide.mannequinNote:mannequinNote;
  const fitBar=SIZE_GUIDE_FITS.map(item=>{
@@ -298,7 +388,30 @@ export function sizeGuideSection(product,{mannequinNote=''}={}){
  const mannequinRow=resolvedMannequin
   ?`<div data-size-guide-mannequin style="display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:20px 24px;background:#faf9f6;border:1px solid #e2ddd3;margin:0 0 28px;"><span style="font-size:22px;font-weight:700;color:#7a5c3c;">매장 마네킹 착용 기준</span><strong style="font-size:26px;font-weight:800;color:#141414;">${esc(resolvedMannequin)}</strong></div>`
   :'';
- const rowsHtml=guide.rows.map((row,i)=>`<tr style="${i?'border-top:1px solid #e6e2d9;':''}"><th scope="row" style="padding:20px 14px;text-align:left;font-size:30px;font-weight:800;color:#141414;white-space:nowrap;width:120px;">${esc(row.size)}</th><td style="padding:20px 14px;font-size:26px;font-weight:700;color:#7a5c3c;line-height:1.35;">${esc(row.usual)}</td><td style="padding:20px 14px;font-size:25px;font-weight:500;color:#333;line-height:1.4;">${esc(row.body)}</td></tr>`).join('');
+ const rowsHtml=hasRows
+  ?`<table style="width:100%;border-collapse:collapse;border-top:1.5px solid #171717;border-bottom:1.5px solid #171717;">`
+   +`<thead><tr style="background:#f6f4ef;border-bottom:1px solid #d8d2c6;"><th scope="col" style="padding:16px 14px;text-align:left;font-size:22px;font-weight:700;color:#555;">사이즈</th><th scope="col" style="padding:16px 14px;text-align:left;font-size:22px;font-weight:700;color:#555;">${esc(usualHeader)}</th><th scope="col" style="padding:16px 14px;text-align:left;font-size:22px;font-weight:700;color:#555;">추천 체형 참고</th></tr></thead>`
+   +`<tbody>${guide.rows.map((row,i)=>`<tr style="${i?'border-top:1px solid #e6e2d9;':''}"><th scope="row" style="padding:20px 14px;text-align:left;font-size:30px;font-weight:800;color:#141414;white-space:nowrap;width:120px;">${esc(row.size)}</th><td style="padding:20px 14px;font-size:26px;font-weight:700;color:#7a5c3c;line-height:1.35;">${esc(row.usual)}</td><td style="padding:20px 14px;font-size:25px;font-weight:500;color:#333;line-height:1.4;">${esc(row.body)}</td></tr>`).join('')}</tbody></table>`
+  :'';
+ const staffHtml=activeStaff.length
+  ?`<div data-size-guide-staff style="margin:32px 0 0;border-top:1.5px solid #171717;padding-top:24px;">`
+   +`<div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px;">`
+   +`<div style="font-size:28px;font-weight:800;color:#141414;letter-spacing:-0.5px;">동탄점 매장 스태프 착용 참고</div>`
+   +`<span class="ss1-en" style="font-size:20px;font-weight:700;color:#7a5c3c;">STAFF FIT</span></div>`
+   +`<div style="display:flex;flex-direction:column;gap:14px;">`
+   +activeStaff.map(staff=>{
+    const specs=formatStaffSpecs(staff);
+    const sizeText=/착용$/.test(staff.wornSize)?staff.wornSize:`${staff.wornSize} 착용`;
+    return `<div data-staff-review style="padding:22px 24px;background:#f6f4ef;border:1px solid #dfd9ce;">`
+     +`<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;${staff.note?'margin-bottom:12px;':''}">`
+     +`<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;"><strong style="font-size:27px;font-weight:800;color:#141414;">${esc(staff.label)}</strong>${specs?`<span style="font-size:23px;font-weight:600;color:#555;">${esc(specs)}</span>`:''}</div>`
+     +`<span style="display:inline-block;padding:8px 18px;background:#171717;color:#ffffff;font-size:24px;font-weight:800;line-height:1.2;white-space:nowrap;">${esc(sizeText)}</span>`
+     +`</div>`
+     +(staff.note?`<p style="margin:0;font-size:25px;font-weight:500;line-height:1.55;color:#2c2a27;">“${esc(staff.note)}”</p>`:'')
+     +`</div>`;
+   }).join('')
+   +`</div></div>`
+  :'';
  const tipHtml=guide.managerTip
   ?`<div data-size-guide-tip style="margin:28px 0 0;padding:24px 26px;background:#faf9f6;border-left:4px solid #7a5c3c;"><div style="font-size:22px;font-weight:800;color:#7a5c3c;margin-bottom:8px;">동탄 매장 매니저 한마디</div><p style="margin:0;font-size:26px;font-weight:500;line-height:1.58;color:#222;">${esc(guide.managerTip)}</p></div>`
   :'';
@@ -308,9 +421,8 @@ export function sizeGuideSection(product,{mannequinNote=''}={}){
   +`<span class="ss1-en" style="font-size:22px;font-weight:700;letter-spacing:0.8px;color:#7a5c3c;white-space:nowrap;">SIZE GUIDE</span></div>`
   +`<div style="margin:0 0 24px;"><div style="font-size:22px;font-weight:700;color:#555;margin-bottom:12px;">착용 핏 체감</div><div data-size-guide-fit-bar style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;">${fitBar}</div></div>`
   +mannequinRow
-  +`<table style="width:100%;border-collapse:collapse;border-top:1.5px solid #171717;border-bottom:1.5px solid #171717;">`
-  +`<thead><tr style="background:#f6f4ef;border-bottom:1px solid #d8d2c6;"><th scope="col" style="padding:16px 14px;text-align:left;font-size:22px;font-weight:700;color:#555;">사이즈</th><th scope="col" style="padding:16px 14px;text-align:left;font-size:22px;font-weight:700;color:#555;">${esc(usualHeader)}</th><th scope="col" style="padding:16px 14px;text-align:left;font-size:22px;font-weight:700;color:#555;">추천 체형 참고</th></tr></thead>`
-  +`<tbody>${rowsHtml}</tbody></table>`
+  +rowsHtml
+  +staffHtml
   +tipHtml
   +`<p style="margin:22px 0 0;font-size:21px;font-weight:500;line-height:1.6;color:#666;">※ 롯데백화점 동탄점 매장 응대 기준 참고 가이드이며, 체형과 선호 핏에 따라 차이가 있을 수 있습니다. 아래 공식 실측표와 함께 확인해 주세요.</p>`
   +`</section>`;
