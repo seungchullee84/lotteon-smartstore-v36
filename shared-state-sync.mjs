@@ -17,6 +17,7 @@ const SAFE_SINGLE_JSON_FILES=[
  'store-sales-diagnostics.json',
  'sales-style-aliases.json',
  'sales-revision-done.json',
+ 'store-staff-profiles.json',
 ];
 const SAFE_JSON_NAME=/^[A-Za-z0-9._-]+\.json$/;
 const STYLE_DIR_NAME=/^\d{5,8}$/;

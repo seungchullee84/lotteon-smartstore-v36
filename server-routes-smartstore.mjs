@@ -52,7 +52,15 @@ import { prepareMainImage } from './main-image.mjs';
 import { desktopDirectory } from './desktop-downloads.mjs';
 import { STORE_BANNER_URL } from './smartstore-store-banner.mjs';
 import { exportSmartstoreManualPackage } from './smartstore-manual-package.mjs';
-import { resolveSizeGuide, saveSizeGuideConfig, SIZE_GUIDE_FITS, SIZE_GUIDE_TIP_PRESETS } from './smartstore-size-guide.mjs';
+import {
+  resolveSizeGuide,
+  saveSizeGuideConfig,
+  readStaffProfiles,
+  saveStaffProfiles,
+  SIZE_GUIDE_FITS,
+  SIZE_GUIDE_TIP_PRESETS,
+  STAFF_FIT_NOTE_PRESETS,
+} from './smartstore-size-guide.mjs';
 import { mannequinWearingNote } from './smartstore-template-one.mjs';
 import { spawn } from 'node:child_process';
 
@@ -381,8 +389,15 @@ export function createSmartstoreRoutes({
     }
     if (req.method === 'GET' && url.pathname === '/api/smartstore-size-guide') {
       const current = state.product;
+      const staffProfiles = await readStaffProfiles(dataRoot);
       if (!current) {
-        json(res, 200, { hasProduct: false, fits: SIZE_GUIDE_FITS, presets: SIZE_GUIDE_TIP_PRESETS });
+        json(res, 200, {
+          hasProduct: false,
+          fits: SIZE_GUIDE_FITS,
+          presets: SIZE_GUIDE_TIP_PRESETS,
+          staffProfiles,
+          staffNotePresets: STAFF_FIT_NOTE_PRESETS,
+        });
         return true;
       }
       const guide = await resolveSizeGuide(current, dataRoot);
@@ -390,10 +405,13 @@ export function createSmartstoreRoutes({
         hasProduct: true,
         style: current.style,
         sourceUrl: current.sourceUrl || '',
+        productSizes: Array.isArray(current.sizes) ? current.sizes : [],
         defaultMannequinNote: mannequinWearingNote(current),
         guide,
         fits: SIZE_GUIDE_FITS,
         presets: SIZE_GUIDE_TIP_PRESETS,
+        staffProfiles,
+        staffNotePresets: STAFF_FIT_NOTE_PRESETS,
       });
       return true;
     }
@@ -803,6 +821,12 @@ export function createSmartstoreRoutes({
       });
       return true;
     }
+    if (url.pathname === '/api/store-staff-profiles') {
+      const savedProfiles = await saveStaffProfiles(dataRoot, b.profiles);
+      json(res, 200, { ok: true, staffProfiles: savedProfiles });
+      return true;
+    }
+
     if (url.pathname === '/api/smartstore-size-guide') {
       if (state.busy || !state.product || b.style !== state.product.style) {
         throw Error('현재 스마트스토어 상품과 작업 상태를 확인해 주세요.');
@@ -817,6 +841,7 @@ export function createSmartstoreRoutes({
         usualHeader: b.usualHeader,
         mannequinNote: b.mannequinNote,
         rows: b.rows,
+        staffReviews: b.staffReviews,
         managerTip: b.managerTip,
         reset: b.reset === true,
       });

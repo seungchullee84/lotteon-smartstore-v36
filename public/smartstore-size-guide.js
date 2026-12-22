@@ -2,11 +2,16 @@
   'use strict';
 
   const FIT_LABELS = { slim: '슬림하게 나옴', regular: '정사이즈', loose: '여유 · 오버핏' };
+  const GENDER_LABELS = { men: '남성', women: '여성', unisex: '공용' };
   let currentStyle = '';
   let currentSourceUrl = '';
+  let currentProductSizes = [];
   let defaultMannequinNote = '';
   let currentGuide = null;
   let currentPresets = [];
+  let currentStaffProfiles = [];
+  let currentStaffNotePresets = [];
+  let showAllStaff = false;
   let loading = false;
 
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -34,7 +39,7 @@
       </summary>
       <div class="size-guide-body">
         <div class="size-guide-row">
-          <span class="size-guide-label">착용 핏 체감</span>
+          <span class="size-guide-label">착용 핏 체감 <small>(누르면 매니저 한마디 자동 전환)</small></span>
           <div id="sizeGuideFitGroup" class="size-guide-fit-group" role="group" aria-label="착용 핏 체감 선택">
             <button type="button" class="secondary size-guide-fit-btn" data-fit="slim">슬림하게 나옴</button>
             <button type="button" class="secondary size-guide-fit-btn" data-fit="regular">정사이즈</button>
@@ -58,6 +63,29 @@
           </div>
           <div id="sizeGuideRows" class="size-guide-rows"></div>
         </div>
+
+        <div class="size-guide-staff-box">
+          <div class="size-guide-row-head">
+            <span class="size-guide-label">👥 동탄점 매장 스태프 착용 참고 <small>(착용 사이즈 입력·체크한 직원만 표시)</small></span>
+            <label class="size-guide-inline-check">
+              <input type="checkbox" id="sizeGuideShowAllStaff">
+              <span>전체 직원 보기</span>
+            </label>
+          </div>
+          <details id="staffProfilesEditor" class="staff-profiles-editor">
+            <summary class="staff-profiles-summary">⚙️ 남매니저 · 여직원 1 · 여직원 2 기본 키·몸무게 설정 (1회 저장 → 전 상품 공용)</summary>
+            <div class="staff-profiles-body">
+              <div id="staffProfilesList" class="staff-profiles-list"></div>
+              <div class="staff-profiles-actions">
+                <button type="button" id="addStaffProfileBtn" class="secondary size-guide-mini-btn">+ 직원 추가</button>
+                <button type="button" id="saveStaffProfilesBtn" class="size-guide-mini-btn">기본 프로필 저장</button>
+                <span id="staffProfilesStatus" class="note" role="status" aria-live="polite"></span>
+              </div>
+            </div>
+          </details>
+          <div id="sizeGuideStaffReviews" class="size-guide-staff-reviews"></div>
+        </div>
+
         <div class="size-guide-row">
           <label class="size-guide-label" for="sizeGuideTipInput">동탄 매장 매니저 한마디 <small>(비우면 숨김)</small></label>
           <div id="sizeGuideTipChips" class="size-guide-tip-chips"></div>
@@ -110,6 +138,26 @@
       if (last) last.focus();
     });
 
+    details.querySelector('#sizeGuideShowAllStaff').addEventListener('change', (e) => {
+      if (currentGuide) currentGuide.staffReviews = collectStaffReviews();
+      showAllStaff = e.target.checked === true;
+      renderStaffReviews();
+    });
+
+    details.querySelector('#addStaffProfileBtn').addEventListener('click', () => {
+      currentStaffProfiles = [...collectStaffProfiles(), {
+        id: 'staff-' + Date.now().toString(36),
+        label: '',
+        gender: 'women',
+        height: '',
+        weight: '',
+        usualTop: '',
+        usualBottom: '',
+      }];
+      renderStaffProfilesEditor();
+    });
+
+    details.querySelector('#saveStaffProfilesBtn').addEventListener('click', saveStaffProfilesNow);
     details.querySelector('#sizeGuideSaveBtn').addEventListener('click', () => saveGuide({}));
     details.querySelector('#sizeGuideResetBtn').addEventListener('click', () => saveGuide({ reset: true }));
     details.addEventListener('toggle', () => {
@@ -165,6 +213,221 @@
     });
   }
 
+  function renderStaffProfilesEditor() {
+    const panel = document.getElementById('sizeGuidePanel');
+    if (!panel) return;
+    const wrap = panel.querySelector('#staffProfilesList');
+    wrap.innerHTML = `
+      <div class="staff-profile-head">
+        <span>호칭</span><span>성별</span><span>키(cm)</span><span>몸무게(kg)</span><span>평소 상의</span><span>평소 하의</span><span></span>
+      </div>
+      ${currentStaffProfiles.map((p, i) => `
+        <div class="staff-profile-row" data-profile-idx="${i}" data-profile-id="${esc(p.id)}">
+          <input type="text" class="sp-label" value="${esc(p.label)}" maxlength="24" placeholder="남매니저">
+          <select class="sp-gender" aria-label="성별">
+            <option value="men"${p.gender === 'men' ? ' selected' : ''}>남성</option>
+            <option value="women"${p.gender === 'women' ? ' selected' : ''}>여성</option>
+            <option value="unisex"${p.gender === 'unisex' ? ' selected' : ''}>공용</option>
+          </select>
+          <input type="text" class="sp-height" value="${esc(p.height)}" maxlength="12" placeholder="178">
+          <input type="text" class="sp-weight" value="${esc(p.weight)}" maxlength="12" placeholder="76">
+          <input type="text" class="sp-top" value="${esc(p.usualTop)}" maxlength="24" placeholder="100~105">
+          <input type="text" class="sp-bottom" value="${esc(p.usualBottom)}" maxlength="24" placeholder="32인치">
+          <button type="button" class="secondary sp-del" title="삭제" aria-label="직원 삭제">×</button>
+        </div>
+      `).join('')}
+    `;
+    wrap.querySelectorAll('.sp-del').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.closest('.staff-profile-row')?.dataset.profileIdx);
+        const list = collectStaffProfiles();
+        if (list.length <= 1) return;
+        list.splice(idx, 1);
+        currentStaffProfiles = list;
+        renderStaffProfilesEditor();
+      });
+    });
+  }
+
+  function collectStaffProfiles() {
+    const panel = document.getElementById('sizeGuidePanel');
+    if (!panel) return currentStaffProfiles;
+    return Array.from(panel.querySelectorAll('.staff-profile-row')).map((row, idx) => ({
+      id: row.dataset.profileId || `staff-${idx + 1}`,
+      label: row.querySelector('.sp-label')?.value?.trim() || '',
+      gender: row.querySelector('.sp-gender')?.value || 'unisex',
+      height: row.querySelector('.sp-height')?.value?.trim() || '',
+      weight: row.querySelector('.sp-weight')?.value?.trim() || '',
+      usualTop: row.querySelector('.sp-top')?.value?.trim() || '',
+      usualBottom: row.querySelector('.sp-bottom')?.value?.trim() || '',
+    }));
+  }
+
+  async function saveStaffProfilesNow() {
+    const panel = document.getElementById('sizeGuidePanel');
+    if (!panel) return;
+    const status = panel.querySelector('#staffProfilesStatus');
+    const profiles = collectStaffProfiles().filter((p) => p.label);
+    if (!profiles.length) {
+      status.textContent = '최소 1명 이상의 이름을 입력해 주세요.';
+      return;
+    }
+    status.textContent = '프로필 저장 중...';
+    try {
+      const res = await fetch('/api/store-staff-profiles', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profiles }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw Error(data.error || '저장하지 못했습니다.');
+      currentStaffProfiles = data.staffProfiles || profiles;
+      renderStaffProfilesEditor();
+      renderStaffReviews();
+      status.textContent = '기본 프로필 저장 완료 (전 상품 공용)';
+    } catch (err) {
+      status.textContent = err.message || '저장 오류';
+    }
+  }
+
+  function mergedStaffItems() {
+    const savedList = Array.isArray(currentGuide?.staffReviews) ? currentGuide.staffReviews : [];
+    const byId = new Map(savedList.map((s) => [s.id || s.label, s]));
+    const isBottom = currentGuide?.kind === 'bottom';
+    const prodGender = currentGuide?.gender || 'unisex';
+    const result = [];
+
+    for (const p of currentStaffProfiles) {
+      const saved = byId.get(p.id) || byId.get(p.label);
+      const genderMatch = showAllStaff || prodGender === 'unisex' || p.gender === 'unisex' || p.gender === prodGender || saved?.enabled === true;
+      if (!genderMatch) continue;
+      const defaultUsual = isBottom ? (p.usualBottom || p.usualTop) : (p.usualTop || p.usualBottom);
+      result.push({
+        id: p.id,
+        label: p.label,
+        gender: p.gender,
+        height: p.height || saved?.height || '',
+        weight: p.weight || saved?.weight || '',
+        usual: defaultUsual || saved?.usual || '',
+        wornSize: saved?.wornSize || '',
+        note: saved?.note || '',
+        enabled: saved?.enabled === true,
+      });
+    }
+    return result;
+  }
+
+  function renderStaffReviews() {
+    const panel = document.getElementById('sizeGuidePanel');
+    if (!panel) return;
+    const wrap = panel.querySelector('#sizeGuideStaffReviews');
+    if (!currentGuide) {
+      wrap.innerHTML = '<p class="note">상품을 수집하면 성별에 맞는 매장 스태프가 표시됩니다.</p>';
+      return;
+    }
+    const items = mergedStaffItems();
+    if (!items.length) {
+      wrap.innerHTML = '<p class="note">표시할 스태프가 없습니다. 위 <b>전체 직원 보기</b>를 누르거나 기본 프로필을 추가해 주세요.</p>';
+      return;
+    }
+    const sizes = currentProductSizes.length ? currentProductSizes : (currentGuide.rows || []).map((r) => r.size).filter(Boolean);
+    wrap.innerHTML = items.map((s, i) => {
+      const specParts = [];
+      if (s.height) specParts.push(`${s.height}cm`);
+      if (s.weight) specParts.push(`${s.weight}kg`);
+      if (s.usual) specParts.push(`평소 ${s.usual}`);
+      const specText = specParts.length ? specParts.join(' · ') : '키·몸무게 미입력 (위 ⚙️ 설정에서 1회 입력)';
+      const sizeBtns = sizes.slice(0, 8).map((sz) =>
+        `<button type="button" class="secondary sr-size-pill${s.wornSize === sz ? ' is-active' : ''}" data-size="${esc(sz)}">${esc(sz)}</button>`
+      ).join('');
+      const noteChips = currentStaffNotePresets.map((p) =>
+        `<button type="button" class="secondary sr-note-chip" data-note="${esc(p.text)}">${esc(p.label)}</button>`
+      ).join('');
+      return `
+        <div class="staff-review-card${s.enabled ? ' is-checked' : ''}" data-sr-idx="${i}" data-sr-id="${esc(s.id)}" data-sr-label="${esc(s.label)}" data-sr-gender="${esc(s.gender)}" data-sr-height="${esc(s.height)}" data-sr-weight="${esc(s.weight)}" data-sr-usual="${esc(s.usual)}">
+          <div class="staff-review-head">
+            <label class="staff-review-check">
+              <input type="checkbox" class="sr-enabled"${s.enabled ? ' checked' : ''}>
+              <strong>${esc(s.label)}</strong>
+              <span class="sr-gender-tag">${esc(GENDER_LABELS[s.gender] || '공용')}</span>
+            </label>
+            <span class="staff-review-specs">${esc(specText)}</span>
+          </div>
+          <div class="staff-review-controls">
+            <div class="sr-size-row">
+              <span class="sr-sub-label">착용 사이즈</span>
+              <div class="sr-size-pills">${sizeBtns}</div>
+              <input type="text" class="sr-worn-size" value="${esc(s.wornSize)}" maxlength="24" placeholder="직접 입력(예: L)">
+            </div>
+            <div class="sr-note-row">
+              <div class="sr-note-chips">${noteChips}</div>
+              <input type="text" class="sr-note" value="${esc(s.note)}" maxlength="120" placeholder="착용 소감 한 줄 (예: 품이 적당히 여유롭게 맞아요.)">
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    wrap.querySelectorAll('.staff-review-card').forEach((card) => {
+      const cb = card.querySelector('.sr-enabled');
+      const sizeInput = card.querySelector('.sr-worn-size');
+      const noteInput = card.querySelector('.sr-note');
+      const syncCardState = () => card.classList.toggle('is-checked', cb.checked);
+      cb.addEventListener('change', syncCardState);
+
+      card.querySelectorAll('.sr-size-pill').forEach((pill) => {
+        pill.addEventListener('click', () => {
+          sizeInput.value = pill.dataset.size;
+          card.querySelectorAll('.sr-size-pill').forEach((b) => b.classList.toggle('is-active', b === pill));
+          cb.checked = true;
+          syncCardState();
+        });
+      });
+      sizeInput.addEventListener('input', () => {
+        const val = sizeInput.value.trim();
+        card.querySelectorAll('.sr-size-pill').forEach((b) => b.classList.toggle('is-active', b.dataset.size === val));
+        if (val && !cb.checked) {
+          cb.checked = true;
+          syncCardState();
+        }
+      });
+      card.querySelectorAll('.sr-note-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          noteInput.value = chip.dataset.note;
+          if (sizeInput.value.trim()) {
+            cb.checked = true;
+            syncCardState();
+          }
+        });
+      });
+    });
+  }
+
+  function collectStaffReviews() {
+    const panel = document.getElementById('sizeGuidePanel');
+    if (!panel) return currentGuide?.staffReviews || [];
+    const visibleCards = Array.from(panel.querySelectorAll('.staff-review-card'));
+    const visibleIds = new Set();
+    const collected = visibleCards.map((card) => {
+      const id = card.dataset.srId || '';
+      visibleIds.add(id);
+      return {
+        id,
+        label: card.dataset.srLabel || '',
+        gender: card.dataset.srGender || 'unisex',
+        height: card.dataset.srHeight || '',
+        weight: card.dataset.srWeight || '',
+        usual: card.dataset.srUsual || '',
+        wornSize: card.querySelector('.sr-worn-size')?.value?.trim() || '',
+        note: card.querySelector('.sr-note')?.value?.trim() || '',
+        enabled: card.querySelector('.sr-enabled')?.checked === true,
+      };
+    });
+    // 숨겨진 타성별 저장 항목 보존
+    const preserved = (currentGuide?.staffReviews || []).filter((s) => s.id && !visibleIds.has(s.id) && s.enabled && s.wornSize);
+    return [...collected, ...preserved];
+  }
+
   function renderPanel() {
     const panel = mountPanel();
     if (!panel) return;
@@ -175,6 +438,8 @@
     const mannequinInput = panel.querySelector('#sizeGuideMannequinInput');
     const usualHeaderInput = panel.querySelector('#sizeGuideUsualHeaderInput');
 
+    renderStaffProfilesEditor();
+
     if (!currentGuide) {
       badge.textContent = '상품 수집 대기';
       badge.className = 'size-guide-badge';
@@ -184,17 +449,19 @@
       usualHeaderInput.value = '';
       tipInput.value = '';
       renderRows();
+      renderStaffReviews();
       return;
     }
 
     toggle.disabled = false;
     toggle.checked = currentGuide.enabled === true;
     const fitText = FIT_LABELS[currentGuide.fitFeel] || '정사이즈';
+    const activeStaffCount = (currentGuide.staffReviews || []).filter((s) => s.enabled && s.wornSize).length;
     if (!currentGuide.eligible && !currentGuide.enabled) {
       badge.textContent = '자동 숨김 (잡화·단일)';
       badge.className = 'size-guide-badge is-off';
     } else if (currentGuide.enabled) {
-      badge.textContent = `ON · ${fitText} · ${currentGuide.rows.length}개${currentGuide.customized ? ' (수정됨)' : ''}`;
+      badge.textContent = `ON · ${fitText} · ${currentGuide.rows.length}개${activeStaffCount ? ` · 스태프 ${activeStaffCount}명` : ''}${currentGuide.customized ? ' (수정됨)' : ''}`;
       badge.className = 'size-guide-badge is-on';
     } else {
       badge.textContent = 'OFF · 숨김';
@@ -205,6 +472,7 @@
     mannequinInput.value = typeof currentGuide.mannequinNote === 'string' ? currentGuide.mannequinNote : (defaultMannequinNote || '');
     usualHeaderInput.value = currentGuide.usualHeader || '평소 호수';
     renderRows();
+    renderStaffReviews();
 
     chipsWrap.innerHTML = currentPresets.map((p) =>
       `<button type="button" class="secondary size-guide-chip" data-preset-id="${esc(p.id)}">${esc(p.label)}</button>`
@@ -250,6 +518,7 @@
     statusEl.textContent = reset ? '초기화 중...' : '저장 중...';
     try {
       const cleanedRows = (enabledOnly ? currentGuide.rows : collectRows()).filter((r) => r.size);
+      const staffReviews = enabledOnly ? (currentGuide.staffReviews || []) : collectStaffReviews();
       const body = reset
         ? { style: currentStyle, sourceUrl: currentSourceUrl, reset: true }
         : {
@@ -260,6 +529,7 @@
             usualHeader: enabledOnly ? currentGuide.usualHeader : (usualHeaderInput.value || '').trim(),
             mannequinNote: enabledOnly ? currentGuide.mannequinNote : (mannequinInput.value || '').trim(),
             rows: cleanedRows,
+            staffReviews,
             managerTip: enabledOnly ? currentGuide.managerTip : (tipInput.value || '').trim(),
           };
       const res = await fetch('/api/smartstore-size-guide', {
@@ -286,15 +556,19 @@
       if (!res.ok) return;
       const data = await res.json();
       currentPresets = Array.isArray(data.presets) ? data.presets : currentPresets;
+      currentStaffProfiles = Array.isArray(data.staffProfiles) ? data.staffProfiles : currentStaffProfiles;
+      currentStaffNotePresets = Array.isArray(data.staffNotePresets) ? data.staffNotePresets : currentStaffNotePresets;
       if (!data.hasProduct) {
         currentStyle = '';
         currentSourceUrl = '';
+        currentProductSizes = [];
         defaultMannequinNote = '';
         currentGuide = null;
         renderPanel();
       } else if (force || data.style !== currentStyle || data.sourceUrl !== currentSourceUrl || !currentGuide) {
         currentStyle = data.style || '';
         currentSourceUrl = data.sourceUrl || '';
+        currentProductSizes = Array.isArray(data.productSizes) ? data.productSizes : [];
         defaultMannequinNote = data.defaultMannequinNote || '';
         currentGuide = data.guide || null;
         renderPanel();
@@ -309,7 +583,6 @@
     mountPanel();
     loadGuide(true);
 
-    // app.js의 register-state 이벤트로 품번 변경·수집 완료를 실시간 감지
     document.addEventListener('register-state', (e) => {
       const nextStyle = e.detail?.productStyle || '';
       if (nextStyle && nextStyle !== currentStyle) loadGuide(true);
