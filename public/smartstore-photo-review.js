@@ -98,7 +98,6 @@
    renderCustomColorTags();
    updatePhotoSummary();
    rememberSelection();
-   if(typeof refresh==='function')refresh();
    message.textContent=action==='add'
     ?`✓ [${data.color}] 색상을 추가했습니다. (상세페이지·판매 옵션에 번호순 반영 · 이제 사진을 지정해 주세요)`
     :`✓ 추가 색상 [${data.color}] 을(를) 삭제했습니다.`;

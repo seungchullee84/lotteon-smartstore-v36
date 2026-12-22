@@ -3,7 +3,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { readFile, writeFile, mkdir, mkdtemp, unlink, rmdir, rm } from 'node:fs/promises';
 import { pointPicker, savePointSelection } from './smartstore-point-picker.mjs';
-import { photoReview, savePhotoReview, photoReviewThumbnail, savePhotoReviewDraft } from './smartstore-photo-review.mjs';
+import { photoReview, savePhotoReview, photoReviewThumbnail, savePhotoReviewDraft, fastUpdatePhotoReviewColors } from './smartstore-photo-review.mjs';
 import { listTwoChoicePackages, readTwoChoicePackage, saveTwoChoicePackage, twoChoiceUploadParts } from './smartstore-two-choice-store.mjs';
 import { prepareCareLabelImages } from './smartstore-care-label.mjs';
 import { applyImportedPhotos, assertImportedPhotoCoverage } from './smartstore-photo-import.mjs';
@@ -954,7 +954,8 @@ export function createSmartstoreRoutes({
       }
       state.revision++;
       log(action === 'add' ? `품절·매장 색상 추가: ${cleanColor} (상세·판매 옵션 반영)` : `추가 색상 삭제: ${cleanColor}`);
-      const review = await photoReview(updated, { dataRoot, officialFolder: state.folder });
+      const review = fastUpdatePhotoReviewColors(current, updated, { dataRoot, officialFolder: state.folder })
+        || await photoReview(updated, { dataRoot, officialFolder: state.folder });
       json(res, 200, { ok: true, action, color: cleanColor, colors: updated.colors, customColors: updated.customColors || [], review });
       return true;
     }
