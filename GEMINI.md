@@ -205,7 +205,14 @@
   - **막판(최하단) SEO 텍스트 이미지 사이 끼임 방지 (`smartstore-detail-upload.mjs`)**: `ensureTrailingEditorTextComponent` 추가로 문서의 진짜 마지막 요소가 `.se-text`인지 확인 후, 마지막이 이미지면 해당 이미지 아래에 새 텍스트 칸(`ArrowDown`→`Enter`)을 생성해 맨 아래에만 입력하도록 수정.
   - **수동 업로드 패키지 저장 & 1줄 원클릭 복사 바 (`smartstore-manual-package.mjs`, `server.mjs`, `server-routes-smartstore.mjs`, `public/seo-text-extractor.js`, `public/app.js`, `public/mollie-editorial.css`)**: `[스마트스토어 상세페이지 만들기·저장]` 클릭 시 바탕화면 `이미지저장\<품번>_템플릿<1|2>_수동업로드\` 폴더에 20MB 이하 분할 PNG 3~4장(`01_상단_색상갤러리.png`~`04_하단_매장안내.png`) + `SEO_텍스트_상중하단_전체.txt`(상/중/하단 텍스트·배너 링크·순서 안내)를 일괄 저장하고 Windows 탐색기 자동 오픈. 상세 미리보기 하단에 `[① 상단 SEO 복사] [② 중단 포인트 복사] [③ 하단 스펙·Q&A 복사] [🔗 배너 링크 복사] [📂 저장 폴더 열기]` 1줄 바 추가.
   - **모든 상세 이미지 「옆트임(`extend`)」 항시 적용 & 상/중/하단 텍스트 글자 크기 「16(`fs16`)」 고정 (`smartstore-detail-upload.mjs`, `smartstore-seo-text.mjs`, `PROJECT.md`)**: `smartstorePartLayout`·`commitSmartstoreEditor`·`verifySmartstoreDetail` 전체를 `extend`(옆트임) 기본으로 전환. 실제 SmartEditor ONE 툴바 DOM(`button[data-name="font-size"][data-value="fs16"]`) 기반 `ensureSmartstoreEditorFontSize16`으로 상·중·하단 자동 입력 텍스트 및 미리보기 글자 크기를 16으로 고정. 핵심 8개 스위트 **66/66 통과**.
-  - **보류 메모**: 「체형별 사이즈 추천 가이드」는 시안만 보관 중(실코드 미착수, 추후 필요 시 진행).
+- **2026-12-22 오후 (`0.2027.0` · 체형별 사이즈 추천 가이드 정식 구현 · 템플릿 1 `v15`/템플릿 2 리파인 · 다중 PC 호환성 점검 & 회귀 버그 수정)**:
+  - **체형별 사이즈 추천 가이드 정식 구현 (`smartstore-size-guide.mjs`, `public/smartstore-size-guide.js`, `server-routes-smartstore.mjs`, `shared-state-sync.mjs`, `test/smartstore-size-guide.test.mjs`)**: 보류 중이던 체형별 사이즈 추천 가이드와 편집 UI(기본 펼침·토글·초기화·멀티 PC 공유 동기화)를 정식 구현.
+  - **템플릿 1(`v15`) · 템플릿 2 · SEO 텍스트 가독성 보강 (`smartstore-template-one.mjs`, `smartstore-template-two-mixed.mjs`, `smartstore-template-two-style.mjs`, `smartstore-seo-text.mjs`, `public/seo-text-extractor.js`, `smartstore-manual-package.mjs`)**: 단일 컬러 상품 `"컬러 안내"` 분기, 빈 메인문구 `<h2>` 생략, 하단 Q&A 동탄점 스태프 참고/배송·교환 안내 줄바꿈 정돈, 수동 업로드 패키지·SEO 추출기 보강.
+  - **C드라이브 전용 PC 호환성 보완 & `기모` 속성 회귀 버그 수정 (`new-product-research.mjs`, `test/smartstore-resume-collection.test.mjs`, `smartstore-learned.mjs`)**:
+    - `new-product-research.mjs`: `D:/` 단독 체크 → `D:/KC334/Desktop` 존재 확인으로 타 PC 안전 폴백 보강.
+    - `test/smartstore-resume-collection.test.mjs`: `D:/` 고정 임시 경로 → `os.tmpdir()`로 수정해 D드라이브 없는 PC 테스트 호환 확보.
+    - `smartstore-learned.mjs`: `materialFinishes` 기모 판별 시 사용자 편집 `name` 제외, 공식 원문 근거(`rawName`·`officialDescription`·`material`)만 검사하도록 수정.
+  - **검증**: 전체 202개 테스트 파일(1,149건) 전수 실행 및 분류 완료(수정 반영 후 핵심 18개 스위트 **129/129 통과** · 구문 검사 통과 · 잔여 22건은 Windows 샌드박스/비관리자 symlink 제약 3건 + 구버전 레거시 스펙 테스트 19건으로 확인).
   - **다음 PC(다른 쪽) 업데이트 방법**: GitHub `main` 반영 완료 — 다른 PC에서 `상품등록기 이어서하자`(또는 `git pull --ff-only origin main`)로 즉시 최신화 가능.
 
 

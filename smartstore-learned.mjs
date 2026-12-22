@@ -61,8 +61,9 @@ export function learnedFields(p){
   ['텐셀/리오셀',/텐셀|리오셀/],
   ['데님',/데님|청바지/],
  ].filter(([,re])=>re.test(material)||(/데님/.test(re.source)&&/데님|청바지/.test(factText))).map(([name])=>name);
- // Major-material selectors can also expose processing choices such as brushed fleece.
- const materialFinishes=/기모|브러시드|브러쉬드/.test([factText,material].filter(Boolean).join(' '))&&!/비기모/.test(factText)?['기모']:[];
+ // Major-material selectors can also expose processing choices such as brushed fleece (official evidence only).
+ const officialFinishSource=[p.rawName,p.officialDescription,material].filter(Boolean).join(' ');
+ const materialFinishes=/기모|브러시드|브러쉬드/.test(officialFinishSource)&&!/비기모/.test(officialFinishSource)?['기모']:[];
  const sleeve=known.sleeve||(/민소매|슬리브리스|나시/.test(factText)?'민소매':/7부|칠부/.test(factText)?'7부':/긴팔/.test(factText)?'긴팔':/반팔/.test(factText)?'반팔':null);
  const neckline=known.neckline||(
   /스탠드|스텐드|차이나|하이넥|모크넥|목넥|반목/.test(factText)?'스텐드/차이나칼라':
