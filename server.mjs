@@ -486,6 +486,7 @@ function job(phase, fn) {
 }
 
 function scheduleServerRestart(res) {
+  const restartPort = server.address()?.port || Number(process.env.REGISTER_PORT || 58080);
   stopAllBackgroundServices();
   res.once('finish', () => {
     let launched = false;
@@ -497,7 +498,7 @@ function scheduleServerRestart(res) {
         detached: true,
         windowsHide: true,
         stdio: 'ignore',
-        env: { ...process.env, NO_AUTO_OPEN: '1', REGISTER_PORT: String(port) },
+        env: { ...process.env, NO_AUTO_OPEN: '1', REGISTER_PORT: String(restartPort) },
       });
       child.unref();
       process.exit(0);
