@@ -27,6 +27,8 @@
     if (/매니저|점장|manager/i.test(label) || /manager/i.test(id)) return 'staff-male-manager.jpg';
     return 'staff-male-staff.jpg';
   }
+
+  function notesForFit(fitKey) {
     const key = ['slim', 'regular', 'loose'].includes(fitKey) ? fitKey : 'regular';
     const list = currentStaffFitNotesByFit?.[key];
     if (Array.isArray(list) && list.length) return list;
