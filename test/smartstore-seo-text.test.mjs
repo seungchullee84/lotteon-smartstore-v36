@@ -671,14 +671,14 @@ test('AEO·GEO 보강: 의류는 사이즈·핏·스태프 실착과 교환·동
  assert.equal(/026980/.test(middle+bottom),false,'중·하단에 품번이 노출되지 않아야 합니다');
 
  const rich=buildSmartstoreSeoRichHtml(bottom);
- assert.match(rich,/color:#7a5c3c;font-size:16px;"><strong>\[상품 핵심 포인트\]<\/strong>/);
- assert.match(rich,/color:#7a5c3c;font-size:16px;"><strong>\[소재 및 관리 안내\]<\/strong>/);
- assert.match(rich,/color:#7a5c3c;font-size:16px;"><strong>\[자주 묻는 질문\]<\/strong>/);
- assert.match(rich,/color:#171717;font-size:16px;"><strong>Q\. 정품인가요\? 어디에서 출고되나요\?<\/strong>/);
- assert.match(rich,/<strong style="color:#7a5c3c;font-weight:700;">100% 정품<\/strong>/);
- assert.match(rich,/<strong style="color:#7a5c3c;font-weight:700;">오전 11시 30분<\/strong>/);
- assert.match(rich,/<strong style="color:#7a5c3c;font-weight:700;">왕복 6,000원<\/strong>/);
- assert.match(rich,/<strong style="color:#7a5c3c;font-weight:700;">남매니저\(175cm·77kg\) L 착용<\/strong>/);
+ assert.match(rich,/color:#9b1c24;font-size:16px;"><strong>\[상품 핵심 포인트\]<\/strong>/);
+ assert.match(rich,/color:#9b1c24;font-size:16px;"><strong>\[소재 및 관리 안내\]<\/strong>/);
+ assert.match(rich,/color:#9b1c24;font-size:16px;"><strong>\[자주 묻는 질문\]<\/strong>/);
+ assert.match(rich,/color:#111111;font-size:16px;"><strong>Q\. 정품인가요\? 어디에서 출고되나요\?<\/strong>/);
+ assert.match(rich,/<strong style="color:#b91c1c;font-weight:700;">100% 정품<\/strong>/);
+ assert.match(rich,/<strong style="color:#b91c1c;font-weight:700;">오전 11시 30분<\/strong>/);
+ assert.match(rich,/<strong style="color:#b91c1c;font-weight:700;">왕복 6,000원<\/strong>/);
+ assert.match(rich,/<strong style="color:#b91c1c;font-weight:700;">남매니저\(175cm·77kg\) L 착용<\/strong>/);
  const xssRich=buildSmartstoreSeoRichHtml('[테스트]\n\nQ. <script>alert(1)</script>');
  assert.equal(/<script>/i.test(xssRich),false,'리치 HTML 생성 시 스크립트 태그를 반드시 이스케이프해야 합니다');
 
