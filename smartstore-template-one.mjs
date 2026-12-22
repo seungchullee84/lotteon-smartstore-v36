@@ -9,7 +9,7 @@ import {sellingPointEditorialIcon} from './smartstore-point-icons.mjs';
 import {officialTemplateTitle} from './smartstore-template-title.mjs';
 import {sizeGuideSection} from './smartstore-size-guide.mjs';
 
-export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-mobile-20261222-v15';
+export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-mobile-20261222-v16';
 export const STORE_SHIPPING_PROMO_ASSET='shipping-promo.png';
 export const STORE_SHIPPING_PROMO_ALT='롯데백화점 동탄점 지오다노의 공휴일 포함 주 7일 배송 안내. 주말 출고 상품은 배송 상황에 따라 월요일에 받으실 수 있어요. 오전 11시 30분까지 구매하시면 당일 발송해요. 백화점 정기휴무일은 제외하며, 매장에 재고가 없으면 발송까지 2~3일 더 걸릴 수 있어요.';
 export const OFFICIAL_DETAIL_TITLE='디테일까지, 차근차근 살펴보세요.';
