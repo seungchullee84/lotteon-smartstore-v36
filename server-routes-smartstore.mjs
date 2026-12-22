@@ -851,6 +851,7 @@ export function createSmartstoreRoutes({
       const current = state.product, folder = state.folder;
       const guide = await saveSizeGuideConfig(current, dataRoot, {
         enabled: b.enabled === true,
+        bottomStyle: b.bottomStyle,
         fitFeel: b.fitFeel,
         usualHeader: b.usualHeader,
         mannequinNote: b.mannequinNote,
