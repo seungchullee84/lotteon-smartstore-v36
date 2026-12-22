@@ -1,9 +1,45 @@
-import {readFile,writeFile} from 'node:fs/promises';
+import {readFile,writeFile,rm} from 'node:fs/promises';
 import path from 'node:path';
-import {createHash} from 'node:crypto';
+import os from 'node:os';
+import {createHash,randomBytes} from 'node:crypto';
 import sharp from 'sharp';
 import {createOfficialLayoutMatcher} from './smartstore-official-layout.mjs';
-const width=96,rule='full-width-pixel-inclusion-5';
+import {analyzeNotice} from './notice.mjs';
+const width=96,rule='full-width-pixel-inclusion-6';
+const normFact=v=>String(v||'').replace(/[\s,·•./()-]+/g,'').toLowerCase();
+const yearMonth=text=>String(text||'').match(/20\d{2}[./-]\d{2}/)?.[0]?.replace(/[/-]/g,'.')||'';
+async function matchEmbeddedInfoByNotice(detailBytes,infoBytes,product){
+ const dm=await sharp(detailBytes,{limitInputPixels:false}).metadata();
+ const im=await sharp(infoBytes,{limitInputPixels:false}).metadata();
+ if(!dm.height||!im.height||dm.height<Math.round(im.height*1.15))return {included:false};
+ const tailH=Math.min(dm.height,Math.round(im.height*1.35)+280);
+ const tag=randomBytes(6).toString('hex');
+ const tailTmp=path.join(os.tmpdir(),`official-tail-${tag}.jpg`);
+ const infoTmp=path.join(os.tmpdir(),`official-info-${tag}.jpg`);
+ try{
+  await Promise.all([
+   sharp(detailBytes,{limitInputPixels:false}).extract({left:0,top:dm.height-tailH,width:dm.width,height:tailH}).jpeg({quality:92}).toFile(tailTmp),
+   writeFile(infoTmp,infoBytes),
+  ]);
+  const [tailNotice,infoNotice]=await Promise.all([analyzeNotice(tailTmp),analyzeNotice(infoTmp)]);
+  const tailText=String(tailNotice?.ocrText||''),infoText=String(infoNotice?.ocrText||'');
+  const hasHeader=text=>/INFORMATION|스타일코드|품질보증|제품\s*소재/i.test(text);
+  if(!hasHeader(tailText)||!hasHeader(infoText))return {included:false};
+  const style=String(product?.style||'').trim();
+  if(/^\d{6}$/.test(style)&&(!tailText.includes(style)||!infoText.includes(style)))return {included:false};
+  const tm=normFact(tailNotice?.material),imMat=normFact(infoNotice?.material);
+  const tc=normFact(tailNotice?.country),ic=normFact(infoNotice?.country);
+  if(!tm||!imMat||tm!==imMat)return {included:false};
+  if(tc&&ic&&tc!==ic)return {included:false};
+  const tym=yearMonth(tailText),iym=yearMonth(infoText);
+  if(tym&&iym&&tym!==iym)return {included:false};
+  return {included:true,comparison:'info-notice-facts',material:tailNotice.material,country:tailNotice.country||''};
+ }catch{
+  return {included:false};
+ }finally{
+  await Promise.all([rm(tailTmp,{force:true}),rm(infoTmp,{force:true})]).catch(()=>{});
+ }
+}
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 async function pixels(bytes,height){return sharp(bytes,{limitInputPixels:false}).flatten({background:'#fff'}).resize(width,height,{fit:'fill'}).greyscale().raw().toBuffer();}
 function rows(bytes,height){const out=new Float64Array(height);for(let y=0;y<height;y++)for(let x=0;x<width;x++)out[y]+=255-bytes[y*width+x];return out;}
@@ -144,16 +180,18 @@ export async function embeddedOfficialSections(product,folder,{dataRoot=path.dir
  }
  const reviewed=await Promise.all(['size','check','info'].map(async name=>await verifiedSectionInsideDetail(name,product,dataRoot,files)?name:null));
  const verified=reviewed.filter(Boolean);
- const comparisonRule=smartstoreLayout?'section-layout-1':rule;
+ const comparisonRule=smartstoreLayout?'section-layout-2':rule;
  const key=hash(Buffer.from(JSON.stringify({rule:comparisonRule,files,...(verified.length?{verified}:{})})));
  const cache=path.join(folder,smartstoreLayout?'smartstore-official-section-layout.json':'smartstore-official-section-inclusion.json');
  try{const saved=JSON.parse(await readFile(cache,'utf8'));if(saved.key===key&&Array.isArray(saved.included)&&saved.included.every(n=>['size','check','info'].includes(n)&&files[n]))return saved.included;}catch{}
  const matches={};
  const compare=smartstoreLayout?createOfficialLayoutMatcher(detail):bytes=>officialSectionMatch(detail,bytes);
  for(const [name,bytes] of Object.entries(sections)){
-  matches[name]=verified.includes(name)
+  let matched=verified.includes(name)
    ?{included:true,comparison:'verified-source-pair'}
    :await compare(bytes);
+  if(!matched.included&&name==='info')matched=await matchEmbeddedInfoByNotice(detail,bytes,product);
+  matches[name]=matched;
  }
  const included=Object.keys(matches).filter(name=>matches[name].included);
  await writeFile(cache,JSON.stringify({key,rule:comparisonRule,style:product.style,files,included,matches},null,2));return included;
