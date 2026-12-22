@@ -329,7 +329,37 @@ export async function saveStaffProfiles(dataRoot,profiles){
  return list;
 }
 
-function sanitizeStaffReviews(reviews){
+function buildPresetTextSet(kind){
+ const bucket=STAFF_FIT_NOTES_BY_KIND[kind];
+ const set=new Set();
+ if(!bucket)return set;
+ for(const arr of Object.values(bucket)){
+  for(const item of arr||[]){
+   if(item?.text)set.add(item.text);
+  }
+ }
+ return set;
+}
+
+const PRESET_TEXTS_BY_KIND={
+ top:buildPresetTextSet('top'),
+ outer:buildPresetTextSet('outer'),
+ bottom:buildPresetTextSet('bottom'),
+};
+
+function alignStaffNoteForKind(note,kind,fitFeel,index){
+ if(!note||!kind||!STAFF_FIT_NOTES_BY_KIND[kind])return note;
+ const ownSet=PRESET_TEXTS_BY_KIND[kind];
+ if(ownSet&&ownSet.has(note))return note;
+ const isOtherPreset=Object.entries(PRESET_TEXTS_BY_KIND).some(([k,set])=>k!==kind&&set.has(note));
+ if(!isOtherPreset)return note;
+ const fit=['slim','regular','loose'].includes(fitFeel)?fitFeel:'regular';
+ const pool=STAFF_FIT_NOTES_BY_KIND[kind][fit]||STAFF_FIT_NOTES_BY_KIND[kind].regular||[];
+ if(!pool.length)return note;
+ return pool[index%pool.length].text;
+}
+
+function sanitizeStaffReviews(reviews,{kind='',fitFeel='regular'}={}){
  if(!Array.isArray(reviews))return [];
  const out=[];
  for(const item of reviews.slice(0,10)){
@@ -341,7 +371,8 @@ function sanitizeStaffReviews(reviews){
   const weight=clean(item?.weight).replace(/[^0-9.~-]/g,'').slice(0,12);
   const usual=clean(item?.usual).slice(0,28);
   const wornSize=clean(item?.wornSize).slice(0,24);
-  const note=clean(item?.note).slice(0,120);
+  const rawNote=clean(item?.note).slice(0,120);
+  const note=alignStaffNoteForKind(rawNote,kind,fitFeel,out.length);
   const enabled=item?.enabled===true;
   out.push({id,label,gender,height,weight,usual,wornSize,note,enabled});
  }
@@ -397,7 +428,7 @@ export async function resolveSizeGuide(product,dataRoot){
   usualHeader:typeof saved.usualHeader==='string'&&clean(saved.usualHeader)?clean(saved.usualHeader).slice(0,24):base.usualHeader,
   mannequinNote:typeof saved.mannequinNote==='string'?clean(saved.mannequinNote).slice(0,80):null,
   rows:sanitizeRows(saved.rows,base.rows),
-  staffReviews:sanitizeStaffReviews(saved.staffReviews),
+  staffReviews:sanitizeStaffReviews(saved.staffReviews,{kind:base.kind,fitFeel}),
   managerTip:typeof saved.managerTip==='string'?clean(saved.managerTip).slice(0,220):base.managerTip,
   updatedAt:saved.updatedAt||null,
  };
@@ -413,7 +444,7 @@ export async function saveSizeGuideConfig(product,dataRoot,payload={}){
  const base=defaultSizeGuide(product);
  const fitFeel=SIZE_GUIDE_FITS.some(f=>f.key===payload.fitFeel)?payload.fitFeel:base.fitFeel;
  const rows=sanitizeRows(payload.rows,base.rows);
- const staffReviews=sanitizeStaffReviews(payload.staffReviews);
+ const staffReviews=sanitizeStaffReviews(payload.staffReviews,{kind:base.kind,fitFeel});
  const managerTip=typeof payload.managerTip==='string'?clean(payload.managerTip).slice(0,220):base.managerTip;
  const usualHeader=typeof payload.usualHeader==='string'&&clean(payload.usualHeader)?clean(payload.usualHeader).slice(0,24):base.usualHeader;
  const mannequinNote=typeof payload.mannequinNote==='string'?clean(payload.mannequinNote).slice(0,80):null;

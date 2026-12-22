@@ -157,6 +157,37 @@ test('템플릿 1·2 모두 색상별 사진 아래, 당일출고 바 바로 위
   assert.match(bottomAll, /허리|허벅지|밑단/);
 });
 
+test('바지 상품에 과거 상의 프리셋 멘트가 저장돼 있어도 바지 전용 멘트로 자동 교정되고 수기 멘트는 보존된다', async () => {
+  const dataRoot = await mkdtemp(path.join(os.tmpdir(), 'bottom-note-align-'));
+  try {
+    const pants = {
+      style: '416965',
+      sourceUrl: 'https://www.giordano.co.kr/shop/detail.php?pno=416965',
+      gender: '여성',
+      name: '여성 스트레이트 코듀로이 팬츠 416965',
+      sizes: ['25', '26', '27', '28'],
+    };
+    const saved = await saveSizeGuideConfig(pants, dataRoot, {
+      enabled: true,
+      fitFeel: 'slim',
+      staffReviews: [
+        { id: 'male-manager', label: '남매니저', gender: 'men', height: '175', weight: '77', usual: '32인치', wornSize: '28', note: '어깨와 품이 정사이즈로 깔끔하게 떨어져 평소 호수 그대로 추천드려요.', enabled: true },
+        { id: 'female-staff-1', label: '여직원 1', gender: 'women', height: '162', weight: '51', usual: '26인치', wornSize: '26', note: '발목까지 딱 떨어지는 기장이라 단화랑 잘 어울려요.', enabled: true },
+      ],
+    });
+    assert.equal(saved.kind, 'bottom');
+    assert.equal(/어깨|소매|암홀/.test(saved.staffReviews[0].note), false);
+    assert.ok(STAFF_FIT_NOTES_BY_KIND.bottom.slim.some((p) => p.text === saved.staffReviews[0].note));
+    assert.equal(saved.staffReviews[1].note, '발목까지 딱 떨어지는 기장이라 단화랑 잘 어울려요.');
+
+    const loaded = await resolveSizeGuide(pants, dataRoot);
+    assert.equal(/어깨|소매|암홀/.test(loaded.staffReviews[0].note), false);
+    assert.equal(loaded.staffReviews[1].note, '발목까지 딱 떨어지는 기장이라 단화랑 잘 어울려요.');
+  } finally {
+    await rm(dataRoot, { recursive: true, force: true });
+  }
+});
+
 test('매장 스태프 기본 프로필 저장 및 착용 사이즈 선택 직원만 상세에 노출된다', async () => {
   const dataRoot = await mkdtemp(path.join(os.tmpdir(), 'staff-profiles-'));
   try {
