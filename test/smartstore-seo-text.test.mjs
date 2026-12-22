@@ -624,3 +624,45 @@ test('24종 전수 감사 회귀: 티셔츠→셔츠 오변환·잡화 입기·�
  assert.match(coatBot,/겉감: 모 70%, 폴리에스터 30%\n안감: 폴리에스터 100%/);
  assert.match(coatBot,/A\. 울·폴리에스터 혼방 원단으로/);
 });
+
+test('AEO·GEO 보강: 의류는 사이즈·핏·스태프 실착과 교환·동탄매장 Q&A를 반영하고 총 분량을 황금 구간으로 유지한다',()=>{
+ const menTop={
+  style:'026980',
+  name:'지오다노 남성 기모 테리 맨투맨',
+  rawName:'남성 기모 테리 맨투맨',
+  gender:'남성',
+  material:'면 60%, 폴리에스터 40%',
+  country:'베트남',
+  manufactured:'2026.08',
+  washing:'세탁기로 약하게 세탁, 건조기 금지',
+  colors:['20블랙','21차콜'],
+  sizes:['S','M','L','XL'],
+  smartstoreDetail:{
+   style:'026980',
+   sellingPoints:[{title:'포근한 기모 안감',description:'안쪽 부드러운 기모 가공으로 따뜻해요.',evidence:'안쪽 부드러운 기모 가공으로 따뜻합니다.'}],
+   sizeGuide:{
+    enabled:true,
+    fitFeel:'loose',
+    rows:[{size:'M',usual:'95~100',body:'170~178cm'},{size:'L',usual:'100~105',body:'175~183cm'}],
+    staffReviews:[
+     {label:'남매니저',height:'175',weight:'77',wornSize:'L',enabled:true},
+     {label:'남직원',height:'177',weight:'69',wornSize:'M',enabled:true},
+    ],
+    managerTip:'여유 있게 나온 핏으로 평소 호수 선택 시 자연스럽게 떨어집니다.',
+   },
+  },
+ };
+ const top=buildSmartstoreSeoTopText(menTop,['남성기모맨투맨']);
+ const middle=buildSmartstoreSeoMiddleText(menTop);
+ const bottom=buildSmartstoreSeoBottomText(menTop,['남성기모맨투맨']);
+ assert.match(middle,/동탄점 사이즈 가이드: 여유 · 오버핏/);
+ assert.match(middle,/동탄점 매장 스태프 실착 참고: 남매니저\(175cm·77kg\) L 착용, 남직원\(177cm·69kg\) M 착용/);
+ assert.match(bottom,/Q\. 사이즈는 어떻게 고르면 좋나요\?/);
+ assert.match(bottom,/남매니저\(175cm·77kg\) L 착용/);
+ assert.match(bottom,/Q\. 교환·반품이나 매장 방문·상담은 어떻게 하나요\?/);
+ assert.match(bottom,/왕복 6,000원/);
+ assert.match(bottom,/동탄역로 160/);
+ const totalLen=(top+middle+bottom).length;
+ assert.ok(totalLen>=650&&totalLen<=1450,`총 SEO/AEO/GEO 분량 적정 범위 확인: ${totalLen}자`);
+ assert.equal(/026980/.test(middle+bottom),false,'중·하단에 품번이 노출되지 않아야 합니다');
+});
