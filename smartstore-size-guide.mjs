@@ -373,6 +373,88 @@ function formatStaffSpecs(staff){
  return parts.join(' · ');
 }
 
+export function staffAvatarVariant(staff,index=0){
+ const label=clean(staff?.label);
+ const id=clean(staff?.id);
+ const gender=staff?.gender||'unisex';
+ const isWomen=gender==='women'||/^여|우먼|여성/.test(label)||/female|woman/.test(id);
+ if(isWomen){
+  if(/2/.test(label)||/2/.test(id))return 'female-2';
+  if(/1/.test(label)||/1/.test(id))return 'female-1';
+  return index%2===1?'female-2':'female-1';
+ }
+ if(/매니저|점장|manager/i.test(label)||/manager/i.test(id))return 'male-manager';
+ return 'male-staff';
+}
+
+export function staffAvatarSvg(staff,{size=68,index=0}={}){
+ const variant=staffAvatarVariant(staff,index);
+ const s=Math.max(24,Math.min(120,Number(size)||68));
+ let inner='';
+ if(variant==='male-manager'){
+  // 남매니저: 단정한 가르마 헤어 · 안경 · 차콜 자켓+화이트 셔츠 · 브론즈 매니저 뱃지
+  inner=`
+   <circle cx="34" cy="34" r="32.5" fill="#f3eee6" stroke="#d4c7b4" stroke-width="1.6"/>
+   <path d="M12 63c2-11.5 10.5-17.5 22-17.5s20 6 22 17.5" fill="#232220"/>
+   <path d="M27.5 45.8 34 55.5l6.5-9.7" fill="#ffffff"/>
+   <path d="M32.4 51.2 34 56.5l1.6-5.3" fill="#7a5c3c"/>
+   <rect x="41.5" y="53" width="6.5" height="3.2" rx="1.2" fill="#c8a273"/>
+   <rect x="29.5" y="39.5" width="9" height="8" rx="3.5" fill="#f0cfb5"/>
+   <circle cx="34" cy="30.5" r="11.8" fill="#f5d9c3"/>
+   <path d="M22 29c.5-8.5 5.8-13.5 12.6-13.5 6.8 0 11.4 4.4 11.5 12.4-2.2-3.4-5.2-5.2-10-5.4-4.2-.2-8.2 1.2-11.4 4.2-1.1 1-1.9 1.7-2.7 2.3z" fill="#242220"/>
+   <path d="M22.2 26.8c.2 1.6.5 3.1.9 4.2m21.8-4.2c-.2 1.6-.5 3.1-.9 4.2" stroke="#242220" stroke-width="1.8" stroke-linecap="round"/>
+   <rect x="25.2" y="27.8" width="7.2" height="5.2" rx="2.2" fill="none" stroke="#3c352f" stroke-width="1.4"/>
+   <rect x="35.6" y="27.8" width="7.2" height="5.2" rx="2.2" fill="none" stroke="#3c352f" stroke-width="1.4"/>
+   <line x1="32.4" y1="30.2" x2="35.6" y2="30.2" stroke="#3c352f" stroke-width="1.3"/>
+   <circle cx="28.8" cy="30.4" r="1.2" fill="#1f1d1b"/>
+   <circle cx="39.2" cy="30.4" r="1.2" fill="#1f1d1b"/>
+   <path d="M30.8 36.2c1.8 1.6 4.6 1.6 6.4 0" fill="none" stroke="#8a5a44" stroke-width="1.5" stroke-linecap="round"/>`;
+ }else if(variant==='male-staff'){
+  // 남직원: 댄디 내림머리 · 딥 네이비 크루넥 스웨터 · 밝은 미소
+  inner=`
+   <circle cx="34" cy="34" r="32.5" fill="#eef2f6" stroke="#c8d2dc" stroke-width="1.6"/>
+   <path d="M12.5 63c2-11.2 10.2-17.2 21.5-17.2s19.5 6 21.5 17.2" fill="#2d435c"/>
+   <path d="M27.8 46.2c2 3.2 10.4 3.2 12.4 0" fill="none" stroke="#e9eef3" stroke-width="2.2" stroke-linecap="round"/>
+   <rect x="29.8" y="39.5" width="8.4" height="7.6" rx="3.4" fill="#efd0b7"/>
+   <circle cx="34" cy="30.8" r="11.5" fill="#f6dbc5"/>
+   <path d="M22.2 29.8c-.2-8.4 5.2-14.2 12-14.2 6.8 0 11.8 5.2 11.6 13.6-1.5-2.6-3.5-4.3-6.2-5.1-1.3 1.5-3.4 2.3-5.8 2.3-2.9 0-5.4-1.2-7-2.7-2.2 1.2-3.6 3.3-4.6 6.1z" fill="#322a24"/>
+   <circle cx="29.6" cy="31.2" r="1.35" fill="#1f1d1b"/>
+   <circle cx="38.4" cy="31.2" r="1.35" fill="#1f1d1b"/>
+   <path d="M30.5 36.4c2 1.8 5 1.8 7 0" fill="none" stroke="#8a5a44" stroke-width="1.5" stroke-linecap="round"/>`;
+ }else if(variant==='female-1'){
+  // 여직원 1: 깔끔한 단발 보브컷 · 웜 오트/베이지 니트 · 부드러운 미소
+  inner=`
+   <circle cx="34" cy="34" r="32.5" fill="#f8f2ec" stroke="#e0cfbe" stroke-width="1.6"/>
+   <path d="M20.2 31.5c0-9.6 5.6-16.2 13.8-16.2s13.8 6.6 13.8 16.2c0 6.2-1.4 10.6-3.6 12.8H23.8c-2.2-2.2-3.6-6.6-3.6-12.8z" fill="#3b2c25"/>
+   <path d="M13 63c2-11 10-16.8 21-16.8s19 5.8 21 16.8" fill="#c79e79"/>
+   <path d="M28.2 46.5c1.8 3.2 9.8 3.2 11.6 0" fill="#f8f2ec"/>
+   <rect x="30.2" y="39.8" width="7.6" height="7.4" rx="3.2" fill="#f2d2bc"/>
+   <circle cx="34" cy="31.2" r="10.8" fill="#fae1ce"/>
+   <path d="M23.2 29.8c1.6-5.2 5.4-8 10.8-8 5.2 0 9.1 2.7 10.8 7.8-2.4-2.2-5.4-3.4-9.2-3.4-2.8 0-5.4.8-7.4 2.4-1.8-1-3.4-.5-5 1.2z" fill="#3b2c25"/>
+   <circle cx="29.8" cy="31.5" r="1.3" fill="#261f1b"/>
+   <circle cx="38.2" cy="31.5" r="1.3" fill="#261f1b"/>
+   <circle cx="26.8" cy="34.2" r="1.8" fill="#f2b6a8" opacity="0.55"/>
+   <circle cx="41.2" cy="34.2" r="1.8" fill="#f2b6a8" opacity="0.55"/>
+   <path d="M31 36.2c1.7 1.5 4.3 1.5 6 0" fill="none" stroke="#9e5f50" stroke-width="1.5" stroke-linecap="round"/>`;
+ }else{
+  // 여직원 2: 자연스러운 긴 헤어 · 딥 로즈/버건디 가디건 · 환한 미소
+  inner=`
+   <circle cx="34" cy="34" r="32.5" fill="#f7f0f1" stroke="#dfcad0" stroke-width="1.6"/>
+   <path d="M19.5 32c0-10 5.8-16.8 14.5-16.8S48.5 22 48.5 32c0 9.4-2 16.5-4.5 20.5H24c-2.5-4-4.5-11.1-4.5-20.5z" fill="#2c2321"/>
+   <path d="M13 63c2-11 10-16.8 21-16.8s19 5.8 21 16.8" fill="#7c3a44"/>
+   <path d="M28.5 46.2 34 54.5l5.5-8.3" fill="#faf6f2"/>
+   <rect x="30.2" y="39.8" width="7.6" height="7.4" rx="3.2" fill="#f2d2bc"/>
+   <circle cx="34" cy="31" r="10.8" fill="#fae1ce"/>
+   <path d="M23.2 29.5c1.8-5.4 5.7-8.2 10.8-8.2 5.3 0 9.3 2.9 10.8 8.2-2.6-2.8-6-4.2-10.8-4.2-4.8 0-8.2 1.4-10.8 4.2z" fill="#2c2321"/>
+   <circle cx="29.8" cy="31.5" r="1.3" fill="#261f1b"/>
+   <circle cx="38.2" cy="31.5" r="1.3" fill="#261f1b"/>
+   <circle cx="26.8" cy="34.2" r="1.8" fill="#f0b1a8" opacity="0.55"/>
+   <circle cx="41.2" cy="34.2" r="1.8" fill="#f0b1a8" opacity="0.55"/>
+   <path d="M30.8 36c1.9 1.7 4.5 1.7 6.4 0" fill="none" stroke="#9e5656" stroke-width="1.5" stroke-linecap="round"/>`;
+ }
+ return `<svg data-staff-avatar="${variant}" viewBox="0 0 68 68" width="${s}" height="${s}" aria-hidden="true" style="display:block;width:${s}px;height:${s}px;flex-shrink:0;border-radius:50%;overflow:hidden;">${inner}</svg>`;
+}
+
 export function sizeGuideSection(product,{mannequinNote=''}={}){
  const guide=product?.smartstoreDetail?.sizeGuide||defaultSizeGuide(product);
  if(!guide||guide.enabled!==true)return '';
@@ -399,15 +481,19 @@ export function sizeGuideSection(product,{mannequinNote=''}={}){
    +`<div style="font-size:28px;font-weight:800;color:#141414;letter-spacing:-0.5px;">동탄점 매장 스태프 착용 참고</div>`
    +`<span class="ss1-en" style="font-size:20px;font-weight:700;color:#7a5c3c;">STAFF FIT</span></div>`
    +`<div style="display:flex;flex-direction:column;gap:14px;">`
-   +activeStaff.map(staff=>{
+   +activeStaff.map((staff,idx)=>{
     const specs=formatStaffSpecs(staff);
     const sizeText=/착용$/.test(staff.wornSize)?staff.wornSize:`${staff.wornSize} 착용`;
+    const avatar=staffAvatarSvg(staff,{size:68,index:idx});
     return `<div data-staff-review style="padding:22px 24px;background:#f6f4ef;border:1px solid #dfd9ce;">`
-     +`<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;${staff.note?'margin-bottom:12px;':''}">`
-     +`<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;"><strong style="font-size:27px;font-weight:800;color:#141414;">${esc(staff.label)}</strong>${specs?`<span style="font-size:23px;font-weight:600;color:#555;">${esc(specs)}</span>`:''}</div>`
+     +`<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;${staff.note?'margin-bottom:14px;':''}">`
+     +`<div style="display:flex;align-items:center;gap:16px;min-width:0;flex:1;">`
+     +avatar
+     +`<div style="min-width:0;display:flex;flex-direction:column;gap:4px;"><strong style="font-size:27px;font-weight:800;line-height:1.25;color:#141414;">${esc(staff.label)}</strong>${specs?`<span style="font-size:23px;font-weight:600;line-height:1.35;color:#555;">${esc(specs)}</span>`:''}</div>`
+     +`</div>`
      +`<span style="display:inline-block;padding:8px 18px;background:#171717;color:#ffffff;font-size:24px;font-weight:800;line-height:1.2;white-space:nowrap;">${esc(sizeText)}</span>`
      +`</div>`
-     +(staff.note?`<p style="margin:0;font-size:25px;font-weight:500;line-height:1.55;color:#2c2a27;">“${esc(staff.note)}”</p>`:'')
+     +(staff.note?`<p style="margin:0;padding-left:84px;font-size:25px;font-weight:500;line-height:1.55;color:#2c2a27;">“${esc(staff.note)}”</p>`:'')
      +`</div>`;
    }).join('')
    +`</div></div>`
