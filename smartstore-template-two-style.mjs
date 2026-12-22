@@ -256,18 +256,36 @@ export const templateTwoCss=`
 }
 .ss2-palette-name{
   display:block;
-  font-size:26px;
-  line-height:1.34;
-  font-weight:800;
-  letter-spacing:-0.02em;
-  color:var(--ink);
   margin-top:14px;
   padding-top:12px;
   border-top:1.5px solid var(--ink);
 }
-.ss2-palette-grid[data-palette-cols="2"] .ss2-palette-name,
-.ss2-palette-grid[data-palette-cols="1"] .ss2-palette-name{
+.ss2-palette-num{
+  display:block;
+  font-family:'Poppins','Pretendard',sans-serif;
+  font-size:22px;
+  font-weight:800;
+  letter-spacing:0.04em;
+  line-height:1.2;
+  color:var(--accent);
+  margin-bottom:4px;
+}
+.ss2-palette-label{
+  display:block;
+  font-size:26px;
+  line-height:1.3;
+  font-weight:800;
+  letter-spacing:-0.025em;
+  color:var(--ink);
+}
+.ss2-palette-label-long{font-size:23px}
+.ss2-palette-grid[data-palette-cols="2"] .ss2-palette-label,
+.ss2-palette-grid[data-palette-cols="1"] .ss2-palette-label{
   font-size:30px;
+}
+.ss2-palette-grid[data-palette-cols="2"] .ss2-palette-label-long,
+.ss2-palette-grid[data-palette-cols="1"] .ss2-palette-label-long{
+  font-size:27px;
 }
 .ss2-pending{
   aspect-ratio:3 / 4;

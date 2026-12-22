@@ -24,6 +24,7 @@ const icons={
  wash:'<path d="M9 17h30l-4 21H13ZM11 22c3-2.5 6-2.5 9 0s6 2.5 9 0 5-2 8 0"/><path d="M24 9v5m-5-3 5 3 5-3"/>',
  collar:'<path d="m14 11-7 7 5 8 4-2v15h16V24l4 2 5-8-7-7"/><path d="M14 11h20l-5 11-5-5-5 5Z"/><path d="M24 17v22"/>',
  button:'<circle cx="24" cy="24" r="14"/><circle cx="24" cy="24" r="10"/><circle cx="20.5" cy="20.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="27.5" cy="20.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="20.5" cy="27.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="27.5" cy="27.5" r="1.4" fill="currentColor" stroke="none"/>',
+ coordi:'<path d="M24 14a4 4 0 1 0-4-4"/><path d="M24 14v3l15 11a2 2 0 0 1-1.2 3.6H10.2A2 2 0 0 1 9 28l15-11Z"/><path d="M15 36h18"/>',
  design:'<path d="m24 7 5 11 12 2-9 9 2 12-10-6-10 6 2-12-9-9 12-2z"/>',
  neutral:'<path d="M24 8v32M8 24h32M13 13l22 22m0-22L13 35"/>',
 };
@@ -46,6 +47,7 @@ const surfaces={
  wash:'<path d="M11 22c3-2.5 6-2.5 9 0s6 2.5 9 0 5-2 8 0l-2 16H13Z" fill="#d6e5e2"/>',
  collar:'<path d="M14 11h20l-5 11-5-5-5 5Z" fill="#eadab8"/>',
  button:'<circle cx="24" cy="24" r="14" fill="#eadab8"/>',
+ coordi:'<path d="M24 17 39 28a2 2 0 0 1-1.2 3.6H10.2A2 2 0 0 1 9 28Z" fill="#e2e8d8"/>',
  light:'<path d="M12 36c0-18 10-27 27-27 0 17-9 27-27 27" fill="#eadab8"/>',
  water:'<path d="M24 6S11 22 11 30a13 13 0 0 0 26 0C37 22 24 6 24 6" fill="#d6e5e2"/>',
  design:'<path d="m24 7 5 11 12 2-9 9 2 12-10-6-10 6 2-12-9-9 12-2Z" fill="#eadab8"/>',
@@ -69,7 +71,8 @@ const rules=[
  ['wash',/세탁|물세탁|형태\s*변형|구김|보풀/],
  ['collar',/카라|칼라|오픈카라|차이나넥|차이나\s*칼라/],
  ['button',/버튼|단추|스냅|여밈/],
- ['material',/소재|코튼|면|울|모달|테리|혼용|원단|조직/],
+ ['material',/소재|코튼|면|(?<!겨)울|모달|테리|혼용|원단|조직/],
+ ['coordi',/코디|레이어드|매치|스타일링/],
  ['design',/그래픽|디자인|프린트|포인트/],
 ];
 function specificKind(text){

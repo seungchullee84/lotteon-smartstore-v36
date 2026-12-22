@@ -48,7 +48,13 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
   body+=`<section class="ss2-palette"><div class="ss2-section-bar"><h2 class="ss2-section-title">색상, 한눈에 비교해 보세요.</h2><span class="ss2-section-index">${groups.length} COLORS</span></div><div data-color-palette class="ss2-palette-grid" data-palette-cols="${paletteCols}" style="--columns:${paletteCols}">`;
   for(const g of groups){
    const front=(draft?.acceptAllFolderPhotos?draft.paletteImages?.[g.color]:g.urls[0])||draft?.paletteImages?.[g.color],tag=includeNavigation&&g.urls.length?'a':'div';
-   body+=`<${tag} class="ss2-palette-item"${tag==='a'?' href="#smartstore-color-'+g.index+'"':''}><div class="ss2-palette-photo">${front?photo(front,g.color+(draft?.paletteSources?.[g.color]==='official'?' 공식 상품 사진':' 정면')):'<div data-palette-photo-pending class="ss2-pending">사진 준비 중</div>'}</div><span class="ss2-palette-name">${esc(g.color)}</span>${draft?.paletteSources?.[g.color]==='official'?'<small data-official-palette-original style="display:block;font-size:21px;font-weight:600;color:#666;margin-top:4px;">공식몰 원본</small>':''}</${tag}>`;
+   const numMatch=g.color.match(/^\s*(\d{2})\s*(.+)$/);
+   const colorNameText=numMatch?numMatch[2]:g.color;
+   const isLong=colorNameText.length>=9;
+   const labelHtml=numMatch
+    ?`<span class="ss2-palette-num">${esc(numMatch[1])}</span><span class="ss2-palette-label${isLong?' ss2-palette-label-long':''}">${esc(numMatch[2])}</span>`
+    :`<span class="ss2-palette-label${isLong?' ss2-palette-label-long':''}">${esc(g.color)}</span>`;
+   body+=`<${tag} class="ss2-palette-item" data-palette-color="${esc(g.color)}"${tag==='a'?' href="#smartstore-color-'+g.index+'"':''}><div class="ss2-palette-photo">${front?photo(front,g.color+(draft?.paletteSources?.[g.color]==='official'?' 공식 상품 사진':' 정면')):'<div data-palette-photo-pending class="ss2-pending">사진 준비 중</div>'}</div><span class="ss2-palette-name">${labelHtml}</span>${draft?.paletteSources?.[g.color]==='official'?'<small data-official-palette-original style="display:block;font-size:21px;font-weight:600;color:#666;margin-top:4px;">공식몰 원본</small>':''}</${tag}>`;
   }
   body+='</div><p class="ss2-source-note">촬영 조명과 화면 설정에 따라 실제 색상과 차이가 있을 수 있습니다.</p></section>';
 
