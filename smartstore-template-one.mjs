@@ -8,7 +8,7 @@ import {officialSellingPoints,displaySellingPoints,sellingPointIntro} from './sm
 import {sellingPointEditorialIcon} from './smartstore-point-icons.mjs';
 import {officialTemplateTitle} from './smartstore-template-title.mjs';
 
-export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-mobile-20261222-v7';
+export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-mobile-20261222-v8';
 export const STORE_SHIPPING_PROMO_ASSET='shipping-promo.png';
 export const STORE_SHIPPING_PROMO_ALT='롯데백화점 동탄점 지오다노의 공휴일 포함 주 7일 배송 안내. 주말 출고 상품은 배송 상황에 따라 월요일에 받으실 수 있어요. 오전 11시 30분까지 구매하시면 당일 발송해요. 백화점 정기휴무일은 제외하며, 매장에 재고가 없으면 발송까지 2~3일 더 걸릴 수 있어요.';
 export const OFFICIAL_DETAIL_TITLE='디테일까지, 차근차근 살펴보세요.';
@@ -274,8 +274,13 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
  if(includeVideo)body+=divider+brandVideoHtml(videoUrl||productVideoUrl(p));
  else body+=divider;
 
- // 9. 스토어 배너 (ONE 링크 연결 앵커 bannerTop 유지 · 모바일 고가독성 대형 타이포 + 공식 화보 우측 정밀 크롭)
+ // 9. 스토어 배너 (ONE 링크 연결 앵커 bannerTop 유지 · 9종 화보별 인물 위치 정밀 크롭)
  const bannerFile=storeBannerAsset(p);
+ const bannerCrop=bannerFile.endsWith('-3.jpg')
+  ?'width:860px;max-width:none;height:100%;min-height:420px;object-fit:cover;object-position:left center;margin-left:-20px;'
+  :bannerFile.endsWith('-4.jpg')
+  ?'width:860px;max-width:none;height:100%;min-height:420px;object-fit:cover;object-position:right center;margin-left:-542px;'
+  :'width:860px;max-width:none;height:100%;min-height:420px;object-fit:cover;object-position:right center;margin-left:-555px;';
  body+=`<div data-store-banner style="padding:40px 44px;background:#ffffff;">`
   +`<div style="display:grid;grid-template-columns:minmax(0,1fr) 290px;align-items:stretch;background:#f4f1ea;border-top:2px solid #171717;border-bottom:1px solid #dfd9ce;overflow:hidden;">`
   +`<div style="padding:44px 36px;display:flex;flex-direction:column;justify-content:center;">`
@@ -284,7 +289,7 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
   +`<p style="margin:0 0 30px;font-size:24px;font-weight:500;color:#444;line-height:1.55;">여길 누르면 지오다노 다른 상품을<br>구경할 수 있어요.</p>`
   +`<div style="display:inline-flex;align-items:center;justify-content:space-between;gap:18px;padding:18px 28px;background:#171717;color:#faf9f6;font-size:26px;font-weight:700;width:max-content;max-width:100%;"><span>다른 상품 보러 가기</span><span aria-hidden="true">→</span></div>`
   +`</div>`
-  +`<div style="width:290px;min-height:420px;overflow:hidden;background:#ece8df;">${common(bannerFile,'여길 누르면 지오다노 다른 상품을 구경할 수 있어요','width:860px;max-width:none;height:100%;min-height:420px;object-fit:cover;object-position:right center;margin-left:-570px;')}</div>`
+  +`<div style="width:290px;min-height:420px;overflow:hidden;background:#ece8df;">${common(bannerFile,'여길 누르면 지오다노 다른 상품을 구경할 수 있어요',bannerCrop)}</div>`
   +`</div></div>`;
 
  // 10. 통합 백화점 신뢰 · 출고/교환 안내 · 동탄 매장 및 상담 전화 안내 (모바일 1열 고가독성)
