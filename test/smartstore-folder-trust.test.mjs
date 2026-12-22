@@ -65,3 +65,34 @@ test('정면·옆면 시각 확인은 과거 detail보다 우선하고 재수집
   }
  }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test('공식몰 품절로 빠진 과거 색상이 기존 draft에 남아 있어도 오류 없이 제외하고 반영한다',async()=>{
+ const root=await mkdtemp(path.join(os.tmpdir(),'soldout-color-'));
+ try{
+  const dataRoot=path.join(root,'data'),folder=path.join(root,'collected'),pictures=path.join(root,'pictures');
+  await mkdir(folder,{recursive:true});await mkdir(pictures,{recursive:true});
+  const product={style:'026980',sourceUrl:'https://www.giordano.co.kr/shop/detail.php?pno=soldout1',name:'남성 기모 맨투맨',rawName:'남성 기모 맨투맨',gender:'남성',colors:['03브라운','20블랙'],sizes:['M','L'],images:{detail:'https://www.giordano.co.kr/detail.jpg',main:'https://www.giordano.co.kr/main.jpg'}};
+  await writeFile(path.join(folder,'smartstore-official.html'),'<body>STYLE. 01026980<div class="prd_detail_content_gio">기모 안감으로 따뜻하게 입을 수 있습니다.</div></body>');
+  const brown=await sharp({create:{width:75,height:100,channels:3,background:'#654'}}).jpeg().toBuffer();
+  const black=await sharp({create:{width:75,height:100,channels:3,background:'#111'}}).jpeg().toBuffer();
+  await writeFile(path.join(pictures,'brown.jpg'),brown);await writeFile(path.join(pictures,'black.jpg'),black);
+  await writeFile(path.join(folder,'detail.jpg'),brown);await writeFile(path.join(folder,'main.jpg'),black);
+  await saveMainSelection(product,{name:'black.jpg',bytes:black},dataRoot);
+  const bHash=createHash('sha256').update(brown).digest('hex'),kHash=createHash('sha256').update(black).digest('hex'),oldHash='a'.repeat(64);
+  const draftRoot=path.join(dataRoot,'smartstore-details',product.style);await mkdir(draftRoot,{recursive:true});
+  const oldDraft={
+   style:product.style,sourceUrl:product.sourceUrl,
+   photos:[{color:'07카멜',files:['trusted/soldout.jpg']},{color:'03브라운',files:['trusted/brown.jpg']}],
+   importedColorPhotos:[{color:'07카멜',hashes:[oldHash]},{color:'03브라운',hashes:[bHash]},{color:'20블랙',hashes:[kHash]}],
+   photoMapping:{files:[{name:'brown.jpg',hash:bHash,color:'03브라운',role:'front',reviewed:true},{name:'black.jpg',hash:kHash,color:'20블랙',role:'front',reviewed:true}]}
+  };
+  await writeFile(path.join(draftRoot,'draft.json'),JSON.stringify(oldDraft));
+  const prepared=await prepareSmartstoreAuto(product,folder,{dataRoot,photoRoots:[pictures],apiKey:'',fetchImpl:()=>assert.fail('외부 호출 금지'),recognizePhoto:()=>assert.fail('OCR 금지')});
+  assert.equal(prepared.smartstoreDetail.photoCount,2);
+  assert.equal(prepared.smartstoreDetail.colorImages['07카멜'],undefined);
+  assert.equal(prepared.smartstoreDetail.colorImages['03브라운'].length,1);
+  assert.equal(prepared.smartstoreDetail.colorImages['20블랙'].length,1);
+  const saved=JSON.parse(await readFile(path.join(draftRoot,'draft.json'),'utf8'));
+  assert.equal(saved.importedColorPhotos.some(g=>g.color==='07카멜'),false);
+ }finally{await rm(root,{recursive:true,force:true});}
+});
