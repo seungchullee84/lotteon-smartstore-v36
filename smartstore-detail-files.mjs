@@ -8,7 +8,7 @@ import {mannequinPhotoRegions,registerLongPhotoLayout} from './smartstore-long-p
 import {collectCaptionTones} from './smartstore-caption-tone.mjs';
 import {reviewSellingPoints,officialPointSource,sellingPointsOmitted} from './smartstore-selling-point-review.mjs';
 import {importedPhotoSelection} from './smartstore-imported-selection.mjs';
-import {readFile,writeFile,mkdir,readdir,realpath,access,unlink} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,readdir,realpath,access,unlink,stat} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
@@ -277,6 +277,20 @@ export async function saveSmartstoreDetail(product,folder,output,options={}){
  return renderPreparedSmartstoreDetail(prepared,folder,output,options);
 }
 
+const officialResizeCache=new Map();
+async function readResizedOfficialDataUri(filePath){
+ const st=await stat(filePath);
+ const cacheKey=`${filePath}:${st.size}:${st.mtimeMs}`;
+ const hit=officialResizeCache.get(cacheKey);
+ if(hit)return hit;
+ const bytes=await readFile(filePath);
+ const buf=await sharp(bytes).rotate().resize({width:860,withoutEnlargement:true}).jpeg({quality:96}).toBuffer();
+ const uri='data:image/jpeg;base64,'+buf.toString('base64');
+ if(officialResizeCache.size>=12)officialResizeCache.delete(officialResizeCache.keys().next().value);
+ officialResizeCache.set(cacheKey,uri);
+ return uri;
+}
+
 export async function renderPreparedSmartstoreDetail(p,folder,output,{signal,...options}={}){
  const includeVideo=options.includeVideo===true;
  const videoOptions={...productVideoOptions(p),...options.videoOptions};
@@ -292,9 +306,8 @@ export async function renderPreparedSmartstoreDetail(p,folder,output,{signal,...
   Promise.all(officialEntries.map(async([key,src])=>{
    check();
    try{
-    const bytes=await readFile(path.join(folder,key+'.jpg'));
-    const buf=await sharp(bytes).rotate().resize({width:860,withoutEnlargement:true}).jpeg({quality:96}).toBuffer();
-    return [key,src,'data:image/jpeg;base64,'+buf.toString('base64')];
+    const uri=await readResizedOfficialDataUri(path.join(folder,key+'.jpg'));
+    return [key,src,uri];
    }catch(e){if(e.code==='ENOENT')throw Error('현재 상품의 '+key+' 원본 파일을 확인해 주세요.');throw e;}
   })),
   Promise.all(photoEntries.map(async([src,file])=>{
@@ -332,9 +345,9 @@ export async function renderPreparedSmartstoreDetail(p,folder,output,{signal,...
   if(height<=12000){await page.screenshot({type:'png',fullPage:true,path:partial});check();}
   else{
    const layers=[];
-   for(let top=0;top<height;top+=4096){
+   for(let top=0;top<height;top+=8192){
     check();
-    const sliceH=Math.min(4096,height-top);
+    const sliceH=Math.min(8192,height-top);
     await page.setViewportSize({width:860,height:sliceH});
     await page.evaluate(y=>window.scrollTo(0,y),top);
     const actualY=await page.evaluate(()=>window.scrollY);
@@ -342,7 +355,7 @@ export async function renderPreparedSmartstoreDetail(p,folder,output,{signal,...
     const shot=await page.screenshot({type:'png',clip:{x:0,y:offsetY,width:860,height:sliceH}});
     layers.push({input:shot,left:0,top});
    }
-   await sharp({create:{width:860,height,channels:3,background:'#fff'},limitInputPixels:false}).composite(layers).png({compressionLevel:6}).toFile(partial);check();
+   await sharp({create:{width:860,height,channels:3,background:'#fff'},limitInputPixels:false}).composite(layers).png({compressionLevel:2}).toFile(partial);check();
   }
   const {rename}=await import('node:fs/promises');await rename(partial,output);
   await cacheRenderedDetail(cacheRoot,p.style,cacheKey,output,height,{brandIntroHeight,videoAfterTop,footerTop,bannerTop,officialTop,photoRegions});

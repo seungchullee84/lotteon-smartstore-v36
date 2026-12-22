@@ -110,6 +110,7 @@ export function createSmartstoreRoutes({
   let pendingSmartstoreRun = null;
   let uploadWorkRoot;
   let uploadWarmup;
+  let uploadWarmupTimer = null;
 
   function releaseSmartstoreRun(run) {
     run?.formBinding?.dispose();
@@ -172,7 +173,11 @@ export function createSmartstoreRoutes({
     return prependSmartstoreLinkedComparison(parts, comparison);
   }
 
-  function warmSmartstoreUpload(product, folder) {
+  function warmSmartstoreUpload(product, folder, { delayMs = 0 } = {}) {
+    if (uploadWarmupTimer) {
+      clearTimeout(uploadWarmupTimer);
+      uploadWarmupTimer = null;
+    }
     const previous = uploadWarmup;
     previous?.controller.abort();
     if (
@@ -181,39 +186,55 @@ export function createSmartstoreRoutes({
       product.smartstoreDetail.pendingPhotoCount ||
       (!state.photoPreparation?.templateReady && !product.smartstoreDetail.omitSellingPoints)
     ) return;
-    const snapshot = structuredClone(product);
-    const controller = new AbortController();
-    const { signal } = controller;
-    const warmup = { folder, controller, task: null };
-    uploadWarmup = warmup;
-    warmup.task = (async () => {
-      await previous?.task;
-      signal.throwIfAborted();
-      const workRoot = await smartstoreUploadWorkRoot();
-      await mkdir(workRoot, { recursive: true });
-      const temp = await mkdtemp(path.join(workRoot, 'prepare-'));
-      const output = path.join(temp, 'detail.png');
-      try {
-        const detail = await renderPreparedSmartstoreDetail(snapshot, folder, output, {
-          signal,
-          dataRoot,
-          cacheOnly: true,
-          renderCacheBase: path.join(workRoot, 'render'),
-        });
-        const parts = await prepareSmartstoreParts(output, folder, detail, workRoot, { signal, style: snapshot.style });
-        if (!signal.aborted && state.product?.style === snapshot.style && state.folder === folder && !state.busy) {
-          log('스마트스토어 상세 첨부 ' + parts.files.length + '장 미리 준비 완료');
+    const launch = () => {
+      uploadWarmupTimer = null;
+      if (state.product?.style !== product.style || state.folder !== folder || state.busy) return;
+      const latest = state.product;
+      const prev = uploadWarmup;
+      prev?.controller.abort();
+      const snapshot = structuredClone(latest);
+      const controller = new AbortController();
+      const { signal } = controller;
+      const warmup = { folder, controller, task: null };
+      uploadWarmup = warmup;
+      warmup.task = (async () => {
+        await prev?.task;
+        signal.throwIfAborted();
+        const workRoot = await smartstoreUploadWorkRoot();
+        await mkdir(workRoot, { recursive: true });
+        const temp = await mkdtemp(path.join(workRoot, 'prepare-'));
+        const output = path.join(temp, 'detail.png');
+        try {
+          const detail = await renderPreparedSmartstoreDetail(snapshot, folder, output, {
+            signal,
+            dataRoot,
+            cacheOnly: true,
+            renderCacheBase: path.join(workRoot, 'render'),
+          });
+          const parts = await prepareSmartstoreParts(output, folder, detail, workRoot, { signal, style: snapshot.style });
+          if (!signal.aborted && state.product?.style === snapshot.style && state.folder === folder && !state.busy) {
+            log('스마트스토어 상세 첨부 ' + parts.files.length + '장 미리 준비 완료');
+          }
+        } finally {
+          await unlink(output).catch(() => {});
+          await rmdir(temp).catch(() => {});
         }
-      } finally {
-        await unlink(output).catch(() => {});
-        await rmdir(temp).catch(() => {});
-      }
-    })().catch(() => {}).finally(() => {
-      if (uploadWarmup === warmup) uploadWarmup = null;
-    });
+      })().catch(() => {}).finally(() => {
+        if (uploadWarmup === warmup) uploadWarmup = null;
+      });
+    };
+    if (delayMs > 0) {
+      uploadWarmupTimer = setTimeout(launch, delayMs);
+    } else {
+      launch();
+    }
   }
 
   async function renderSmartstoreUpload(product, folder, output, { signal, prepared = false } = {}) {
+    if (uploadWarmupTimer) {
+      clearTimeout(uploadWarmupTimer);
+      uploadWarmupTimer = null;
+    }
     const warming = uploadWarmup;
     if (warming) {
       if (warming.folder !== folder) warming.controller.abort();
@@ -259,11 +280,15 @@ export function createSmartstoreRoutes({
     state.photoPreparation = smartstorePreparationStatus(product, listing);
     state.revision++;
     log('미리보기 갱신 · 대표 1장 · 추가 ' + listing.extras.length + '장 · 상세사진 ' + state.photoPreparation.detailCount + '장 · ' + (state.photoPreparation.templateReady ? '사진·템플릿 준비 완료' : state.photoPreparation.message));
-    if (state.phase !== 'smartstore-auto') warmSmartstoreUpload(product, folder);
+    if (state.phase !== 'smartstore-auto') warmSmartstoreUpload(product, folder, { delayMs: 600 });
     return listing;
   }
 
   function abortWarmup() {
+    if (uploadWarmupTimer) {
+      clearTimeout(uploadWarmupTimer);
+      uploadWarmupTimer = null;
+    }
     uploadWarmup?.controller.abort();
   }
 
@@ -599,7 +624,24 @@ export function createSmartstoreRoutes({
         const cNum = c => { const n = Number(String(c).match(/^\s*(\d{1,2})(?!\d)/)?.[1]); return n >= 1 && n <= 99 ? n : 100; };
         edits.colors = mergedColors.sort((a, b) => cNum(a) - cNum(b));
       }
-      const p = await prepareSmartstoreDetail({ ...current, ...edits, detailTemplate }, state.folder);
+      const colorsUnchanged = !edits.colors || JSON.stringify(edits.colors) === JSON.stringify(current.colors || []);
+      const canReusePrepared = !!(
+        current.smartstoreDetail?.photoFiles &&
+        !current.smartstoreDetail.pendingPhotoCount &&
+        current.smartstoreDetail.sourceUrl === current.sourceUrl &&
+        colorsUnchanged
+      );
+      const p = canReusePrepared
+        ? {
+            ...current,
+            ...edits,
+            detailTemplate,
+            smartstoreDetail: {
+              ...current.smartstoreDetail,
+              sizeGuide: await resolveSizeGuide({ ...current, ...edits }, dataRoot),
+            },
+          }
+        : await prepareSmartstoreDetail({ ...current, ...edits, detailTemplate }, state.folder);
       const comparison = await loadSmartstoreLinkedComparison(dataRoot, current.style, { preview: true });
       if (state.product !== current) {
         json(res, 409, { error: '상품이 변경되었습니다.' });
@@ -862,10 +904,10 @@ export function createSmartstoreRoutes({
       });
       if (state.product !== current || state.folder !== folder) throw Error('상품이 변경되었습니다.');
       if (current.smartstoreDetail) current.smartstoreDetail.sizeGuide = guide;
-      state.revision++;
+      if (b.silent !== true) state.revision++;
       if (folder) {
         await writeFile(path.join(folder, 'product.json'), JSON.stringify(current, null, 2)).catch(() => {});
-        warmSmartstoreUpload(current, folder);
+        warmSmartstoreUpload(current, folder, { delayMs: 2500 });
       }
       json(res, 200, { ok: true, guide });
       return true;
@@ -884,7 +926,7 @@ export function createSmartstoreRoutes({
       Object.assign(current, fields);
       current.userEditedFields = { ...current.userEditedFields, ...fields };
       await writeFile(path.join(folder, 'product.json'), JSON.stringify(current, null, 2));
-      warmSmartstoreUpload(current, folder);
+      warmSmartstoreUpload(current, folder, { delayMs: 1800 });
       json(res, 200, { ok: true, title });
       return true;
     }
@@ -905,7 +947,7 @@ export function createSmartstoreRoutes({
       }
       state.revision++;
       await writeFile(path.join(folder, 'product.json'), JSON.stringify(product, null, 2));
-      warmSmartstoreUpload(product, folder);
+      warmSmartstoreUpload(product, folder, { delayMs: 1800 });
       json(res, 200, {
         ok: true,
         count: selection.points.length,
