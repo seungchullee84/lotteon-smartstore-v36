@@ -76,17 +76,29 @@ test('품번별 사이즈 가이드 수정·OFF·초기화가 저장되고 다�
     const saved = await saveSizeGuideConfig(product, dataRoot, {
       enabled: true,
       fitFeel: 'loose',
+      usualHeader: '추천 호수',
+      mannequinNote: '남성 상의 · XL 사이즈 착용',
       rows: [{ size: 'L', usual: '105 추천', body: '176~184cm · 78~88kg' }],
       managerTip: '여유 있게 입기 좋은 핏입니다.',
     });
     assert.equal(saved.customized, true);
     assert.equal(saved.fitFeel, 'loose');
+    assert.equal(saved.usualHeader, '추천 호수');
+    assert.equal(saved.mannequinNote, '남성 상의 · XL 사이즈 착용');
 
     const loaded = await resolveSizeGuide(product, dataRoot);
     assert.equal(loaded.customized, true);
     assert.equal(loaded.fitFeel, 'loose');
+    assert.equal(loaded.usualHeader, '추천 호수');
+    assert.equal(loaded.mannequinNote, '남성 상의 · XL 사이즈 착용');
     assert.equal(loaded.rows[0].usual, '105 추천');
     assert.equal(loaded.managerTip, '여유 있게 입기 좋은 핏입니다.');
+    const rendered = sizeGuideSection({ ...product, smartstoreDetail: { sizeGuide: loaded } }, { mannequinNote: '기본값' });
+    assert.match(rendered, /남성 상의 · XL 사이즈 착용/);
+    assert.match(rendered, /추천 호수/);
+
+    const noMannequin = await saveSizeGuideConfig(product, dataRoot, { enabled: true, mannequinNote: '' });
+    assert.doesNotMatch(sizeGuideSection({ ...product, smartstoreDetail: { sizeGuide: noMannequin } }, { mannequinNote: '기본값' }), /data-size-guide-mannequin/);
 
     const otherUrl = await resolveSizeGuide({ ...product, sourceUrl: 'https://www.giordano.co.kr/shop/detail.php?pno=b' }, dataRoot);
     assert.equal(otherUrl.customized, false);
