@@ -24,6 +24,84 @@ export const DEFAULT_STAFF_PROFILES=Object.freeze([
  {id:'female-staff-2',label:'여직원 2',gender:'women',height:'',weight:'',usualTop:'',usualBottom:''},
 ]);
 
+export const BOTTOM_FIT_STYLES=Object.freeze([
+ {key:'straight',label:'스트레이트'},
+ {key:'wide',label:'와이드'},
+ {key:'slim',label:'슬림 · 테이퍼드'},
+]);
+
+const STAFF_BOTTOM_NOTES=Object.freeze({
+ straight:Object.freeze({
+  slim:Object.freeze([
+   {id:'bottom-straight-slim-1',label:'허리·골반 타이트 업',text:'일자 스트레이트 핏이지만 허리·골반이 살짝 타이트하게 나와 여유 있게 입으시려면 한 치수 업 추천드려요.'},
+   {id:'bottom-straight-slim-2',label:'단정한 일자 정핏',text:'허벅지부터 밑단까지 반듯하게 떨어지는 스트레이트 핏으로 허벅지가 탄탄하신 분은 한 사이즈 크게 선택하세요.'},
+   {id:'bottom-straight-slim-3',label:'깔끔한 직선 라인',text:'군더더기 없이 똑 떨어지는 스트레이트 실루엣이라 평소 허리 사이즈 착용 시 딱 맞게 잡혀요.'},
+   {id:'bottom-straight-slim-4',label:'출근룩·데일리 단정',text:'과하게 넓지 않은 깔끔한 일자 핏이라 셔츠·니트와 매치했을 때 다리 라인이 길고 단정해 보여요.'},
+   {id:'bottom-straight-slim-5',label:'앉을 때 여유 원하면 업',text:'허리선이 깔끔하게 맞는 스트레이트 핏이라 앉았을 때 여유감을 원하시면 한 치수 업이 편해요.'},
+  ]),
+  regular:Object.freeze([
+   {id:'bottom-straight-regular-1',label:'평소 허리 그대로',text:'허리와 허벅지가 정사이즈로 편안하게 맞는 스트레이트 핏이라 평소 바지 사이즈 그대로 추천드려요.'},
+   {id:'bottom-straight-regular-2',label:'정석 일자 핏',text:'골반부터 밑단까지 군더더기 없이 떨어지는 정석 일자 핏이라 평소 허리 치수 선택 시 가장 깔끔해요.'},
+   {id:'bottom-straight-regular-3',label:'매일 입기 편함',text:'앉았다 일어날 때도 허리·허벅지가 편한 스트레이트 핏으로 출근룩·데일리 모두 두루 활용하기 좋아요.'},
+   {id:'bottom-straight-regular-4',label:'허벅지 여유 시 업',text:'평소 호수로 깔끔한 일자 핏이 나오고, 허벅지에 여유를 더 두고 싶으시면 한 치수 업해 주세요.'},
+   {id:'bottom-straight-regular-5',label:'신발 매치 만능',text:'밑단 폭이 과하지 않은 스트레이트 실루엣이라 운동화·로퍼·부츠 어디에나 자연스럽게 떨어져요.'},
+  ]),
+  loose:Object.freeze([
+   {id:'bottom-straight-loose-1',label:'여유 있는 일자핏',text:'허벅지부터 밑단까지 여유롭게 떨어지는 릴렉스 스트레이트 핏이라 평소 사이즈로도 아주 편안해요.'},
+   {id:'bottom-straight-loose-2',label:'체형 커버 일자선',text:'부담 없이 툭 떨어지는 여유 스트레이트 라인이라 하체 체형을 자연스럽게 커버해 줘요.'},
+   {id:'bottom-straight-loose-3',label:'허리 편안·활동성 굿',text:'허리와 허벅지 공간이 넉넉한 편이라 오래 입거나 움직일 때도 답답함이 전혀 없어요.'},
+   {id:'bottom-straight-loose-4',label:'자연스러운 세미루즈',text:'과한 와이드는 부담스럽고 적당히 여유로운 일자 핏을 원하시는 분께 평소 사이즈 그대로 추천드려요.'},
+   {id:'bottom-straight-loose-5',label:'단정 원하면 다운',text:'전체적으로 여유 있게 나온 스트레이트 핏이라 허리를 딱 맞게 입으시려면 한 치수 다운도 괜찮아요.'},
+  ]),
+ }),
+ wide:Object.freeze({
+  slim:Object.freeze([
+   {id:'bottom-wide-slim-1',label:'허리 타이트 시 업',text:'다리 통은 넉넉한 와이드 핏이지만 허리선이 다소 타이트하게 나와 편하게 입으시려면 한 치수 업 추천드려요.'},
+   {id:'bottom-wide-slim-2',label:'허리 딱·통은 와이드',text:'허리·골반은 안정적으로 잡아주고 아래로 시원하게 퍼지는 와이드 실루엣이라 사이즈가 애매하면 한 치수 업하세요.'},
+   {id:'bottom-wide-slim-3',label:'잘록한 허리 대비',text:'허리 라인이 깔끔하게 잡혀 와이드 핏 특유의 부해 보임 없이 다리가 길어 보이는 비율이 나와요.'},
+   {id:'bottom-wide-slim-4',label:'하이웨이스트 정핏감',text:'허리 쪽이 정핏에 가깝게 맞는 와이드 핏이라 상의를 넣어 입으실 분은 한 사이즈 여유 있게 선택하세요.'},
+   {id:'bottom-wide-slim-5',label:'체형 보완 와이드',text:'골반 아래부터는 통이 여유롭게 떨어져 허벅지·종아리 부담 없이 깔끔하게 착용할 수 있어요.'},
+  ]),
+  regular:Object.freeze([
+   {id:'bottom-wide-regular-1',label:'평소 허리 추천',text:'허리는 정사이즈로 안정감 있게 맞고 허벅지부터 밑단까지 시원하게 떨어지는 와이드 핏이라 평소 사이즈 추천드려요.'},
+   {id:'bottom-wide-regular-2',label:'세련된 와이드 드레이프',text:'과하지 않게 툭 떨어지는 와이드 실루엣이라 평소 허리 치수 선택 시 가장 멋스러운 비율이 나와요.'},
+   {id:'bottom-wide-regular-3',label:'하체 커버 편안함',text:'허벅지·종아리 통이 넉넉해 체형 커버가 잘 되고 앉았다 일어날 때도 아주 편안해요.'},
+   {id:'bottom-wide-regular-4',label:'여유 연출 시 업',text:'평소 호수로 깔끔한 세미와이드 핏이 나오고, 더 넉넉한 루즈 와이드를 원하시면 한 치수 업해 주세요.'},
+   {id:'bottom-wide-regular-5',label:'트렌디 데일리 코디',text:'밑단까지 여유롭게 흐르는 와이드 라인이라 스니커즈·크롭 상의·니트와 두루 잘 어울려요.'},
+  ]),
+  loose:Object.freeze([
+   {id:'bottom-wide-loose-1',label:'허리·통 모두 넉넉',text:'허리부터 밑단 통까지 전체적으로 여유롭게 나온 와이드 핏이라 평소 사이즈로도 넉넉하고 편안해요.'},
+   {id:'bottom-wide-loose-2',label:'풍성한 트렌디 실루엣',text:'존재감 있게 툭 떨어지는 루즈 와이드 핏으로 평소 허리 치수 선택 시 트렌디한 분위기가 살아나요.'},
+   {id:'bottom-wide-loose-3',label:'체형 구애 없는 여유',text:'하체 라인이 전혀 드러나지 않는 넉넉한 와이드 핏이라 체형 고민 없이 하루 종일 편하게 입기 좋아요.'},
+   {id:'bottom-wide-loose-4',label:'단정·허리 맞춤 다운',text:'허리와 통 모두 여유가 큰 편이라 허리가 남는 게 싫으시면 한 치수 다운도 고려해 보세요.'},
+   {id:'bottom-wide-loose-5',label:'벨트·루즈핏 연출',text:'여유 있는 와이드 실루엣이라 평소 사이즈에 벨트로 허리를 살짝 잡아 입어도 자연스럽게 멋스러워요.'},
+  ]),
+ }),
+ slim:Object.freeze({
+  slim:Object.freeze([
+   {id:'bottom-slim-slim-1',label:'허벅지 탄탄 시 업',text:'허벅지와 종아리 라인이 슬림하게 잡히는 핏이라 여유 있게 입으시려면 한 치수 업 추천드려요.'},
+   {id:'bottom-slim-slim-2',label:'길고 날렵한 다리선',text:'다리 라인을 깔끔하게 정리해 주는 슬림·테이퍼드 핏으로 출근룩·데일리 모두 단정하게 어울려요.'},
+   {id:'bottom-slim-slim-3',label:'군더더기 없는 정핏',text:'평소 허리 사이즈 착용 시 허리부터 밑단까지 군더더기 없이 딱 맞게 떨어지는 정핏감이에요.'},
+   {id:'bottom-slim-slim-4',label:'허리·골반 밀착 핏',text:'허리와 골반이 탄탄하게 감기는 슬림 핏이라 활동 여유를 원하시면 한 사이즈 크게 선택하세요.'},
+   {id:'bottom-slim-slim-5',label:'깔끔한 발목·밑단',text:'밑단으로 갈수록 슬림하게 좁아지는 실루엣이라 로퍼·단화·스니커즈 어디에나 단정하게 매치돼요.'},
+  ]),
+  regular:Object.freeze([
+   {id:'bottom-slim-regular-1',label:'평소 허리 정사이즈',text:'허리·허벅지는 편하게 맞고 밑단으로 갈수록 단정하게 좁아지는 테이퍼드 핏이라 평소 사이즈 추천드려요.'},
+   {id:'bottom-slim-regular-2',label:'부담 없는 슬림 핏',text:'너무 달라붙지 않는 깔끔한 슬림·테이퍼드 실루엣이라 평소 허리 치수로 딱 보기 좋게 떨어져요.'},
+   {id:'bottom-slim-regular-3',label:'단정한 오피스·데일리',text:'다리선이 매끄럽게 정리되면서 움직임도 편해 출근룩과 데일리 바지로 손이 자주 가요.'},
+   {id:'bottom-slim-regular-4',label:'허벅지 여유 시 업',text:'평소 사이즈로 슬림하게 딱 맞고, 허벅지 쪽 여유를 원하시면 한 치수 업하시면 편해요.'},
+   {id:'bottom-slim-regular-5',label:'신발 위 깔끔 정리',text:'밑단이 깔끔하게 정리되는 테이퍼드 라인이라 발목이 드러나거나 신발 위에 얹혀도 단정해요.'},
+  ]),
+  loose:Object.freeze([
+   {id:'bottom-slim-loose-1',label:'허벅지 여유 테이퍼드',text:'허벅지 공간은 여유롭고 밑단만 살짝 좁아지는 릴렉스 테이퍼드 핏이라 평소 사이즈로도 아주 편해요.'},
+   {id:'bottom-slim-loose-2',label:'슬림하지만 편안함',text:'외관은 단정한 테이퍼드 라인이면서 안쪽 여유가 있어 답답함 없이 착용하기 좋아요.'},
+   {id:'bottom-slim-loose-3',label:'체형 보완 테이퍼드',text:'허벅지가 있는 체형도 부담 없이 입을 수 있고 아래로 갈수록 깔끔하게 정리돼요.'},
+   {id:'bottom-slim-loose-4',label:'딱 맞게 원하면 다운',text:'테이퍼드 핏 중에서도 여유 있게 나온 편이라 슬림하게 딱 맞추시려면 한 치수 다운도 괜찮아요.'},
+   {id:'bottom-slim-loose-5',label:'활동성 좋은 단정핏',text:'앉고 일어날 때 허리·허벅지가 넉넉하면서도 밑단이 정돈돼 깔끔한 인상을 줘요.'},
+  ]),
+ }),
+});
+
 export const STAFF_FIT_NOTES_BY_KIND=Object.freeze({
  top:Object.freeze({
   slim:Object.freeze([
@@ -71,29 +149,10 @@ export const STAFF_FIT_NOTES_BY_KIND=Object.freeze({
    {id:'outer-loose-5',label:'단정 원하면 다운',text:'여유롭게 나온 아우터라 딱 맞게 입으시려면 한 치수 다운도 고려해 보세요.'},
   ]),
  }),
- bottom:Object.freeze({
-  slim:Object.freeze([
-   {id:'bottom-slim-1',label:'여유 원하면 업',text:'허벅지와 종아리 라인이 슬림하게 잡히는 핏이라 여유 있게 입으시려면 한 치수 업 추천드려요.'},
-   {id:'bottom-slim-2',label:'길고 단정한 다리선',text:'다리 라인이 길고 단정하게 떨어지는 슬림 핏으로 출근룩·데일리 모두 잘 어울려요.'},
-   {id:'bottom-slim-3',label:'허벅지 탄탄 시 업',text:'허리와 골반이 깔끔하게 맞는 편이라 허벅지가 탄탄하신 분은 한 사이즈 크게 선택하세요.'},
-   {id:'bottom-slim-4',label:'군더더기 없는 정핏',text:'평소 허리 사이즈 착용 시 군더더기 없이 딱 맞게 떨어지는 정핏감이에요.'},
-   {id:'bottom-slim-5',label:'밑단 깔끔 매치',text:'밑단까지 슬림하게 정리되는 실루엣이라 어떤 상의·신발과도 깔끔하게 매치돼요.'},
-  ]),
-  regular:Object.freeze([
-   {id:'bottom-regular-1',label:'평소 허리 그대로',text:'허리와 허벅지가 정사이즈로 편안하게 맞아 평소 입으시는 바지 사이즈 그대로 추천드려요.'},
-   {id:'bottom-regular-2',label:'깔끔한 일자 핏',text:'과하지 않은 일자·스탠다드 핏이라 평소 허리 치수 선택 시 깔끔하게 떨어져요.'},
-   {id:'bottom-regular-3',label:'앉고 일어날 때 편함',text:'앉았다 일어날 때도 허리·허벅지가 편하고 기장감도 적당해 매일 입기 좋아요.'},
-   {id:'bottom-regular-4',label:'허벅지 여유 시 업',text:'허벅지에 여유가 필요한 분은 한 치수 업, 깔끔한 정핏을 원하시면 평소 호수가 딱 좋아요.'},
-   {id:'bottom-regular-5',label:'어디에나 잘 어울림',text:'골반부터 밑단까지 자연스럽게 떨어져 운동화·로퍼 어디에나 두루 잘 어울려요.'},
-  ]),
-  loose:Object.freeze([
-   {id:'bottom-loose-1',label:'허벅지·통 넉넉함',text:'허벅지와 통이 여유 있게 나온 와이드·루즈 핏이라 평소 사이즈로도 아주 편안해요.'},
-   {id:'bottom-loose-2',label:'체형 커버 와이드핏',text:'다리 라인을 자연스럽게 커버해 주는 여유 핏이라 체형 부담 없이 입기 좋아요.'},
-   {id:'bottom-loose-3',label:'허리 안정·통 여유',text:'허리는 적당히 잡아주고 통은 넉넉하게 떨어져 활동하기 정말 편해요.'},
-   {id:'bottom-loose-4',label:'트렌디 여유 실루엣',text:'여유 있는 실루엣으로 나와 평소 허리 치수 선택 시 트렌디한 핏이 자연스럽게 연출돼요.'},
-   {id:'bottom-loose-5',label:'단정 원하면 다운',text:'전체적으로 넉넉하게 나온 편이라 단정하게 입으시려면 한 치수 다운도 괜찮아요.'},
-  ]),
- }),
+ bottom:STAFF_BOTTOM_NOTES.straight,
+ bottom_straight:STAFF_BOTTOM_NOTES.straight,
+ bottom_wide:STAFF_BOTTOM_NOTES.wide,
+ bottom_slim:STAFF_BOTTOM_NOTES.slim,
 });
 
 export const STAFF_FIT_NOTES_BY_FIT=STAFF_FIT_NOTES_BY_KIND.top;
@@ -200,6 +259,27 @@ function detectGarmentKind(product){
  return 'top';
 }
 
+function detectBottomStyle(product){
+ const title=clean(`${product?.rawName||''} ${product?.name||''}`);
+ const desc=clean(product?.officialDescription||'');
+ const check=s=>{
+  if(/세미\s*와이드|와이드|\bWIDE\b|벌룬|배기|루즈\s*핏|릴렉스\s*핏|파라슈트|카고\s*와이드/i.test(s))return 'wide';
+  if(/스트레이트|\bSTRAIGHT\b|일자\s*핏|일자핏|일자\s*팬츠|일자\s*바지/i.test(s))return 'straight';
+  if(/슬림\s*테이퍼드|테이퍼드|\bTAPERED\b|슬림\s*핏|\bSLIM\b|스키니|\bSKINNY\b|레깅스/i.test(s))return 'slim';
+  return '';
+ };
+ return check(title)||check(desc)||'straight';
+}
+
+function noteBucketKey(kind,bottomStyle){
+ if(kind==='bottom'){
+  const bs=BOTTOM_FIT_STYLES.some(s=>s.key===bottomStyle)?bottomStyle:'straight';
+  return `bottom_${bs}`;
+ }
+ if(kind==='outer')return 'outer';
+ return 'top';
+}
+
 function detectFitFeel(product){
  const pool=clean(`${product?.rawName||''} ${product?.name||''} ${product?.officialDescription||''}`);
  if(/오버\s*핏|루즈\s*핏|와이드|세미\s*와이드|릴렉스\s*핏|벌룬|배기|여유로운\s*(?:실루엣|핏)/i.test(pool))return 'loose';
@@ -252,6 +332,7 @@ function defaultTip(kind,fitFeel){
 
 export function defaultSizeGuide(product){
  const kind=detectGarmentKind(product);
+ const bottomStyle=kind==='bottom'?detectBottomStyle(product):'';
  const gender=detectGender(product);
  const fitFeel=detectFitFeel(product);
  const sizes=(Array.isArray(product?.sizes)?product.sizes:[]).map(clean).filter(Boolean);
@@ -279,6 +360,7 @@ export function defaultSizeGuide(product){
   customized:false,
   gender,
   kind,
+  ...(bottomStyle?{bottomStyle}:{}),
   fitFeel,
   usualHeader:kind==='bottom'?'평소 허리':'평소 호수',
   rows,
@@ -341,25 +423,28 @@ function buildPresetTextSet(kind){
  return set;
 }
 
-const PRESET_TEXTS_BY_KIND={
+const PRESET_TEXTS_BY_BUCKET={
  top:buildPresetTextSet('top'),
  outer:buildPresetTextSet('outer'),
- bottom:buildPresetTextSet('bottom'),
+ bottom_straight:buildPresetTextSet('bottom_straight'),
+ bottom_wide:buildPresetTextSet('bottom_wide'),
+ bottom_slim:buildPresetTextSet('bottom_slim'),
 };
 
-function alignStaffNoteForKind(note,kind,fitFeel,index){
- if(!note||!kind||!STAFF_FIT_NOTES_BY_KIND[kind])return note;
- const ownSet=PRESET_TEXTS_BY_KIND[kind];
+function alignStaffNoteForKind(note,kind,bottomStyle,fitFeel,index){
+ if(!note||!kind)return note;
+ const bucketKey=noteBucketKey(kind,bottomStyle);
+ const ownSet=PRESET_TEXTS_BY_BUCKET[bucketKey];
  if(ownSet&&ownSet.has(note))return note;
- const isOtherPreset=Object.entries(PRESET_TEXTS_BY_KIND).some(([k,set])=>k!==kind&&set.has(note));
+ const isOtherPreset=Object.entries(PRESET_TEXTS_BY_BUCKET).some(([k,set])=>k!==bucketKey&&set.has(note));
  if(!isOtherPreset)return note;
  const fit=['slim','regular','loose'].includes(fitFeel)?fitFeel:'regular';
- const pool=STAFF_FIT_NOTES_BY_KIND[kind][fit]||STAFF_FIT_NOTES_BY_KIND[kind].regular||[];
+ const pool=STAFF_FIT_NOTES_BY_KIND[bucketKey]?.[fit]||STAFF_FIT_NOTES_BY_KIND[bucketKey]?.regular||[];
  if(!pool.length)return note;
  return pool[index%pool.length].text;
 }
 
-function sanitizeStaffReviews(reviews,{kind='',fitFeel='regular'}={}){
+function sanitizeStaffReviews(reviews,{kind='',bottomStyle='',fitFeel='regular'}={}){
  if(!Array.isArray(reviews))return [];
  const out=[];
  for(const item of reviews.slice(0,10)){
@@ -372,7 +457,7 @@ function sanitizeStaffReviews(reviews,{kind='',fitFeel='regular'}={}){
   const usual=clean(item?.usual).slice(0,28);
   const wornSize=clean(item?.wornSize).slice(0,24);
   const rawNote=clean(item?.note).slice(0,120);
-  const note=alignStaffNoteForKind(rawNote,kind,fitFeel,out.length);
+  const note=alignStaffNoteForKind(rawNote,kind,bottomStyle,fitFeel,out.length);
   const enabled=item?.enabled===true;
   out.push({id,label,gender,height,weight,usual,wornSize,note,enabled});
  }
@@ -420,15 +505,17 @@ export async function resolveSizeGuide(product,dataRoot){
  const saved=await readSizeGuideConfig(product,dataRoot);
  if(!saved)return base;
  const fitFeel=SIZE_GUIDE_FITS.some(f=>f.key===saved.fitFeel)?saved.fitFeel:base.fitFeel;
+ const bottomStyle=base.kind==='bottom'?(BOTTOM_FIT_STYLES.some(s=>s.key===saved.bottomStyle)?saved.bottomStyle:base.bottomStyle):'';
  return {
   ...base,
   enabled:saved.enabled===true,
   customized:true,
+  ...(bottomStyle?{bottomStyle}:{}),
   fitFeel,
   usualHeader:typeof saved.usualHeader==='string'&&clean(saved.usualHeader)?clean(saved.usualHeader).slice(0,24):base.usualHeader,
   mannequinNote:typeof saved.mannequinNote==='string'?clean(saved.mannequinNote).slice(0,80):null,
   rows:sanitizeRows(saved.rows,base.rows),
-  staffReviews:sanitizeStaffReviews(saved.staffReviews,{kind:base.kind,fitFeel}),
+  staffReviews:sanitizeStaffReviews(saved.staffReviews,{kind:base.kind,bottomStyle,fitFeel}),
   managerTip:typeof saved.managerTip==='string'?clean(saved.managerTip).slice(0,220):base.managerTip,
   updatedAt:saved.updatedAt||null,
  };
@@ -443,8 +530,9 @@ export async function saveSizeGuideConfig(product,dataRoot,payload={}){
  }
  const base=defaultSizeGuide(product);
  const fitFeel=SIZE_GUIDE_FITS.some(f=>f.key===payload.fitFeel)?payload.fitFeel:base.fitFeel;
+ const bottomStyle=base.kind==='bottom'?(BOTTOM_FIT_STYLES.some(s=>s.key===payload.bottomStyle)?payload.bottomStyle:base.bottomStyle):'';
  const rows=sanitizeRows(payload.rows,base.rows);
- const staffReviews=sanitizeStaffReviews(payload.staffReviews,{kind:base.kind,fitFeel});
+ const staffReviews=sanitizeStaffReviews(payload.staffReviews,{kind:base.kind,bottomStyle,fitFeel});
  const managerTip=typeof payload.managerTip==='string'?clean(payload.managerTip).slice(0,220):base.managerTip;
  const usualHeader=typeof payload.usualHeader==='string'&&clean(payload.usualHeader)?clean(payload.usualHeader).slice(0,24):base.usualHeader;
  const mannequinNote=typeof payload.mannequinNote==='string'?clean(payload.mannequinNote).slice(0,80):null;
@@ -453,6 +541,7 @@ export async function saveSizeGuideConfig(product,dataRoot,payload={}){
   style,
   sourceUrl:String(product?.sourceUrl||''),
   enabled:payload.enabled===true,
+  ...(bottomStyle?{bottomStyle}:{}),
   fitFeel,
   usualHeader,
   ...(mannequinNote!==null?{mannequinNote}:{}),
