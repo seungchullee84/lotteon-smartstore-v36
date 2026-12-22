@@ -62,7 +62,7 @@ export async function prepareTrustedFolder(product,folder,{dataRoot,photos,mappe
   if(p.role==='care-label')continue;
   if(!active(p))continue;
   const relative='trusted/'+hash(Buffer.from(p.name+'|'+digest))+path.extname(p.name).toLowerCase();await writeFile(path.join(root,relative),p.bytes);
-  if(p.color&&p.role!=='provided'){
+  if(p.color&&p.role!=='provided'&&product.colors.includes(p.color)){
    let group=groups.find(g=>g.color===p.color);if(!group){group={color:p.color,files:[]};groups.push(group);}
    group.files.push({file:relative,role:p.role,main:p===main[0],hash:digest});
   }else providedPhotos.push(relative);
@@ -72,7 +72,7 @@ export async function prepareTrustedFolder(product,folder,{dataRoot,photos,mappe
  const officialPoints=officialSellingPoints(description);
  const existing=(previous?.sellingPoints||[]).filter(point=>usableSellingPoints([point],description));
  const points=appendDistinctSellingPoints(existing,officialPoints,description);
- const draft={officialPalettePhotos:old?.style===product.style&&old?.sourceUrl===product.sourceUrl?old.officialPalettePhotos:undefined,manualPhotoOrder:old?.style===product.style&&old?.sourceUrl===product.sourceUrl?old.manualPhotoOrder:undefined,style:product.style,sourceUrl:product.sourceUrl,headline:previous?.headline||product.name,officialDetailHash:detailHash,photos:groups,importedMainPhoto:old?.importedMainPhoto,importedColorPhotos:old?.importedColorPhotos,unmatchedPhotos:providedPhotos,listingImages,careLabels:await saveCareLabelSelection(root,reviewed.filter(p=>p.role==='care-label')),sellingPoints:points,officialPhotos:previous?.officialPhotos,trustedFolder:true,acceptAllFolderPhotos:true,photoMapping:{basis:'사용자 지시: 현재 품번 폴더 사진 신뢰 · 미확인 색상·각도는 임의 지정하지 않음',files:records,ignoredPhotos:old?.style===product.style&&old?.sourceUrl===product.sourceUrl?old.photoMapping?.ignoredPhotos||[]:[]},preparedAt:new Date().toISOString()};
+ const draft={officialPalettePhotos:old?.style===product.style&&old?.sourceUrl===product.sourceUrl?old.officialPalettePhotos:undefined,manualPhotoOrder:old?.style===product.style&&old?.sourceUrl===product.sourceUrl?old.manualPhotoOrder:undefined,style:product.style,sourceUrl:product.sourceUrl,headline:previous?.headline||product.name,officialDetailHash:detailHash,photos:groups,importedMainPhoto:old?.importedMainPhoto,importedColorPhotos:Array.isArray(old?.importedColorPhotos)?old.importedColorPhotos.filter(g=>product.colors.includes(g.color)):old?.importedColorPhotos,unmatchedPhotos:providedPhotos,listingImages,careLabels:await saveCareLabelSelection(root,reviewed.filter(p=>p.role==='care-label')),sellingPoints:points,officialPhotos:previous?.officialPhotos,trustedFolder:true,acceptAllFolderPhotos:true,photoMapping:{basis:'사용자 지시: 현재 품번 폴더 사진 신뢰 · 미확인 색상·각도는 임의 지정하지 않음',files:records,ignoredPhotos:old?.style===product.style&&old?.sourceUrl===product.sourceUrl?old.photoMapping?.ignoredPhotos||[]:[]},preparedAt:new Date().toISOString()};
  if(old?.style===product.style&&old?.sourceUrl===product.sourceUrl&&Array.isArray(old.editedPhotoReplacements))draft.editedPhotoReplacements=old.editedPhotoReplacements;
  if(old?.style===product.style&&old?.sourceUrl===product.sourceUrl&&Array.isArray(old.officialPaletteFronts))draft.officialPaletteFronts=old.officialPaletteFronts;
  await writeFile(path.join(root,'draft.json'),JSON.stringify(draft,null,2));

@@ -63,11 +63,14 @@ async function prepareSmartstoreAutoImpl(product,folder,{dataRoot,apiKey,signal,
  const previousFiles=old?.style===product.style&&old.sourceUrl===product.sourceUrl?old.photoMapping?.files||[]:[];
  const known=new Map();
  // Human-verified prior mappings are reused by image bytes, never just a date filename.
- if(old?.style===product.style&&old.sourceUrl===product.sourceUrl)for(const group of old.photos||[])for(const [rank,relative] of (group.files||[]).entries()){
-  if(path.isAbsolute(relative)||relative.split(/[\\/]/).includes('..')||!product.colors.includes(group.color))throw Error('기존 사진 매칭 정보를 확인해 주세요.');
-  let file;try{file=await realpath(path.join(root,relative));}catch(error){if(error.code==='ENOENT')continue;throw error;}const canonical=await realpath(root);if(!file.startsWith(canonical+path.sep))throw Error('기존 사진 위치가 올바르지 않습니다.');
-  const bytes=await readFile(file);const mapping={color:group.color,role:rank===0?'front':rank===1?'detail':'side',file,bytes};known.set(hash(bytes),mapping);
-  for(const record of old.photoMapping?.files||[])if((record.preparedHash===hash(bytes)||record.hash===hash(bytes))&&record.color===group.color&&/^[a-f0-9]{64}$/.test(record.hash)){if(['front','detail','side','back'].includes(record.role))mapping.role=record.role;known.set(record.hash,mapping);}
+ if(old?.style===product.style&&old.sourceUrl===product.sourceUrl)for(const group of old.photos||[]){
+  if(!product.colors.includes(group.color))continue;
+  for(const [rank,relative] of (group.files||[]).entries()){
+   if(path.isAbsolute(relative)||relative.split(/[\\/]/).includes('..'))throw Error('기존 사진 매칭 정보를 확인해 주세요.');
+   let file;try{file=await realpath(path.join(root,relative));}catch(error){if(error.code==='ENOENT')continue;throw error;}const canonical=await realpath(root);if(!file.startsWith(canonical+path.sep))throw Error('기존 사진 위치가 올바르지 않습니다.');
+   const bytes=await readFile(file);const mapping={color:group.color,role:rank===0?'front':rank===1?'detail':'side',file,bytes};known.set(hash(bytes),mapping);
+   for(const record of old.photoMapping?.files||[])if((record.preparedHash===hash(bytes)||record.hash===hash(bytes))&&record.color===group.color&&/^[a-f0-9]{64}$/.test(record.hash)){if(['front','detail','side','back'].includes(record.role))mapping.role=record.role;known.set(record.hash,mapping);}
+  }
  }
  if(old?.style===product.style&&old.sourceUrl===product.sourceUrl)for(const record of old.careLabels||[])if(/^[a-f0-9]{64}$/.test(record.sourceHash))known.set(record.sourceHash,{role:'care-label',color:''});
  if(old?.style===product.style&&old.sourceUrl===product.sourceUrl)for(const record of old.photoMapping?.files||[]){
@@ -127,7 +130,7 @@ async function prepareSmartstoreAutoImpl(product,folder,{dataRoot,apiKey,signal,
   ?(old.sellingPoints||[]).filter(point=>usableSellingPoints([point],description)):[];
  const analyzed=analysis.points.map(point=>({...point,evidence:point.evidence+' / '+product.sourceUrl}));
  const sellingPoints=existing.length?appendDistinctSellingPoints(existing,analyzed,description):analyzed;
- const draft={officialPalettePhotos:old?.style===product.style&&old?.sourceUrl===product.sourceUrl?old.officialPalettePhotos:undefined,manualPhotoOrder:old?.style===product.style&&old?.sourceUrl===product.sourceUrl?old.manualPhotoOrder:undefined,importedMainPhoto:old?.importedMainPhoto,importedColorPhotos:old?.importedColorPhotos,officialPhotos:old?.sourceUrl===product.sourceUrl&&old?.officialDetailHash===detailHash?old.officialPhotos:undefined,includeBrandVideo:old?.sourceUrl===product.sourceUrl?old.includeBrandVideo:undefined,careLabels:await saveCareLabelSelection(root,mapped.filter(p=>p.role==='care-label')),style:product.style,sourceUrl:product.sourceUrl,officialDetailHash:detailHash,listingImages,headline:product.name,sellingPoints,photos:groups,preparedAt:new Date().toISOString(),photoMapping:{basis:'공식 색상칩·상세 대조 / 기존 확인 사진은 내용 해시로 재사용',files:records,ignoredPhotos:old?.photoMapping?.ignoredPhotos||[]}};
+ const draft={officialPalettePhotos:old?.style===product.style&&old?.sourceUrl===product.sourceUrl?old.officialPalettePhotos:undefined,manualPhotoOrder:old?.style===product.style&&old?.sourceUrl===product.sourceUrl?old.manualPhotoOrder:undefined,importedMainPhoto:old?.importedMainPhoto,importedColorPhotos:Array.isArray(old?.importedColorPhotos)?old.importedColorPhotos.filter(g=>product.colors.includes(g.color)):old?.importedColorPhotos,officialPhotos:old?.sourceUrl===product.sourceUrl&&old?.officialDetailHash===detailHash?old.officialPhotos:undefined,includeBrandVideo:old?.sourceUrl===product.sourceUrl?old.includeBrandVideo:undefined,careLabels:await saveCareLabelSelection(root,mapped.filter(p=>p.role==='care-label')),style:product.style,sourceUrl:product.sourceUrl,officialDetailHash:detailHash,listingImages,headline:product.name,sellingPoints,photos:groups,preparedAt:new Date().toISOString(),photoMapping:{basis:'공식 색상칩·상세 대조 / 기존 확인 사진은 내용 해시로 재사용',files:records,ignoredPhotos:old?.photoMapping?.ignoredPhotos||[]}};
  signal?.throwIfAborted();await writeFile(path.join(root,'draft.json.tmp'),JSON.stringify(draft,null,2));await rename(path.join(root,'draft.json.tmp'),path.join(root,'draft.json'));
  await savePhotoMappings(dataRoot,product,records);
  log('사진 '+mapped.length+'장 · '+groups.length+'개 색상 대조 완료 · 공식 설명 근거 소구점 '+analysis.points.length+'개');
