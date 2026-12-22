@@ -11,12 +11,12 @@ import {templateTwoTheme,templateTwoHeadline} from './smartstore-template-two-th
 import {templateTwoFooter} from './smartstore-template-two-footer.mjs';
 import {templateTwoCss} from './smartstore-template-two-style.mjs';
 import {templateTwoSxoBody,templateTwoSxoCss} from './smartstore-template-two-sxo.mjs';
-import {sizeGuideSection} from './smartstore-size-guide.mjs';
+import {sizeGuideSection,STAFF_AVATAR_ASSET_NAMES} from './smartstore-size-guide.mjs';
 
 export {mannequinWearingNote,productSellingPoints};
-export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-magazine-20261222-v12';
+export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-magazine-20261222-v13';
 const shippingPromoAssets={men:'shipping-promo-men.png',women:'shipping-promo-women.png',neutral:STORE_SHIPPING_PROMO_ASSET};
-export const TEMPLATE_ASSET_NAMES=['giordano-official.png','lotte-department-official.png','store.jpg','GowunDodum-Regular.ttf',...Object.values(shippingPromoAssets)];
+export const TEMPLATE_ASSET_NAMES=['giordano-official.png','lotte-department-official.png','store.jpg','GowunDodum-Regular.ttf',...Object.values(shippingPromoAssets),...STAFF_AVATAR_ASSET_NAMES];
 export const TEMPLATE_ASSET_BASE='https://raw.githubusercontent.com/seungchullee84/lotteon-smartstore-v36/main/public/smartstore-template/';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function safe(src){if(typeof src!=='string'||!(/^(https?:\/\/|\/image\/|\/smartstore-photo\/|\/smartstore-template\/|data:image\/(png|jpeg|webp);base64,|file:\/\/)/.test(src)))throw Error('상세페이지 이미지 주소를 확인해 주세요.');return esc(src);}
@@ -85,13 +85,14 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
   body+=`<section class="ss2-points"><div class="ss2-section-bar"><h2 data-product-point-heading class="ss2-section-title">이 옷을 고르는 이유</h2><span class="ss2-section-index">01 / ${String(points.length).padStart(2,'0')}</span></div><div data-product-points data-point-count="${points.length}" class="ss2-point-grid">${points.map((point,i)=>`<div class="ss2-point-row"><div class="ss2-point-icon">${sellingPointEditorialIcon(point,p,{size:76})}</div><div class="ss2-point-copy"><span class="ss2-point-num">POINT ${String(i+1).padStart(2,'0')}</span><h3>${esc(point.title)}</h3><p>${esc(point.description)}</p></div></div>`).join('')}</div></section>`;
  }
 
- body+=sizeGuideSection(p,{mannequinNote:mannequinWearingNote(p)});
- body+=darkShippingPromoSection();
+ body+=sizeGuideSection(p,{mannequinNote:mannequinWearingNote(p),assetBase,imageUrl,usePhotoAvatars:true});
  body+=`<section data-official-detail-bridge class="ss2-detail-bridge"><div class="ss2-detail-bridge-logo">${common('giordano-official.png','지오다노 공식 홈페이지 로고')}</div><h2>상품을 조금 더 자세히</h2><p>공식 이미지와 상품 정보를 확인해 주세요.</p><span class="ss2-detail-bridge-rule" aria-hidden="true"></span></section>`;
 
  const embedded=new Set(p.images.detail?(draft?.embeddedOfficialSections||[]).map(k=>p.images[k]).filter(Boolean):[]);
  const officialSources=original.sources.filter(src=>src===p.images.detail||!embedded.has(src));
  body+='<section data-official-detail class="ss2-official"><div class="ss2-section-bar"><h2 class="ss2-section-title">'+OFFICIAL_DETAIL_TITLE+'</h2><span class="ss2-section-index">OFFICIAL DETAIL</span></div>'+officialSources.map(src=>'<figure>'+photo(src,'현재 상품의 공식 상세 및 상품정보')+'</figure>').join('')+'</section>';
+
+ body+=darkShippingPromoSection();
 
  body+=`<section data-store-banner><a class="ss2-banner" href="${STORE_BANNER_URL}" target="_blank" rel="noopener" aria-label="다른 상품 보기 · 공식 스토어로 이동"><div class="ss2-banner-copy"><span class="ss2-banner-badge">MORE ITEMS</span><h2><strong>다른 상품도</strong><br>살펴보세요.</h2><span class="ss2-banner-action">다른 상품 보러 가기 <b aria-hidden="true">↗</b></span><p>이 배너를 누르면 스토어로 이동합니다.</p></div>${p.images.main?'<div class="ss2-banner-model">'+photo(p.images.main,'현재 상품의 지오다노 공식 상품사진')+'</div>':''}</a></section>`;
 

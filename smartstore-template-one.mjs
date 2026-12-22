@@ -7,14 +7,14 @@ import {brandVideoHtml,brandVideoHeadingHtml,productVideoUrl} from './smartstore
 import {officialSellingPoints,displaySellingPoints,sellingPointIntro} from './smartstore-selling-points.mjs';
 import {sellingPointEditorialIcon} from './smartstore-point-icons.mjs';
 import {officialTemplateTitle} from './smartstore-template-title.mjs';
-import {sizeGuideSection} from './smartstore-size-guide.mjs';
+import {sizeGuideSection,STAFF_AVATAR_ASSET_NAMES} from './smartstore-size-guide.mjs';
 
-export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-mobile-20261222-v16';
+export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-mobile-20261222-v17';
 export const STORE_SHIPPING_PROMO_ASSET='shipping-promo.png';
 export const STORE_SHIPPING_PROMO_ALT='롯데백화점 동탄점 지오다노의 공휴일 포함 주 7일 배송 안내. 주말 출고 상품은 배송 상황에 따라 월요일에 받으실 수 있어요. 오전 11시 30분까지 구매하시면 당일 발송해요. 백화점 정기휴무일은 제외하며, 매장에 재고가 없으면 발송까지 2~3일 더 걸릴 수 있어요.';
 export const OFFICIAL_DETAIL_TITLE='디테일까지, 차근차근 살펴보세요.';
 const STORE_BENEFITS_ASSET='benefits-store-reasons.jpg';
-export const TEMPLATE_ASSET_NAMES=['giordano-official.png','lotte-department-official.png','benefits.jpg',STORE_BENEFITS_ASSET,STORE_SHIPPING_PROMO_ASSET,'shipping.jpg','returns.jpg','store.jpg',...STORE_BANNER_ASSET_NAMES,'GowunDodum-Regular.ttf'];
+export const TEMPLATE_ASSET_NAMES=['giordano-official.png','lotte-department-official.png','benefits.jpg',STORE_BENEFITS_ASSET,STORE_SHIPPING_PROMO_ASSET,'shipping.jpg','returns.jpg','store.jpg',...STORE_BANNER_ASSET_NAMES,...STAFF_AVATAR_ASSET_NAMES,'GowunDodum-Regular.ttf'];
 export const TEMPLATE_ASSET_BASE='https://raw.githubusercontent.com/seungchullee84/lotteon-smartstore-v36/main/public/smartstore-template/';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cleanText=value=>String(value??'').replace(/\s+/g,' ').trim();
@@ -266,12 +266,9 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
  }
 
  // 5.5 동탄 롯데백화점 매니저 체형별 사이즈 추천 가이드 (의류 기본 ON · 잡화/단일사이즈 자동 숨김 · 품번별 수정/OFF 지원)
- body+=sizeGuideSection(p,{mannequinNote:wearing});
+ body+=sizeGuideSection(p,{mannequinNote:wearing,assetBase,imageUrl,usePhotoAvatars:true});
 
- // 6. 백화점 스톤 톤 당일 출고 안내 바
- body+=darkShippingPromoSection();
-
- // 7. 공식 상세 원본 (ONE 업로드 officialTop 앵커 100% 보존 — 중단 네이티브 텍스트가 바로 이 직전에 삽입됨)
+ // 6. 공식 상세 원본 (ONE 업로드 officialTop 앵커 100% 보존)
  body+=`<section data-official-detail data-aida="desire" style="background:#ffffff;">`
   +`<div style="padding:var(--official-detail-top,56px) 44px var(--official-detail-bottom,32px);text-align:center;">`
   +`<div style="width:184px;margin:0 auto 18px;">${photo(assetBase+'giordano-official.png','지오다노 공식 로고')}</div>`
@@ -283,6 +280,9 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
  const officialSources=(p.images.detail||!groups.length?original.sources:[...new Set(['size','check','info'].map(key=>p.images[key]).filter(Boolean))]).filter(src=>src===p.images.detail||!embedded.has(src));
  for(const src of officialSources)body+=photo(src,'해당 상품의 공식 상세 및 상품정보');
  body+='</section>';
+
+ // 7. 백화점 스톤 톤 주 7일 당일 출고 안내 바 (공식 상세 INFORMATION 바로 아래)
+ body+=darkShippingPromoSection();
 
  // 8. 브랜드 필름 (기본 비활성 — 명시적 includeVideo:true일 때만 표시)
  if(includeVideo)body+=divider+brandVideoHtml(videoUrl||productVideoUrl(p));

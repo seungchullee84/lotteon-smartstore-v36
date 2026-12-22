@@ -12,6 +12,7 @@ import {
   saveStaffProfiles,
   sizeGuideSection,
   isApparelSizeGuideEligible,
+  STAFF_FIT_NOTES_BY_FIT,
 } from '../smartstore-size-guide.mjs';
 import { buildSmartstoreDetail } from '../smartstore-detail.mjs';
 
@@ -140,10 +141,14 @@ test('템플릿 1·2 모두 색상별 사진 아래, 당일출고 바 바로 위
     assert.equal($('[data-size-guide]').length, 1);
     assert.equal($('[data-size-guide] tbody tr').length, 4);
     assert.match($('[data-size-guide]').text(), /체형별 사이즈 추천/);
-    assert.match($('[data-size-guide]').text(), /동탄 매장 매니저 한마디/);
+    assert.equal($('[data-size-guide-tip]').length, 0, '기본 상태에서는 매니저 한마디 박스를 크게 표시하지 않아야 합니다');
     assert.ok(html.indexOf('id="smartstore-color-0"') < html.indexOf('data-size-guide'));
-    assert.ok(html.indexOf('data-size-guide') < html.indexOf('<section data-shipping-promo'));
+    assert.ok(html.indexOf('data-size-guide') < html.indexOf('data-official-detail'));
+    assert.ok(html.indexOf('data-official-detail') < html.indexOf('<section data-shipping-promo'), '주 7일 당일출고 안내는 공식 상세(INFORMATION) 아래에 배치되어야 합니다');
   }
+  assert.equal(STAFF_FIT_NOTES_BY_FIT.slim.length, 5);
+  assert.equal(STAFF_FIT_NOTES_BY_FIT.regular.length, 5);
+  assert.equal(STAFF_FIT_NOTES_BY_FIT.loose.length, 5);
 });
 
 test('매장 스태프 기본 프로필 저장 및 착용 사이즈 선택 직원만 상세에 노출된다', async () => {
