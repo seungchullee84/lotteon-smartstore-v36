@@ -263,7 +263,7 @@ export const templateTwoCss=`
 .ss2-palette-num{
   display:block;
   font-family:'Poppins','Pretendard',sans-serif;
-  font-size:20px;
+  font-size:19px;
   font-weight:800;
   letter-spacing:0.04em;
   line-height:1.2;
@@ -279,7 +279,7 @@ export const templateTwoCss=`
   color:var(--ink);
 }
 .ss2-palette-label-mid{font-size:20px}
-.ss2-palette-label-long{font-size:18px}
+.ss2-palette-label-long{font-size:19px}
 .ss2-palette-grid[data-palette-cols="3"] .ss2-palette-num{font-size:22px}
 .ss2-palette-grid[data-palette-cols="3"] .ss2-palette-label{font-size:26px}
 .ss2-palette-grid[data-palette-cols="3"] .ss2-palette-label-long{font-size:23px}
@@ -352,7 +352,7 @@ export const templateTwoCss=`
 }
 .ss2-color-number{
   font-family:'Poppins','Pretendard',sans-serif;
-  font-size:56px;
+  font-size:54px;
   line-height:1;
   font-weight:800;
   color:var(--accent);
@@ -360,10 +360,10 @@ export const templateTwoCss=`
 }
 .ss2-color-head h2{
   font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
-  font-size:46px;
+  font-size:52px;
   font-weight:800;
   letter-spacing:-0.025em;
-  line-height:1.22;
+  line-height:1.2;
   color:var(--ink);
 }
 .ss2-caption{

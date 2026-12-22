@@ -8,7 +8,7 @@ import {officialSellingPoints,displaySellingPoints,sellingPointIntro} from './sm
 import {sellingPointEditorialIcon} from './smartstore-point-icons.mjs';
 import {officialTemplateTitle} from './smartstore-template-title.mjs';
 
-export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-mobile-20261222-v8';
+export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-mobile-20261222-v9';
 export const STORE_SHIPPING_PROMO_ASSET='shipping-promo.png';
 export const STORE_SHIPPING_PROMO_ALT='롯데백화점 동탄점 지오다노의 공휴일 포함 주 7일 배송 안내. 주말 출고 상품은 배송 상황에 따라 월요일에 받으실 수 있어요. 오전 11시 30분까지 구매하시면 당일 발송해요. 백화점 정기휴무일은 제외하며, 매장에 재고가 없으면 발송까지 2~3일 더 걸릴 수 있어요.';
 export const OFFICIAL_DETAIL_TITLE='디테일까지, 차근차근 살펴보세요.';
@@ -196,9 +196,9 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
     const numMatch=g.color.match(/^\s*(\d{2})\s*(.+)$/);
     const colorNameText=numMatch?numMatch[2]:g.color;
     const nameFontSize=paletteCols>=4
-     ?(colorNameText.length>=9?18:colorNameText.length>=7?20:23)
+     ?(colorNameText.length>=9?19:colorNameText.length>=7?20:23)
      :(paletteCols<=2?(colorNameText.length>=10?27:30):(colorNameText.length>=9?23:26));
-    const numFontSize=paletteCols>=4?20:22;
+    const numFontSize=paletteCols>=4?19:22;
     const colorLabelHtml=numMatch
      ?`<span class="ss1-en" style="display:block;color:#7a5c3c;font-size:${numFontSize}px;font-weight:800;letter-spacing:0.5px;line-height:1.2;margin-bottom:4px;">${esc(numMatch[1])}</span><span style="display:block;font-size:${nameFontSize}px;font-weight:800;line-height:1.28;letter-spacing:-0.6px;color:#141414;">${esc(numMatch[2])}</span>`
      :`<span style="display:block;font-size:${nameFontSize}px;font-weight:800;line-height:1.28;letter-spacing:-0.6px;color:#141414;">${esc(g.color)}</span>`;
@@ -241,7 +241,7 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
     :`<div style="display:flex;gap:8px;align-items:start;"><div style="flex:1;min-width:0;">${photo(group.urls[0],photoAlt(0))}</div>${group.urls.length>1?`<div style="flex:1;min-width:0;">${group.urls.slice(1).map(url=>photo(url,photoAlt(1))).join('')}</div>`:''}</div>`;
    body+=`<section id="smartstore-color-${group.index}" style="padding:54px 36px;background:${bg};">`
     +`<div data-section-heading data-color-heading style="display:flex;align-items:baseline;justify-content:space-between;gap:14px;flex-wrap:wrap;padding-bottom:18px;border-bottom:1.5px solid #171717;margin:0 0 24px;">`
-    +`<div style="display:flex;align-items:baseline;gap:16px;"><span class="ss1-en" style="font-size:56px;font-weight:800;line-height:1;letter-spacing:-0.6px;color:#7a5c3c;">${esc(num)}</span><h2 style="margin:0;font-size:46px;font-weight:800;line-height:1.22;letter-spacing:-0.8px;color:#141414;">${esc(cleanColor)}</h2></div>`
+    +`<div style="display:flex;align-items:baseline;gap:16px;"><span class="ss1-en" style="font-size:54px;font-weight:800;line-height:1;letter-spacing:-0.6px;color:#7a5c3c;">${esc(num)}</span><h2 style="margin:0;font-size:52px;font-weight:800;line-height:1.2;letter-spacing:-0.8px;color:#141414;">${esc(cleanColor)}</h2></div>`
     +`<p style="margin:0;font-size:25px;font-weight:600;color:${esc(captionTone)};line-height:1.45;">${esc(caption)}</p></div>`
     +(official?'<p style="margin:0 0 16px;font-size:23px;font-weight:600;color:#666;">지오다노 공식 상품 사진</p>':'')
     +photos+colorPhotoDetailLabel(group.urls.length)+`</section>`;
