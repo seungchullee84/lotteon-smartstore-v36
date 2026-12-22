@@ -46,3 +46,20 @@ test('빈 소재 수정 기록은 새 공식 판독값을 지우거나 소재 �
   assert.equal(Object.hasOwn(unreadable.userEditedFields,'material'),false);
  }
 });
+
+test('품절·매장 추가 색상(customColors)은 공식 색상 목록에 번호순으로 병합되고 삭제 시 공식 목록이 복원된다',async()=>{
+ const root=await mkdtemp(path.join(os.tmpdir(),'register-custom-colors-'));
+ try{
+  const store=createProductEditStore(root);
+  const official={style:'326930',colors:['02라즈베리','03살몬(AW)','05민트그린','10블랙(AW)']};
+  await store.save({style:'326930',fields:{customColors:'04 옐로우, 03살몬(AW)'}},'326930');
+  const added=await store.apply(official);
+  assert.deepEqual(added.colors,['02라즈베리','03살몬(AW)','04옐로우','05민트그린','10블랙(AW)']);
+  assert.deepEqual(added.customColors,['04옐로우']);
+  assert.deepEqual(added.officialColors,['02라즈베리','03살몬(AW)','05민트그린','10블랙(AW)']);
+  await store.clearFields('326930',['customColors']);
+  const restored=await store.apply({...added,colors:[...added.officialColors]});
+  assert.deepEqual(restored.colors,['02라즈베리','03살몬(AW)','05민트그린','10블랙(AW)']);
+  assert.deepEqual(restored.customColors,[]);
+ }finally{await rm(root,{recursive:true,force:true});}
+});
