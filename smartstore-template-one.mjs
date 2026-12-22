@@ -26,7 +26,7 @@ export function colorPhotoDetailLabel(photoCount){
 
 // 템플릿 1·2 공통 상단 초슬림 주 7일 당일출고 강조 띠 (첫 1~2스크롤 내 핵심 차별점 각인)
 export function topShippingStripSection(){
- return `<div data-top-shipping-strip style="padding:22px 44px;background:#171717;color:#ffffff;display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;text-align:center;">`
+ return `<div data-top-shipping-strip style="padding:22px 44px;background:#171717;border-top:1px solid #2e2b27;color:#ffffff;display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;text-align:center;">`
   +`<span style="font-size:23px;font-weight:800;letter-spacing:-0.3px;color:#e5c89b;white-space:nowrap;">주 7일 당일 출고</span>`
   +`<span aria-hidden="true" style="width:1.5px;height:20px;background:#4a4640;flex-shrink:0;"></span>`
   +`<span style="font-size:23px;font-weight:700;letter-spacing:-0.4px;color:#ffffff;line-height:1.35;">평일·주말·공휴일 오전 11:30 이전 결제 시 매장 직출고</span>`
