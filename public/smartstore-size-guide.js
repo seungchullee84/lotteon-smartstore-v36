@@ -786,6 +786,7 @@
             rows: cleanedRows,
             staffReviews,
             managerTip: enabledOnly ? currentGuide.managerTip : (tipInput.value || '').trim(),
+            ...(silent ? { silent: true } : {}),
           };
       const res = await fetch('/api/smartstore-size-guide', {
         method: 'POST',

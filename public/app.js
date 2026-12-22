@@ -822,7 +822,7 @@ function syncBackgroundProgress(){
  $('backgroundProgressElapsed').hidden=seconds===null;
  setText($('backgroundProgressElapsed'),seconds===null?'':(active?'경과 ':'소요 ')+(seconds>=60?Math.floor(seconds/60)+'분 ':'')+seconds%60+'초');
 }
-setInterval(syncBackgroundProgress,1000);
+setInterval(()=>{if(!document.hidden&&backgroundProgress)syncBackgroundProgress();},1000);
 function syncBackgroundFailure(work){
  if(work){
   const previews=(Array.isArray(work.previews)?work.previews:work.previewUrl?[{attempt:work.attempt,url:work.previewUrl}]:[]).filter(preview=>{

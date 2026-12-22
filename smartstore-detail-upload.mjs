@@ -186,7 +186,8 @@ async function findSafeVerticalSplitPoints(png,top,bottom,maxPartHeight){
 export async function smartstoreUploadParts(png,folder,brandFile,{includeVideo=false,dataRoot,partsCacheRoot,log=()=>{},videoOptions,brandIntroHeight,videoAfterTop,footerTop,bannerTop,officialTop,maxPartHeight=0,signal}={}){
  signal?.throwIfAborted();
  const video=includeVideo?await requireBrandVideo(dataRoot,videoOptions):null;
- const meta=await sharp(png,{limitInputPixels:false}).metadata();
+ const pngBytes=await readFile(png);
+ const meta=await sharp(pngBytes,{limitInputPixels:false}).metadata();
  const hasVideoSplit=includeVideo||Number.isInteger(videoAfterTop);
  const brand=hasVideoSplit&&videoAfterTop===undefined&&brandIntroHeight===undefined?await sharp(brandFile).metadata():null;
  const firstHeight=hasVideoSplit?(videoAfterTop??(brandIntroHeight??Math.round(meta.width*brand.height/brand.width))+BRAND_VIDEO_HEADING_HEIGHT):0;
@@ -195,46 +196,86 @@ export async function smartstoreUploadParts(png,folder,brandFile,{includeVideo=f
  if(bannerTop!==undefined&&(!Number.isInteger(bannerTop)||footerTop===undefined||bannerTop<firstHeight||bannerTop>=footerTop))throw Error('하단 안내 위 배너 이미지 구간을 확인해 주세요.');
  if(hasVideoSplit&&(!Number.isInteger(firstHeight)||firstHeight<=0))throw Error('브랜드 영상 삽입 위치를 확인해 주세요.');
  if(officialTop!==undefined&&(!Number.isInteger(officialTop)||officialTop<=0||(hasVideoSplit&&videoAfterTop===undefined&&officialTop<=firstHeight)||officialTop>=(bannerTop??footerTop??meta.height)))throw Error('공식 디테일부터 INFORMATION까지의 이미지 구간을 확인해 주세요.');
- // Content-addressed sections survive a new collection/output folder. The full
- // PNG and section boundaries still determine the key; every hit is hashed.
+ // Content-addressed sections survive a new collection/output folder. Check the
+ // cache before scanning split points so cache hits skip full PNG decoding.
  const dest=partsCacheRoot||path.join(folder,'smartstore-upload');await mkdir(dest,{recursive:true});
  const baseBoundaries=[...new Set([0,...(hasVideoSplit?[firstHeight]:[]),officialTop,bannerTop,footerTop,meta.height].filter(Number.isInteger))].sort((a,b)=>a-b);
+ const baseDigest=createHash('sha256').update(pngBytes).update(JSON.stringify({rule:'semantic-sections-aida-5',maxPartHeight,baseBoundaries})).digest('hex').slice(0,16);
+ const fastCacheFile=path.join(dest,baseDigest+'-fast.json');
+ let fastCached;try{fastCached=JSON.parse(await readFile(fastCacheFile,'utf8'));}catch{}
+ if(Array.isArray(fastCached?.boundaries)&&Array.isArray(fastCached?.files)&&fastCached.files.length===fastCached.boundaries.length-1){
+  let allHit=true;
+  const hitParts=[];let hitBannerLink=null,hitFooterIndex;
+  for(let index=0;index<fastCached.files.length;index++){
+   signal?.throwIfAborted();
+   const rec=fastCached.files[index];
+   const file=path.join(dest,rec?.name||'');
+   if(!rec?.name||!rec?.sha256){allHit=false;break;}
+   try{
+    const stored=await readFile(file);
+    if(createHash('sha256').update(stored).digest('hex')!==rec.sha256){allHit=false;break;}
+   }catch{allHit=false;break;}
+   hitParts.push(file);
+   const top=fastCached.boundaries[index];
+   if(top===footerTop)hitFooterIndex=index;
+   if(top===bannerTop)hitBannerLink={index,file,url:STORE_BANNER_URL};
+  }
+  if(allHit){
+   log('업로드용 상세 '+hitParts.length+'장 준비 · 원본 일치 재사용 '+hitParts.length+'장');
+   return {files:hitParts,reusedCount:hitParts.length,bannerLink:hitBannerLink,footerIndex:hitFooterIndex,officialIndex:fastCached.boundaries.indexOf(officialTop),videoAfterIndex:hasVideoSplit?fastCached.boundaries.indexOf(firstHeight)-1:null,video:video?{file:video.file,sha256:video.sha256}:null,includeVideo,dataRoot,videoOptions,hash:fastCached.digest||baseDigest};
+  }
+ }
  const expanded=[0];
  for(let i=0;i<baseBoundaries.length-1;i++){
   const segTop=baseBoundaries[i],segBottom=baseBoundaries[i+1];
   if(maxPartHeight>=1200&&segBottom-segTop>maxPartHeight){
    signal?.throwIfAborted();
-   const extraSplits=await findSafeVerticalSplitPoints(png,segTop,segBottom,maxPartHeight);
+   const extraSplits=await findSafeVerticalSplitPoints(pngBytes,segTop,segBottom,maxPartHeight);
    for(const s of extraSplits)expanded.push(s);
   }
   expanded.push(segBottom);
  }
  const boundaries=[...new Set(expanded)].sort((a,b)=>a-b);
- const digest=createHash('sha256').update(await readFile(png)).update(JSON.stringify({rule:'semantic-sections-aida-4',maxPartHeight,boundaries})).digest('hex').slice(0,16);
+ const digest=createHash('sha256').update(pngBytes).update(JSON.stringify({rule:'semantic-sections-aida-4',maxPartHeight,boundaries})).digest('hex').slice(0,16);
  const cacheFile=path.join(dest,digest+'-parts.json');
  let cached;try{cached=JSON.parse(await readFile(cacheFile,'utf8'));}catch{}
+ const totalParts=boundaries.length-1;
+ const results=new Array(totalParts);
+ // Decode/extract parts with bounded parallelism (4 workers) + lossless level 2
+ const concurrency=Math.min(4,Math.max(1,totalParts));
+ let nextIdx=0;
+ await Promise.all(Array.from({length:concurrency},async()=>{
+  while(true){
+   const index=nextIdx++;
+   if(index>=totalParts)return;
+   signal?.throwIfAborted();
+   const top=boundaries[index],height=boundaries[index+1]-top;
+   const file=path.join(dest,digest+'-'+String(index).padStart(2,'0')+'.png');
+   let bytes,reused=false;
+   const record=cached?.files?.[index];
+   if(record?.name===path.basename(file))try{const stored=await readFile(file);if(createHash('sha256').update(stored).digest('hex')===record.sha256){bytes=stored;reused=true;}}catch{}
+   bytes||=await sharp(pngBytes,{limitInputPixels:false}).extract({left:0,top,width:860,height}).png({compressionLevel:2}).toBuffer();
+   if(bytes.length>19000000){bytes=await sharp(bytes,{limitInputPixels:false}).png({compressionLevel:9,adaptiveFiltering:true}).toBuffer();reused=false;}
+   if(bytes.length>19000000)throw Error('상세 구간 한 장의 업로드 용량을 초과했습니다. 원본과 표를 유지하기 위해 중간 분할하지 않았습니다.');
+   const sha256=createHash('sha256').update(bytes).digest('hex');
+   signal?.throwIfAborted();
+   if(!reused)await writeFile(file,bytes);
+   results[index]={file,reused,record:{name:path.basename(file),sha256},top};
+  }
+ }));
  const parts=[];let bannerLink=null,footerIndex,reusedCount=0;const records=[];
- for(let index=0;index<boundaries.length-1;index++){
-  signal?.throwIfAborted();
-  const top=boundaries[index],height=boundaries[index+1]-top;
-  const footer=top===footerTop;
-  const banner=top===bannerTop;
-  const file=path.join(dest,digest+'-'+String(index).padStart(2,'0')+'.png');
-  let bytes,reused=false;
-  const record=cached?.files?.[index];
-  if(record?.name===path.basename(file))try{const stored=await readFile(file);if(createHash('sha256').update(stored).digest('hex')===record.sha256){bytes=stored;reused=true;}}catch{}
-  bytes||=await sharp(png,{limitInputPixels:false}).extract({left:0,top,width:860,height}).png({compressionLevel:6}).toBuffer();
-  // Retry oversized sections with lossless filtering before rejecting them.
-  // Keep every pixel, the 860px width, tables and semantic section boundaries.
-  if(bytes.length>19000000){bytes=await sharp(bytes,{limitInputPixels:false}).png({compressionLevel:9,adaptiveFiltering:true}).toBuffer();reused=false;}
-  records.push({name:path.basename(file),sha256:createHash('sha256').update(bytes).digest('hex')});
-  if(bytes.length>19000000)throw Error('상세 구간 한 장의 업로드 용량을 초과했습니다. 원본과 표를 유지하기 위해 중간 분할하지 않았습니다.');
-  signal?.throwIfAborted();
-  if(!reused)await writeFile(file,bytes);else reusedCount++;parts.push(file);
-  if(footer)footerIndex=index;
-  if(banner)bannerLink={index,file,url:STORE_BANNER_URL};
+ for(let index=0;index<results.length;index++){
+  const r=results[index];
+  records.push(r.record);
+  if(r.reused)reusedCount++;
+  parts.push(r.file);
+  if(r.top===footerTop)footerIndex=index;
+  if(r.top===bannerTop)bannerLink={index,file:r.file,url:STORE_BANNER_URL};
  }
- await writeFile(cacheFile,JSON.stringify({files:records}));
+ await Promise.all([
+  writeFile(cacheFile,JSON.stringify({files:records})),
+  writeFile(fastCacheFile,JSON.stringify({digest,boundaries,files:records})),
+ ]);
  log('업로드용 상세 '+parts.length+'장 준비 · 원본 일치 재사용 '+reusedCount+'장');
  return {files:parts,reusedCount,bannerLink,footerIndex,officialIndex:boundaries.indexOf(officialTop),videoAfterIndex:hasVideoSplit?boundaries.indexOf(firstHeight)-1:null,video:video?{file:video.file,sha256:video.sha256}:null,includeVideo,dataRoot,videoOptions,hash:digest};
 }
