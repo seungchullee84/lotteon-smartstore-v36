@@ -126,3 +126,15 @@ test('색상 팔레트는 한 줄 최대 4장으로 나열하며 상세 사진 �
 test('두 템플릿은 현재 선택한 매장 대표사진을 사용하고 변경하면 캐시 입력도 바뀐다',()=>{
  const hero='/smartstore-photo/'+'a'.repeat(24);for(const detailTemplate of [1,2]){const p={...product,detailTemplate,images:{...product.images,main:'https://www.giordano.co.kr/official-main.jpg'},smartstoreDetail:{style:product.style,heroImage:hero,colorImages:{},sellingPoints:[]}};const html=buildSmartstoreDetail(p).html,$=load(html);assert.equal($('[data-product-intro] img').filter((i,n)=>$(n).attr('src')===hero).length,1);assert.equal($('[data-product-intro] img').filter((i,n)=>$(n).attr('src')===p.images.main).length,0);const changed=buildSmartstoreDetail({...p,smartstoreDetail:{...p.smartstoreDetail,heroImage:hero.replace(/a/g,'b')}}).html;assert.notEqual(html,changed);}
 });
+
+test('별도 고시 이미지 누락으로 info가 detail URL을 공유해도 상세 미리보기는 전체 detail 원본을 사용한다',()=>{
+ const shared='https://www.giordano.co.kr/_gio_on/2026/05416966.jpg';
+ const fallbackProduct={...product,images:{main:'https://www.giordano.co.kr/main.jpg',detail:shared,info:shared},smartstoreDetail:{style:product.style,colorImages:{},sellingPoints:[],embeddedOfficialSections:['info']}};
+ for(const detailTemplate of [1,2]){
+  const html=localSmartstorePreview({...fallbackProduct,detailTemplate}).html;
+  const $=load(html);
+  const srcs=$('[data-official-detail] img').map((i,n)=>$(n).attr('src')).get();
+  assert.ok(srcs.includes('/image/detail'),`템플릿 ${detailTemplate}의 공식 상세 영역에 /image/detail이 들어가야 합니다`);
+  assert.ok(!srcs.includes('/image/info'),`템플릿 ${detailTemplate}의 공식 상세 영역이 잘린 /image/info로 덮어쓰이면 안 됩니다`);
+ }
+});

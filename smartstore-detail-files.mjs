@@ -266,6 +266,7 @@ export async function prepareSmartstoreDetail(product,folder,{dataRoot=path.join
 
 export function localSmartstorePreview(p){
  const map=new Map(Object.entries(p.images).map(([key,src])=>[src,'/image/'+key]));
+ if(p.images.detail)map.set(p.images.detail,'/image/detail');
  if(p.images.main)map.set(p.images.main,'/image/main-original');
  const pretendardFonts=Object.fromEntries(Object.entries(PRETENDARD_FONT_FILES).map(([k,fname])=>[k,'/fonts/'+fname]));
  return smartstoreDetailDocument(p,{assetBase:'/smartstore-template/',fontUrl:'/smartstore-template/GowunDodum-Regular.ttf',pretendardFonts,imageUrl:src=>map.get(src)||src});
@@ -284,7 +285,8 @@ export async function renderPreparedSmartstoreDetail(p,folder,output,{signal,...
  const check=()=>{if(signal?.aborted)throw Error('상세페이지 만들기를 중단했습니다.');};check();
  const {assets:staticAssets,fontUrl,pretendardFonts}=await loadStaticTemplateAssets();
  for(const [k,v] of staticAssets)data.set(k,v);
- const officialEntries=Object.entries(p.images).filter(([key])=>/^(detail|size|check|info|main|extra[12]|color[1-9]\d*_[123])$/.test(key));
+ const officialEntries=Object.entries(p.images)
+  .filter(([key,src])=>/^(detail|size|check|info|main|extra[12]|color[1-9]\d*_[123])$/.test(key)&&!(key!=='detail'&&key!=='main'&&p.images.detail&&src===p.images.detail));
  const photoEntries=Object.entries(p.smartstoreDetail.photoFiles);
  const [officialData,photoData]=await Promise.all([
   Promise.all(officialEntries.map(async([key,src])=>{
@@ -292,7 +294,7 @@ export async function renderPreparedSmartstoreDetail(p,folder,output,{signal,...
    try{
     const bytes=await readFile(path.join(folder,key+'.jpg'));
     const buf=await sharp(bytes).rotate().resize({width:860,withoutEnlargement:true}).jpeg({quality:96}).toBuffer();
-    return [src,'data:image/jpeg;base64,'+buf.toString('base64')];
+    return [key,src,'data:image/jpeg;base64,'+buf.toString('base64')];
    }catch(e){if(e.code==='ENOENT')throw Error('현재 상품의 '+key+' 원본 파일을 확인해 주세요.');throw e;}
   })),
   Promise.all(photoEntries.map(async([src,file])=>{
@@ -302,7 +304,8 @@ export async function renderPreparedSmartstoreDetail(p,folder,output,{signal,...
    return [src,'data:'+mime+';base64,'+b64];
   })),
  ]);
- for(const [src,val] of officialData)data.set(src,val);
+ for(const [key,src,val] of officialData){if(key!=='detail')data.set(src,val);}
+ for(const [key,src,val] of officialData){if(key==='detail')data.set(src,val);}
  for(const [src,val] of photoData)data.set(src,val);
  const imageUrl=src=>{if(!data.has(src))throw Error('현재 상품에 연결되지 않은 상세 이미지: '+src);return data.get(src);};
  // Native ONE product tags are added by the editor, not baked into a bitmap.
