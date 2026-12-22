@@ -1,7 +1,7 @@
 import {readdir,readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {mannequinWearingNote} from './smartstore-template-one.mjs';
-import {defaultSizeGuide,SIZE_GUIDE_FITS} from './smartstore-size-guide.mjs';
+import {defaultSizeGuide,resolveSizeGuide,SIZE_GUIDE_FITS} from './smartstore-size-guide.mjs';
 import {displaySellingPoints} from './smartstore-selling-points.mjs';
 
 const URL_RE=/https?:\/\/\S+|(?:www\.)?(?:youtube\.com|youtu\.be)\S*/gi;
@@ -354,6 +354,10 @@ export async function loadCachedProductForSeoText(dataRoot,style,{productEdits}=
  if(productEdits?.apply){
   try{product=await productEdits.apply(product);}catch{}
  }
+ try{
+  const sizeGuide=await resolveSizeGuide(product,dataRoot);
+  product={...product,smartstoreDetail:{...(product.smartstoreDetail||{}),sizeGuide}};
+ }catch{}
  return product;
 }
 

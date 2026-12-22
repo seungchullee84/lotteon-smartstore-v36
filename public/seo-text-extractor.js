@@ -848,6 +848,10 @@
     }
   });
 
+  document.addEventListener('smartstore-size-guide-updated', () => {
+    if (!dirtyCurrent) void refreshCurrent(true);
+  });
+
   window.addEventListener('storage', e => {
     if (e.key === SYNC_STORAGE_KEY && !dirtyCurrent) {
       void refreshCurrent(true);
