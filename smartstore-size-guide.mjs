@@ -676,7 +676,7 @@ export function sizeGuideSection(product,{mannequinNote='',assetBase='',imageUrl
  if(!guide||guide.enabled!==true)return '';
  const hasRows=Array.isArray(guide.rows)&&guide.rows.length>0;
  const activeStaff=(Array.isArray(guide.staffReviews)?guide.staffReviews:[])
-  .filter(s=>s.enabled===true&&clean(s.wornSize)&&matchesProductGender(s,guide.gender));
+  .filter(s=>s.enabled===true&&(clean(s.wornSize)||clean(s.note))&&matchesProductGender(s,guide.gender));
  if(!hasRows&&!activeStaff.length)return '';
  const usualHeader=guide.usualHeader||(guide.kind==='bottom'?'평소 허리':'평소 호수');
  const resolvedMannequin=typeof guide.mannequinNote==='string'?guide.mannequinNote:mannequinNote;
@@ -700,7 +700,8 @@ export function sizeGuideSection(product,{mannequinNote='',assetBase='',imageUrl
    +`<div style="display:flex;flex-direction:column;gap:14px;">`
    +activeStaff.map((staff,idx)=>{
     const specs=formatStaffSpecs(staff);
-    const sizeText=/착용$/.test(staff.wornSize)?staff.wornSize:`${staff.wornSize} 착용`;
+    const rawWorn=clean(staff.wornSize);
+    const sizeText=rawWorn?(/착용$/.test(rawWorn)?rawWorn:`${rawWorn} 착용`):'';
     const variant=staffAvatarVariant(staff,idx);
     const photoFile=STAFF_AVATAR_ASSETS[variant];
     const resolvedPhoto=usePhotoAvatars&&assetBase&&photoFile?(typeof imageUrl==='function'?imageUrl(assetBase+photoFile):assetBase+photoFile):'';
@@ -713,7 +714,7 @@ export function sizeGuideSection(product,{mannequinNote='',assetBase='',imageUrl
      +avatar
      +`<div style="min-width:0;display:flex;flex-direction:column;gap:4px;"><strong style="font-size:27px;font-weight:800;line-height:1.25;color:#141414;">${esc(staff.label)}</strong>${specs?`<span style="font-size:23px;font-weight:600;line-height:1.35;color:#555;">${esc(specs)}</span>`:''}</div>`
      +`</div>`
-     +`<span style="display:inline-block;padding:8px 18px;background:#171717;color:#ffffff;font-size:24px;font-weight:800;line-height:1.2;white-space:nowrap;">${esc(sizeText)}</span>`
+     +(sizeText?`<span style="display:inline-block;padding:8px 18px;background:#171717;color:#ffffff;font-size:24px;font-weight:800;line-height:1.2;white-space:nowrap;">${esc(sizeText)}</span>`:'')
      +`</div>`
      +(staff.note?`<p style="margin:0;padding-left:92px;font-size:25px;font-weight:500;line-height:1.55;color:#2c2a27;">“${esc(staff.note)}”</p>`:'')
      +`</div>`;

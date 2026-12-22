@@ -92,17 +92,66 @@
     return all.some((p) => p?.text === clean);
   }
 
+  function matchUsualSize(usual, sizes) {
+    const list = (Array.isArray(sizes) ? sizes : []).map((s) => String(s || '').trim()).filter(Boolean);
+    if (!list.length) return '';
+    const u = String(usual || '').toUpperCase();
+    if (!u) return '';
+    // 1) 직접 포함된 사이즈 우선 (긴 토큰부터: 2XL, XL, 26 등)
+    const sorted = [...list].sort((a, b) => b.length - a.length);
+    for (const sz of sorted) {
+      const up = sz.toUpperCase();
+      if (new RegExp(`(?:^|[^A-Z0-9])${up.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^A-Z0-9])`).test(u)) {
+        return sz;
+      }
+    }
+    // 2) 숫자 호수(90~110) ↔ 영문 사이즈(S~2XL) 대응
+    const numToLetter = { '85': 'XS', '90': 'S', '95': 'M', '100': 'L', '105': 'XL', '110': '2XL', '44': 'XS', '55': 'S', '66': 'M', '77': 'L', '88': 'XL' };
+    const nums = u.match(/\d{2,3}/g) || [];
+    for (const n of [...nums].reverse()) {
+      const mapped = numToLetter[n];
+      if (mapped) {
+        const hit = list.find((s) => s.toUpperCase() === mapped);
+        if (hit) return hit;
+      }
+    }
+    // 3) 인치/숫자 근사 매칭 (예: 평소 25~26 → 보유 26)
+    const numSizes = list.map((s) => ({ raw: s, n: Number(String(s).replace(/[^0-9]/g, '')) })).filter((x) => Number.isFinite(x.n) && x.n > 0);
+    if (numSizes.length && nums.length) {
+      const target = Number(nums[nums.length - 1]);
+      if (Number.isFinite(target)) {
+        let best = null, diff = Infinity;
+        for (const cand of numSizes) {
+          const d = Math.abs(cand.n - target);
+          if (d < diff) { diff = d; best = cand.raw; }
+        }
+        if (best && diff <= 2) return best;
+      }
+    }
+    return '';
+  }
+
   function autoMapStaffNotesForFit(fitKey, { forceAll = false } = {}) {
     const panel = document.getElementById('sizeGuidePanel');
     if (!panel) return;
     const notes = notesForFit(fitKey);
     if (!notes.length) return;
+    const sizes = currentProductSizes.length ? currentProductSizes : (currentGuide?.rows || []).map((r) => r.size).filter(Boolean);
     const cards = Array.from(panel.querySelectorAll('.staff-review-card'));
     cards.forEach((card, idx) => {
       const noteInput = card.querySelector('.sr-note');
-      if (!noteInput) return;
-      if (forceAll || isKnownPresetNote(noteInput.value)) {
+      const sizeInput = card.querySelector('.sr-worn-size');
+      const cb = card.querySelector('.sr-enabled');
+      if (noteInput && (forceAll || isKnownPresetNote(noteInput.value))) {
         noteInput.value = notes[idx % notes.length].text;
+        card.querySelectorAll('.sr-note-chip').forEach((b) => b.classList.toggle('is-active', b.dataset.note === noteInput.value));
+      }
+      if (cb?.checked && sizeInput && !sizeInput.value.trim()) {
+        const guessed = matchUsualSize(card.dataset.srUsual, sizes);
+        if (guessed) {
+          sizeInput.value = guessed;
+          card.querySelectorAll('.sr-size-pill').forEach((b) => b.classList.toggle('is-active', b.dataset.size === guessed));
+        }
       }
     });
     if (currentGuide) currentGuide.staffReviews = collectStaffReviews();
@@ -518,6 +567,23 @@
       const noteInput = card.querySelector('.sr-note');
       const syncCardState = () => card.classList.toggle('is-checked', cb.checked);
       cb.addEventListener('change', () => {
+        if (cb.checked) {
+          if (!sizeInput.value.trim()) {
+            const guessed = matchUsualSize(card.dataset.srUsual, sizes);
+            if (guessed) {
+              sizeInput.value = guessed;
+              card.querySelectorAll('.sr-size-pill').forEach((b) => b.classList.toggle('is-active', b.dataset.size === guessed));
+            }
+          }
+          if (!noteInput.value.trim()) {
+            const fitNotes = notesForFit(currentGuide?.fitFeel || 'regular');
+            const idx = Number(card.dataset.srIdx) || 0;
+            if (fitNotes.length) {
+              noteInput.value = fitNotes[idx % fitNotes.length].text;
+              card.querySelectorAll('.sr-note-chip').forEach((b) => b.classList.toggle('is-active', b.dataset.note === noteInput.value));
+            }
+          }
+        }
         syncCardState();
         scheduleAutoSave(250);
       });
@@ -601,7 +667,7 @@
     const badge = panel.querySelector('#sizeGuideBadge');
     if (!badge) return;
     const fitText = FIT_LABELS[currentGuide.fitFeel] || '정사이즈';
-    const activeStaffCount = (currentGuide.staffReviews || []).filter((s) => s.enabled && s.wornSize).length;
+    const activeStaffCount = (currentGuide.staffReviews || []).filter((s) => s.enabled && (s.wornSize || s.note)).length;
     if (!currentGuide.eligible && !currentGuide.enabled) {
       badge.textContent = '자동 숨김 (잡화·단일)';
       badge.className = 'size-guide-badge is-off';

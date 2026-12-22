@@ -1,6 +1,64 @@
 (() => {
   const anchor=document.getElementById('githubSyncStatus');
   if(!anchor)return;
+  const updateButton=document.createElement('button');
+  updateButton.type='button';
+  updateButton.id='githubUpdateNow';
+  updateButton.className='secondary';
+  updateButton.hidden=true;
+  updateButton.textContent='🔄 최신 버전 적용';
+  updateButton.title='GitHub의 최신 버전을 받아 자동으로 서버를 재시작합니다.';
+  let updatingGithub=false;
+  function syncGithubUpdateButton(gs){
+    if(updatingGithub)return;
+    if(gs&&gs.status==='update-available'){
+      const count=Number(gs.behindCount)||1;
+      const ver=gs.remoteVersion?`v${gs.remoteVersion}`:'최신 버전';
+      updateButton.textContent=`🔄 ${ver} 적용 (${count}건)`;
+      updateButton.hidden=false;
+    }else{
+      updateButton.hidden=true;
+    }
+  }
+  async function waitForRestartAndReload(){
+    await new Promise(r=>setTimeout(r,1400));
+    for(let i=0;i<30;i++){
+      try{
+        const res=await fetch('/api/state?channel=lotte',{cache:'no-store',signal:AbortSignal.timeout(2000)});
+        if(res.ok){window.location.reload();return;}
+      }catch{}
+      await new Promise(r=>setTimeout(r,500));
+    }
+    window.location.reload();
+  }
+  updateButton.onclick=async()=>{
+    if(updatingGithub)return;
+    updatingGithub=true;
+    updateButton.disabled=true;
+    updateButton.textContent='🔄 업데이트 적용 중…';
+    try{
+      const response=await fetch('/api/github-update',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});
+      const result=await response.json();
+      if(!response.ok)throw Error(result.error||'최신 버전 적용에 실패했습니다.');
+      if(result.restarting){
+        updateButton.textContent='🔄 재시작 중…';
+        await waitForRestartAndReload();
+        return;
+      }
+      anchor.textContent=result.message||'이미 최신 버전입니다.';
+      updatingGithub=false;
+      updateButton.disabled=false;
+      updateButton.hidden=true;
+    }catch(error){
+      updatingGithub=false;
+      updateButton.disabled=false;
+      anchor.textContent=error.message;
+      anchor.dataset.status='error';
+    }
+  };
+  document.addEventListener('register-state',(event)=>{
+    syncGithubUpdateButton(event?.detail?.githubSync);
+  });
   const button=document.createElement('button');
   button.type='button';
   button.id='gdriveDeployToggle';
@@ -50,7 +108,7 @@
   cleanupStatus.id='dataCleanupStatus';
   cleanupStatus.style.marginLeft='8px';
   cleanupStatus.setAttribute('role','status');
-  anchor.after(button,nowButton,statusToggle,status,sharedNowButton,sharedStatus,cleanupButton,cleanupStatus);
+  anchor.after(updateButton,button,nowButton,statusToggle,status,sharedNowButton,sharedStatus,cleanupButton,cleanupStatus);
   let current;
   async function refreshShared(){
     try{

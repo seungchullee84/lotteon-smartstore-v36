@@ -246,8 +246,8 @@ test('매장 스태프 기본 프로필 저장 및 착용 사이즈 선택 직�
       fitFeel: 'loose',
       staffReviews: [
         { id: 'male-manager', label: '남매니저', gender: 'men', height: '178', weight: '76', usual: '100~105', wornSize: 'L', note: '어깨와 품이 적당히 여유롭게 맞아요.', enabled: true },
-        { id: 'female-staff-1', label: '여직원 1', gender: 'women', height: '162', weight: '52', usual: '55', wornSize: 'S', note: '소매 기장이 깔끔하게 떨어져요.', enabled: true },
-        { id: 'female-staff-2', label: '여직원 2', gender: 'women', height: '167', weight: '58', usual: '66', wornSize: '', note: '미착용', enabled: true },
+        { id: 'female-staff-1', label: '여직원 1', gender: 'women', height: '162', weight: '52', usual: '55', wornSize: '', note: '소매 기장이 깔끔하게 떨어져요.', enabled: true },
+        { id: 'female-staff-2', label: '여직원 2', gender: 'women', height: '167', weight: '58', usual: '66', wornSize: 'M', note: '미선택 직원', enabled: false },
       ],
     });
     const html = sizeGuideSection({ ...product, smartstoreDetail: { sizeGuide: guide } });
@@ -257,6 +257,7 @@ test('매장 스태프 기본 프로필 저장 및 착용 사이즈 선택 직�
     assert.match(html, /남매니저/);
     assert.match(html, /178cm · 76kg · 평소 100~105/);
     assert.match(html, /L 착용/);
+    assert.match(html, /여직원 1/);
     assert.doesNotMatch(html, /여직원 2/);
   } finally {
     await rm(dataRoot, { recursive: true, force: true });

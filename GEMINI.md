@@ -214,6 +214,10 @@
     - `smartstore-learned.mjs`: `materialFinishes` 기모 판별 시 사용자 편집 `name` 제외, 공식 원문 근거(`rawName`·`officialDescription`·`material`)만 검사하도록 수정.
   - **검증**: 전체 202개 테스트 파일(1,149건) 전수 실행 및 분류 완료(수정 반영 후 핵심 18개 스위트 **129/129 통과** · 구문 검사 통과 · 잔여 22건은 Windows 샌드박스/비관리자 symlink 제약 3건 + 구버전 레거시 스펙 테스트 19건으로 확인).
   - **다음 PC(다른 쪽) 업데이트 방법**: GitHub `main` 반영 완료 — 다른 PC에서 `상품등록기 이어서하자`(또는 `git pull --ff-only origin main`)로 즉시 최신화 가능.
+- **2026-12-22 저녁 (Git PC 자동 업데이트 · 헤더 원클릭 최신화 · 스태프 이미지 4장 동기화 포함 완료)**:
+  - **실행 시 자동 최신화 (`launch.ps1`)**: 바탕화면 아이콘 실행 시 4초 타임아웃 비대화형 `git fetch` → 로컬 추적 파일 수정이 없고 원격이 앞설 때만 `git pull --ff-only origin main` 수행 → 새 커밋이 반영됐고 서버가 대기 중(`!busy`)이면 자동 재기동 후 브라우저 오픈(오프라인·충돌·작업 중에는 무손상 건너뜀).
+  - **원격 선행 감지 & 실행 중 원클릭 업데이트 (`github-sync.mjs`, `server.mjs`, `server-routes-ops.mjs`, `public/app.js`, `public/mybox-deploy.js`, `public/mollie-editorial.css`, `public/style.css`)**: 로컬이 깨끗하고 다른 PC만 커밋을 올린 경우 오류 대신 `update-available` 상태로 감지해 헤더에 `🔄 최신 버전 적용` 버튼 자동 표시, 클릭 시 `POST /api/github-update`로 `pull` → 서버 재시작 → 화면 자동 새로고침까지 원스톱 처리.
+  - **스태프 이미지 4장 동기화 포함 (`github-sync.mjs`)**: `public/smartstore-template/staff-(female-1|female-2|male-manager|male-staff).jpg` 4장을 `publishable()`에 등록해 GitHub 및 Google Drive `최신업데이트.zip` 누락 방지. 단위 테스트 16/16 전부 통과.
 
 
 

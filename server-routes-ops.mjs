@@ -12,6 +12,7 @@ export function createOpsRoutes({
   smartBot,
   browserLogins,
   assistantQueue,
+  scheduleServerRestart,
 }) {
   async function handle(req, res, url) {
     if (req.method === 'GET' && (url.pathname === '/api/gdrive-deploy' || url.pathname === '/api/mybox-deploy')) {
@@ -32,6 +33,35 @@ export function createOpsRoutes({
       await myboxDeploy.configure(b.enabled, b.driveDir);
       if (b.enabled) myboxDeploy.schedule(githubSync.state?.sha, { force: true });
       json(res, 200, myboxDeploy.state);
+      return true;
+    }
+    if (req.method === 'GET' && url.pathname === '/api/github-update') {
+      const portable = process.env.REGISTER_PORTABLE === '1';
+      if (!portable && url.searchParams.get('check') === '1' && typeof githubSync.checkNow === 'function') {
+        const checked = await githubSync.checkNow();
+        json(res, 200, { ...checked, portable });
+        return true;
+      }
+      json(res, 200, { ...(githubSync.state || {}), portable });
+      return true;
+    }
+    if (req.method === 'POST' && url.pathname === '/api/github-update') {
+      if (process.env.REGISTER_PORTABLE === '1') {
+        json(res, 400, { error: '포터블 실행판에서는 Google Drive 업데이트 적용.cmd를 사용해 주세요.' });
+        return true;
+      }
+      if (state.busy) {
+        json(res, 409, { error: '작업 중에는 업데이트할 수 없습니다. 작업 완료 후 눌러 주세요.' });
+        return true;
+      }
+      if (typeof githubSync.pullLatest !== 'function') {
+        json(res, 400, { error: '자동 업데이트 기능을 사용할 수 없는 실행 환경입니다.' });
+        return true;
+      }
+      const result = await githubSync.pullLatest();
+      const restarting = !!(result.updated && typeof scheduleServerRestart === 'function');
+      if (restarting) scheduleServerRestart(res);
+      json(res, 200, { ok: true, ...result, restarting });
       return true;
     }
     if (req.method === 'GET' && url.pathname === '/api/shared-state-sync') {

@@ -355,7 +355,8 @@ body > header .release-info #releaseVersion {
 }
 
 body > header .release-info #gdriveDeployToggle,
-body > header .release-info #gdriveDeployNow {
+body > header .release-info #gdriveDeployNow,
+body > header .release-info #githubUpdateNow {
   min-height: 26px !important;
   height: 26px !important;
   padding: 0 11px !important;
@@ -368,6 +369,24 @@ body > header .release-info #gdriveDeployNow {
   font-weight: 700 !important;
   box-shadow: none !important;
   white-space: nowrap !important;
+}
+
+body > header .release-info #githubUpdateNow {
+  background: #1d4ed8 !important;
+  border-color: #1d4ed8 !important;
+  color: #ffffff !important;
+}
+
+body > header .release-info #githubUpdateNow:hover:not(:disabled) {
+  background: #1e40af !important;
+  border-color: #1e40af !important;
+}
+
+body > header .release-info #githubSyncStatus[data-status="update-available"] {
+  color: #1d4ed8 !important;
+  border-color: #93c5fd !important;
+  background: #eff6ff !important;
+  font-weight: 700 !important;
 }
 
 body > header .release-info #gdriveDeployToggle {

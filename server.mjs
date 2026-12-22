@@ -485,6 +485,30 @@ function job(phase, fn) {
   });
 }
 
+function scheduleServerRestart(res) {
+  stopAllBackgroundServices();
+  res.once('finish', () => {
+    let launched = false;
+    const launchNext = () => {
+      if (launched) return;
+      launched = true;
+      const child = spawn(process.execPath, [path.join(root, 'server.mjs')], {
+        cwd: root,
+        detached: true,
+        windowsHide: true,
+        stdio: 'ignore',
+        env: { ...process.env, NO_AUTO_OPEN: '1', REGISTER_PORT: String(port) },
+      });
+      child.unref();
+      process.exit(0);
+    };
+    server.close(launchNext);
+    server.closeIdleConnections?.();
+    server.closeAllConnections?.();
+    setTimeout(launchNext, 1200).unref();
+  });
+}
+
 // 기능별 라우터 초기화
 const opsRoutes = createOpsRoutes({
   state,
@@ -499,6 +523,7 @@ const opsRoutes = createOpsRoutes({
   smartBot,
   browserLogins,
   assistantQueue,
+  scheduleServerRestart,
 });
 
 const seoRoutes = createSeoRoutes({
@@ -647,22 +672,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && url.pathname === '/api/server-restart') {
       if (state.busy) return json(res, 409, { error: '작업 중에는 재시작할 수 없습니다. 작업 완료 후 눌러 주세요.' });
-      stopAllBackgroundServices();
-      res.once('finish', () => {
-        const launchNext = () => {
-          const child = spawn(process.execPath, [path.join(root, 'server.mjs')], {
-            cwd: root,
-            detached: true,
-            windowsHide: true,
-            stdio: 'ignore',
-            env: { ...process.env, NO_AUTO_OPEN: '1', REGISTER_PORT: String(port) },
-          });
-          child.unref();
-          process.exit(0);
-        };
-        server.close(launchNext);
-        setTimeout(launchNext, 1200).unref();
-      });
+      scheduleServerRestart(res);
       return json(res, 200, { ok: true, restarting: true, port });
     }
 
@@ -1271,8 +1281,14 @@ function prepareStartupTools() {
 
 const listenPort = desktopSession?.port ?? Number(process.env.REGISTER_PORT || 58080);
 const listenHost = desktopSession ? '127.0.0.1' : (process.env.REGISTER_HOST || '0.0.0.0');
+let listenRetries = 0;
 server.on('error', err => {
   if (err.code === 'EADDRINUSE' && !desktopSession && listenPort !== 0) {
+    if (listenRetries < 15) {
+      listenRetries += 1;
+      setTimeout(() => server.listen(listenPort, listenHost), 200).unref();
+      return;
+    }
     console.warn(`포트 ${listenPort}가 이미 사용 중입니다. 임시 포트로 다시 시도합니다...`);
     server.listen(0, listenHost);
     return;
