@@ -118,6 +118,16 @@
 #manualPhotoReviewDialog[data-brush-active="true"] #manualPhotoReviewGrid .photo-review-card>img{cursor:crosshair}
 #manualPhotoReviewDialog[data-brush-active="true"] #manualPhotoReviewGrid .photo-review-card:hover{border-color:#1d4ed8;box-shadow:0 6px 18px rgba(29,78,216,.14)}
 
+/* 공홈 품절·매장 보유 색상 수동 추가 바 */
+.photo-custom-color-bar{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:6px 10px;border-radius:8px;border:1px solid #e5d8c8;background:#fdfaf5;font-size:12px}
+.photo-custom-color-label{font-weight:800;color:#7a4f24;white-space:nowrap}
+#manualCustomColorInput{width:230px;max-width:100%;min-height:30px;padding:4px 9px;margin:0;border:1px solid #d5c4ae;border-radius:6px;background:#fff;color:#1f2937;font-size:12px}
+#manualCustomColorAddBtn{min-height:30px;margin:0;padding:4px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.photo-custom-color-tags{display:inline-flex;align-items:center;flex-wrap:wrap;gap:5px}
+.photo-custom-color-tag{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;background:#fff;border:1px solid #c99d6e;color:#7a4f24;font-size:12px;font-weight:700}
+.photo-custom-color-del{appearance:none;border:0;background:transparent;color:#9b1c24;font-size:14px;font-weight:800;line-height:1;padding:0 2px;margin:0;cursor:pointer}
+.photo-custom-color-del:hover{color:#dc2626}
+
 /* 방법 2: 묶음 통째로 변경 & 플로팅 색상 팝업 */
 #manualPhotoReviewGrid .photo-group-heading.has-group-reassign{grid-column:1/-2;border-radius:6px 0 0 6px}
 #manualPhotoReviewGrid .photo-group-reassign{grid-column:-2/-1;align-self:stretch;margin:6px 0 0;padding:6px 8px;min-height:36px;border:1px solid #c5d2c9;border-left:0;border-radius:0 6px 6px 0;background:#f4f6f4;color:#202a24;font-size:12px;font-weight:700;cursor:pointer}

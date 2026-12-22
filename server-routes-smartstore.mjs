@@ -459,50 +459,7 @@ export function createSmartstoreRoutes({
         throw Error('스마트스토어의 현재 품번을 확인해 주세요.');
       }
       if (state.busy) throw Error('사진 작업이 끝난 뒤 열어 주세요.');
-      if (url.pathname === '/api/smartstore-custom-colors') {
-      if (b.channel !== 'smartstore' || !state.product || b.style !== state.product.style || b.sourceUrl !== state.product.sourceUrl) {
-        throw Error('스마트스토어의 현재 상품을 확인해 주세요.');
-      }
-      if (state.busy) throw Error('진행 중인 작업이 끝난 뒤 색상을 변경해 주세요.');
-      const action = b.action === 'remove' ? 'remove' : 'add';
-      const cleanColor = normalizeCustomColorName(b.color);
-      if (!cleanColor) throw Error('추가할 색상명을 올바르게 입력해 주세요. (예: 04옐로우, 쉼표·특수문자 제외)');
-      const current = state.product;
-      const officialColors = Array.isArray(current.officialColors) ? [...current.officialColors] : [...(current.colors || [])];
-      const existingCustom = Array.isArray(current.customColors) ? [...current.customColors] : [];
-      let nextCustom;
-      if (action === 'add') {
-        if (officialColors.includes(cleanColor) || existingCustom.includes(cleanColor)) {
-          throw Error(`이미 등록된 색상입니다: ${cleanColor}`);
-        }
-        nextCustom = [...existingCustom, cleanColor];
-      } else {
-        if (!existingCustom.includes(cleanColor)) {
-          throw Error('공식몰 기본 색상은 삭제할 수 없습니다. 직접 추가한 색상만 삭제할 수 있습니다.');
-        }
-        nextCustom = existingCustom.filter(c => c !== cleanColor);
-      }
-      if (nextCustom.length) {
-        await productEdits.save({ style: current.style, fields: { customColors: nextCustom.join(',') } }, current.style);
-      } else {
-        await productEdits.clearFields(current.style, ['customColors']);
-      }
-      const updated = await productEdits.apply({ ...current, officialColors, colors: [...officialColors] });
-      if (updated.smartstoreDetail) {
-        updated.smartstoreDetail = { ...updated.smartstoreDetail, displayColors: [...updated.colors] };
-      }
-      state.product = updated;
-      if (state.folder) {
-        await writeFile(path.join(state.folder, 'product.json'), JSON.stringify(updated, null, 2)).catch(() => {});
-      }
-      state.revision++;
-      log(action === 'add' ? `품절·매장 색상 추가: ${cleanColor} (상세·판매 옵션 반영)` : `추가 색상 삭제: ${cleanColor}`);
-      const review = await photoReview(updated, { dataRoot, officialFolder: state.folder });
-      json(res, 200, { ok: true, action, color: cleanColor, colors: updated.colors, customColors: updated.customColors || [], review });
-      return true;
-    }
-
-    if (url.pathname === '/api/smartstore-photo-review') {
+      if (url.pathname === '/api/smartstore-photo-review') {
         json(res, 200, await photoReview(state.product, { dataRoot, officialFolder: state.folder }));
         return true;
       }
