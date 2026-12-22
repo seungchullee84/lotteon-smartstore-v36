@@ -8,6 +8,12 @@
   <div class="photo-review-actions"><button type="button" id="manualPhotoReviewApply">사진 반영</button><button type="button" class="secondary" id="manualPhotoReviewClose">닫기</button></div>
   <p id="manualPhotoSelectionStatus" role="status"></p>
   <div class="photo-brush-bar" id="manualPhotoBrushBar" aria-label="빠른 색상 붓 연속 찍기"></div>
+  <div class="photo-custom-color-bar" id="manualCustomColorBar" aria-label="공홈 품절·매장 보유 색상 추가">
+   <span class="photo-custom-color-label">➕ 품절·매장 색상 추가</span>
+   <input type="text" id="manualCustomColorInput" maxlength="30" placeholder="예: 04옐로우 (상세·판매 옵션 함께 반영)" autocomplete="off">
+   <button type="button" class="secondary" id="manualCustomColorAddBtn">+ 색상 추가</button>
+   <div id="manualCustomColorTags" class="photo-custom-color-tags"></div>
+  </div>
   <div class="photo-bulk-tools"><strong id="manualPhotoSelectedCount">일괄 색상 · 0장</strong><span>사진을 체크한 뒤 아래 색상을 누르거나, 위 색상 붓(숫자키 1~9)으로 사진을 바로 클릭하세요.</span><button type="button" class="secondary" id="manualPhotoSelectionClear">체크 해제</button></div>
   <div id="manualPhotoReviewLegend" aria-label="선택한 사진에 적용할 상품 색상"></div>
  </div><div class="photo-review-body">
@@ -24,6 +30,90 @@
  </div><div id="manualPhotoQuickPopover" class="photo-quick-popover" hidden></div>`;
  document.body.append(dialog);let current=null,loading=false,stale=false,openSequence=0,selectionAnchor=null,manualLayout=false,observedStyle=null,activeBrush=null;const grid=dialog.querySelector('#manualPhotoReviewGrid'),message=dialog.querySelector('#manualPhotoReviewMessage'),apply=dialog.querySelector('#manualPhotoReviewApply'),brushBar=dialog.querySelector('#manualPhotoBrushBar'),mainBar=dialog.querySelector('#manualPhotoMainBar'),quickPopover=dialog.querySelector('#manualPhotoQuickPopover');
  const sortButton=dialog.querySelector('#manualPhotoReviewSort'),pointPanel=dialog.querySelector('#photoPointPicker');
+ const customColorInput=dialog.querySelector('#manualCustomColorInput'),customColorAddBtn=dialog.querySelector('#manualCustomColorAddBtn'),customColorTags=dialog.querySelector('#manualCustomColorTags');
+ function renderLegend(){
+  const legend=dialog.querySelector('#manualPhotoReviewLegend');
+  legend.replaceChildren();
+  if(!current?.colors?.length)return;
+  for(const [index,c] of current.colors.entries()){
+   const badge=document.createElement('button');
+   badge.type='button';badge.className='photo-color-badge';badge.dataset.color=c;badge.textContent=c;
+   badge.title='함께 선택한 사진에 '+c+' 적용';
+   badge.onclick=()=>setSelectedColor(c);
+   decorateColor(badge,index);
+   const count=document.createElement('small');count.className='photo-color-count';badge.append(count);
+   legend.append(badge);
+  }
+ }
+ function renderCustomColorTags(){
+  if(!customColorTags)return;
+  customColorTags.replaceChildren();
+  const list=Array.isArray(current?.customColors)?current.customColors:[];
+  for(const c of list){
+   const chip=document.createElement('span');chip.className='photo-custom-color-tag';
+   const txt=document.createElement('span');txt.textContent=c;
+   const del=document.createElement('button');del.type='button';del.className='photo-custom-color-del';del.textContent='×';del.title=c+' 추가 색상 삭제';del.setAttribute('aria-label',c+' 추가 색상 삭제');
+   del.onclick=()=>{if(!loading&&!stale)void submitCustomColor('remove',c);};
+   chip.append(txt,del);
+   customColorTags.append(chip);
+  }
+ }
+ function syncCardColorOptions(removedColor=''){
+  if(!current?.colors)return;
+  for(const card of photoCards()){
+   const sel=card.querySelector('[data-field=color]');
+   if(!sel)continue;
+   const prev=sel.value===removedColor?'':sel.value;
+   sel.replaceChildren();
+   sel.add(new Option('색상 선택',''));
+   for(const c of current.colors)sel.add(new Option(c,c));
+   sel.value=current.colors.includes(prev)?prev:'';
+   card.refreshPhotoView?.();
+  }
+ }
+ async function submitCustomColor(action,rawColor){
+  if(loading||stale||!current||!isSmartstore())return;
+  const color=String(rawColor??'').trim().replace(/\s+/g,'');
+  if(!color){message.textContent='추가할 색상명을 입력해 주세요. (예: 04옐로우)';customColorInput?.focus();return;}
+  loading=true;if(customColorAddBtn)customColorAddBtn.disabled=true;
+  try{
+   const r=await fetch('/api/smartstore-custom-colors',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({channel:'smartstore',style:current.style,sourceUrl:current.sourceUrl,action,color}),
+   });
+   const data=await r.json();
+   if(!r.ok)throw Error(data.error||'색상 변경에 실패했습니다.');
+   if(data.review){
+    current.colors=data.review.colors;
+    current.customColors=data.review.customColors||[];
+    current.colorChips=data.review.colorChips||current.colorChips;
+    current.revision=data.review.revision;
+   }
+   if(action==='remove'&&activeBrush===data.color)setActiveBrush(null);
+   if(action==='add'&&customColorInput)customColorInput.value='';
+   syncCardColorOptions(action==='remove'?data.color:'');
+   renderLegend();
+   renderBrushBar();
+   renderCustomColorTags();
+   updatePhotoSummary();
+   rememberSelection();
+   if(typeof refresh==='function')refresh();
+   message.textContent=action==='add'
+    ?`✓ [${data.color}] 색상을 추가했습니다. (상세페이지·판매 옵션에 번호순 반영 · 이제 사진을 지정해 주세요)`
+    :`✓ 추가 색상 [${data.color}] 을(를) 삭제했습니다.`;
+   selectionStatus.textContent=message.textContent;
+  }catch(e){
+   message.textContent=e.message||'색상 변경 중 오류가 발생했습니다.';
+   selectionStatus.textContent=message.textContent;
+  }finally{
+   loading=false;
+   if(customColorAddBtn)customColorAddBtn.disabled=false;
+   updateBulkSelection();
+  }
+ }
+ customColorAddBtn?.addEventListener('click',()=>{void submitCustomColor('add',customColorInput?.value);});
+ customColorInput?.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();void submitCustomColor('add',customColorInput.value);}});
  let draftTimer=null,draftQueue=Promise.resolve(),pendingDraft=null,draftVersion=0;
  let photoDrag=null;
  const dragGroup=card=>{const role=card?.querySelector('[data-field=role]')?.value,color=card?.querySelector('[data-field=color]')?.value;return color&&!['care-label','excluded'].includes(role)?color:null;};
@@ -431,8 +521,9 @@
   if(loading||dialog.open||!isSmartstore())return;const session=++openSequence;loading=true;stale=false;current=null;activeBrush=null;dialog.dataset.brushActive='false';hideQuickPopover();selectionAnchor=null;manualLayout=false;pointPanel.hidden=true;button.disabled=true;message.textContent='사진 목록을 불러오는 중…';selectionStatus.textContent='사진 목록을 불러오는 중…';grid.replaceChildren();brushBar.replaceChildren();mainBar.replaceChildren();dialog.querySelector('#manualPhotoReviewLegend').replaceChildren();updateBulkSelection();apply.disabled=true;dialog.showModal();
   try{const state=await(await fetch('/api/state?channel=smartstore')).json();if(state.busy)throw Error('현재 작업이 끝난 뒤 열어 주세요.');if(!state.product)throw Error('상품을 먼저 수집해 주세요.');if(session!==openSequence||!dialog.open)return;observedStyle=state.product.style;const r=await fetch('/api/smartstore-photo-review?channel=smartstore&style='+encodeURIComponent(state.product.style));const data=await r.json();if(!r.ok)throw Error(data.error);if(session!==openSequence||!dialog.open||!isSmartstore())return;if(data.style!==state.product.style||data.style!==observedStyle)throw Error('품번이 변경됐습니다. 다시 열어 주세요.');current=data;loadPointChoices(data.style);let localSelection=null;try{localSelection=JSON.parse(localStorage.getItem('smartstore.photo-selection.v1.'+data.style));}catch{}const restoreLocal=localSelection?.sourceUrl===data.sourceUrl&&localSelection.revision===data.revision&&Date.parse(localSelection.savedAt)>Date.parse(data.selectionSavedAt||'1970-01-01');if(restoreLocal&&localSelection.mainSelectionVersion===2&&(localSelection.mainId===null||data.items.some(i=>i.id===localSelection.mainId))){data.mainId=localSelection.mainId;for(const i of data.items)i.main=i.id===data.mainId;}if(restoreLocal)for(const item of data.items){const saved=localSelection.items?.find(i=>i.id===item.id);if(saved){if(saved.color||saved.colorOverride)item.color=saved.color;if(saved.role&&(!item.labelSuggested||saved.roleOverride!==false||saved.colorOverride)){item.role=saved.role;item.roleDefaulted=false;}item.colorOverride=!!saved.colorOverride;item.roleOverride=saved.roleOverride??true;item.roleMode=localSelection.roleSelectionVersion===2&&saved.roleMode==='manual'?'manual':'order';}}selectionStatus.textContent=restoreLocal?'브라우저에 보관한 선택을 복원했습니다.':data.selectionSavedAt?'✓ 저장한 선택을 불러왔습니다.':'선택은 자동 저장됩니다. 확인 후 사진 반영을 눌러 주세요.';
    if(restoreLocal){const order=new Map(localSelection.items.map((item,index)=>[item.id,index]));data.items.sort((a,b)=>(order.get(a.id)??Infinity)-(order.get(b.id)??Infinity));}
-   const legend=dialog.querySelector('#manualPhotoReviewLegend');legend.replaceChildren();for(const [index,c] of data.colors.entries()){const badge=document.createElement('button');badge.type='button';badge.className='photo-color-badge';badge.dataset.color=c;badge.textContent=c;badge.title='함께 선택한 사진에 '+c+' 적용';badge.onclick=()=>setSelectedColor(c);decorateColor(badge,index);const count=document.createElement('small');count.className='photo-color-count';badge.append(count);legend.append(badge);}
+   renderLegend();
    renderBrushBar();
+   renderCustomColorTags();
    dialog.querySelector('#manualPhotoReviewSummary').textContent=data.style+' · '+data.items.length+'장';
    const cardFragment=document.createDocumentFragment();for(const item of data.items){
     const card=document.createElement('div');
@@ -488,9 +579,9 @@
      card.classList.toggle('photo-unused',role.value==='excluded');
      const neutral=['care-label','excluded'].includes(role.value);
      card.dataset.reorderable=String(!neutral&&!!color.value);
-     decorateColor(card,neutral?-1:data.colors.indexOf(color.value));
+     decorateColor(card,neutral?-1:(current?.colors||data.colors).indexOf(color.value));
      badge.textContent=role.value==='excluded'?'사용 안 함':role.value==='care-label'?'케어라벨':color.value||'색상 선택 필요';
-     decorateColor(badge,neutral?-1:data.colors.indexOf(color.value));
+     decorateColor(badge,neutral?-1:(current?.colors||data.colors).indexOf(color.value));
     };
     role.onchange=()=>{
      if(loading||stale||photoDrag)return;
