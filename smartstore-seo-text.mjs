@@ -818,7 +818,9 @@ export function buildSmartstoreSeoBottomText(product,keywords=[],opts={}){
   const staffBrief=formatStaffBriefForSeo(guide.staffReviews);
   const answerParts=[];
   if(tipText){
-   answerParts.push(`${fitText} 기준이며, ${tipText}`);
+   const normalizedFit=fitText.replace(/\s*·\s*/g,'').slice(0,2);
+   const alreadyHasFit=tipText.includes(fitText)||(normalizedFit&&tipText.startsWith(normalizedFit));
+   answerParts.push(alreadyHasFit?tipText:`${fitText} 기준이며, ${tipText}`);
   }else{
    answerParts.push(`${fitText} 기준으로 평소 입으시는 호수에 맞춰 선택하시면 됩니다.`);
   }
@@ -860,7 +862,7 @@ export function buildSmartstoreSeoBottomText(product,keywords=[],opts={}){
   }
  }
 
- blocks.push('Q. 오늘 주문하면 언제 발송되나요?\nA. 평일·주말·공휴일 모두 오전 11시 30분 전까지 결제하시면 당일 매장에서 출고됩니다. (백화점 정기휴무일 제외, 매장 재고 소진 시 2~3일 정도 걸릴 수 있습니다.)');
+ blocks.push('Q. 오늘 주문하면 언제 발송되나요?\nA. 평일·주말·공휴일(주 7일) 모두 오전 11시 30분 전까지 결제하시면 당일 매장에서 출고됩니다. (백화점 정기휴무일 제외, 매장 재고 소진 시 2~3일 정도 걸릴 수 있습니다.)');
 
  const unusedLabel=isAccessoryNoun(noun)?'미사용·택 미제거':'미착용·택 미제거';
  blocks.push(`Q. 교환·반품이나 매장 방문·상담은 어떻게 하나요?\nA. 수령 후 7일 이내 ${unusedLabel} 상태에서 교환·반품이 가능합니다(왕복 6,000원, 환불금 차감 권장). 오프라인 매장은 경기도 화성시 동탄역로 160 롯데백화점 동탄점 지하 1층 지오다노이며, 평일 10:30~20:00·주말 10:30~20:30 운영합니다(상품 문의·Q&A 권장).`);
