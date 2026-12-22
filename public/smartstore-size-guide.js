@@ -12,6 +12,7 @@
   let currentStaffProfiles = [];
   let currentStaffNotePresets = [];
   let currentStaffFitNotesByFit = {};
+  let currentStaffFitNotesByKind = {};
   let showAllStaff = false;
   let loading = false;
 
@@ -28,9 +29,12 @@
     return 'staff-male-staff.jpg';
   }
 
-  function notesForFit(fitKey) {
-    const key = ['slim', 'regular', 'loose'].includes(fitKey) ? fitKey : 'regular';
-    const list = currentStaffFitNotesByFit?.[key];
+  function notesForFit(fitKey, kind) {
+    const k = ['slim', 'regular', 'loose'].includes(fitKey) ? fitKey : 'regular';
+    const gKind = kind || currentGuide?.kind || 'top';
+    const bucket = currentStaffFitNotesByKind?.[gKind] || currentStaffFitNotesByKind?.top;
+    if (Array.isArray(bucket?.[k]) && bucket[k].length) return bucket[k];
+    const list = currentStaffFitNotesByFit?.[k];
     if (Array.isArray(list) && list.length) return list;
     return currentStaffNotePresets;
   }
@@ -38,12 +42,13 @@
   function isKnownPresetNote(text) {
     const clean = String(text || '').trim();
     if (!clean) return true;
-    const all = [
-      ...currentStaffNotePresets,
-      ...(currentStaffFitNotesByFit?.slim || []),
-      ...(currentStaffFitNotesByFit?.regular || []),
-      ...(currentStaffFitNotesByFit?.loose || []),
-    ];
+    const all = [...currentStaffNotePresets];
+    for (const grp of [currentStaffFitNotesByFit, ...Object.values(currentStaffFitNotesByKind || {})]) {
+      if (!grp || typeof grp !== 'object') continue;
+      for (const arr of Object.values(grp)) {
+        if (Array.isArray(arr)) all.push(...arr);
+      }
+    }
     return all.some((p) => p?.text === clean);
   }
 
@@ -161,7 +166,8 @@
       saveGuide({ enabledOnly: true });
     });
 
-    details.querySelectorAll('.size-guide-fit-btn').forEach((btn) => {
+      const KIND_LABELS = { top: '상의', outer: '아우터', bottom: '하의·바지' };
+      details.querySelectorAll('.size-guide-fit-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (!currentGuide) return;
         const nextFit = btn.dataset.fit;
@@ -171,7 +177,8 @@
         renderStaffReviews();
         autoMapStaffNotesForFit(nextFit, { forceAll: false });
         const status = details.querySelector('#sizeGuideStatus');
-        if (status) status.textContent = `[${FIT_LABELS[nextFit] || nextFit}] 맞춤 직원 멘트 5종으로 전환·자동 매핑했습니다.`;
+        const kindTag = KIND_LABELS[currentGuide.kind] || '상의';
+        if (status) status.textContent = `[${kindTag} · ${FIT_LABELS[nextFit] || nextFit}] 맞춤 직원 멘트 5종으로 전환·자동 매핑했습니다.`;
       });
     });
 
@@ -179,7 +186,8 @@
       if (!currentGuide) return;
       autoMapStaffNotesForFit(currentGuide.fitFeel || 'regular', { forceAll: true });
       const status = details.querySelector('#sizeGuideStatus');
-      if (status) status.textContent = `✓ [${FIT_LABELS[currentGuide.fitFeel] || '정사이즈'}] 멘트를 직원별로 자동 매핑했습니다.`;
+      const kindTag = KIND_LABELS[currentGuide.kind] || '상의';
+      if (status) status.textContent = `✓ [${kindTag} · ${FIT_LABELS[currentGuide.fitFeel] || '정사이즈'}] 멘트를 직원별로 자동 매핑했습니다.`;
     });
 
     details.querySelector('#sizeGuideAddRowBtn').addEventListener('click', () => {
@@ -620,6 +628,9 @@
       currentStaffNotePresets = Array.isArray(data.staffNotePresets) ? data.staffNotePresets : currentStaffNotePresets;
       if (data.staffFitNotesByFit && typeof data.staffFitNotesByFit === 'object') {
         currentStaffFitNotesByFit = data.staffFitNotesByFit;
+      }
+      if (data.staffFitNotesByKind && typeof data.staffFitNotesByKind === 'object') {
+        currentStaffFitNotesByKind = data.staffFitNotesByKind;
       }
       if (!data.hasProduct) {
         currentStyle = '';

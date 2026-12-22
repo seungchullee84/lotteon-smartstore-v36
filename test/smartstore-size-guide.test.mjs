@@ -13,6 +13,7 @@ import {
   sizeGuideSection,
   isApparelSizeGuideEligible,
   STAFF_FIT_NOTES_BY_FIT,
+  STAFF_FIT_NOTES_BY_KIND,
 } from '../smartstore-size-guide.mjs';
 import { buildSmartstoreDetail } from '../smartstore-detail.mjs';
 
@@ -146,9 +147,14 @@ test('템플릿 1·2 모두 색상별 사진 아래, 당일출고 바 바로 위
     assert.ok(html.indexOf('data-size-guide') < html.indexOf('data-official-detail'));
     assert.ok(html.indexOf('data-official-detail') < html.indexOf('<section data-shipping-promo'), '주 7일 당일출고 안내는 공식 상세(INFORMATION) 아래에 배치되어야 합니다');
   }
-  assert.equal(STAFF_FIT_NOTES_BY_FIT.slim.length, 5);
-  assert.equal(STAFF_FIT_NOTES_BY_FIT.regular.length, 5);
-  assert.equal(STAFF_FIT_NOTES_BY_FIT.loose.length, 5);
+  for (const kind of ['top', 'outer', 'bottom']) {
+    for (const fit of ['slim', 'regular', 'loose']) {
+      assert.equal(STAFF_FIT_NOTES_BY_KIND[kind][fit].length, 5, `${kind}/${fit} 멘트는 5종이어야 합니다`);
+    }
+  }
+  const bottomAll = Object.values(STAFF_FIT_NOTES_BY_KIND.bottom).flat().map(x => x.text).join('\n');
+  assert.equal(/어깨|소매|암홀/.test(bottomAll), false, '하의·바지 멘트에는 상의 표현(어깨·소매·암홀)이 없어야 합니다');
+  assert.match(bottomAll, /허리|허벅지|밑단/);
 });
 
 test('매장 스태프 기본 프로필 저장 및 착용 사이즈 선택 직원만 상세에 노출된다', async () => {
