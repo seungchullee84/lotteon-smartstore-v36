@@ -6,7 +6,24 @@ import {readManualLotteCategory} from './lotte-category-choice.mjs';
 
 const strings=['name','gender','material','country','washing','manufactured','keywords','smartstoreName','templateHeadline','templateHeadline1','templateHeadline2','seoTopText','seoBottomText'];
 const categories=['commonMiddle','commonSmall','channelMiddle','channelSmall'];
-const allowed=new Set([...strings,...categories,'consumerPrice','colors','sizes','lotteCategorySelection']);
+const allowed=new Set([...strings,...categories,'consumerPrice','colors','customColors','sizes','lotteCategorySelection']);
+export function normalizeCustomColorName(raw){
+ const clean=String(raw??'').trim().replace(/\s+/g,'');
+ if(!clean||clean.length>30||/[,<>'"\\/]/.test(clean))return '';
+ return clean;
+}
+function mergeNumberedColors(baseColors,extraColors){
+ const seen=new Set();
+ const merged=[];
+ for(const c of [...(Array.isArray(baseColors)?baseColors:[]),...(Array.isArray(extraColors)?extraColors:[])]){
+  const val=String(c??'').trim();
+  if(!val||seen.has(val))continue;
+  seen.add(val);
+  merged.push(val);
+ }
+ const num=c=>{const n=Number(String(c).match(/^\s*(\d{1,2})(?!\d)/)?.[1]);return n>=1&&n<=99?n:100;};
+ return merged.sort((a,b)=>num(a)-num(b));
+}
 export function validateProductEdits(record,expectedStyle=record?.style){
  if(!/^\d{6}$/.test(record?.style||'')||record.style!==expectedStyle)throw Error('수정 정보의 품번이 현재 상품과 다릅니다.');
  if(!record.fields||typeof record.fields!=='object'||Array.isArray(record.fields))throw Error('수정 항목을 확인해 주세요.');
@@ -22,11 +39,12 @@ export function validateProductEdits(record,expectedStyle=record?.style){
 export function applyProductEdits(product,record){
  if(!record)return product;
  const {fields}=validateProductEdits(record,product.style);
- const result={...product,category:{...product.category},userEditedFields:{...fields}};
+ const officialColors=Array.isArray(product.officialColors)?[...product.officialColors]:(Array.isArray(product.colors)?[...product.colors]:[]);
+ const result={...product,officialColors,category:{...product.category},userEditedFields:{...fields}};
  let manual=null,invalidManual=false;
  if(fields.lotteCategorySelection){try{manual=readManualLotteCategory({...product,gender:fields.gender||product.gender},JSON.parse(fields.lotteCategorySelection),{checkCurrent:false});}catch{invalidManual=true;delete result.userEditedFields.lotteCategorySelection;}}
  for(const [key,value] of Object.entries(fields)){
-  if(key==='lotteCategorySelection')continue;
+  if(key==='lotteCategorySelection'||key==='customColors')continue;
   if(invalidManual&&categories.includes(key)){delete result.userEditedFields[key];continue;}
   // A previous unreadable-material blank must not erase a fresh official reading or lock out recovery.
   if(key==='material'&&!value.trim()){delete result.userEditedFields.material;continue;}
@@ -34,6 +52,16 @@ export function applyProductEdits(product,record){
   else if(key==='colors'||key==='sizes')result[key]=value.split(',').map(s=>s.replace(/\s+/g,'')).filter(Boolean);
   else if(key==='consumerPrice')result[key]=value===''?'':Number(value);
   else result[key]=value;
+ }
+ if(Object.hasOwn(fields,'customColors')){
+  const parsedCustom=[...new Set(fields.customColors.split(',').map(normalizeCustomColorName).filter(Boolean))];
+  const base=Object.hasOwn(fields,'colors')?result.colors:officialColors;
+  const extraOnly=parsedCustom.filter(c=>!base.includes(c));
+  result.customColors=extraOnly;
+  result.colors=extraOnly.length?mergeNumberedColors(base,extraOnly):[...base];
+ }else{
+  result.customColors=[];
+  if(!Object.hasOwn(fields,'colors')&&officialColors.length)result.colors=[...officialColors];
  }
  if(Object.hasOwn(fields,'smartstoreName'))result.smartstoreNameUserEdited=true;
  if(manual)result.category=manual;

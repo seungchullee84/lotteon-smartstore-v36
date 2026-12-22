@@ -44,7 +44,8 @@ export async function photoReview(product,{dataRoot,officialFolder,...options}){
  let automatic;try{automatic=JSON.parse(await readFile(path.join(dataRoot,'smartstore-photo-color-drafts',product.style+'.json'),'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
  if(automatic?.sourceUrl===product.sourceUrl&&JSON.stringify(automatic.colors)===JSON.stringify(product.colors))for(const item of items){const suggested=automatic.files.find(p=>p.hash===item.hash);if(suggested&&!item.reviewed){if(!item.color&&product.colors.includes(suggested.color)){item.color=suggested.color;item.colorSuggested=true;}if(suggested.careLabel){item.role='care-label';item.color='';item.labelSuggested=true;}}}
  let selection;try{selection=JSON.parse(await readFile(selectionFile(dataRoot,product),'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
- const match=selection?.sourceUrl===product.sourceUrl&&selection.revision===revision;
+ const samePhotoSet=selection?.sourceUrl===product.sourceUrl&&Array.isArray(selection.items)&&selection.items.length===items.length&&items.every(it=>selection.items.some(s=>s.id===it.id));
+ const match=selection?.sourceUrl===product.sourceUrl&&(selection.revision===revision||samePhotoSet);
  if(match)for(const item of items){const saved=selection.items.find(i=>i.id===item.id);if(saved&&(saved.color===''||product.colors.includes(saved.color))&&(saved.role===''||roles.has(saved.role))){const manual=selection.roleSelectionVersion===2&&saved.roleMode==='manual'&&roles.has(saved.role);if(saved.color||saved.colorOverride){item.color=saved.color;item.colorSuggested=false;}if(saved.role&&(manual||!item.labelSuggested||saved.roleOverride!==false||saved.colorOverride))item.role=saved.role;item.roleMode=manual?'manual':'order';item.colorOverride=!!saved.colorOverride;item.roleOverride=saved.roleOverride??true;}}
  // Older drafts could contain an automatic filename-based choice. Only explicit drafts override an applied selection.
  if(match&&selection.mainSelectionVersion===2&&Object.hasOwn(selection,'mainId')&&(selection.mainId===null||items.some(p=>p.id===selection.mainId)))mainId=selection.mainId;for(const item of items)item.main=item.id===mainId;
@@ -54,7 +55,8 @@ export async function photoReview(product,{dataRoot,officialFolder,...options}){
  const appliedOrder=draft.manualPhotoOrder?.style===product.style&&draft.manualPhotoOrder?.sourceUrl===product.sourceUrl?draft.manualPhotoOrder.groups.flatMap(group=>group.hashes):[];
  if(savedOrder||appliedOrder.length){const ranks=new Map((savedOrder||appliedOrder).map((id,index)=>[id,index]));items.sort((a,b)=>(ranks.get(savedOrder?a.id:a.hash)??Infinity)-(ranks.get(savedOrder?b.id:b.hash)??Infinity));}
  assignPhotoRolesByOrder(items);
- const result={mainId,roleSelectionVersion:2,style:product.style,sourceUrl:product.sourceUrl,colors:numberedPhotoColors(product.colors),colorChips:await photoReviewChips(product,officialFolder),revision,items,selectionSavedAt:match?selection.savedAt:null};inventory.review=result;return result;
+ const customColors=Array.isArray(product.customColors)?product.customColors.filter(c=>product.colors.includes(c)):[];
+ const result={mainId,roleSelectionVersion:2,style:product.style,sourceUrl:product.sourceUrl,colors:numberedPhotoColors(product.colors),customColors,colorChips:await photoReviewChips(product,officialFolder),revision,items,selectionSavedAt:match?selection.savedAt:null};inventory.review=result;return result;
 }
 export async function savePhotoReviewDraft(product,input,options){
  const current=inventories.get(inventoryKey(product,options))?.review||await photoReview(product,options);
