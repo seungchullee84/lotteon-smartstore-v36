@@ -15,6 +15,26 @@
   let currentStaffFitNotesByKind = {};
   let showAllStaff = false;
   let loading = false;
+  let autoSaveTimer = null;
+  let saveInFlight = false;
+  let saveQueued = false;
+
+  function cancelAutoSave() {
+    if (autoSaveTimer) {
+      clearTimeout(autoSaveTimer);
+      autoSaveTimer = null;
+    }
+    saveQueued = false;
+  }
+
+  function scheduleAutoSave(delayMs = 250) {
+    if (!currentStyle || !currentGuide) return;
+    if (autoSaveTimer) clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(() => {
+      autoSaveTimer = null;
+      saveGuide({ silent: true });
+    }, delayMs);
+  }
 
   function staffAvatarFile(staff, idx) {
     const label = String(staff?.label || '');
@@ -182,7 +202,7 @@
         <div class="size-guide-actions">
           <button type="button" id="sizeGuideSaveBtn">💾 저장 · 미리보기 반영</button>
           <button type="button" id="sizeGuideResetBtn" class="secondary">기본값 초기화</button>
-          <span id="sizeGuideStatus" class="note" role="status" aria-live="polite"></span>
+          <span id="sizeGuideStatus" class="note" role="status" aria-live="polite">선택·수정 시 자동 반영됩니다.</span>
         </div>
       </div>
     `;
@@ -204,7 +224,8 @@
         renderStaffReviews();
         autoMapStaffNotesForFit(nextFit, { forceAll: false });
         const status = details.querySelector('#sizeGuideStatus');
-        if (status) status.textContent = `[${currentKindTag()} · ${FIT_LABELS[nextFit] || nextFit}] 맞춤 직원 멘트 5종으로 전환·자동 매핑했습니다.`;
+        if (status) status.textContent = `[${currentKindTag()} · ${FIT_LABELS[nextFit] || nextFit}] 맞춤 멘트 자동 매핑 · 반영 중...`;
+        scheduleAutoSave(250);
       });
     });
 
@@ -218,7 +239,8 @@
         renderStaffReviews();
         autoMapStaffNotesForFit(currentGuide.fitFeel || 'regular', { forceAll: false });
         const status = details.querySelector('#sizeGuideStatus');
-        if (status) status.textContent = `[${currentKindTag()} · ${FIT_LABELS[currentGuide.fitFeel] || '정사이즈'}] 맞춤 직원 멘트 5종으로 전환·자동 매핑했습니다.`;
+        if (status) status.textContent = `[${currentKindTag()} · ${FIT_LABELS[currentGuide.fitFeel] || '정사이즈'}] 맞춤 멘트 자동 매핑 · 반영 중...`;
+        scheduleAutoSave(250);
       });
     });
 
@@ -226,7 +248,8 @@
       if (!currentGuide) return;
       autoMapStaffNotesForFit(currentGuide.fitFeel || 'regular', { forceAll: true });
       const status = details.querySelector('#sizeGuideStatus');
-      if (status) status.textContent = `✓ [${currentKindTag()} · ${FIT_LABELS[currentGuide.fitFeel] || '정사이즈'}] 멘트를 직원별로 자동 매핑했습니다.`;
+      if (status) status.textContent = `✓ [${currentKindTag()} · ${FIT_LABELS[currentGuide.fitFeel] || '정사이즈'}] 멘트 자동 매핑 · 반영 중...`;
+      scheduleAutoSave(250);
     });
 
     details.querySelector('#sizeGuideAddRowBtn').addEventListener('click', () => {
@@ -257,8 +280,11 @@
     });
 
     details.querySelector('#saveStaffProfilesBtn').addEventListener('click', saveStaffProfilesNow);
-    details.querySelector('#sizeGuideSaveBtn').addEventListener('click', () => saveGuide({}));
-    details.querySelector('#sizeGuideResetBtn').addEventListener('click', () => saveGuide({ reset: true }));
+    details.querySelector('#sizeGuideSaveBtn').addEventListener('click', () => { cancelAutoSave(); saveGuide({}); });
+    details.querySelector('#sizeGuideResetBtn').addEventListener('click', () => { cancelAutoSave(); saveGuide({ reset: true }); });
+    ['#sizeGuideMannequinInput', '#sizeGuideUsualHeaderInput', '#sizeGuideTipInput'].forEach((sel) => {
+      details.querySelector(sel)?.addEventListener('input', () => scheduleAutoSave(700));
+    });
     details.addEventListener('toggle', () => {
       const pill = details.querySelector('.size-guide-edit-pill');
       if (pill) pill.textContent = details.open ? '접기 ▴' : '펼치기 ▾';
@@ -320,8 +346,12 @@
           rows.splice(idx, 1);
           currentGuide.rows = rows;
           renderRows();
+          scheduleAutoSave(300);
         }
       });
+    });
+    rowsWrap.querySelectorAll('.sg-in-size, .sg-in-usual, .sg-in-body').forEach((inp) => {
+      inp.addEventListener('input', () => scheduleAutoSave(700));
     });
   }
 
@@ -487,7 +517,10 @@
       const sizeInput = card.querySelector('.sr-worn-size');
       const noteInput = card.querySelector('.sr-note');
       const syncCardState = () => card.classList.toggle('is-checked', cb.checked);
-      cb.addEventListener('change', syncCardState);
+      cb.addEventListener('change', () => {
+        syncCardState();
+        scheduleAutoSave(250);
+      });
 
       card.querySelectorAll('.sr-size-pill').forEach((pill) => {
         pill.addEventListener('click', () => {
@@ -497,9 +530,13 @@
           if (!noteInput.value.trim()) {
             const fitNotes = notesForFit(currentGuide?.fitFeel || 'regular');
             const idx = Number(card.dataset.srIdx) || 0;
-            if (fitNotes.length) noteInput.value = fitNotes[idx % fitNotes.length].text;
+            if (fitNotes.length) {
+              noteInput.value = fitNotes[idx % fitNotes.length].text;
+              card.querySelectorAll('.sr-note-chip').forEach((b) => b.classList.toggle('is-active', b.dataset.note === noteInput.value));
+            }
           }
           syncCardState();
+          scheduleAutoSave(250);
         });
       });
       sizeInput.addEventListener('input', () => {
@@ -509,14 +546,22 @@
           cb.checked = true;
           syncCardState();
         }
+        scheduleAutoSave(700);
+      });
+      noteInput.addEventListener('input', () => {
+        const val = noteInput.value.trim();
+        card.querySelectorAll('.sr-note-chip').forEach((b) => b.classList.toggle('is-active', b.dataset.note === val));
+        scheduleAutoSave(700);
       });
       card.querySelectorAll('.sr-note-chip').forEach((chip) => {
         chip.addEventListener('click', () => {
           noteInput.value = chip.dataset.note;
+          card.querySelectorAll('.sr-note-chip').forEach((b) => b.classList.toggle('is-active', b === chip));
           if (sizeInput.value.trim()) {
             cb.checked = true;
             syncCardState();
           }
+          scheduleAutoSave(250);
         });
       });
     });
@@ -550,6 +595,25 @@
     return [...collected, ...preserved];
   }
 
+  function updateBadge() {
+    const panel = document.getElementById('sizeGuidePanel');
+    if (!panel || !currentGuide) return;
+    const badge = panel.querySelector('#sizeGuideBadge');
+    if (!badge) return;
+    const fitText = FIT_LABELS[currentGuide.fitFeel] || '정사이즈';
+    const activeStaffCount = (currentGuide.staffReviews || []).filter((s) => s.enabled && s.wornSize).length;
+    if (!currentGuide.eligible && !currentGuide.enabled) {
+      badge.textContent = '자동 숨김 (잡화·단일)';
+      badge.className = 'size-guide-badge is-off';
+    } else if (currentGuide.enabled) {
+      badge.textContent = `ON · ${fitText} · ${(currentGuide.rows || []).length}개${activeStaffCount ? ` · 스태프 ${activeStaffCount}명` : ''}${currentGuide.customized ? ' (수정됨)' : ''}`;
+      badge.className = 'size-guide-badge is-on';
+    } else {
+      badge.textContent = 'OFF · 숨김';
+      badge.className = 'size-guide-badge is-off';
+    }
+  }
+
   function renderPanel() {
     const panel = mountPanel();
     if (!panel) return;
@@ -577,18 +641,7 @@
 
     toggle.disabled = false;
     toggle.checked = currentGuide.enabled === true;
-    const fitText = FIT_LABELS[currentGuide.fitFeel] || '정사이즈';
-    const activeStaffCount = (currentGuide.staffReviews || []).filter((s) => s.enabled && s.wornSize).length;
-    if (!currentGuide.eligible && !currentGuide.enabled) {
-      badge.textContent = '자동 숨김 (잡화·단일)';
-      badge.className = 'size-guide-badge is-off';
-    } else if (currentGuide.enabled) {
-      badge.textContent = `ON · ${fitText} · ${currentGuide.rows.length}개${activeStaffCount ? ` · 스태프 ${activeStaffCount}명` : ''}${currentGuide.customized ? ' (수정됨)' : ''}`;
-      badge.className = 'size-guide-badge is-on';
-    } else {
-      badge.textContent = 'OFF · 숨김';
-      badge.className = 'size-guide-badge is-off';
-    }
+    updateBadge();
 
     syncFitButtons();
     mannequinInput.value = typeof currentGuide.mannequinNote === 'string' ? currentGuide.mannequinNote : (defaultMannequinNote || '');
@@ -602,7 +655,10 @@
     chipsWrap.querySelectorAll('.size-guide-chip').forEach((btn) => {
       btn.addEventListener('click', () => {
         const found = currentPresets.find((p) => p.id === btn.dataset.presetId);
-        if (found) tipInput.value = found.text;
+        if (found) {
+          tipInput.value = found.text;
+          scheduleAutoSave(250);
+        }
       });
     });
 
@@ -629,23 +685,33 @@
     } catch {}
   }
 
-  async function saveGuide({ reset = false, enabledOnly = false } = {}) {
+  async function saveGuide({ reset = false, enabledOnly = false, silent = false } = {}) {
     const panel = document.getElementById('sizeGuidePanel');
     if (!panel || !currentStyle || !currentGuide) return;
+    if (saveInFlight) {
+      if (silent) {
+        saveQueued = true;
+        return;
+      }
+      cancelAutoSave();
+    }
+    const targetStyle = currentStyle;
+    const targetSourceUrl = currentSourceUrl;
     const statusEl = panel.querySelector('#sizeGuideStatus');
     const toggle = panel.querySelector('#sizeGuideEnabledToggle');
     const tipInput = panel.querySelector('#sizeGuideTipInput');
     const mannequinInput = panel.querySelector('#sizeGuideMannequinInput');
     const usualHeaderInput = panel.querySelector('#sizeGuideUsualHeaderInput');
-    statusEl.textContent = reset ? '초기화 중...' : '저장 중...';
+    statusEl.textContent = reset ? '초기화 중...' : (silent ? '자동 반영 중...' : '저장 중...');
+    saveInFlight = true;
     try {
       const cleanedRows = (enabledOnly ? currentGuide.rows : collectRows()).filter((r) => r.size);
       const staffReviews = enabledOnly ? (currentGuide.staffReviews || []) : collectStaffReviews();
       const body = reset
-        ? { style: currentStyle, sourceUrl: currentSourceUrl, reset: true }
+        ? { style: targetStyle, sourceUrl: targetSourceUrl, reset: true }
         : {
-            style: currentStyle,
-            sourceUrl: currentSourceUrl,
+            style: targetStyle,
+            sourceUrl: targetSourceUrl,
             enabled: toggle.checked === true,
             fitFeel: currentGuide.fitFeel || 'regular',
             ...(currentGuide.kind === 'bottom' ? { bottomStyle: currentGuide.bottomStyle || 'straight' } : {}),
@@ -662,13 +728,28 @@
       });
       const data = await res.json();
       if (!res.ok) throw Error(data.error || '저장하지 못했습니다.');
+      if (targetStyle !== currentStyle || targetSourceUrl !== currentSourceUrl) return;
       currentGuide = data.guide;
-      renderPanel();
+      if (silent) {
+        updateBadge();
+      } else {
+        renderPanel();
+      }
       reloadDetailPreviewIframe();
       document.dispatchEvent(new CustomEvent('smartstore-size-guide-updated', { detail: { style: currentStyle } }));
-      statusEl.textContent = reset ? '기본값으로 초기화했습니다.' : (currentGuide.enabled ? '저장 완료 · 미리보기·SEO 반영됨' : '숨김 저장 · 미리보기·SEO 반영됨');
+      statusEl.textContent = reset
+        ? '기본값으로 초기화했습니다.'
+        : (silent
+            ? (currentGuide.enabled ? '✓ 자동 반영 완료 · 미리보기·SEO 갱신됨' : '✓ 숨김 자동 반영됨')
+            : (currentGuide.enabled ? '저장 완료 · 미리보기·SEO 반영됨' : '숨김 저장 · 미리보기·SEO 반영됨'));
     } catch (err) {
       statusEl.textContent = err.message || '저장 오류';
+    } finally {
+      saveInFlight = false;
+      if (saveQueued && currentStyle === targetStyle && currentSourceUrl === targetSourceUrl) {
+        saveQueued = false;
+        saveGuide({ silent: true });
+      }
     }
   }
 
@@ -689,6 +770,7 @@
         currentStaffFitNotesByKind = data.staffFitNotesByKind;
       }
       if (!data.hasProduct) {
+        cancelAutoSave();
         currentStyle = '';
         currentSourceUrl = '';
         currentProductSizes = [];
@@ -696,6 +778,7 @@
         currentGuide = null;
         renderPanel();
       } else if (force || data.style !== currentStyle || data.sourceUrl !== currentSourceUrl || !currentGuide) {
+        cancelAutoSave();
         if (data.style !== currentStyle) {
           showAllStaff = false;
           const allChk = document.getElementById('sizeGuideShowAllStaff');
