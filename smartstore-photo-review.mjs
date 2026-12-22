@@ -58,6 +58,22 @@ export async function photoReview(product,{dataRoot,officialFolder,...options}){
  const customColors=Array.isArray(product.customColors)?product.customColors.filter(c=>product.colors.includes(c)):[];
  const result={mainId,roleSelectionVersion:2,style:product.style,sourceUrl:product.sourceUrl,colors:numberedPhotoColors(product.colors),customColors,colorChips:await photoReviewChips(product,officialFolder),revision,items,selectionSavedAt:match?selection.savedAt:null};inventory.review=result;return result;
 }
+export function fastUpdatePhotoReviewColors(previousProduct,updatedProduct,options){
+ const prevKey=inventoryKey(previousProduct,options);
+ const existing=inventories.get(prevKey);
+ if(!existing?.review)return null;
+ const nextKey=inventoryKey(updatedProduct,options);
+ const review=existing.review;
+ const revision=hash(JSON.stringify([updatedProduct.style,updatedProduct.sourceUrl,updatedProduct.colors,review.items.map(p=>[p.id,p.name])]));
+ const customColors=Array.isArray(updatedProduct.customColors)?updatedProduct.customColors.filter(c=>updatedProduct.colors.includes(c)):[];
+ const nextReview={...review,colors:numberedPhotoColors(updatedProduct.colors),customColors,revision};
+ existing.review=nextReview;
+ if(nextKey!==prevKey){
+  inventories.delete(prevKey);
+  inventories.set(nextKey,existing);
+ }
+ return nextReview;
+}
 export async function savePhotoReviewDraft(product,input,options){
  const current=inventories.get(inventoryKey(product,options))?.review||await photoReview(product,options);
  if(input.channel!=='smartstore'||input.style!==current.style||input.sourceUrl!==current.sourceUrl||input.revision!==current.revision)throw Error('상품 또는 사진 폴더가 변경됐습니다. 다시 열어 주세요.');
