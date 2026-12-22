@@ -163,6 +163,7 @@ export function createSmartstoreRoutes({
       dataRoot,
       signal,
       log: logger,
+      maxPartHeight: 5500,
       partsCacheRoot: path.join(workRoot, 'parts'),
     });
     return prependSmartstoreLinkedComparison(parts, comparison);

@@ -2604,7 +2604,7 @@ html {
   padding: 16px 18px;
   background: #ffffff;
   border: 1px solid #e5dfd4;
-  border-left: 3px solid #7a5c3c;
+  border-left: 3.5px solid #9b1c24;
   border-radius: 8px;
   max-height: 440px;
   overflow-y: auto;
@@ -2614,25 +2614,25 @@ html {
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .detail-seo-rich-view:hover {
-  border-color: #c5b39b;
-  box-shadow: 0 2px 8px rgba(122, 92, 60, 0.08);
+  border-color: #d6a4a7;
+  box-shadow: 0 2px 8px rgba(155, 28, 36, 0.08);
 }
 .detail-seo-rich-view p:last-child {
   margin-bottom: 0 !important;
 }
 .detail-seo-preview.is-bottom {
-  border-color: #c5b39b;
-  background: #faf8f4;
+  border-color: #d6a4a7;
+  background: #fdf9f9;
 }
 .detail-seo-preview.is-bottom .detail-seo-preview-badge {
-  color: #7a5c3c;
+  color: #9b1c24;
 }
 .detail-seo-preview.is-bottom .detail-seo-preview-btn:not(.is-subtle) {
-  background: #7a5c3c;
-  border-color: #7a5c3c;
+  background: #9b1c24;
+  border-color: #9b1c24;
 }
 .detail-seo-preview.is-bottom .detail-seo-preview-btn:not(.is-subtle):hover {
-  background: #61482d;
+  background: #7f161d;
 }
 
 /* ── 매장 SALES 4분면 SEO 진단 패널 (B안) ───────────────────────────────── */

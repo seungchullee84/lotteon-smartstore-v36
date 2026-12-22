@@ -125,7 +125,7 @@
   function highlightClientRichFacts(escapedLine) {
     return String(escapedLine || '').replace(
       SEO_RICH_FACT_RE,
-      m => `<strong style="color:#7a5c3c;font-weight:700;">${m}</strong>`
+      m => `<strong style="color:#b91c1c;font-weight:700;">${m}</strong>`
     );
   }
 
@@ -138,10 +138,10 @@
       const lines = blocks[bIdx].split('\n').map(l => l.trim()).filter(Boolean);
       if (!lines.length) continue;
       if (lines.length === 1 && /^(?:■ |\[.+\]$)/.test(lines[0])) {
-        const mt = bIdx === 0 ? '0' : '20px';
+        const mt = bIdx === 0 ? '0' : '22px';
         out.push(
-          `<p style="margin:${mt} 0 8px;font-size:16px;line-height:1.65;color:#7a5c3c;font-weight:700;letter-spacing:-0.2px;">`
-          + `<span style="color:#7a5c3c;font-size:16px;"><strong>${escapeHtml(lines[0])}</strong></span>`
+          `<p style="margin:${mt} 0 9px;font-size:16px;line-height:1.62;color:#9b1c24;font-weight:800;letter-spacing:-0.2px;">`
+          + `<span style="color:#9b1c24;font-size:16px;"><strong>${escapeHtml(lines[0])}</strong></span>`
           + `</p>`
         );
         continue;
@@ -149,25 +149,25 @@
       const rendered = lines.map((line, idx) => {
         const br = idx < lines.length - 1 ? '<br>' : '';
         if (/^Q\.\s*/.test(line)) {
-          return `<span style="color:#171717;font-size:16px;"><strong>${escapeHtml(line)}</strong></span>${br}`;
+          return `<span style="color:#111111;font-size:16px;"><strong>${escapeHtml(line)}</strong></span>${br}`;
         }
         if (/^A\.\s*/.test(line)) {
           const rest = escapeHtml(line.replace(/^A\.\s*/, ''));
-          return `<span style="color:#7a5c3c;font-size:16px;"><strong>A.</strong></span> <span style="color:#444444;font-size:16px;">${highlightClientRichFacts(rest)}</span>${br}`;
+          return `<span style="color:#9b1c24;font-size:16px;"><strong>A.</strong></span> <span style="color:#555555;font-size:16px;">${highlightClientRichFacts(rest)}</span>${br}`;
         }
         if (/^(?:•|-)\s*/.test(line)) {
           const colonMatch = line.match(/^((?:•|-)\s*[^:]{1,42}:)\s*(.+)$/);
           if (colonMatch) {
-            return `<span style="color:#171717;font-size:16px;"><strong>${escapeHtml(colonMatch[1])}</strong></span> <span style="color:#444444;font-size:16px;">${highlightClientRichFacts(escapeHtml(colonMatch[2]))}</span>${br}`;
+            return `<span style="color:#111111;font-size:16px;"><strong>${escapeHtml(colonMatch[1])}</strong></span> <span style="color:#555555;font-size:16px;">${highlightClientRichFacts(escapeHtml(colonMatch[2]))}</span>${br}`;
           }
-          return `<span style="color:#171717;font-size:16px;"><strong>${escapeHtml(line)}</strong></span>${br}`;
+          return `<span style="color:#111111;font-size:16px;"><strong>${escapeHtml(line)}</strong></span>${br}`;
         }
         if (idx === 0 && lines.length > 1 && /^(?:소재|색상|사이즈|제조 정보|세탁·관리)/.test(line)) {
-          return `<span style="color:#171717;font-size:16px;"><strong>${escapeHtml(line)}</strong></span>${br}`;
+          return `<span style="color:#111111;font-size:16px;"><strong>${escapeHtml(line)}</strong></span>${br}`;
         }
-        return `<span style="color:#444444;font-size:16px;">${highlightClientRichFacts(escapeHtml(line))}</span>${br}`;
+        return `<span style="color:#555555;font-size:16px;">${highlightClientRichFacts(escapeHtml(line))}</span>${br}`;
       }).join('');
-      out.push(`<p style="margin:0 0 12px;font-size:16px;line-height:1.72;color:#444444;word-break:keep-all;">${rendered}</p>`);
+      out.push(`<p style="margin:0 0 12px;font-size:16px;line-height:1.72;color:#555555;word-break:keep-all;">${rendered}</p>`);
     }
     return out.join('');
   }
@@ -391,7 +391,7 @@
     bottomPreviewBox.hidden = true;
     bottomPreviewBox.innerHTML = `
       <div class="detail-seo-preview-head">
-        <span class="detail-seo-preview-badge">📝 최하단 통합 입력 · 핵심 포인트 · 공식 스펙 · AEO Q&amp;A (브론즈·차콜 강조)</span>
+        <span class="detail-seo-preview-badge">📝 최하단 통합 입력 · 핵심 포인트 · 공식 스펙 · AEO Q&amp;A (버건디·블랙 강조)</span>
         <div class="detail-seo-preview-actions">
           <span class="detail-seo-preview-note" data-seo-status>더블클릭 또는 [직접 수정]으로 편집</span>
           <button type="button" class="detail-seo-preview-btn is-subtle" data-seo-toggle-edit>✏️ 직접 수정</button>
@@ -497,7 +497,7 @@
       const bottomVal = (bottomPreviewText?.value || currentBottomBox.value || '').trim();
       const map = {
         top: { text: (topPreviewText?.value || currentBox.value || '').trim(), rich: false, label: '① 상단 SEO 텍스트 (편집기 맨 위에 Ctrl+V)' },
-        bottom: { text: bottomVal, rich: true, html: buildClientSeoRichHtml(bottomVal) || currentBottomRichHtml, label: '② 하단 포인트·스펙·Q&A (브론즈·차콜 강조 서식 포함 · 맨 아래 Ctrl+V)' },
+        bottom: { text: bottomVal, rich: true, html: buildClientSeoRichHtml(bottomVal) || currentBottomRichHtml, label: '② 하단 포인트·스펙·Q&A (버건디·블랙 강조 서식 포함 · 맨 아래 Ctrl+V)' },
         banner: { text: String(currentBannerUrl || '').trim(), rich: false, label: '🔗 스토어 배너 링크 (배너 이미지 클릭 → 링크에 Ctrl+V)' },
       };
       const picked = map[kind];
@@ -817,7 +817,7 @@
   copyCurBottomBtn.onclick = async () => {
     try {
       const res = await copyRichHtmlSafe(currentBottomBox.value, buildClientSeoRichHtml(currentBottomBox.value));
-      setMsg(currentMsg, `✓ ${lastLoadedStyle || '현재 품번'} 최하단 상세 SEO를 ${res.rich ? '브론즈·차콜 강조 서식 포함으로 ' : ''}복사했습니다.`);
+      setMsg(currentMsg, `✓ ${lastLoadedStyle || '현재 품번'} 최하단 상세 SEO를 ${res.rich ? '버건디·블랙 강조 서식 포함으로 ' : ''}복사했습니다.`);
     } catch (e) {
       setMsg(currentMsg, e.message, true);
     }

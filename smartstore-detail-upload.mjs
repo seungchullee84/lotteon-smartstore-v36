@@ -108,7 +108,82 @@ export async function openSmartstoreEditor(page,{check=()=>{}}={}){
  const [editor]=await Promise.all([scope.waitForEvent('popup',{timeout:45000}),input.click({timeout:30000})]);
  await editor.bringToFront();return waitForSmartstoreScope(editor,{timeout:20000});
 }
-export async function smartstoreUploadParts(png,folder,brandFile,{includeVideo=false,dataRoot,partsCacheRoot,log=()=>{},videoOptions,brandIntroHeight,videoAfterTop,footerTop,bannerTop,officialTop,signal}={}){
+async function findSafeVerticalSplitPoints(png,top,bottom,maxPartHeight){
+ const total=bottom-top;
+ if(!Number.isInteger(maxPartHeight)||maxPartHeight<1200||total<=maxPartHeight)return [];
+ const sampleW=215;
+ const raw=await sharp(png,{limitInputPixels:false})
+  .extract({left:0,top,width:860,height:total})
+  .resize({width:sampleW,height:total,fit:'fill',kernel:'nearest'})
+  .greyscale()
+  .raw()
+  .toBuffer();
+ const isSafeRow=new Uint8Array(total);
+ const rowSpread=new Uint8Array(total);
+ for(let y=0;y<total;y++){
+  const off=y*sampleW;
+  let min=255,max=0,sum=0;
+  for(let x=0;x<sampleW;x++){
+   const v=raw[off+x];
+   if(v<min)min=v;
+   if(v>max)max=v;
+   sum+=v;
+  }
+  const spread=max-min;
+  const avg=sum/sampleW;
+  rowSpread[y]=spread;
+  // 흰색·아이보리·연회색 여백 또는 완전 단색 행만 안전 절단 후보로 인정 (표·글자·사진 보호)
+  if((spread<=8&&avg>=235)||spread<=3){
+   isSafeRow[y]=1;
+  }
+ }
+ // 연속 안전 행 띠(band) 목록 추출
+ const bands=[];
+ let y=0;
+ while(y<total){
+  if(!isSafeRow[y]){y++;continue;}
+  const start=y;
+  while(y<total&&isSafeRow[y])y++;
+  const len=y-start;
+  if(len>=8){
+   bands.push({start,end:y,len,mid:Math.floor((start+y)/2)});
+  }
+ }
+ const splits=[];
+ let cursor=0;
+ while(total-cursor>maxPartHeight){
+  const minCut=cursor+Math.floor(maxPartHeight*0.42);
+  const maxCut=Math.min(cursor+maxPartHeight,total-600);
+  if(maxCut<=minCut)break;
+  // 가능한 한 maxCut에 가까우면서 두께가 넉넉한(>=20px 우선) 여백 띠의 정중앙 선택
+  const inRange=bands.filter(b=>b.mid>=minCut&&b.mid<=maxCut);
+  let chosen=null;
+  const thick=inRange.filter(b=>b.len>=20);
+  if(thick.length){
+   chosen=thick[thick.length-1].mid;
+  }else if(inRange.length){
+   chosen=inRange[inRange.length-1].mid;
+  }else{
+   // 띠가 없으면 maxCut 부근에서 행 편차가 가장 작은 줄 선택
+   let bestY=maxCut,bestScore=999;
+   const scanFrom=Math.max(minCut,maxCut-800);
+   for(let sy=maxCut;sy>=scanFrom;sy--){
+    if(rowSpread[sy]<bestScore){
+     bestScore=rowSpread[sy];
+     bestY=sy;
+     if(bestScore<=2)break;
+    }
+   }
+   chosen=bestY;
+  }
+  if(!chosen||chosen<=cursor)break;
+  splits.push(top+chosen);
+  cursor=chosen;
+ }
+ return splits;
+}
+
+export async function smartstoreUploadParts(png,folder,brandFile,{includeVideo=false,dataRoot,partsCacheRoot,log=()=>{},videoOptions,brandIntroHeight,videoAfterTop,footerTop,bannerTop,officialTop,maxPartHeight=0,signal}={}){
  signal?.throwIfAborted();
  const video=includeVideo?await requireBrandVideo(dataRoot,videoOptions):null;
  const meta=await sharp(png,{limitInputPixels:false}).metadata();
@@ -123,8 +198,19 @@ export async function smartstoreUploadParts(png,folder,brandFile,{includeVideo=f
  // Content-addressed sections survive a new collection/output folder. The full
  // PNG and section boundaries still determine the key; every hit is hashed.
  const dest=partsCacheRoot||path.join(folder,'smartstore-upload');await mkdir(dest,{recursive:true});
- const boundaries=[...new Set([0,...(hasVideoSplit?[firstHeight]:[]),officialTop,bannerTop,footerTop,meta.height].filter(Number.isInteger))].sort((a,b)=>a-b);
- const digest=createHash('sha256').update(await readFile(png)).update(JSON.stringify({rule:'semantic-sections-aida-3',boundaries})).digest('hex').slice(0,16);
+ const baseBoundaries=[...new Set([0,...(hasVideoSplit?[firstHeight]:[]),officialTop,bannerTop,footerTop,meta.height].filter(Number.isInteger))].sort((a,b)=>a-b);
+ const expanded=[0];
+ for(let i=0;i<baseBoundaries.length-1;i++){
+  const segTop=baseBoundaries[i],segBottom=baseBoundaries[i+1];
+  if(maxPartHeight>=1200&&segBottom-segTop>maxPartHeight){
+   signal?.throwIfAborted();
+   const extraSplits=await findSafeVerticalSplitPoints(png,segTop,segBottom,maxPartHeight);
+   for(const s of extraSplits)expanded.push(s);
+  }
+  expanded.push(segBottom);
+ }
+ const boundaries=[...new Set(expanded)].sort((a,b)=>a-b);
+ const digest=createHash('sha256').update(await readFile(png)).update(JSON.stringify({rule:'semantic-sections-aida-4',maxPartHeight,boundaries})).digest('hex').slice(0,16);
  const cacheFile=path.join(dest,digest+'-parts.json');
  let cached;try{cached=JSON.parse(await readFile(cacheFile,'utf8'));}catch{}
  const parts=[];let bannerLink=null,footerIndex,reusedCount=0;const records=[];

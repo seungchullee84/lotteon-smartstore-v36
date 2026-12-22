@@ -1118,15 +1118,17 @@ function escapePreviewHtml(v){
 const SEO_RICH_FACT_HIGHLIGHT_RE=/(100%\s*정품|롯데백화점\s*동탄점(?:\s+지하\s*1층\s*지오다노|\s+지오다노\s+공식\s+매장)?|오전\s*11시\s*30분|주\s*7일|당일(?:\s+매장에서)?\s+출고|왕복\s*6,000원|수령\s+후\s+7일\s+이내|여유\s*·\s*오버핏|정사이즈|슬림하게\s*나옴|(?:남매니저|남직원|여직원\s*\d+)\([^)]+\)\s*[A-Za-z0-9가-힣]+\s*착용)/g;
 
 function highlightSeoRichFacts(escapedLine){
- return String(escapedLine||'').replace(SEO_RICH_FACT_HIGHLIGHT_RE,m=>`<strong style="color:#7a5c3c;font-weight:700;">${m}</strong>`);
+ return String(escapedLine||'').replace(SEO_RICH_FACT_HIGHLIGHT_RE,m=>`<strong style="color:#b91c1c;font-weight:700;">${m}</strong>`);
 }
 
 /**
- * 스마트스토어 최하단 SEO 텍스트를 백화점 에디토리얼 톤(브론즈 #7a5c3c · 딥 차콜 #171717 · 다크 그레이 #444444)
- * 컬러·굵기 강조 인라인 HTML(글자 크기 16px 고정)로 변환한다.
+ * 스마트스토어 최하단 SEO 텍스트를 백화점 에디토리얼 고대비 톤
+ * (섹션 제목 딥 버건디 #9b1c24 · 핵심 팩트 강조 #b91c1c · 질문/항목 딥 블랙 #111111 · 본문 미디엄 그레이 #555555)
+ * 컬러·굵기 강조 인라인 HTML(기본 글자 크기 16px, 미리보기 iframe용 확대 가능)로 변환한다.
  * SmartEditor ONE 붙여넣기, 수동 서식 복사, 웹 미리보기 3곳에서 공통 사용한다.
  */
-export function buildSmartstoreSeoRichHtml(text){
+export function buildSmartstoreSeoRichHtml(text,{fontSize=16}={}){
+ const fs=Number.isFinite(fontSize)&&fontSize>=12?Math.round(fontSize):16;
  const clean=String(text||'').replace(/\r\n?/g,'\n').trim();
  if(!clean)return '';
  const blocks=clean.split(/\n{2,}/).map(part=>part.trim()).filter(Boolean);
@@ -1135,10 +1137,10 @@ export function buildSmartstoreSeoRichHtml(text){
   const lines=blocks[bIdx].split('\n').map(l=>l.trim()).filter(Boolean);
   if(!lines.length)continue;
   if(lines.length===1&&/^(?:■ |\[.+\]$)/.test(lines[0])){
-   const mt=bIdx===0?'0':'20px';
+   const mt=bIdx===0?'0':`${Math.round(fs*1.4)}px`;
    htmlParts.push(
-    `<p style="margin:${mt} 0 8px;font-size:16px;line-height:1.65;color:#7a5c3c;font-weight:700;letter-spacing:-0.2px;">`
-    +`<span style="color:#7a5c3c;font-size:16px;"><strong>${escapePreviewHtml(lines[0])}</strong></span>`
+    `<p style="margin:${mt} 0 ${Math.round(fs*0.55)}px;font-size:${fs}px;line-height:1.62;color:#9b1c24;font-weight:800;letter-spacing:-0.2px;">`
+    +`<span style="color:#9b1c24;font-size:${fs}px;"><strong>${escapePreviewHtml(lines[0])}</strong></span>`
     +`</p>`
    );
    continue;
@@ -1146,28 +1148,25 @@ export function buildSmartstoreSeoRichHtml(text){
   const rendered=lines.map((line,idx)=>{
    const br=idx<lines.length-1?'<br>':'';
    if(/^Q\.\s*/.test(line)){
-    return `<span style="color:#171717;font-size:16px;"><strong>${escapePreviewHtml(line)}</strong></span>${br}`;
+    return `<span style="color:#111111;font-size:${fs}px;"><strong>${escapePreviewHtml(line)}</strong></span>${br}`;
    }
    if(/^A\.\s*/.test(line)){
     const rest=escapePreviewHtml(line.replace(/^A\.\s*/,''));
-    return `<span style="color:#7a5c3c;font-size:16px;"><strong>A.</strong></span> <span style="color:#444444;font-size:16px;">${highlightSeoRichFacts(rest)}</span>${br}`;
+    return `<span style="color:#9b1c24;font-size:${fs}px;"><strong>A.</strong></span> <span style="color:#555555;font-size:${fs}px;">${highlightSeoRichFacts(rest)}</span>${br}`;
    }
    if(/^(?:•|-)\s*/.test(line)){
     const colonMatch=line.match(/^((?:•|-)\s*[^:]{1,42}:)\s*(.+)$/);
     if(colonMatch){
-     return `<span style="color:#171717;font-size:16px;"><strong>${escapePreviewHtml(colonMatch[1])}</strong></span> <span style="color:#444444;font-size:16px;">${highlightSeoRichFacts(escapePreviewHtml(colonMatch[2]))}</span>${br}`;
+     return `<span style="color:#111111;font-size:${fs}px;"><strong>${escapePreviewHtml(colonMatch[1])}</strong></span> <span style="color:#555555;font-size:${fs}px;">${highlightSeoRichFacts(escapePreviewHtml(colonMatch[2]))}</span>${br}`;
     }
-    if(idx===0&&lines.length>1){
-     return `<span style="color:#171717;font-size:16px;"><strong>${escapePreviewHtml(line)}</strong></span>${br}`;
-    }
-    return `<span style="color:#171717;font-size:16px;"><strong>${escapePreviewHtml(line)}</strong></span>${br}`;
+    return `<span style="color:#111111;font-size:${fs}px;"><strong>${escapePreviewHtml(line)}</strong></span>${br}`;
    }
    if(idx===0&&lines.length>1&&/^(?:소재|색상|사이즈|제조 정보|세탁·관리)/.test(line)){
-    return `<span style="color:#171717;font-size:16px;"><strong>${escapePreviewHtml(line)}</strong></span>${br}`;
+    return `<span style="color:#111111;font-size:${fs}px;"><strong>${escapePreviewHtml(line)}</strong></span>${br}`;
    }
-   return `<span style="color:#444444;font-size:16px;">${highlightSeoRichFacts(escapePreviewHtml(line))}</span>${br}`;
+   return `<span style="color:#555555;font-size:${fs}px;">${highlightSeoRichFacts(escapePreviewHtml(line))}</span>${br}`;
   }).join('');
-  htmlParts.push(`<p style="margin:0 0 12px;font-size:16px;line-height:1.72;color:#444444;word-break:keep-all;">${rendered}</p>`);
+  htmlParts.push(`<p style="margin:0 0 ${Math.round(fs*0.78)}px;font-size:${fs}px;line-height:1.72;color:#555555;word-break:keep-all;">${rendered}</p>`);
  }
  return htmlParts.join('');
 }
@@ -1175,11 +1174,12 @@ export function buildSmartstoreSeoRichHtml(text){
 function renderPreviewSeoBlock(position,badge,text){
  const clean=String(text||'').trim();
  if(!clean)return '';
- const inner=buildSmartstoreSeoRichHtml(clean);
+ // 860px 미리보기 iframe은 화면에서 약 55% 축소 표시되므로, 실제 모바일 16px 체감 크기에 맞춰 24px로 선명하게 렌더
+ const inner=buildSmartstoreSeoRichHtml(clean,{fontSize:24});
  const topBorder=position==='top'?'border-bottom:1px solid #e6e2d9;':position==='middle'?'border-top:1px solid #e6e2d9;border-bottom:1px solid #e6e2d9;':'border-top:2px solid #171717;';
- return `<aside data-preview-seo-block="${position}" style="max-width:860px;margin:0 auto;padding:22px 5%;background:#ffffff;${topBorder}font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;text-align:left;box-sizing:border-box;">`
-  +`<div style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#f4f1ea;border:1px solid #e2dccf;color:#7a5c3c;font-size:12px;font-weight:700;margin-bottom:14px;">${escapePreviewHtml(badge)}</div>`
-  +`<div style="padding-left:14px;border-left:3px solid #c5b39b;">${inner}</div>`
+ return `<aside data-preview-seo-block="${position}" style="max-width:860px;margin:0 auto;padding:34px 5%;background:#ffffff;${topBorder}font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;text-align:left;box-sizing:border-box;">`
+  +`<div style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:#fef2f2;border:1px solid #fecaca;color:#9b1c24;font-size:18px;font-weight:700;margin-bottom:20px;">${escapePreviewHtml(badge)}</div>`
+  +`<div style="padding-left:18px;border-left:4px solid #9b1c24;">${inner}</div>`
   +`</aside>`;
 }
 
