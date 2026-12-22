@@ -61,6 +61,7 @@ import {
   SIZE_GUIDE_FITS,
   SIZE_GUIDE_TIP_PRESETS,
   STAFF_FIT_NOTE_PRESETS,
+  STAFF_FIT_NOTES_BY_FIT,
 } from './smartstore-size-guide.mjs';
 import { mannequinWearingNote } from './smartstore-template-one.mjs';
 import { spawn } from 'node:child_process';
@@ -406,6 +407,7 @@ export function createSmartstoreRoutes({
           presets: SIZE_GUIDE_TIP_PRESETS,
           staffProfiles,
           staffNotePresets: STAFF_FIT_NOTE_PRESETS,
+          staffFitNotesByFit: STAFF_FIT_NOTES_BY_FIT,
         });
         return true;
       }

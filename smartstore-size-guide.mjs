@@ -220,7 +220,7 @@ export function defaultSizeGuide(product){
    rows.push({size:rawSize,usual:entry.usual,body:entry.body});
   }
  }
- return {
+  return {
   version:1,
   style:String(product?.style||''),
   sourceUrl:String(product?.sourceUrl||''),
@@ -233,7 +233,7 @@ export function defaultSizeGuide(product){
   usualHeader:kind==='bottom'?'평소 허리':'평소 호수',
   rows,
   staffReviews:[],
-  managerTip:defaultTip(kind,fitFeel),
+  managerTip:'',
  };
 }
 
@@ -482,7 +482,7 @@ export function staffAvatarSvg(staff,{size=74,index=0}={}){
  return `<svg data-staff-avatar="${variant}" viewBox="0 0 68 68" width="${s}" height="${s}" aria-hidden="true" style="display:block;width:${s}px;height:${s}px;flex-shrink:0;border-radius:50%;overflow:hidden;"><defs><clipPath id="${clipId}"><circle cx="34" cy="34" r="32"/></clipPath></defs><circle cx="34" cy="34" r="32.5" fill="${bg}"/><g clip-path="url(#${clipId})">${body}</g><circle cx="34" cy="34" r="32.2" fill="none" stroke="${ring}" stroke-width="1.8"/></svg>`;
 }
 
-export function sizeGuideSection(product,{mannequinNote=''}={}){
+export function sizeGuideSection(product,{mannequinNote='',assetBase='',imageUrl=null,usePhotoAvatars=false}={}){
  const guide=product?.smartstoreDetail?.sizeGuide||defaultSizeGuide(product);
  if(!guide||guide.enabled!==true)return '';
  const hasRows=Array.isArray(guide.rows)&&guide.rows.length>0;
@@ -511,7 +511,12 @@ export function sizeGuideSection(product,{mannequinNote=''}={}){
    +activeStaff.map((staff,idx)=>{
     const specs=formatStaffSpecs(staff);
     const sizeText=/착용$/.test(staff.wornSize)?staff.wornSize:`${staff.wornSize} 착용`;
-    const avatar=staffAvatarSvg(staff,{size:74,index:idx});
+    const variant=staffAvatarVariant(staff,idx);
+    const photoFile=STAFF_AVATAR_ASSETS[variant];
+    const resolvedPhoto=usePhotoAvatars&&assetBase&&photoFile?(typeof imageUrl==='function'?imageUrl(assetBase+photoFile):assetBase+photoFile):'';
+    const avatar=resolvedPhoto
+     ?`<img data-staff-avatar="${variant}" src="${esc(resolvedPhoto)}" alt="" aria-hidden="true" style="display:block;width:76px;height:76px;flex-shrink:0;border-radius:50%;object-fit:cover;object-position:center 18%;border:2px solid #d8cfc2;background:#f3eee6;">`
+     :staffAvatarSvg(staff,{size:74,index:idx});
     return `<div data-staff-review style="padding:22px 24px;background:#f6f4ef;border:1px solid #dfd9ce;">`
      +`<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;${staff.note?'margin-bottom:14px;':''}">`
      +`<div style="display:flex;align-items:center;gap:16px;min-width:0;flex:1;">`
@@ -520,13 +525,13 @@ export function sizeGuideSection(product,{mannequinNote=''}={}){
      +`</div>`
      +`<span style="display:inline-block;padding:8px 18px;background:#171717;color:#ffffff;font-size:24px;font-weight:800;line-height:1.2;white-space:nowrap;">${esc(sizeText)}</span>`
      +`</div>`
-     +(staff.note?`<p style="margin:0;padding-left:90px;font-size:25px;font-weight:500;line-height:1.55;color:#2c2a27;">“${esc(staff.note)}”</p>`:'')
+     +(staff.note?`<p style="margin:0;padding-left:92px;font-size:25px;font-weight:500;line-height:1.55;color:#2c2a27;">“${esc(staff.note)}”</p>`:'')
      +`</div>`;
    }).join('')
    +`</div></div>`
   :'';
- const tipHtml=guide.managerTip
-  ?`<div data-size-guide-tip style="margin:28px 0 0;padding:24px 26px;background:#faf9f6;border-left:4px solid #7a5c3c;"><div style="font-size:22px;font-weight:800;color:#7a5c3c;margin-bottom:8px;">동탄 매장 매니저 한마디</div><p style="margin:0;font-size:26px;font-weight:500;line-height:1.58;color:#222;">${esc(guide.managerTip)}</p></div>`
+ const tipHtml=clean(guide.managerTip)
+  ?`<div data-size-guide-tip style="margin:22px 0 0;padding:16px 20px;background:#faf9f6;border-left:3px solid #7a5c3c;"><span style="font-size:20px;font-weight:800;color:#7a5c3c;margin-right:10px;">매장 참고</span><span style="font-size:23px;font-weight:500;line-height:1.55;color:#333;">${esc(guide.managerTip)}</span></div>`
   :'';
  return `<section data-size-guide data-size-guide-fit="${esc(guide.fitFeel)}" aria-labelledby="store-size-guide-heading" style="padding:60px 44px;background:#ffffff;border-top:1px solid #ece8df;">`
   +`<div style="display:flex;align-items:baseline;justify-content:space-between;gap:14px;flex-wrap:wrap;padding-bottom:20px;border-bottom:1.5px solid #171717;margin:0 0 32px;">`

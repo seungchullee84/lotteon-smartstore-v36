@@ -11,8 +11,44 @@
   let currentPresets = [];
   let currentStaffProfiles = [];
   let currentStaffNotePresets = [];
+  let currentStaffFitNotesByFit = {};
   let showAllStaff = false;
   let loading = false;
+
+  function notesForFit(fitKey) {
+    const key = ['slim', 'regular', 'loose'].includes(fitKey) ? fitKey : 'regular';
+    const list = currentStaffFitNotesByFit?.[key];
+    if (Array.isArray(list) && list.length) return list;
+    return currentStaffNotePresets;
+  }
+
+  function isKnownPresetNote(text) {
+    const clean = String(text || '').trim();
+    if (!clean) return true;
+    const all = [
+      ...currentStaffNotePresets,
+      ...(currentStaffFitNotesByFit?.slim || []),
+      ...(currentStaffFitNotesByFit?.regular || []),
+      ...(currentStaffFitNotesByFit?.loose || []),
+    ];
+    return all.some((p) => p?.text === clean);
+  }
+
+  function autoMapStaffNotesForFit(fitKey, { forceAll = false } = {}) {
+    const panel = document.getElementById('sizeGuidePanel');
+    if (!panel) return;
+    const notes = notesForFit(fitKey);
+    if (!notes.length) return;
+    const cards = Array.from(panel.querySelectorAll('.staff-review-card'));
+    cards.forEach((card, idx) => {
+      const noteInput = card.querySelector('.sr-note');
+      if (!noteInput) return;
+      if (forceAll || isKnownPresetNote(noteInput.value)) {
+        noteInput.value = notes[idx % notes.length].text;
+      }
+    });
+    if (currentGuide) currentGuide.staffReviews = collectStaffReviews();
+  }
 
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -40,7 +76,7 @@
       </summary>
       <div class="size-guide-body">
         <div class="size-guide-row">
-          <span class="size-guide-label">착용 핏 체감 <small>(누르면 매니저 한마디 자동 전환)</small></span>
+          <span class="size-guide-label">착용 핏 체감 <small>(누르면 선택한 핏에 맞는 직원 멘트 5종으로 자동 매핑)</small></span>
           <div id="sizeGuideFitGroup" class="size-guide-fit-group" role="group" aria-label="착용 핏 체감 선택">
             <button type="button" class="secondary size-guide-fit-btn" data-fit="slim">슬림하게 나옴</button>
             <button type="button" class="secondary size-guide-fit-btn" data-fit="regular">정사이즈</button>
@@ -67,11 +103,14 @@
 
         <div class="size-guide-staff-box">
           <div class="size-guide-row-head">
-            <span class="size-guide-label">👥 동탄점 매장 스태프 착용 참고 <small>(착용 사이즈 입력·체크한 직원만 표시)</small></span>
-            <label class="size-guide-inline-check">
-              <input type="checkbox" id="sizeGuideShowAllStaff">
-              <span>전체 직원 보기</span>
-            </label>
+            <span class="size-guide-label">👥 동탄점 매장 스태프 착용 참고 <small>(착용 사이즈 선택 직원만 표시 · 핏별 5종 자동 매핑)</small></span>
+            <div style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="sizeGuideAutoMapNotesBtn" class="secondary size-guide-mini-btn" title="현재 선택한 착용 핏 체감에 맞춰 직원별 멘트를 서로 다르게 자동 채웁니다">🪄 핏 멘트 자동 채우기</button>
+              <label class="size-guide-inline-check">
+                <input type="checkbox" id="sizeGuideShowAllStaff">
+                <span>전체 직원 보기</span>
+              </label>
+            </div>
           </div>
           <details id="staffProfilesEditor" class="staff-profiles-editor">
             <summary class="staff-profiles-summary">⚙️ 남매니저 · 남직원 · 여직원 1 · 여직원 2 기본 키·몸무게 설정 (1회 저장 → 전 상품 공용)</summary>
@@ -87,11 +126,13 @@
           <div id="sizeGuideStaffReviews" class="size-guide-staff-reviews"></div>
         </div>
 
-        <div class="size-guide-row">
-          <label class="size-guide-label" for="sizeGuideTipInput">동탄 매장 매니저 한마디 <small>(비우면 숨김)</small></label>
-          <div id="sizeGuideTipChips" class="size-guide-tip-chips"></div>
-          <textarea id="sizeGuideTipInput" rows="2" maxlength="220" placeholder="매장 응대 팁을 직접 입력하거나 위 추천 문구를 눌러 주세요."></textarea>
-        </div>
+        <details id="sizeGuideTipDetails" class="staff-profiles-editor">
+          <summary class="staff-profiles-summary">➕ 매장 참고 한마디 추가 (선택 입력 · 기본 숨김)</summary>
+          <div class="staff-profiles-body">
+            <div id="sizeGuideTipChips" class="size-guide-tip-chips"></div>
+            <textarea id="sizeGuideTipInput" rows="2" maxlength="220" placeholder="필요할 때만 짧게 입력해 주세요. 비워 두면 상세페이지에 표시되지 않습니다."></textarea>
+          </div>
+        </details>
         <div class="size-guide-actions">
           <button type="button" id="sizeGuideSaveBtn">💾 저장 · 미리보기 반영</button>
           <button type="button" id="sizeGuideResetBtn" class="secondary">기본값 초기화</button>
@@ -113,22 +154,19 @@
         const nextFit = btn.dataset.fit;
         currentGuide.fitFeel = nextFit;
         syncFitButtons();
-        const presetId = nextFit === 'slim'
-          ? 'slim-fit'
-          : nextFit === 'loose'
-            ? 'loose-fit'
-            : currentGuide.kind === 'bottom'
-              ? 'pants-thigh'
-              : currentGuide.kind === 'outer'
-                ? 'regular-outer'
-                : 'regular-top';
-        const matched = currentPresets.find((p) => p.id === presetId);
-        const tipInput = details.querySelector('#sizeGuideTipInput');
-        if (matched && tipInput) {
-          tipInput.value = matched.text;
-          currentGuide.managerTip = matched.text;
-        }
+        currentGuide.staffReviews = collectStaffReviews();
+        renderStaffReviews();
+        autoMapStaffNotesForFit(nextFit, { forceAll: false });
+        const status = details.querySelector('#sizeGuideStatus');
+        if (status) status.textContent = `[${FIT_LABELS[nextFit] || nextFit}] 맞춤 직원 멘트 5종으로 전환·자동 매핑했습니다.`;
       });
+    });
+
+    details.querySelector('#sizeGuideAutoMapNotesBtn')?.addEventListener('click', () => {
+      if (!currentGuide) return;
+      autoMapStaffNotesForFit(currentGuide.fitFeel || 'regular', { forceAll: true });
+      const status = details.querySelector('#sizeGuideStatus');
+      if (status) status.textContent = `✓ [${FIT_LABELS[currentGuide.fitFeel] || '정사이즈'}] 멘트를 직원별로 자동 매핑했습니다.`;
     });
 
     details.querySelector('#sizeGuideAddRowBtn').addEventListener('click', () => {
@@ -341,8 +379,9 @@
       const sizeBtns = sizes.slice(0, 8).map((sz) =>
         `<button type="button" class="secondary sr-size-pill${s.wornSize === sz ? ' is-active' : ''}" data-size="${esc(sz)}">${esc(sz)}</button>`
       ).join('');
-      const noteChips = currentStaffNotePresets.map((p) =>
-        `<button type="button" class="secondary sr-note-chip" data-note="${esc(p.text)}">${esc(p.label)}</button>`
+      const activeFitNotes = notesForFit(currentGuide.fitFeel || 'regular');
+      const noteChips = activeFitNotes.map((p) =>
+        `<button type="button" class="secondary sr-note-chip${s.note === p.text ? ' is-active' : ''}" data-note="${esc(p.text)}" title="${esc(p.text)}">${esc(p.label)}</button>`
       ).join('');
       return `
         <div class="staff-review-card${s.enabled ? ' is-checked' : ''}" data-sr-idx="${i}" data-sr-id="${esc(s.id)}" data-sr-label="${esc(s.label)}" data-sr-gender="${esc(s.gender)}" data-sr-height="${esc(s.height)}" data-sr-weight="${esc(s.weight)}" data-sr-usual="${esc(s.usual)}">
@@ -381,6 +420,11 @@
           sizeInput.value = pill.dataset.size;
           card.querySelectorAll('.sr-size-pill').forEach((b) => b.classList.toggle('is-active', b === pill));
           cb.checked = true;
+          if (!noteInput.value.trim()) {
+            const fitNotes = notesForFit(currentGuide?.fitFeel || 'regular');
+            const idx = Number(card.dataset.srIdx) || 0;
+            if (fitNotes.length) noteInput.value = fitNotes[idx % fitNotes.length].text;
+          }
           syncCardState();
         });
       });
