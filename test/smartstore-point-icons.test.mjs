@@ -36,7 +36,7 @@ test('히든밴딩은 허리 안쪽 밴드로, 테이퍼드·하의 핏은 바�
   assert.doesNotMatch(html,/data-point-icon="fit"/);
  }
  assert.equal(sellingPointIconKind({title:'세탁 후에도 깔끔하게',description:'형태 변형 최소화'}),'wash');
- assert.equal(sellingPointIconKind({title:'웰론 충전재 적용',description:'보온성 좋은 퀼팅 패딩'}),'warmth');
- assert.equal(sellingPointIconKind({title:'웰론 충전재 적용',description:'가벼운 퀼팅 패딩'}),'light');
- assert.equal(sellingPointIconKind({title:'퀼팅 패딩 충전재',description:'충전재가 고르게 들어가요.'}),'padding');
+ assert.equal(sellingPointIconKind({title:'보온성 좋은 웰론 패딩',description:'충전재가 고르게 들어가요.'}),'warmth');
+ assert.equal(sellingPointIconKind({title:'가벼운 경량 충전재',description:'퀼팅 패딩 구조예요.'}),'light');
+ assert.equal(sellingPointIconKind({title:'웰론 충전재 적용',description:'충전재가 고르게 들어가요.'}),'padding');
 });
