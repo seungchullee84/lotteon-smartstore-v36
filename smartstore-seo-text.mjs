@@ -720,8 +720,8 @@ export function buildSmartstoreSeoBottomText(product,keywords=[],opts={}){
 
  const blocks=[];
 
- // 중단 텍스트에 핵심 포인트가 별도 삽입되므로, 최하단에는 명시적 요청(includePoints:true)이 있을 때만 포인트 포함 (중복 제거)
- if(opts?.includePoints===true&&points.length){
+ // 2단 구조(상단 + 최하단 통합): 별도 명시(includePoints:false)가 없으면 [상품 핵심 포인트]를 최하단 맨 위에 자동 포함
+ if(opts?.includePoints!==false&&points.length){
   blocks.push('[상품 핵심 포인트]');
   for(const pt of points){
    if(pt.description&&pt.description!==pt.title){
@@ -897,7 +897,7 @@ export function sanitizeCustomSeoBottomText(raw){
  }
  while(cleaned.length&&cleaned.at(-1)==='')cleaned.pop();
  if(!cleaned.length)return '';
- return cleaned.slice(0,60).join('\n').slice(0,2000).trim();
+ return cleaned.slice(0,80).join('\n').slice(0,2400).trim();
 }
 
 const STYLE_LINE_RE=/^(.+?)\s*(?:찾으실 때|스타일로(?:\s+활용하기 좋은(?:\s+정품)?)?|등 다양하게 매치하기 좋은)\s+.+입니다\.?$/;
@@ -1105,41 +1105,84 @@ function escapePreviewHtml(v){
  return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
-function renderPreviewSeoBlock(position,badge,text){
- const clean=String(text||'').trim();
+const SEO_RICH_FACT_HIGHLIGHT_RE=/(100%\s*정품|롯데백화점\s*동탄점(?:\s+지하\s*1층\s*지오다노|\s+지오다노\s+공식\s+매장)?|오전\s*11시\s*30분|주\s*7일|당일(?:\s+매장에서)?\s+출고|왕복\s*6,000원|수령\s+후\s+7일\s+이내|여유\s*·\s*오버핏|정사이즈|슬림하게\s*나옴|(?:남매니저|남직원|여직원\s*\d+)\([^)]+\)\s*[A-Za-z0-9가-힣]+\s*착용)/g;
+
+function highlightSeoRichFacts(escapedLine){
+ return String(escapedLine||'').replace(SEO_RICH_FACT_HIGHLIGHT_RE,m=>`<strong style="color:#7a5c3c;font-weight:700;">${m}</strong>`);
+}
+
+/**
+ * 스마트스토어 최하단 SEO 텍스트를 백화점 에디토리얼 톤(브론즈 #7a5c3c · 딥 차콜 #171717 · 다크 그레이 #444444)
+ * 컬러·굵기 강조 인라인 HTML(글자 크기 16px 고정)로 변환한다.
+ * SmartEditor ONE 붙여넣기, 수동 서식 복사, 웹 미리보기 3곳에서 공통 사용한다.
+ */
+export function buildSmartstoreSeoRichHtml(text){
+ const clean=String(text||'').replace(/\r\n?/g,'\n').trim();
  if(!clean)return '';
  const blocks=clean.split(/\n{2,}/).map(part=>part.trim()).filter(Boolean);
- const inner=blocks.map(block=>{
-  const lines=block.split('\n').map(l=>l.trim()).filter(Boolean);
-  if(lines.length===1&&(/^(?:■ |\[.+\]$)/.test(lines[0]))){
-   return `<h3 style="margin:14px 0 6px;font-size:16px;font-weight:800;color:#141414;letter-spacing:-0.3px;">${escapePreviewHtml(lines[0])}</h3>`;
+ const htmlParts=[];
+ for(let bIdx=0;bIdx<blocks.length;bIdx++){
+  const lines=blocks[bIdx].split('\n').map(l=>l.trim()).filter(Boolean);
+  if(!lines.length)continue;
+  if(lines.length===1&&/^(?:■ |\[.+\]$)/.test(lines[0])){
+   const mt=bIdx===0?'0':'20px';
+   htmlParts.push(
+    `<p style="margin:${mt} 0 8px;font-size:16px;line-height:1.65;color:#7a5c3c;font-weight:700;letter-spacing:-0.2px;">`
+    +`<span style="color:#7a5c3c;font-size:16px;"><strong>${escapePreviewHtml(lines[0])}</strong></span>`
+    +`</p>`
+   );
+   continue;
   }
   const rendered=lines.map((line,idx)=>{
    const br=idx<lines.length-1?'<br>':'';
-   if(/^Q\.\s*/.test(line))return `<strong style="display:block;color:#141414;font-weight:700;margin-bottom:2px;">${escapePreviewHtml(line)}</strong>`;
-   if(/^(?:•|-)\s*/.test(line)&&lines.length>1)return `<strong style="display:block;color:#222;font-weight:700;margin-bottom:2px;">${escapePreviewHtml(line)}</strong>`;
-   if(idx===0&&lines.length>1&&/^(?:소재|색상|사이즈|제조 정보|세탁·관리)/.test(line))return `<strong style="display:block;color:#222;font-weight:700;margin-bottom:2px;">${escapePreviewHtml(line)}</strong>`;
-   return `<span>${escapePreviewHtml(line)}</span>${br}`;
+   if(/^Q\.\s*/.test(line)){
+    return `<span style="color:#171717;font-size:16px;"><strong>${escapePreviewHtml(line)}</strong></span>${br}`;
+   }
+   if(/^A\.\s*/.test(line)){
+    const rest=escapePreviewHtml(line.replace(/^A\.\s*/,''));
+    return `<span style="color:#7a5c3c;font-size:16px;"><strong>A.</strong></span> <span style="color:#444444;font-size:16px;">${highlightSeoRichFacts(rest)}</span>${br}`;
+   }
+   if(/^(?:•|-)\s*/.test(line)){
+    const colonMatch=line.match(/^((?:•|-)\s*[^:]{1,42}:)\s*(.+)$/);
+    if(colonMatch){
+     return `<span style="color:#171717;font-size:16px;"><strong>${escapePreviewHtml(colonMatch[1])}</strong></span> <span style="color:#444444;font-size:16px;">${highlightSeoRichFacts(escapePreviewHtml(colonMatch[2]))}</span>${br}`;
+    }
+    if(idx===0&&lines.length>1){
+     return `<span style="color:#171717;font-size:16px;"><strong>${escapePreviewHtml(line)}</strong></span>${br}`;
+    }
+    return `<span style="color:#171717;font-size:16px;"><strong>${escapePreviewHtml(line)}</strong></span>${br}`;
+   }
+   if(idx===0&&lines.length>1&&/^(?:소재|색상|사이즈|제조 정보|세탁·관리)/.test(line)){
+    return `<span style="color:#171717;font-size:16px;"><strong>${escapePreviewHtml(line)}</strong></span>${br}`;
+   }
+   return `<span style="color:#444444;font-size:16px;">${highlightSeoRichFacts(escapePreviewHtml(line))}</span>${br}`;
   }).join('');
-  return `<p style="margin:0 0 10px;font-size:16px;line-height:1.68;color:#333;word-break:keep-all;">${rendered}</p>`;
- }).join('');
+  htmlParts.push(`<p style="margin:0 0 12px;font-size:16px;line-height:1.72;color:#444444;word-break:keep-all;">${rendered}</p>`);
+ }
+ return htmlParts.join('');
+}
+
+function renderPreviewSeoBlock(position,badge,text){
+ const clean=String(text||'').trim();
+ if(!clean)return '';
+ const inner=buildSmartstoreSeoRichHtml(clean);
  const topBorder=position==='top'?'border-bottom:1px solid #e6e2d9;':position==='middle'?'border-top:1px solid #e6e2d9;border-bottom:1px solid #e6e2d9;':'border-top:2px solid #171717;';
- return `<aside data-preview-seo-block="${position}" style="max-width:860px;margin:0 auto;padding:20px 5%;background:#ffffff;${topBorder}font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;text-align:left;box-sizing:border-box;">`
-  +`<div style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#f4f1ea;border:1px solid #e2dccf;color:#7a5c3c;font-size:12px;font-weight:700;margin-bottom:12px;">${escapePreviewHtml(badge)}</div>`
-  +`<div style="padding-left:12px;border-left:3px solid #c5b39b;">${inner}</div>`
+ return `<aside data-preview-seo-block="${position}" style="max-width:860px;margin:0 auto;padding:22px 5%;background:#ffffff;${topBorder}font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;text-align:left;box-sizing:border-box;">`
+  +`<div style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#f4f1ea;border:1px solid #e2dccf;color:#7a5c3c;font-size:12px;font-weight:700;margin-bottom:14px;">${escapePreviewHtml(badge)}</div>`
+  +`<div style="padding-left:14px;border-left:3px solid #c5b39b;">${inner}</div>`
   +`</aside>`;
 }
 
 /**
  * 로컬 미리보기 HTML 전용: 실제 SmartEditor ONE 업로드 시 자동 삽입되는
- * 최상단 · 중단(공식 상세 직전) · 최하단 HTML 실제 텍스트를 동일 위치에 미리보기로 표시한다.
+ * 최상단 · 최하단(필요 시 중단) HTML 실제 텍스트를 동일 위치에 미리보기로 표시한다.
  * (실제 업로드 PNG 생성 경로에는 사용하지 않는다.)
  */
 export function injectSmartstorePreviewSeoBlocks(html,{topText='',middleText='',bottomText=''}={}){
  let out=String(html||'');
  const topBlock=renderPreviewSeoBlock('top','HTML 실제 텍스트 · 최상단 자동 입력 (SEO · GEO)',topText);
  const middleBlock=renderPreviewSeoBlock('middle','HTML 실제 텍스트 · 중단 자동 입력 (공식 상세 직전)',middleText);
- const bottomBlock=renderPreviewSeoBlock('bottom','HTML 실제 텍스트 · 최하단 자동 입력 (공식 스펙 · AEO Q&A)',bottomText);
+ const bottomBlock=renderPreviewSeoBlock('bottom','HTML 실제 텍스트 · 최하단 통합 입력 (핵심 포인트 · 스펙 · AEO Q&A)',bottomText);
  if(topBlock){
   if(/<div data-smartstore-template="/.test(out))out=out.replace(/<div data-smartstore-template="/,m=>topBlock+m);
   else if(/<body[^>]*>/.test(out))out=out.replace(/<body[^>]*>/,m=>m+topBlock);
