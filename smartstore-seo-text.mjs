@@ -1086,13 +1086,21 @@ export function buildSmartstoreSeoBottomTextFromKeywords(product,rawKeywords,{cu
  };
 }
 
+function isLegacyAutoSeoBottomFormat(text){
+ const s=String(text||'');
+ if(!s)return false;
+ return /^■\s*(?:상품 핵심 포인트|공식 스펙 및 관리 안내|자주 묻는 질문)/m.test(s);
+}
+
 export function resolveSmartstoreSeoText(product,autoResult={}){
  const autoText=sanitizeCustomSeoTopText(autoResult.text??buildSmartstoreSeoTopText(product));
  const autoBottomText=sanitizeCustomSeoBottomText(autoResult.bottomText||'');
  const rawCustomTop=product?.userEditedFields?.seoTopText??product?.seoTopText??'';
  const rawCustomBottom=product?.userEditedFields?.seoBottomText??product?.seoBottomText??'';
  const customTop=sanitizeCustomSeoTopText(rawCustomTop);
- const customBottom=sanitizeCustomSeoBottomText(rawCustomBottom);
+ const parsedCustomBottom=sanitizeCustomSeoBottomText(rawCustomBottom);
+ // 예전 보고서 기호(■ ...) 시절 자동 저장되어 있던 구버전 하단 문구는 초기화 버튼을 누르지 않아도 최신 2단 통합본으로 자동 업그레이드
+ const customBottom=(parsedCustomBottom&&autoBottomText&&isLegacyAutoSeoBottomFormat(parsedCustomBottom))?'':parsedCustomBottom;
  return {
   text:customTop||autoText,
   bottomText:customBottom||autoBottomText,

@@ -681,4 +681,11 @@ test('AEO·GEO 보강: 의류는 사이즈·핏·스태프 실착과 교환·동
  assert.match(rich,/<strong style="color:#7a5c3c;font-weight:700;">남매니저\(175cm·77kg\) L 착용<\/strong>/);
  const xssRich=buildSmartstoreSeoRichHtml('[테스트]\n\nQ. <script>alert(1)</script>');
  assert.equal(/<script>/i.test(xssRich),false,'리치 HTML 생성 시 스크립트 태그를 반드시 이스케이프해야 합니다');
+
+ const upgraded=resolveSmartstoreSeoText(
+  {style:'026980',seoBottomText:'■ 상품 핵심 포인트\n\n• 구버전 문구\n\n■ 공식 스펙 및 관리 안내\n\n• 소재\n면60%'},
+  {text:'자동 상단',bottomText:bottom},
+ );
+ assert.equal(upgraded.isCustomBottom,false,'예전 ■ 구버전 저장본은 초기화 없이 최신 2단 통합본으로 자동 반영되어야 합니다');
+ assert.equal(upgraded.bottomText,bottom);
 });
