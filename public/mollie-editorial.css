@@ -4181,13 +4181,15 @@ body[data-channel="smartstore"] .sales-diag-tab.is-active {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
-.size-guide-fit-btn {
+.size-guide-fit-btn,
+.size-guide-bottom-style-btn {
   min-height: 34px !important;
   padding: 6px 8px !important;
   font-size: 12px !important;
   font-weight: 700 !important;
 }
-.size-guide-fit-btn.is-active {
+.size-guide-fit-btn.is-active,
+.size-guide-bottom-style-btn.is-active {
   background: #171717 !important;
   color: #ffffff !important;
   border-color: #171717 !important;
