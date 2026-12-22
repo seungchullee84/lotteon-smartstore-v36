@@ -1,6 +1,7 @@
 import {readdir,readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {mannequinWearingNote} from './smartstore-template-one.mjs';
+import {defaultSizeGuide,SIZE_GUIDE_FITS} from './smartstore-size-guide.mjs';
 import {displaySellingPoints} from './smartstore-selling-points.mjs';
 
 const URL_RE=/https?:\/\/\S+|(?:www\.)?(?:youtube\.com|youtu\.be)\S*/gi;
@@ -638,12 +639,36 @@ export function formatNaturalKoreanKeyword(keyword){
  return merged.join(' ').replace(/\s+/g,' ').trim();
 }
 
+function resolveGuideForSeo(product){
+ const raw=product?.smartstoreDetail?.sizeGuide||defaultSizeGuide(product);
+ if(!raw||raw.enabled!==true)return null;
+ return raw;
+}
+
+function fitLabelForSeo(fitKey){
+ return SIZE_GUIDE_FITS.find(f=>f.key===fitKey)?.label||'정사이즈';
+}
+
+function formatStaffBriefForSeo(staffReviews){
+ const active=(Array.isArray(staffReviews)?staffReviews:[]).filter(s=>s?.enabled===true&&cleanInline(s?.wornSize));
+ if(!active.length)return '';
+ return active.slice(0,4).map(s=>{
+  const specs=[];
+  if(s.height)specs.push(`${s.height}cm`);
+  if(s.weight)specs.push(`${s.weight}kg`);
+  const specText=specs.length?`(${specs.join('·')})`:'';
+  const sizeText=/착용$/.test(s.wornSize)?s.wornSize:`${s.wornSize} 착용`;
+  return `${cleanInline(s.label)}${specText} ${cleanInline(sizeText)}`;
+ }).join(', ');
+}
+
 export function buildSmartstoreSeoMiddleText(product){
  if(!product||typeof product!=='object')return '';
  const points=extractVerifiedSellingPoints(product,{maxCount:4});
  const wearing=cleanInline(mannequinWearingNote(product));
  const sizes=[...new Set((Array.isArray(product.sizes)?product.sizes:[]).map(s=>cleanInline(s)).filter(Boolean))];
- if(!points.length&&!wearing)return '';
+ const guide=resolveGuideForSeo(product);
+ if(!points.length&&!wearing&&!guide)return '';
  const lines=[];
  lines.push('[상품 핵심 포인트 및 착용 안내]');
  for(const pt of points){
@@ -656,6 +681,19 @@ export function buildSmartstoreSeoMiddleText(product){
  if(wearing){
   const sizeNote=sizes.length?` (${sizes.join(', ')} 사이즈 구성)`:'';
   lines.push(`- 매장 마네킹 착용 기준: ${wearing}${sizeNote}`);
+ }
+ if(guide){
+  const fitText=fitLabelForSeo(guide.fitFeel);
+  const rowSummary=(Array.isArray(guide.rows)?guide.rows:[])
+   .slice(0,5)
+   .map(r=>`${cleanInline(r.size)}(${cleanInline(r.usual)})`)
+   .filter(Boolean)
+   .join(', ');
+  lines.push(`- 동탄점 사이즈 가이드: ${fitText}${rowSummary?` · ${rowSummary} 기준`:''}`);
+  const staffBrief=formatStaffBriefForSeo(guide.staffReviews);
+  if(staffBrief){
+   lines.push(`- 동탄점 매장 스태프 실착 참고: ${staffBrief}`);
+  }
  }
  return sanitizeCustomSeoBottomText(lines.join('\n\n'));
 }
@@ -769,6 +807,23 @@ export function buildSmartstoreSeoBottomText(product,keywords=[],opts={}){
   blocks.push(`Q. 색상과 사이즈 구성은 어떻게 되나요?\nA. ${[baseAnswer,wearAnswer].filter(Boolean).join(' ')}`);
  }
 
+ const guide=resolveGuideForSeo(product);
+ if(guide&&!isAccessoryNoun(noun)){
+  const fitText=fitLabelForSeo(guide.fitFeel);
+  const tipText=cleanInline(guide.managerTip||'').replace(/브러쉬드|브러시드/g,'기모');
+  const staffBrief=formatStaffBriefForSeo(guide.staffReviews);
+  const answerParts=[];
+  if(tipText){
+   answerParts.push(`${fitText} 기준이며, ${tipText}`);
+  }else{
+   answerParts.push(`${fitText} 기준으로 평소 입으시는 호수에 맞춰 선택하시면 됩니다.`);
+  }
+  if(staffBrief){
+   answerParts.push(`동탄점 매장에서는 ${staffBrief} 기준으로 참고하실 수 있습니다.`);
+  }
+  blocks.push(`Q. 사이즈는 어떻게 고르면 좋나요?\nA. ${answerParts.join(' ')}`);
+ }
+
  // 상품명·태그와 겹치지 않는 차별화 롱테일 키워드가 있으면 자연스러운 매장 설명 문체로 1문항 보강
  const distinctCandidates=pickDistinctTopKeywords(product,keywords,{maxCount:6})
   .map(k=>cleanInline(typeof k==='string'?k:k?.name))
@@ -802,6 +857,9 @@ export function buildSmartstoreSeoBottomText(product,keywords=[],opts={}){
  }
 
  blocks.push('Q. 오늘 주문하면 언제 발송되나요?\nA. 평일·주말·공휴일 모두 오전 11시 30분 전까지 결제하시면 당일 매장에서 출고됩니다. (백화점 정기휴무일 제외, 매장 재고 소진 시 2~3일 정도 걸릴 수 있습니다.)');
+
+ const unusedLabel=isAccessoryNoun(noun)?'미사용·택 미제거':'미착용·택 미제거';
+ blocks.push(`Q. 교환·반품이나 매장 방문·상담은 어떻게 하나요?\nA. 수령 후 7일 이내 ${unusedLabel} 상태에서 교환·반품이 가능합니다(왕복 6,000원, 환불금 차감 권장). 오프라인 매장은 경기도 화성시 동탄역로 160 롯데백화점 동탄점 지하 1층 지오다노이며, 평일 10:30~20:00·주말 10:30~20:30 운영합니다(상품 문의·Q&A 권장).`);
 
  return sanitizeCustomSeoBottomText(blocks.join('\n\n'));
 }
