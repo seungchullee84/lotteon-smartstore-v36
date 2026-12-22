@@ -598,6 +598,7 @@ const STATIC_PUBLIC_FILES = {
   'smartstore-tag-harvest.js': 'text/javascript',
   'seo-text-extractor.js': 'text/javascript',
   'smartstore-ctr-preview.js': 'text/javascript',
+  'smartstore-size-guide.js': 'text/javascript',
   'remote-browser.js': 'text/javascript',
   'assistant-chat.js': 'text/javascript',
   'lotte-seo.js': 'text/javascript',

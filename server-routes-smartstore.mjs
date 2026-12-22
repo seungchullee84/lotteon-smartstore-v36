@@ -52,6 +52,7 @@ import { prepareMainImage } from './main-image.mjs';
 import { desktopDirectory } from './desktop-downloads.mjs';
 import { STORE_BANNER_URL } from './smartstore-store-banner.mjs';
 import { exportSmartstoreManualPackage } from './smartstore-manual-package.mjs';
+import { resolveSizeGuide, saveSizeGuideConfig, SIZE_GUIDE_FITS, SIZE_GUIDE_TIP_PRESETS } from './smartstore-size-guide.mjs';
 import { spawn } from 'node:child_process';
 
 export function extractSmartstoreEdits(source, currentTemplate, { sliceStrings = false } = {}) {
@@ -377,6 +378,24 @@ export function createSmartstoreRoutes({
       });
       return true;
     }
+    if (req.method === 'GET' && url.pathname === '/api/smartstore-size-guide') {
+      const current = state.product;
+      if (!current) {
+        json(res, 200, { hasProduct: false, fits: SIZE_GUIDE_FITS, presets: SIZE_GUIDE_TIP_PRESETS });
+        return true;
+      }
+      const guide = await resolveSizeGuide(current, dataRoot);
+      json(res, 200, {
+        hasProduct: true,
+        style: current.style,
+        sourceUrl: current.sourceUrl || '',
+        guide,
+        fits: SIZE_GUIDE_FITS,
+        presets: SIZE_GUIDE_TIP_PRESETS,
+      });
+      return true;
+    }
+
     if (req.method === 'GET' && url.pathname === '/api/smartstore-tags/harvest-status') {
       const idx = loadTagResearch();
       const learnedSummary = await getLearnedTagSummary(dataRoot);
@@ -782,6 +801,32 @@ export function createSmartstoreRoutes({
       });
       return true;
     }
+    if (url.pathname === '/api/smartstore-size-guide') {
+      if (state.busy || !state.product || b.style !== state.product.style) {
+        throw Error('현재 스마트스토어 상품과 작업 상태를 확인해 주세요.');
+      }
+      if (b.sourceUrl && state.product.sourceUrl && b.sourceUrl !== state.product.sourceUrl) {
+        throw Error('상품 출처가 변경되었습니다. 다시 불러온 뒤 저장해 주세요.');
+      }
+      const current = state.product, folder = state.folder;
+      const guide = await saveSizeGuideConfig(current, dataRoot, {
+        enabled: b.enabled === true,
+        fitFeel: b.fitFeel,
+        rows: b.rows,
+        managerTip: b.managerTip,
+        reset: b.reset === true,
+      });
+      if (state.product !== current || state.folder !== folder) throw Error('상품이 변경되었습니다.');
+      if (current.smartstoreDetail) current.smartstoreDetail.sizeGuide = guide;
+      state.revision++;
+      if (folder) {
+        await writeFile(path.join(folder, 'product.json'), JSON.stringify(current, null, 2)).catch(() => {});
+        warmSmartstoreUpload(current, folder);
+      }
+      json(res, 200, { ok: true, guide });
+      return true;
+    }
+
     if (url.pathname === '/api/smartstore-template-headline') {
       if (state.busy || b.channel !== 'smartstore' || !state.product || b.style !== state.product.style || b.sourceUrl !== state.product.sourceUrl) {
         throw Error('현재 스마트스토어 상품과 작업 상태를 확인해 주세요.');
