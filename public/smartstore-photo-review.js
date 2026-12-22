@@ -76,6 +76,7 @@
   const color=String(rawColor??'').trim().replace(/\s+/g,'');
   if(!color){message.textContent='추가할 색상명을 입력해 주세요. (예: 04옐로우)';customColorInput?.focus();return;}
   loading=true;if(customColorAddBtn)customColorAddBtn.disabled=true;
+  let updatedData=null;
   try{
    const r=await fetch('/api/smartstore-custom-colors',{
     method:'POST',
@@ -84,36 +85,40 @@
    });
    const data=await r.json();
    if(!r.ok)throw Error(data.error||'색상 변경에 실패했습니다.');
-   if(data.review){
-    current.colors=data.review.colors;
-    current.customColors=data.review.customColors||[];
-    current.colorChips=data.review.colorChips||current.colorChips;
-    current.revision=data.review.revision;
-   }
-   if(action==='remove'&&activeBrush===data.color)setActiveBrush(null);
-   if(action==='add'&&customColorInput)customColorInput.value='';
-   syncCardColorOptions(action==='remove'?data.color:'');
-   renderLegend();
-   renderBrushBar();
-   renderCustomColorTags();
-   updatePhotoSummary();
-   rememberSelection();
-   if(typeof window.syncCustomColorsToForm==='function'&&Array.isArray(data.colors)){
-    window.syncCustomColorsToForm(current.style,data.colors);
-   }
-   document.dispatchEvent(new CustomEvent('smartstore-size-guide-updated'));
-   message.textContent=action==='add'
-    ?`✓ [${data.color}] 색상을 추가했습니다. (상세페이지·판매 옵션에 번호순 반영 · 이제 사진을 지정해 주세요)`
-    :`✓ 추가 색상 [${data.color}] 을(를) 삭제했습니다.`;
-   selectionStatus.textContent=message.textContent;
+   updatedData=data;
   }catch(e){
    message.textContent=e.message||'색상 변경 중 오류가 발생했습니다.';
    selectionStatus.textContent=message.textContent;
   }finally{
    loading=false;
    if(customColorAddBtn)customColorAddBtn.disabled=false;
-   updateBulkSelection();
   }
+  if(!updatedData||stale||!current)return;
+  if(updatedData.review){
+   current.colors=updatedData.review.colors;
+   current.customColors=updatedData.review.customColors||[];
+   current.colorChips=updatedData.review.colorChips||current.colorChips;
+   current.revision=updatedData.review.revision;
+  }
+  if(action==='remove'&&activeBrush===updatedData.color)setActiveBrush(null);
+  if(action==='add'&&customColorInput)customColorInput.value='';
+  const top=dialog.scrollTop;
+  syncCardColorOptions(action==='remove'?updatedData.color:'');
+  renderLegend();
+  renderBrushBar();
+  renderCustomColorTags();
+  arrangePhotoGroups();
+  dialog.scrollTop=top;
+  editingDisabled(stale||!current?.items?.length);
+  rememberSelection();
+  if(typeof window.syncCustomColorsToForm==='function'&&Array.isArray(updatedData.colors)){
+   window.syncCustomColorsToForm(current.style,updatedData.colors);
+  }
+  document.dispatchEvent(new CustomEvent('smartstore-size-guide-updated'));
+  message.textContent=action==='add'
+   ?`✓ [${updatedData.color}] 색상을 추가했습니다. (상세페이지·판매 옵션에 번호순 반영 · 이제 사진을 지정해 주세요)`
+   :`✓ 추가 색상 [${updatedData.color}] 을(를) 삭제했습니다.`;
+  selectionStatus.textContent=message.textContent;
  }
  customColorAddBtn?.addEventListener('click',()=>{void submitCustomColor('add',customColorInput?.value);});
  customColorInput?.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();void submitCustomColor('add',customColorInput.value);}});
