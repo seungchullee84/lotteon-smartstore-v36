@@ -73,7 +73,7 @@
             </label>
           </div>
           <details id="staffProfilesEditor" class="staff-profiles-editor">
-            <summary class="staff-profiles-summary">⚙️ 남매니저 · 여직원 1 · 여직원 2 기본 키·몸무게 설정 (1회 저장 → 전 상품 공용)</summary>
+            <summary class="staff-profiles-summary">⚙️ 남매니저 · 남직원 · 여직원 1 · 여직원 2 기본 키·몸무게 설정 (1회 저장 → 전 상품 공용)</summary>
             <div class="staff-profiles-body">
               <div id="staffProfilesList" class="staff-profiles-list"></div>
               <div class="staff-profiles-actions">
