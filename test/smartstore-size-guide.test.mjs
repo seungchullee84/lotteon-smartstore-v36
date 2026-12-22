@@ -1,0 +1,133 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { load } from 'cheerio';
+import {
+  defaultSizeGuide,
+  resolveSizeGuide,
+  saveSizeGuideConfig,
+  sizeGuideSection,
+  isApparelSizeGuideEligible,
+} from '../smartstore-size-guide.mjs';
+import { buildSmartstoreDetail } from '../smartstore-detail.mjs';
+
+test('의류 성별·품목·보유 사이즈에 맞춰 A안 체형별 추천 가이드를 자동 생성하고 잡화·단일사이즈는 자동 숨김한다', () => {
+  const menTop = {
+    style: '026980',
+    sourceUrl: 'https://www.giordano.co.kr/shop/detail.php?pno=1',
+    gender: '남성',
+    rawName: '남성 기모 테리 맨투맨',
+    sizes: ['S', 'M', 'L', 'XL'],
+    images: { detail: 'https://www.giordano.co.kr/detail.jpg' },
+    colors: ['20블랙'],
+  };
+  const g1 = defaultSizeGuide(menTop);
+  assert.equal(g1.eligible, true);
+  assert.equal(g1.enabled, true);
+  assert.equal(g1.fitFeel, 'regular');
+  assert.deepEqual(g1.rows.map(r => r.size), ['S', 'M', 'L', 'XL']);
+  assert.match(g1.rows[2].usual, /100~105/);
+  assert.match(g1.rows[2].body, /cm.*kg/);
+
+  const womenOuter = {
+    style: '375908',
+    gender: '여성',
+    rawName: '여성 오버핏 경량 패딩 자켓',
+    sizes: ['XS', 'S', 'M', 'L'],
+  };
+  const g2 = defaultSizeGuide(womenOuter);
+  assert.equal(g2.fitFeel, 'loose');
+  assert.match(g2.rows[1].usual, /55/);
+
+  const menPants = {
+    style: '115915',
+    gender: '남성',
+    rawName: '남성 슬림핏 테이퍼드 슬랙스',
+    sizes: ['28', '30', '32', '34'],
+  };
+  const g3 = defaultSizeGuide(menPants);
+  assert.equal(g3.kind, 'bottom');
+  assert.equal(g3.fitFeel, 'slim');
+  assert.equal(g3.usualHeader, '평소 허리');
+  assert.match(g3.rows[2].usual, /32인치/);
+
+  const belt = { style: '991234', gender: '남성', rawName: '남성 소가죽 벨트', sizes: ['S', 'M', 'L'] };
+  assert.equal(isApparelSizeGuideEligible(belt), false);
+  assert.equal(defaultSizeGuide(belt).enabled, false);
+  assert.equal(sizeGuideSection(belt), '');
+
+  const freeSize = { style: '991235', gender: '여성', rawName: '여성 니트 스웨터', sizes: ['FREE'] };
+  assert.equal(isApparelSizeGuideEligible(freeSize), false);
+  assert.equal(defaultSizeGuide(freeSize).enabled, false);
+});
+
+test('품번별 사이즈 가이드 수정·OFF·초기화가 저장되고 다른 출처에는 재사용되지 않는다', async () => {
+  const dataRoot = await mkdtemp(path.join(os.tmpdir(), 'size-guide-'));
+  try {
+    const product = {
+      style: '026980',
+      sourceUrl: 'https://www.giordano.co.kr/shop/detail.php?pno=a',
+      gender: '남성',
+      rawName: '남성 테리 맨투맨',
+      sizes: ['S', 'M', 'L', 'XL'],
+    };
+    const saved = await saveSizeGuideConfig(product, dataRoot, {
+      enabled: true,
+      fitFeel: 'loose',
+      rows: [{ size: 'L', usual: '105 추천', body: '176~184cm · 78~88kg' }],
+      managerTip: '여유 있게 입기 좋은 핏입니다.',
+    });
+    assert.equal(saved.customized, true);
+    assert.equal(saved.fitFeel, 'loose');
+
+    const loaded = await resolveSizeGuide(product, dataRoot);
+    assert.equal(loaded.customized, true);
+    assert.equal(loaded.fitFeel, 'loose');
+    assert.equal(loaded.rows[0].usual, '105 추천');
+    assert.equal(loaded.managerTip, '여유 있게 입기 좋은 핏입니다.');
+
+    const otherUrl = await resolveSizeGuide({ ...product, sourceUrl: 'https://www.giordano.co.kr/shop/detail.php?pno=b' }, dataRoot);
+    assert.equal(otherUrl.customized, false);
+
+    const hidden = await saveSizeGuideConfig(product, dataRoot, { enabled: false });
+    assert.equal(hidden.enabled, false);
+    assert.equal(sizeGuideSection({ ...product, smartstoreDetail: { sizeGuide: hidden } }), '');
+
+    const reset = await saveSizeGuideConfig(product, dataRoot, { reset: true });
+    assert.equal(reset.customized, false);
+    assert.equal(reset.enabled, true);
+  } finally {
+    await rm(dataRoot, { recursive: true, force: true });
+  }
+});
+
+test('템플릿 1·2 모두 색상별 사진 아래, 당일출고 바 바로 위에 사이즈 추천 가이드가 표시된다', () => {
+  const base = {
+    style: '026980',
+    sourceUrl: 'https://www.giordano.co.kr/shop/detail.php?pno=1',
+    gender: '남성',
+    name: '남성 테리 맨투맨 026980',
+    rawName: '남성 테리 맨투맨',
+    colors: ['20블랙'],
+    sizes: ['S', 'M', 'L', 'XL'],
+    images: { detail: 'https://www.giordano.co.kr/detail.jpg' },
+    colorImages: { '20블랙': ['https://www.giordano.co.kr/b.jpg'] },
+    smartstoreDetail: {
+      style: '026980',
+      colorImages: { '20블랙': ['https://www.giordano.co.kr/b.jpg'] },
+      sellingPoints: [{ title: '부드러운 면 원단', description: '부드러운 면 원단을 사용했어요.', evidence: '부드러운 면 원단을 사용했습니다.' }],
+    },
+  };
+  for (const detailTemplate of [1, 2]) {
+    const html = buildSmartstoreDetail({ ...base, detailTemplate }).html;
+    const $ = load(html);
+    assert.equal($('[data-size-guide]').length, 1);
+    assert.equal($('[data-size-guide] tbody tr').length, 4);
+    assert.match($('[data-size-guide]').text(), /체형별 사이즈 추천/);
+    assert.match($('[data-size-guide]').text(), /동탄 매장 매니저 한마디/);
+    assert.ok(html.indexOf('id="smartstore-color-0"') < html.indexOf('data-size-guide'));
+    assert.ok(html.indexOf('data-size-guide') < html.indexOf('<section data-shipping-promo'));
+  }
+});
