@@ -37,7 +37,12 @@ export function validateProductEdits(record,expectedStyle=record?.style){
  return {style:record.style,fields};
 }
 export function applyProductEdits(product,record){
- if(!record)return product;
+ if(!record){
+  if(Array.isArray(product?.customColors)&&product.customColors.length){
+   return {...product,customColors:[],...(Array.isArray(product.officialColors)?{colors:[...product.officialColors]}:{})};
+  }
+  return product;
+ }
  const {fields}=validateProductEdits(record,product.style);
  const officialColors=Array.isArray(product.officialColors)?[...product.officialColors]:(Array.isArray(product.colors)?[...product.colors]:[]);
  const result={...product,officialColors,category:{...product.category},userEditedFields:{...fields}};
