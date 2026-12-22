@@ -387,18 +387,19 @@ export function staffAvatarVariant(staff,index=0){
  return 'male-staff';
 }
 
-export function staffAvatarSvg(staff,{size=68,index=0}={}){
+export function staffAvatarSvg(staff,{size=74,index=0}={}){
  const variant=staffAvatarVariant(staff,index);
- const s=Math.max(24,Math.min(120,Number(size)||68));
- let inner='';
+ const s=Math.max(24,Math.min(120,Number(size)||74));
+ const clipId=`sg-av-${variant}-${index}`;
+ let bg='#f3eee6',ring='#d4c7b4',body='';
  if(variant==='male-manager'){
   // 남매니저: 단정한 가르마 헤어 · 안경 · 차콜 자켓+화이트 셔츠 · 브론즈 매니저 뱃지
-  inner=`
-   <circle cx="34" cy="34" r="32.5" fill="#f3eee6" stroke="#d4c7b4" stroke-width="1.6"/>
-   <path d="M12 63c2-11.5 10.5-17.5 22-17.5s20 6 22 17.5" fill="#232220"/>
-   <path d="M27.5 45.8 34 55.5l6.5-9.7" fill="#ffffff"/>
-   <path d="M32.4 51.2 34 56.5l1.6-5.3" fill="#7a5c3c"/>
-   <rect x="41.5" y="53" width="6.5" height="3.2" rx="1.2" fill="#c8a273"/>
+  bg='#f3eee6';ring='#d4c7b4';
+  body=`
+   <path d="M10 69c2-15.5 11.5-23.5 24-23.5s22 8 24 23.5z" fill="#232220"/>
+   <path d="M27.5 45.6 34 56l6.5-10.4" fill="#ffffff"/>
+   <path d="M32.4 51.4 34 57l1.6-5.6" fill="#7a5c3c"/>
+   <rect x="41.5" y="53.2" width="6.8" height="3.3" rx="1.2" fill="#c8a273"/>
    <rect x="29.5" y="39.5" width="9" height="8" rx="3.5" fill="#f0cfb5"/>
    <circle cx="34" cy="30.5" r="11.8" fill="#f5d9c3"/>
    <path d="M22 29c.5-8.5 5.8-13.5 12.6-13.5 6.8 0 11.4 4.4 11.5 12.4-2.2-3.4-5.2-5.2-10-5.4-4.2-.2-8.2 1.2-11.4 4.2-1.1 1-1.9 1.7-2.7 2.3z" fill="#242220"/>
@@ -411,9 +412,9 @@ export function staffAvatarSvg(staff,{size=68,index=0}={}){
    <path d="M30.8 36.2c1.8 1.6 4.6 1.6 6.4 0" fill="none" stroke="#8a5a44" stroke-width="1.5" stroke-linecap="round"/>`;
  }else if(variant==='male-staff'){
   // 남직원: 댄디 내림머리 · 딥 네이비 크루넥 스웨터 · 밝은 미소
-  inner=`
-   <circle cx="34" cy="34" r="32.5" fill="#eef2f6" stroke="#c8d2dc" stroke-width="1.6"/>
-   <path d="M12.5 63c2-11.2 10.2-17.2 21.5-17.2s19.5 6 21.5 17.2" fill="#2d435c"/>
+  bg='#eef2f6';ring='#c8d2dc';
+  body=`
+   <path d="M10.5 69c2-15.2 11.2-23.2 23.5-23.2s21.5 8 23.5 23.2z" fill="#2d435c"/>
    <path d="M27.8 46.2c2 3.2 10.4 3.2 12.4 0" fill="none" stroke="#e9eef3" stroke-width="2.2" stroke-linecap="round"/>
    <rect x="29.8" y="39.5" width="8.4" height="7.6" rx="3.4" fill="#efd0b7"/>
    <circle cx="34" cy="30.8" r="11.5" fill="#f6dbc5"/>
@@ -423,10 +424,10 @@ export function staffAvatarSvg(staff,{size=68,index=0}={}){
    <path d="M30.5 36.4c2 1.8 5 1.8 7 0" fill="none" stroke="#8a5a44" stroke-width="1.5" stroke-linecap="round"/>`;
  }else if(variant==='female-1'){
   // 여직원 1: 깔끔한 단발 보브컷 · 웜 오트/베이지 니트 · 부드러운 미소
-  inner=`
-   <circle cx="34" cy="34" r="32.5" fill="#f8f2ec" stroke="#e0cfbe" stroke-width="1.6"/>
+  bg='#f8f2ec';ring='#e0cfbe';
+  body=`
    <path d="M20.2 31.5c0-9.6 5.6-16.2 13.8-16.2s13.8 6.6 13.8 16.2c0 6.2-1.4 10.6-3.6 12.8H23.8c-2.2-2.2-3.6-6.6-3.6-12.8z" fill="#3b2c25"/>
-   <path d="M13 63c2-11 10-16.8 21-16.8s19 5.8 21 16.8" fill="#c79e79"/>
+   <path d="M11 69c2-15 11-22.8 23-22.8s21 7.8 23 22.8z" fill="#c79e79"/>
    <path d="M28.2 46.5c1.8 3.2 9.8 3.2 11.6 0" fill="#f8f2ec"/>
    <rect x="30.2" y="39.8" width="7.6" height="7.4" rx="3.2" fill="#f2d2bc"/>
    <circle cx="34" cy="31.2" r="10.8" fill="#fae1ce"/>
@@ -438,10 +439,10 @@ export function staffAvatarSvg(staff,{size=68,index=0}={}){
    <path d="M31 36.2c1.7 1.5 4.3 1.5 6 0" fill="none" stroke="#9e5f50" stroke-width="1.5" stroke-linecap="round"/>`;
  }else{
   // 여직원 2: 자연스러운 긴 헤어 · 딥 로즈/버건디 가디건 · 환한 미소
-  inner=`
-   <circle cx="34" cy="34" r="32.5" fill="#f7f0f1" stroke="#dfcad0" stroke-width="1.6"/>
+  bg='#f7f0f1';ring='#dfcad0';
+  body=`
    <path d="M19.5 32c0-10 5.8-16.8 14.5-16.8S48.5 22 48.5 32c0 9.4-2 16.5-4.5 20.5H24c-2.5-4-4.5-11.1-4.5-20.5z" fill="#2c2321"/>
-   <path d="M13 63c2-11 10-16.8 21-16.8s19 5.8 21 16.8" fill="#7c3a44"/>
+   <path d="M11 69c2-15 11-22.8 23-22.8s21 7.8 23 22.8z" fill="#7c3a44"/>
    <path d="M28.5 46.2 34 54.5l5.5-8.3" fill="#faf6f2"/>
    <rect x="30.2" y="39.8" width="7.6" height="7.4" rx="3.2" fill="#f2d2bc"/>
    <circle cx="34" cy="31" r="10.8" fill="#fae1ce"/>
@@ -452,7 +453,7 @@ export function staffAvatarSvg(staff,{size=68,index=0}={}){
    <circle cx="41.2" cy="34.2" r="1.8" fill="#f0b1a8" opacity="0.55"/>
    <path d="M30.8 36c1.9 1.7 4.5 1.7 6.4 0" fill="none" stroke="#9e5656" stroke-width="1.5" stroke-linecap="round"/>`;
  }
- return `<svg data-staff-avatar="${variant}" viewBox="0 0 68 68" width="${s}" height="${s}" aria-hidden="true" style="display:block;width:${s}px;height:${s}px;flex-shrink:0;border-radius:50%;overflow:hidden;">${inner}</svg>`;
+ return `<svg data-staff-avatar="${variant}" viewBox="0 0 68 68" width="${s}" height="${s}" aria-hidden="true" style="display:block;width:${s}px;height:${s}px;flex-shrink:0;border-radius:50%;overflow:hidden;"><defs><clipPath id="${clipId}"><circle cx="34" cy="34" r="32"/></clipPath></defs><circle cx="34" cy="34" r="32.5" fill="${bg}"/><g clip-path="url(#${clipId})">${body}</g><circle cx="34" cy="34" r="32.2" fill="none" stroke="${ring}" stroke-width="1.8"/></svg>`;
 }
 
 export function sizeGuideSection(product,{mannequinNote=''}={}){
@@ -484,7 +485,7 @@ export function sizeGuideSection(product,{mannequinNote=''}={}){
    +activeStaff.map((staff,idx)=>{
     const specs=formatStaffSpecs(staff);
     const sizeText=/착용$/.test(staff.wornSize)?staff.wornSize:`${staff.wornSize} 착용`;
-    const avatar=staffAvatarSvg(staff,{size:68,index:idx});
+    const avatar=staffAvatarSvg(staff,{size:74,index:idx});
     return `<div data-staff-review style="padding:22px 24px;background:#f6f4ef;border:1px solid #dfd9ce;">`
      +`<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;${staff.note?'margin-bottom:14px;':''}">`
      +`<div style="display:flex;align-items:center;gap:16px;min-width:0;flex:1;">`
@@ -493,7 +494,7 @@ export function sizeGuideSection(product,{mannequinNote=''}={}){
      +`</div>`
      +`<span style="display:inline-block;padding:8px 18px;background:#171717;color:#ffffff;font-size:24px;font-weight:800;line-height:1.2;white-space:nowrap;">${esc(sizeText)}</span>`
      +`</div>`
-     +(staff.note?`<p style="margin:0;padding-left:84px;font-size:25px;font-weight:500;line-height:1.55;color:#2c2a27;">“${esc(staff.note)}”</p>`:'')
+     +(staff.note?`<p style="margin:0;padding-left:90px;font-size:25px;font-weight:500;line-height:1.55;color:#2c2a27;">“${esc(staff.note)}”</p>`:'')
      +`</div>`;
    }).join('')
    +`</div></div>`
