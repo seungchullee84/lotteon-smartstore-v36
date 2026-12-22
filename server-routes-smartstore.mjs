@@ -601,17 +601,15 @@ export function createSmartstoreRoutes({
       let preview = localSmartstorePreview(p).html;
       try {
         const showAllSeo = url.searchParams.get('seoAll') === '1';
-        if (showAllSeo) {
-          const resolvedSeo = resolveSmartstoreSeoText(p, {
-            text: buildSmartstoreSeoTopText(p),
-            bottomText: buildSmartstoreSeoBottomText(p, []),
-          });
-          preview = injectSmartstorePreviewSeoBlocks(preview, {
-            topText: resolvedSeo.text,
-            middleText: '',
-            bottomText: resolvedSeo.bottomText,
-          });
-        }
+        const resolvedSeo = resolveSmartstoreSeoText(p, {
+          text: buildSmartstoreSeoTopText(p),
+          bottomText: buildSmartstoreSeoBottomText(p, []),
+        });
+        preview = injectSmartstorePreviewSeoBlocks(preview, {
+          topText: showAllSeo ? resolvedSeo.text : '',
+          middleText: '',
+          bottomText: resolvedSeo.bottomText,
+        });
       } catch {}
       res.end(comparison ? preview.replace('<body>', () => '<body>' + linkedComparisonPreview(comparison)) : preview);
       return true;
