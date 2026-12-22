@@ -53,6 +53,7 @@ import { desktopDirectory } from './desktop-downloads.mjs';
 import { STORE_BANNER_URL } from './smartstore-store-banner.mjs';
 import { exportSmartstoreManualPackage } from './smartstore-manual-package.mjs';
 import { resolveSizeGuide, saveSizeGuideConfig, SIZE_GUIDE_FITS, SIZE_GUIDE_TIP_PRESETS } from './smartstore-size-guide.mjs';
+import { mannequinWearingNote } from './smartstore-template-one.mjs';
 import { spawn } from 'node:child_process';
 
 export function extractSmartstoreEdits(source, currentTemplate, { sliceStrings = false } = {}) {
@@ -389,6 +390,7 @@ export function createSmartstoreRoutes({
         hasProduct: true,
         style: current.style,
         sourceUrl: current.sourceUrl || '',
+        defaultMannequinNote: mannequinWearingNote(current),
         guide,
         fits: SIZE_GUIDE_FITS,
         presets: SIZE_GUIDE_TIP_PRESETS,
@@ -812,6 +814,8 @@ export function createSmartstoreRoutes({
       const guide = await saveSizeGuideConfig(current, dataRoot, {
         enabled: b.enabled === true,
         fitFeel: b.fitFeel,
+        usualHeader: b.usualHeader,
+        mannequinNote: b.mannequinNote,
         rows: b.rows,
         managerTip: b.managerTip,
         reset: b.reset === true,

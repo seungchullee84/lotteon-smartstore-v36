@@ -4087,6 +4087,39 @@ body[data-channel="smartstore"] .sales-diag-tab.is-active {
   margin: 0;
   accent-color: #03c75a;
 }
+.size-guide-edit-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: #171717;
+  color: #ffffff;
+  white-space: nowrap;
+}
+.size-guide-two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
+  gap: 8px;
+}
+.size-guide-two-col input {
+  width: 100%;
+  min-height: 32px !important;
+  padding: 4px 8px !important;
+  font-size: 12px !important;
+  border-radius: 7px !important;
+}
+.size-guide-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.size-guide-mini-btn {
+  min-height: 26px !important;
+  padding: 2px 9px !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+}
 .size-guide-body {
   padding: 12px;
   border-top: 1px solid var(--me-line, #e6e0d6);
@@ -4128,7 +4161,7 @@ body[data-channel="smartstore"] .sales-diag-tab.is-active {
 .size-guide-table-head,
 .size-guide-table-row {
   display: grid;
-  grid-template-columns: 62px minmax(0, 1fr) minmax(0, 1.45fr);
+  grid-template-columns: 62px minmax(0, 1fr) minmax(0, 1.45fr) 28px;
   gap: 6px;
   align-items: center;
 }
@@ -4153,6 +4186,14 @@ body[data-channel="smartstore"] .sales-diag-tab.is-active {
   background: #f6f4ef !important;
   font-weight: 800 !important;
   text-align: center;
+}
+.size-guide-table-row .sg-del-row {
+  min-height: 30px !important;
+  height: 30px !important;
+  padding: 0 !important;
+  font-size: 15px !important;
+  line-height: 1 !important;
+  border-radius: 7px !important;
 }
 .size-guide-tip-chips {
   display: flex;

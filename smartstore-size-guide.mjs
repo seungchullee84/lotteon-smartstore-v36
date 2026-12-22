@@ -242,6 +242,8 @@ export async function resolveSizeGuide(product,dataRoot){
   enabled:saved.enabled===true,
   customized:true,
   fitFeel,
+  usualHeader:typeof saved.usualHeader==='string'&&clean(saved.usualHeader)?clean(saved.usualHeader).slice(0,24):base.usualHeader,
+  mannequinNote:typeof saved.mannequinNote==='string'?clean(saved.mannequinNote).slice(0,80):null,
   rows:sanitizeRows(saved.rows,base.rows),
   managerTip:typeof saved.managerTip==='string'?clean(saved.managerTip).slice(0,220):base.managerTip,
   updatedAt:saved.updatedAt||null,
@@ -259,12 +261,16 @@ export async function saveSizeGuideConfig(product,dataRoot,payload={}){
  const fitFeel=SIZE_GUIDE_FITS.some(f=>f.key===payload.fitFeel)?payload.fitFeel:base.fitFeel;
  const rows=sanitizeRows(payload.rows,base.rows);
  const managerTip=typeof payload.managerTip==='string'?clean(payload.managerTip).slice(0,220):base.managerTip;
+ const usualHeader=typeof payload.usualHeader==='string'&&clean(payload.usualHeader)?clean(payload.usualHeader).slice(0,24):base.usualHeader;
+ const mannequinNote=typeof payload.mannequinNote==='string'?clean(payload.mannequinNote).slice(0,80):null;
  const record={
   version:1,
   style,
   sourceUrl:String(product?.sourceUrl||''),
   enabled:payload.enabled===true,
   fitFeel,
+  usualHeader,
+  ...(mannequinNote!==null?{mannequinNote}:{}),
   rows,
   managerTip,
   updatedAt:new Date().toISOString(),
@@ -284,12 +290,13 @@ export function sizeGuideSection(product,{mannequinNote=''}={}){
  const guide=product?.smartstoreDetail?.sizeGuide||defaultSizeGuide(product);
  if(!guide||guide.enabled!==true||!Array.isArray(guide.rows)||!guide.rows.length)return '';
  const usualHeader=guide.usualHeader||(guide.kind==='bottom'?'평소 허리':'평소 호수');
+ const resolvedMannequin=typeof guide.mannequinNote==='string'?guide.mannequinNote:mannequinNote;
  const fitBar=SIZE_GUIDE_FITS.map(item=>{
   const active=item.key===guide.fitFeel;
   return `<div data-fit-step="${esc(item.key)}"${active?' data-fit-active="true"':''} style="text-align:center;padding:16px 10px;font-size:24px;font-weight:${active?'800':'600'};line-height:1.25;letter-spacing:-0.4px;background:${active?'#171717':'#f6f4ef'};color:${active?'#ffffff':'#666'};border:1px solid ${active?'#171717':'#dfd9ce'};">${esc(item.label)}</div>`;
  }).join('');
- const mannequinRow=mannequinNote
-  ?`<div data-size-guide-mannequin style="display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:20px 24px;background:#faf9f6;border:1px solid #e2ddd3;margin:0 0 28px;"><span style="font-size:22px;font-weight:700;color:#7a5c3c;">매장 마네킹 착용 기준</span><strong style="font-size:26px;font-weight:800;color:#141414;">${esc(mannequinNote)}</strong></div>`
+ const mannequinRow=resolvedMannequin
+  ?`<div data-size-guide-mannequin style="display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:20px 24px;background:#faf9f6;border:1px solid #e2ddd3;margin:0 0 28px;"><span style="font-size:22px;font-weight:700;color:#7a5c3c;">매장 마네킹 착용 기준</span><strong style="font-size:26px;font-weight:800;color:#141414;">${esc(resolvedMannequin)}</strong></div>`
   :'';
  const rowsHtml=guide.rows.map((row,i)=>`<tr style="${i?'border-top:1px solid #e6e2d9;':''}"><th scope="row" style="padding:20px 14px;text-align:left;font-size:30px;font-weight:800;color:#141414;white-space:nowrap;width:120px;">${esc(row.size)}</th><td style="padding:20px 14px;font-size:26px;font-weight:700;color:#7a5c3c;line-height:1.35;">${esc(row.usual)}</td><td style="padding:20px 14px;font-size:25px;font-weight:500;color:#333;line-height:1.4;">${esc(row.body)}</td></tr>`).join('');
  const tipHtml=guide.managerTip

@@ -4,6 +4,7 @@
   const FIT_LABELS = { slim: '슬림하게 나옴', regular: '정사이즈', loose: '여유 · 오버핏' };
   let currentStyle = '';
   let currentSourceUrl = '';
+  let defaultMannequinNote = '';
   let currentGuide = null;
   let currentPresets = [];
   let loading = false;
@@ -23,11 +24,12 @@
       <summary class="size-guide-summary">
         <span class="size-guide-title">📏 동탄 매장 체형별 사이즈 가이드</span>
         <span class="size-guide-meta">
-          <span id="sizeGuideBadge" class="size-guide-badge">대기 중</span>
+          <span id="sizeGuideBadge" class="size-guide-badge">불러오는 중</span>
           <label class="size-guide-toggle" title="상세페이지에 사이즈 추천 가이드 표시 여부">
             <input type="checkbox" id="sizeGuideEnabledToggle">
             <span>표시</span>
           </label>
+          <span class="size-guide-edit-pill" aria-hidden="true">✏️ 수정 ▾</span>
         </span>
       </summary>
       <div class="size-guide-body">
@@ -39,17 +41,30 @@
             <button type="button" class="secondary size-guide-fit-btn" data-fit="loose">여유 · 오버핏</button>
           </div>
         </div>
+        <div class="size-guide-two-col">
+          <div class="size-guide-row">
+            <label class="size-guide-label" for="sizeGuideMannequinInput">매장 마네킹 착용 기준 <small>(비우면 숨김)</small></label>
+            <input type="text" id="sizeGuideMannequinInput" maxlength="80" placeholder="예: 남성 상의 · L 사이즈 착용">
+          </div>
+          <div class="size-guide-row">
+            <label class="size-guide-label" for="sizeGuideUsualHeaderInput">중간 열 제목</label>
+            <input type="text" id="sizeGuideUsualHeaderInput" maxlength="24" placeholder="평소 호수 또는 평소 허리">
+          </div>
+        </div>
         <div class="size-guide-row">
-          <span class="size-guide-label">사이즈별 추천 표 <small>(보유 사이즈 기준 · 직접 수정 가능)</small></span>
+          <div class="size-guide-row-head">
+            <span class="size-guide-label">사이즈별 추천 표 <small>(모든 칸 직접 수정 · 행 추가/삭제 가능)</small></span>
+            <button type="button" id="sizeGuideAddRowBtn" class="secondary size-guide-mini-btn">+ 행 추가</button>
+          </div>
           <div id="sizeGuideRows" class="size-guide-rows"></div>
         </div>
         <div class="size-guide-row">
-          <label class="size-guide-label" for="sizeGuideTipInput">동탄 매장 매니저 한마디</label>
+          <label class="size-guide-label" for="sizeGuideTipInput">동탄 매장 매니저 한마디 <small>(비우면 숨김)</small></label>
           <div id="sizeGuideTipChips" class="size-guide-tip-chips"></div>
-          <textarea id="sizeGuideTipInput" rows="2" maxlength="220" placeholder="매장 응대 팁을 입력하거나 위 문구를 눌러 주세요."></textarea>
+          <textarea id="sizeGuideTipInput" rows="2" maxlength="220" placeholder="매장 응대 팁을 직접 입력하거나 위 추천 문구를 눌러 주세요."></textarea>
         </div>
         <div class="size-guide-actions">
-          <button type="button" id="sizeGuideSaveBtn">저장 · 미리보기 반영</button>
+          <button type="button" id="sizeGuideSaveBtn">💾 저장 · 미리보기 반영</button>
           <button type="button" id="sizeGuideResetBtn" class="secondary">기본값 초기화</button>
           <span id="sizeGuideStatus" class="note" role="status" aria-live="polite"></span>
         </div>
@@ -57,7 +72,6 @@
     `;
     anchor.insertAdjacentElement('afterend', details);
 
-    // 토글 클릭 시 <details> 열림/닫힘 방지하고 즉시 저장
     const toggleWrap = details.querySelector('.size-guide-toggle');
     toggleWrap.addEventListener('click', (e) => e.stopPropagation());
     details.querySelector('#sizeGuideEnabledToggle').addEventListener('change', () => {
@@ -72,8 +86,21 @@
       });
     });
 
+    details.querySelector('#sizeGuideAddRowBtn').addEventListener('click', () => {
+      if (!currentGuide) return;
+      currentGuide.rows = [...collectRows(), { size: '', usual: '', body: '' }];
+      renderRows();
+      const last = details.querySelector('#sizeGuideRows .size-guide-table-row:last-child .sg-in-size');
+      if (last) last.focus();
+    });
+
     details.querySelector('#sizeGuideSaveBtn').addEventListener('click', () => saveGuide({}));
     details.querySelector('#sizeGuideResetBtn').addEventListener('click', () => saveGuide({ reset: true }));
+    details.addEventListener('toggle', () => {
+      const pill = details.querySelector('.size-guide-edit-pill');
+      if (pill) pill.textContent = details.open ? '✏️ 닫기 ▴' : '✏️ 수정 ▾';
+      if (details.open) loadGuide(false);
+    });
     return details;
   }
 
@@ -87,33 +114,71 @@
     });
   }
 
+  function renderRows() {
+    const panel = document.getElementById('sizeGuidePanel');
+    if (!panel) return;
+    const rowsWrap = panel.querySelector('#sizeGuideRows');
+    if (!currentGuide || !currentGuide.rows?.length) {
+      rowsWrap.innerHTML = '<p class="note">행이 없습니다. 우측 <b>+ 행 추가</b>로 직접 입력하거나 의류 상품을 수집해 주세요.</p>';
+      return;
+    }
+    const usualLabel = panel.querySelector('#sizeGuideUsualHeaderInput')?.value?.trim() || currentGuide.usualHeader || '평소 호수';
+    rowsWrap.innerHTML = `
+      <div class="size-guide-table-head">
+        <span>사이즈</span><span>${esc(usualLabel)}</span><span>추천 체형 참고</span><span></span>
+      </div>
+      ${currentGuide.rows.map((r, i) => `
+        <div class="size-guide-table-row" data-row-idx="${i}">
+          <input type="text" class="sg-in-size" value="${esc(r.size)}" maxlength="24" placeholder="L" aria-label="사이즈">
+          <input type="text" class="sg-in-usual" value="${esc(r.usual)}" maxlength="40" placeholder="100~105" aria-label="${esc(usualLabel)}">
+          <input type="text" class="sg-in-body" value="${esc(r.body)}" maxlength="60" placeholder="175~183cm · 74~84kg" aria-label="추천 체형 참고">
+          <button type="button" class="secondary sg-del-row" title="이 행 삭제" aria-label="행 삭제">×</button>
+        </div>
+      `).join('')}
+    `;
+    rowsWrap.querySelectorAll('.sg-del-row').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.closest('.size-guide-table-row')?.dataset.rowIdx);
+        const rows = collectRows();
+        if (Number.isInteger(idx) && idx >= 0 && idx < rows.length) {
+          rows.splice(idx, 1);
+          currentGuide.rows = rows;
+          renderRows();
+        }
+      });
+    });
+  }
+
   function renderPanel() {
     const panel = mountPanel();
     if (!panel) return;
     const badge = panel.querySelector('#sizeGuideBadge');
     const toggle = panel.querySelector('#sizeGuideEnabledToggle');
-    const rowsWrap = panel.querySelector('#sizeGuideRows');
     const chipsWrap = panel.querySelector('#sizeGuideTipChips');
     const tipInput = panel.querySelector('#sizeGuideTipInput');
+    const mannequinInput = panel.querySelector('#sizeGuideMannequinInput');
+    const usualHeaderInput = panel.querySelector('#sizeGuideUsualHeaderInput');
 
     if (!currentGuide) {
       badge.textContent = '상품 수집 대기';
       badge.className = 'size-guide-badge';
       toggle.checked = false;
       toggle.disabled = true;
-      rowsWrap.innerHTML = '<p class="note">상품을 수집하면 보유 사이즈에 맞춰 자동 생성됩니다.</p>';
+      mannequinInput.value = '';
+      usualHeaderInput.value = '';
       tipInput.value = '';
+      renderRows();
       return;
     }
 
-    toggle.disabled = !currentGuide.rows?.length;
+    toggle.disabled = false;
     toggle.checked = currentGuide.enabled === true;
     const fitText = FIT_LABELS[currentGuide.fitFeel] || '정사이즈';
     if (!currentGuide.eligible && !currentGuide.enabled) {
       badge.textContent = '자동 숨김 (잡화·단일)';
       badge.className = 'size-guide-badge is-off';
     } else if (currentGuide.enabled) {
-      badge.textContent = `ON · ${fitText} · ${currentGuide.rows.length}개`;
+      badge.textContent = `ON · ${fitText} · ${currentGuide.rows.length}개${currentGuide.customized ? ' (수정됨)' : ''}`;
       badge.className = 'size-guide-badge is-on';
     } else {
       badge.textContent = 'OFF · 숨김';
@@ -121,24 +186,9 @@
     }
 
     syncFitButtons();
-
-    if (!currentGuide.rows?.length) {
-      rowsWrap.innerHTML = '<p class="note">사이즈 옵션이 2개 이상인 의류 상품에서 자동으로 생성됩니다.</p>';
-    } else {
-      const usualLabel = currentGuide.usualHeader || '평소 호수';
-      rowsWrap.innerHTML = `
-        <div class="size-guide-table-head">
-          <span>사이즈</span><span>${esc(usualLabel)}</span><span>추천 체형 참고</span>
-        </div>
-        ${currentGuide.rows.map((r, i) => `
-          <div class="size-guide-table-row" data-row-idx="${i}">
-            <input type="text" class="sg-in-size" value="${esc(r.size)}" maxlength="24" readonly aria-label="사이즈">
-            <input type="text" class="sg-in-usual" value="${esc(r.usual)}" maxlength="40" aria-label="${esc(usualLabel)}">
-            <input type="text" class="sg-in-body" value="${esc(r.body)}" maxlength="60" aria-label="추천 체형 참고">
-          </div>
-        `).join('')}
-      `;
-    }
+    mannequinInput.value = typeof currentGuide.mannequinNote === 'string' ? currentGuide.mannequinNote : (defaultMannequinNote || '');
+    usualHeaderInput.value = currentGuide.usualHeader || '평소 호수';
+    renderRows();
 
     chipsWrap.innerHTML = currentPresets.map((p) =>
       `<button type="button" class="secondary size-guide-chip" data-preset-id="${esc(p.id)}">${esc(p.label)}</button>`
@@ -160,7 +210,7 @@
       size: el.querySelector('.sg-in-size')?.value?.trim() || '',
       usual: el.querySelector('.sg-in-usual')?.value?.trim() || '',
       body: el.querySelector('.sg-in-body')?.value?.trim() || '',
-    })).filter((r) => r.size);
+    }));
   }
 
   function reloadDetailPreviewIframe() {
@@ -179,8 +229,11 @@
     const statusEl = panel.querySelector('#sizeGuideStatus');
     const toggle = panel.querySelector('#sizeGuideEnabledToggle');
     const tipInput = panel.querySelector('#sizeGuideTipInput');
+    const mannequinInput = panel.querySelector('#sizeGuideMannequinInput');
+    const usualHeaderInput = panel.querySelector('#sizeGuideUsualHeaderInput');
     statusEl.textContent = reset ? '초기화 중...' : '저장 중...';
     try {
+      const cleanedRows = (enabledOnly ? currentGuide.rows : collectRows()).filter((r) => r.size);
       const body = reset
         ? { style: currentStyle, sourceUrl: currentSourceUrl, reset: true }
         : {
@@ -188,7 +241,9 @@
             sourceUrl: currentSourceUrl,
             enabled: toggle.checked === true,
             fitFeel: currentGuide.fitFeel || 'regular',
-            rows: enabledOnly ? currentGuide.rows : collectRows(),
+            usualHeader: enabledOnly ? currentGuide.usualHeader : (usualHeaderInput.value || '').trim(),
+            mannequinNote: enabledOnly ? currentGuide.mannequinNote : (mannequinInput.value || '').trim(),
+            rows: cleanedRows,
             managerTip: enabledOnly ? currentGuide.managerTip : (tipInput.value || '').trim(),
           };
       const res = await fetch('/api/smartstore-size-guide', {
@@ -209,9 +264,6 @@
 
   async function loadGuide(force = false) {
     if (loading) return;
-    const styleInput = document.getElementById('style');
-    const styleVal = (styleInput?.value || '').trim();
-    if (!force && styleVal && styleVal === currentStyle && currentGuide) return;
     loading = true;
     try {
       const res = await fetch('/api/smartstore-size-guide');
@@ -221,13 +273,16 @@
       if (!data.hasProduct) {
         currentStyle = '';
         currentSourceUrl = '';
+        defaultMannequinNote = '';
         currentGuide = null;
-      } else {
+        renderPanel();
+      } else if (force || data.style !== currentStyle || data.sourceUrl !== currentSourceUrl || !currentGuide) {
         currentStyle = data.style || '';
         currentSourceUrl = data.sourceUrl || '';
+        defaultMannequinNote = data.defaultMannequinNote || '';
         currentGuide = data.guide || null;
+        renderPanel();
       }
-      renderPanel();
     } catch {
     } finally {
       loading = false;
@@ -238,7 +293,13 @@
     mountPanel();
     loadGuide(true);
 
-    // 상세 미리보기 갱신 또는 품번 변경 시 자동 동기화
+    // app.js의 register-state 이벤트로 품번 변경·수집 완료를 실시간 감지
+    document.addEventListener('register-state', (e) => {
+      const nextStyle = e.detail?.productStyle || '';
+      if (nextStyle && nextStyle !== currentStyle) loadGuide(true);
+      else if (!nextStyle && currentStyle) loadGuide(true);
+    });
+
     const previewEl = document.getElementById('detailPreview');
     if (previewEl) {
       new MutationObserver(() => { loadGuide(false); }).observe(previewEl, { childList: true });
