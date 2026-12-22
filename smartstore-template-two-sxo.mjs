@@ -15,6 +15,7 @@ export function templateTwoSxoBody(html,product,name,points=[]){
   const n=$(node);n.find('span').first().remove();
  });
  $('.ss2-points').insertAfter('[data-product-intro]');
+ $('[data-top-shipping-strip]').insertAfter('[data-product-intro]');
  $('[data-brand-video-heading], [data-brand-video]').insertBefore('[data-store-banner]');
  const paletteCount=$('.ss2-palette-grid .ss2-palette-item').length;
  const paletteCols=Math.min(4,Math.max(1,paletteCount));

@@ -9,7 +9,7 @@ import {sellingPointEditorialIcon} from './smartstore-point-icons.mjs';
 import {officialTemplateTitle} from './smartstore-template-title.mjs';
 import {sizeGuideSection} from './smartstore-size-guide.mjs';
 
-export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-mobile-20261222-v10';
+export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-mobile-20261222-v11';
 export const STORE_SHIPPING_PROMO_ASSET='shipping-promo.png';
 export const STORE_SHIPPING_PROMO_ALT='롯데백화점 동탄점 지오다노의 공휴일 포함 주 7일 배송 안내. 주말 출고 상품은 배송 상황에 따라 월요일에 받으실 수 있어요. 오전 11시 30분까지 구매하시면 당일 발송해요. 백화점 정기휴무일은 제외하며, 매장에 재고가 없으면 발송까지 2~3일 더 걸릴 수 있어요.';
 export const OFFICIAL_DETAIL_TITLE='디테일까지, 차근차근 살펴보세요.';
@@ -22,6 +22,15 @@ const baseStyle="font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',
 
 export function colorPhotoDetailLabel(photoCount){
  return photoCount>1?'<p data-photo-note style="font-size:24px;font-weight:700;letter-spacing:2.4px;color:#7a5c3c;margin:18px 4% 0;line-height:1.5;">DETAIL</p>':'';
+}
+
+// 템플릿 1·2 공통 상단 초슬림 주 7일 당일출고 강조 띠 (첫 1~2스크롤 내 핵심 차별점 각인)
+export function topShippingStripSection(){
+ return `<div data-top-shipping-strip style="padding:22px 44px;background:#171717;color:#ffffff;display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;text-align:center;">`
+  +`<span style="font-size:23px;font-weight:800;letter-spacing:-0.3px;color:#e5c89b;white-space:nowrap;">주 7일 당일 출고</span>`
+  +`<span aria-hidden="true" style="width:1.5px;height:20px;background:#4a4640;flex-shrink:0;"></span>`
+  +`<span style="font-size:23px;font-weight:700;letter-spacing:-0.4px;color:#ffffff;line-height:1.35;">평일·주말·공휴일 오전 11:30 이전 결제 시 매장 직출고</span>`
+  +`</div>`;
 }
 
 // 템플릿 1·2 공통 백화점 스톤 톤 당일출고 안내 바 (모바일 360px 가독성 확보 1열 3행 헤어라인)
@@ -166,7 +175,8 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
   +heroSubtitle
   +chipsHtml
   +(hero?`<div data-product-hero style="background:#f5f3ee;">${photo(hero,heroAlt,isFullLengthGarment(p)?'':'aspect-ratio:4/5;object-fit:cover;object-position:center 15%;')}</div>`:'')
-  +`</section>`;
+  +`</section>`
+  +topShippingStripSection();
 
  // 2. 공식 팩트 핵심 포인트 (모바일 1열 행 + 소구점 맞춤 백화점 에디토리얼 아이콘)
  if(points.length){
@@ -346,6 +356,7 @@ h1,h2,h3,b,strong{word-break:keep-all;overflow-wrap:break-word;text-wrap:pretty}
  [data-header-logos]{flex-wrap:wrap!important;gap:10px!important;padding-bottom:16px!important;margin-bottom:22px!important}
  [data-product-intro] [data-attention-benefit]{font-size:32px!important}
  [data-shipping-promo]{padding:32px 20px!important}
+ [data-top-shipping-strip]{padding:16px 20px!important;gap:10px!important}
  [data-size-guide]{padding:36px 20px!important}
  [data-shipping-rows] > div{grid-template-columns:1fr!important;gap:8px!important}
  [data-store-banner]{padding:28px 20px!important}
