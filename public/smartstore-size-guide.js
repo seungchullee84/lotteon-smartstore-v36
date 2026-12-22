@@ -542,7 +542,8 @@
       currentGuide = data.guide;
       renderPanel();
       reloadDetailPreviewIframe();
-      statusEl.textContent = reset ? '기본값으로 초기화했습니다.' : (currentGuide.enabled ? '저장 완료 · 미리보기 반영됨' : '숨김 저장 · 미리보기 반영됨');
+      document.dispatchEvent(new CustomEvent('smartstore-size-guide-updated', { detail: { style: currentStyle } }));
+      statusEl.textContent = reset ? '기본값으로 초기화했습니다.' : (currentGuide.enabled ? '저장 완료 · 미리보기·SEO 반영됨' : '숨김 저장 · 미리보기·SEO 반영됨');
     } catch (err) {
       statusEl.textContent = err.message || '저장 오류';
     }

@@ -334,15 +334,20 @@ export function createSmartstoreRoutes({
 
   async function enrichCurrentProductForSeo(product) {
     const enriched = await loadCachedProductForSeoText(dataRoot, product.style, { productEdits }).catch(() => null);
-    if (!enriched) return product;
-    const merged = {
-      ...enriched,
-      ...product,
-      userEditedFields: { ...(enriched.userEditedFields || {}), ...(product.userEditedFields || {}) },
-      smartstoreDetail: product.smartstoreDetail?.sellingPoints?.length
-        ? product.smartstoreDetail
-        : (enriched.smartstoreDetail || product.smartstoreDetail),
-    };
+    const baseDetail = product.smartstoreDetail?.sellingPoints?.length
+      ? product.smartstoreDetail
+      : (enriched?.smartstoreDetail || product.smartstoreDetail || {});
+    const merged = enriched
+      ? {
+          ...enriched,
+          ...product,
+          userEditedFields: { ...(enriched.userEditedFields || {}), ...(product.userEditedFields || {}) },
+          smartstoreDetail: { ...baseDetail },
+        }
+      : { ...product, smartstoreDetail: { ...baseDetail } };
+    try {
+      merged.smartstoreDetail.sizeGuide = await resolveSizeGuide(merged, dataRoot);
+    } catch {}
     return merged;
   }
 
