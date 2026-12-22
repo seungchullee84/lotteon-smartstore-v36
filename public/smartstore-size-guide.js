@@ -24,6 +24,7 @@
     const details = document.createElement('details');
     details.id = 'sizeGuidePanel';
     details.className = 'size-guide-panel';
+    details.open = true;
     details.setAttribute('data-channel-only', 'smartstore');
     details.innerHTML = `
       <summary class="size-guide-summary">
@@ -34,7 +35,7 @@
             <input type="checkbox" id="sizeGuideEnabledToggle">
             <span>표시</span>
           </label>
-          <span class="size-guide-edit-pill" aria-hidden="true">✏️ 수정 ▾</span>
+          <span class="size-guide-edit-pill" aria-hidden="true">접기 ▴</span>
         </span>
       </summary>
       <div class="size-guide-body">
@@ -162,7 +163,7 @@
     details.querySelector('#sizeGuideResetBtn').addEventListener('click', () => saveGuide({ reset: true }));
     details.addEventListener('toggle', () => {
       const pill = details.querySelector('.size-guide-edit-pill');
-      if (pill) pill.textContent = details.open ? '✏️ 닫기 ▴' : '✏️ 수정 ▾';
+      if (pill) pill.textContent = details.open ? '접기 ▴' : '펼치기 ▾';
       if (details.open) loadGuide(false);
     });
     return details;
