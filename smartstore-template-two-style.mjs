@@ -73,19 +73,19 @@ export const templateTwoCss=`
   border-bottom:1px solid var(--border);
 }
 .ss2-intro-band{
-  padding:44px 44px 168px;
+  padding:52px 44px 176px;
   background:var(--opening);
   color:var(--openingInk);
 }
 .ss2-intro.ss2-no-hero{padding-bottom:0}
-.ss2-intro.ss2-no-hero .ss2-intro-band{padding-bottom:52px}
+.ss2-intro.ss2-no-hero .ss2-intro-band{padding-bottom:56px}
 .ss2-intro-topbar{
   display:flex;
   align-items:baseline;
   justify-content:space-between;
   gap:16px;
-  padding-bottom:20px;
-  margin-bottom:28px;
+  padding-bottom:26px;
+  margin-bottom:40px;
   border-bottom:1px solid var(--openingRule);
 }
 .ss2-intro-store{
@@ -112,10 +112,10 @@ export const templateTwoCss=`
 .ss2-intro h1{
   font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
   font-size:54px;
-  line-height:1.28;
+  line-height:1.4;
   font-weight:800;
-  letter-spacing:-0.025em;
-  margin:0 0 20px;
+  letter-spacing:-0.012em;
+  margin:0 0 28px;
   color:var(--openingInk);
   text-wrap:balance;
 }
@@ -124,7 +124,8 @@ export const templateTwoCss=`
   color:var(--openingMuted);
   font-size:30px;
   font-weight:500;
-  line-height:1.55;
+  line-height:1.66;
+  letter-spacing:-0.01em;
   max-width:760px;
 }
 .ss2-hero-wrap{

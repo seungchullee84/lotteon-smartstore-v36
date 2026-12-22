@@ -9,7 +9,7 @@ import {sellingPointEditorialIcon} from './smartstore-point-icons.mjs';
 import {officialTemplateTitle} from './smartstore-template-title.mjs';
 import {sizeGuideSection} from './smartstore-size-guide.mjs';
 
-export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-mobile-20261222-v13';
+export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-mobile-20261222-v14';
 export const STORE_SHIPPING_PROMO_ASSET='shipping-promo.png';
 export const STORE_SHIPPING_PROMO_ALT='롯데백화점 동탄점 지오다노의 공휴일 포함 주 7일 배송 안내. 주말 출고 상품은 배송 상황에 따라 월요일에 받으실 수 있어요. 오전 11시 30분까지 구매하시면 당일 발송해요. 백화점 정기휴무일은 제외하며, 매장에 재고가 없으면 발송까지 2~3일 더 걸릴 수 있어요.';
 export const OFFICIAL_DETAIL_TITLE='디테일까지, 차근차근 살펴보세요.';
@@ -153,24 +153,24 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
  const cleanSizes=(Array.isArray(p.sizes)?p.sizes:[]).map(cleanText).filter(Boolean);
  if(cleanSizes.length)specChips.push(['사이즈',cleanSizes.join(' · ')]);
 
- const styleNumber=p.style?`<small data-style-number class="ss1-en" style="font-size:22px;font-weight:700;letter-spacing:0.8px;color:#666;white-space:nowrap;">STYLE NO. ${esc(p.style)}</small>`:'';
+ const styleNumber=p.style?`<small data-style-number class="ss1-en" style="font-size:22px;font-weight:700;letter-spacing:1px;color:#666;white-space:nowrap;">STYLE NO. ${esc(p.style)}</small>`:'';
  const chipsHtml=specChips.length
-  ?`<div data-hero-specs style="display:flex;flex-direction:column;gap:12px;padding:20px 0;border-top:1px solid #d8d2c6;border-bottom:1px solid #d8d2c6;margin:0 0 36px;">${specChips.map(([k,v])=>`<div style="display:flex;align-items:baseline;gap:18px;font-size:25px;font-weight:600;line-height:1.45;color:#1c1b19;"><span style="width:92px;flex-shrink:0;color:#7a5c3c;font-weight:700;">${esc(k)}</span><span style="min-width:0;flex:1;">${esc(v)}</span></div>`).join('')}</div>`
+  ?`<div data-hero-specs style="display:flex;flex-direction:column;gap:20px;padding:28px 0;border-top:1px solid #d8d2c6;border-bottom:1px solid #d8d2c6;margin:0 0 44px;">${specChips.map(([k,v])=>`<div style="display:flex;align-items:baseline;gap:20px;font-size:25px;font-weight:600;line-height:1.55;letter-spacing:-0.2px;color:#1c1b19;"><span style="width:94px;flex-shrink:0;color:#7a5c3c;font-weight:700;">${esc(k)}</span><span style="min-width:0;flex:1;">${esc(v)}</span></div>`).join('')}</div>`
   :'';
 
  // 1. 백화점 룩북 히어로 (모바일 360px 고가독성 대형 타이포 + 각진 룩북 사진)
- let body=`<section data-product-intro data-aida="attention" style="padding:40px 44px 56px;background:#ffffff;">`
-  +`<div data-header-logos style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:24px;border-bottom:1px solid #e6e2d9;margin:0 0 36px;">`
+ let body=`<section data-product-intro data-aida="attention" style="padding:48px 44px 60px;background:#ffffff;">`
+  +`<div data-header-logos style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:28px;border-bottom:1px solid #e6e2d9;margin:0 0 46px;">`
   +`<div style="display:flex;align-items:center;gap:18px;min-width:0;">`
   +`<div data-giordano-logo style="width:186px;max-width:46%;">${photo(assetBase+'giordano-official.png','지오다노 공식 로고')}</div>`
   +`<span aria-hidden="true" style="width:1px;height:20px;background:#d4cfc4;flex-shrink:0;"></span>`
   +`<div data-lotte-logo style="width:164px;max-width:42%;">${photo(assetBase+'lotte-department-official.png','롯데백화점 공식 로고')}</div>`
   +`</div>`
-  +`<span style="font-size:22px;font-weight:700;color:#444;letter-spacing:-0.3px;white-space:nowrap;">롯데백화점 동탄점 공식 매장</span>`
+  +`<span style="font-size:22px;font-weight:700;color:#444;letter-spacing:-0.2px;white-space:nowrap;">롯데백화점 동탄점 공식 매장</span>`
   +`</div>`
-  +`<div style="display:flex;align-items:baseline;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:0 0 14px;">`
-  +`<h1 style="margin:0;font-size:28px;font-weight:600;line-height:1.42;color:#444;">${esc(headline)}</h1>${styleNumber}</div>`
-  +`<h2 data-attention-benefit data-template-main-title data-template-default-title="${esc(introLead)}" style="white-space:pre-line;overflow-wrap:anywhere;margin:0 0 28px;font-size:54px;font-weight:800;line-height:1.28;letter-spacing:-1.2px;color:#141414;">${esc(mainHeadlineText)}</h2>`
+  +`<div style="display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0 0 26px;">`
+  +`<h1 style="margin:0;font-size:28px;font-weight:600;line-height:1.52;letter-spacing:-0.2px;color:#444;">${esc(headline)}</h1>${styleNumber}</div>`
+  +`<h2 data-attention-benefit data-template-main-title data-template-default-title="${esc(introLead)}" style="white-space:pre-line;overflow-wrap:anywhere;margin:0 0 38px;font-size:54px;font-weight:800;line-height:1.4;letter-spacing:-0.6px;color:#141414;">${esc(mainHeadlineText)}</h2>`
   +chipsHtml
   +(hero?`<div data-product-hero style="background:#f5f3ee;">${photo(hero,heroAlt,isFullLengthGarment(p)?'':'aspect-ratio:4/5;object-fit:cover;object-position:center 15%;')}</div>`:'')
   +`</section>`
@@ -178,10 +178,10 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
 
  // 2. 공식 팩트 핵심 포인트 (모바일 1열 행 + 소구점 맞춤 백화점 에디토리얼 아이콘)
  if(points.length){
-  body+=`<section data-aida="interest" style="padding:60px 44px;background:#faf9f6;border-top:1px solid #ece8df;">`
+  body+=`<section data-aida="interest" style="padding:64px 44px;background:#faf9f6;border-top:1px solid #ece8df;">`
    +`<div data-product-point-heading>${sectionHead('고를 때 확인할 포인트',`01 — ${String(points.length).padStart(2,'0')}`)}</div>`
    +`<div data-product-points data-point-count="${points.length}" style="display:flex;flex-direction:column;">`
-   +points.map((point,i)=>`<div style="display:grid;grid-template-columns:84px minmax(0,1fr);gap:24px;align-items:start;padding:28px 0;${i?'border-top:1px solid #d8d2c6;':'padding-top:4px;'}"><div style="padding-top:4px;">${sellingPointEditorialIcon(point,p,{size:76})}</div><div style="min-width:0;"><span class="ss1-en" style="display:block;font-size:22px;font-weight:700;letter-spacing:0.8px;color:#7a5c3c;margin-bottom:6px;line-height:1.2;">POINT ${String(i+1).padStart(2,'0')}</span><h3 style="margin:0 0 10px;font-size:34px;font-weight:800;line-height:1.34;letter-spacing:-0.6px;color:#141414;">${esc(point.title)}</h3><p style="margin:0;font-size:27px;font-weight:500;line-height:1.6;color:#444;">${esc(point.description)}</p></div></div>`).join('')
+   +points.map((point,i)=>`<div style="display:grid;grid-template-columns:84px minmax(0,1fr);gap:24px;align-items:start;padding:34px 0;${i?'border-top:1px solid #d8d2c6;':'padding-top:8px;'}"><div style="padding-top:4px;">${sellingPointEditorialIcon(point,p,{size:76})}</div><div style="min-width:0;"><span class="ss1-en" style="display:block;font-size:22px;font-weight:700;letter-spacing:1px;color:#7a5c3c;margin-bottom:10px;line-height:1.25;">POINT ${String(i+1).padStart(2,'0')}</span><h3 style="margin:0 0 14px;font-size:34px;font-weight:800;line-height:1.42;letter-spacing:-0.3px;color:#141414;">${esc(point.title)}</h3><p style="margin:0;font-size:27px;font-weight:500;line-height:1.68;letter-spacing:-0.15px;color:#444;">${esc(point.description)}</p></div></div>`).join('')
    +`</div></section>`;
  }
 
