@@ -425,6 +425,8 @@ export function createSmartstoreRoutes({
         presets: SIZE_GUIDE_TIP_PRESETS,
         staffProfiles,
         staffNotePresets: STAFF_FIT_NOTE_PRESETS,
+        staffFitNotesByFit: STAFF_FIT_NOTES_BY_FIT,
+        staffFitNotesByKind: STAFF_FIT_NOTES_BY_KIND,
       });
       return true;
     }
