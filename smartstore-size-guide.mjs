@@ -245,10 +245,28 @@ function detectGender(product){
  const g=clean(product?.gender);
  if(/^(여성|여자|WOMEN|FEMALE)$/i.test(g))return 'women';
  if(/^(남성|남자|MEN|MALE)$/i.test(g))return 'men';
- const text=clean(`${product?.rawName||''} ${product?.name||''} ${(product?.sourceCategory||[]).join(' ')}`);
+ const catText=Object.values(product?.category||{}).filter(v=>typeof v==='string').join(' ');
+ const text=clean(`${product?.rawName||''} ${product?.name||''} ${catText} ${(product?.sourceCategory||[]).join(' ')}`);
  if(/여성|여자|WOMEN/i.test(text)&&!/남성|남자|\bMEN\b/i.test(text))return 'women';
  if(/남성|남자|\bMEN\b/i.test(text)&&!/여성|여자|WOMEN/i.test(text))return 'men';
  return 'unisex';
+}
+
+function inferStaffGender(staff){
+ const g=staff?.gender;
+ if(g==='men'||g==='women')return g;
+ const label=clean(staff?.label);
+ const id=clean(staff?.id);
+ if(/^여|우먼|여성/.test(label)||/female|woman/i.test(id))return 'women';
+ if(/^남|맨|남성|매니저/.test(label)||/male/i.test(id))return 'men';
+ return 'unisex';
+}
+
+function matchesProductGender(staff,productGender){
+ if(productGender!=='men'&&productGender!=='women')return true;
+ const sg=inferStaffGender(staff);
+ if(sg==='unisex')return true;
+ return sg===productGender;
 }
 
 function detectGarmentKind(product){
@@ -444,14 +462,15 @@ function alignStaffNoteForKind(note,kind,bottomStyle,fitFeel,index){
  return pool[index%pool.length].text;
 }
 
-function sanitizeStaffReviews(reviews,{kind='',bottomStyle='',fitFeel='regular'}={}){
+function sanitizeStaffReviews(reviews,{kind='',bottomStyle='',fitFeel='regular',gender='unisex'}={}){
  if(!Array.isArray(reviews))return [];
  const out=[];
  for(const item of reviews.slice(0,10)){
   const label=clean(item?.label).slice(0,24);
   if(!label)continue;
   const id=clean(item?.id).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,32);
-  const gender=['men','women','unisex'].includes(item?.gender)?item.gender:'unisex';
+  const staffGender=['men','women','unisex'].includes(item?.gender)?item.gender:'unisex';
+  if(!matchesProductGender({id,label,gender:staffGender},gender))continue;
   const height=clean(item?.height).replace(/[^0-9.~-]/g,'').slice(0,12);
   const weight=clean(item?.weight).replace(/[^0-9.~-]/g,'').slice(0,12);
   const usual=clean(item?.usual).slice(0,28);
@@ -459,7 +478,7 @@ function sanitizeStaffReviews(reviews,{kind='',bottomStyle='',fitFeel='regular'}
   const rawNote=clean(item?.note).slice(0,120);
   const note=alignStaffNoteForKind(rawNote,kind,bottomStyle,fitFeel,out.length);
   const enabled=item?.enabled===true;
-  out.push({id,label,gender,height,weight,usual,wornSize,note,enabled});
+  out.push({id,label,gender:staffGender,height,weight,usual,wornSize,note,enabled});
  }
  return out;
 }
@@ -515,7 +534,7 @@ export async function resolveSizeGuide(product,dataRoot){
   usualHeader:typeof saved.usualHeader==='string'&&clean(saved.usualHeader)?clean(saved.usualHeader).slice(0,24):base.usualHeader,
   mannequinNote:typeof saved.mannequinNote==='string'?clean(saved.mannequinNote).slice(0,80):null,
   rows:sanitizeRows(saved.rows,base.rows),
-  staffReviews:sanitizeStaffReviews(saved.staffReviews,{kind:base.kind,bottomStyle,fitFeel}),
+  staffReviews:sanitizeStaffReviews(saved.staffReviews,{kind:base.kind,bottomStyle,fitFeel,gender:base.gender}),
   managerTip:typeof saved.managerTip==='string'?clean(saved.managerTip).slice(0,220):base.managerTip,
   updatedAt:saved.updatedAt||null,
  };
@@ -532,7 +551,7 @@ export async function saveSizeGuideConfig(product,dataRoot,payload={}){
  const fitFeel=SIZE_GUIDE_FITS.some(f=>f.key===payload.fitFeel)?payload.fitFeel:base.fitFeel;
  const bottomStyle=base.kind==='bottom'?(BOTTOM_FIT_STYLES.some(s=>s.key===payload.bottomStyle)?payload.bottomStyle:base.bottomStyle):'';
  const rows=sanitizeRows(payload.rows,base.rows);
- const staffReviews=sanitizeStaffReviews(payload.staffReviews,{kind:base.kind,bottomStyle,fitFeel});
+ const staffReviews=sanitizeStaffReviews(payload.staffReviews,{kind:base.kind,bottomStyle,fitFeel,gender:base.gender});
  const managerTip=typeof payload.managerTip==='string'?clean(payload.managerTip).slice(0,220):base.managerTip;
  const usualHeader=typeof payload.usualHeader==='string'&&clean(payload.usualHeader)?clean(payload.usualHeader).slice(0,24):base.usualHeader;
  const mannequinNote=typeof payload.mannequinNote==='string'?clean(payload.mannequinNote).slice(0,80):null;
@@ -656,7 +675,8 @@ export function sizeGuideSection(product,{mannequinNote='',assetBase='',imageUrl
  const guide=product?.smartstoreDetail?.sizeGuide||defaultSizeGuide(product);
  if(!guide||guide.enabled!==true)return '';
  const hasRows=Array.isArray(guide.rows)&&guide.rows.length>0;
- const activeStaff=(Array.isArray(guide.staffReviews)?guide.staffReviews:[]).filter(s=>s.enabled===true&&clean(s.wornSize));
+ const activeStaff=(Array.isArray(guide.staffReviews)?guide.staffReviews:[])
+  .filter(s=>s.enabled===true&&clean(s.wornSize)&&matchesProductGender(s,guide.gender));
  if(!hasRows&&!activeStaff.length)return '';
  const usualHeader=guide.usualHeader||(guide.kind==='bottom'?'평소 허리':'평소 호수');
  const resolvedMannequin=typeof guide.mannequinNote==='string'?guide.mannequinNote:mannequinNote;

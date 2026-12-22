@@ -183,9 +183,26 @@ test('바지 상품은 스트레이트·와이드·슬림 핏 스타일을 구�
     });
     assert.equal(saved.kind, 'bottom');
     assert.equal(saved.bottomStyle, 'straight');
-    assert.ok(STAFF_FIT_NOTES_BY_KIND.bottom_straight.slim.some((p) => p.text === saved.staffReviews[0].note));
-    assert.ok(STAFF_FIT_NOTES_BY_KIND.bottom_straight.slim.some((p) => p.text === saved.staffReviews[1].note), '스트레이트 바지에 저장된 슬림·테이퍼드 프리셋도 스트레이트 전용으로 교정되어야 합니다');
-    assert.equal(saved.staffReviews[2].note, '발목까지 딱 떨어지는 기장이라 단화랑 잘 어울려요.');
+    assert.deepEqual(saved.staffReviews.map((s) => s.label), ['여직원 1', '여직원 2'], '여성 바지에는 남자 스태프가 자동 제외되어야 합니다');
+    assert.ok(STAFF_FIT_NOTES_BY_KIND.bottom_straight.slim.some((p) => p.text === saved.staffReviews[0].note), '스트레이트 바지에 저장된 슬림·테이퍼드 프리셋도 스트레이트 전용으로 교정되어야 합니다');
+    assert.equal(saved.staffReviews[1].note, '발목까지 딱 떨어지는 기장이라 단화랑 잘 어울려요.');
+
+    const menTop = {
+      style: '026980',
+      sourceUrl: 'https://www.giordano.co.kr/shop/detail.php?pno=026980',
+      gender: '남성',
+      name: '남성 테리 맨투맨 026980',
+      sizes: ['S', 'M', 'L', 'XL'],
+    };
+    const menSaved = await saveSizeGuideConfig(menTop, dataRoot, {
+      enabled: true,
+      fitFeel: 'regular',
+      staffReviews: [
+        { id: 'male-manager', label: '남매니저', gender: 'men', height: '175', weight: '77', usual: '100', wornSize: 'L', note: '어깨와 품이 정사이즈로 깔끔하게 떨어져 평소 호수 그대로 추천드려요.', enabled: true },
+        { id: 'female-staff-1', label: '여직원 1', gender: 'women', height: '162', weight: '51', usual: '55', wornSize: 'S', note: '부담 없는 스탠다드 핏이라 평소 입으시는 사이즈 선택 시 딱 보기 좋아요.', enabled: true },
+      ],
+    });
+    assert.deepEqual(menSaved.staffReviews.map((s) => s.label), ['남매니저'], '남성 상의에는 여자 스태프가 자동 제외되어야 합니다');
 
     const widePants = {
       style: '416999',

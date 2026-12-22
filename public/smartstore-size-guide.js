@@ -411,7 +411,7 @@
 
     for (const p of currentStaffProfiles) {
       const saved = byId.get(p.id) || byId.get(p.label);
-      const genderMatch = showAllStaff || prodGender === 'unisex' || p.gender === 'unisex' || p.gender === prodGender || saved?.enabled === true;
+      const genderMatch = showAllStaff || prodGender === 'unisex' || p.gender === 'unisex' || p.gender === prodGender;
       if (!genderMatch) continue;
       const defaultUsual = isBottom ? (p.usualBottom || p.usualTop) : (p.usualTop || p.usualBottom);
       result.push({
@@ -542,8 +542,11 @@
         enabled: card.querySelector('.sr-enabled')?.checked === true,
       };
     });
-    // 숨겨진 타성별 저장 항목 보존
-    const preserved = (currentGuide?.staffReviews || []).filter((s) => s.id && !visibleIds.has(s.id) && s.enabled && s.wornSize);
+    // 상품 성별이 공용일 때만 숨겨진 항목 보존 (남성/여성 전용 상품은 해당 성별만 유지)
+    const prodGender = currentGuide?.gender || 'unisex';
+    const preserved = prodGender === 'unisex'
+      ? (currentGuide?.staffReviews || []).filter((s) => s.id && !visibleIds.has(s.id) && s.enabled && s.wornSize)
+      : [];
     return [...collected, ...preserved];
   }
 
@@ -693,6 +696,11 @@
         currentGuide = null;
         renderPanel();
       } else if (force || data.style !== currentStyle || data.sourceUrl !== currentSourceUrl || !currentGuide) {
+        if (data.style !== currentStyle) {
+          showAllStaff = false;
+          const allChk = document.getElementById('sizeGuideShowAllStaff');
+          if (allChk) allChk.checked = false;
+        }
         currentStyle = data.style || '';
         currentSourceUrl = data.sourceUrl || '';
         currentProductSizes = Array.isArray(data.productSizes) ? data.productSizes : [];
