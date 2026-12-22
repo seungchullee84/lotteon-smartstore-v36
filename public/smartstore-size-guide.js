@@ -409,7 +409,7 @@
           <div class="staff-review-head">
             <label class="staff-review-check">
               <input type="checkbox" class="sr-enabled"${s.enabled ? ' checked' : ''}>
-              <img src="/smartstore-template/${esc(staffAvatarFile(s, i))}" alt="" aria-hidden="true" style="width:28px;height:28px;border-radius:50%;object-fit:cover;object-position:center 18%;border:1px solid #d4c7b4;flex-shrink:0;">
+              <img src="/smartstore-template/${esc(staffAvatarFile(s, i))}?v=2" alt="" aria-hidden="true" style="width:28px;height:28px;border-radius:50%;object-fit:cover;object-position:center 18%;border:1px solid #d4c7b4;flex-shrink:0;">
               <strong>${esc(s.label)}</strong>
               <span class="sr-gender-tag">${esc(GENDER_LABELS[s.gender] || '공용')}</span>
             </label>
