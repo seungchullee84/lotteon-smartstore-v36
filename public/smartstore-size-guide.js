@@ -15,7 +15,18 @@
   let showAllStaff = false;
   let loading = false;
 
-  function notesForFit(fitKey) {
+  function staffAvatarFile(staff, idx) {
+    const label = String(staff?.label || '');
+    const id = String(staff?.id || '');
+    const isWomen = staff?.gender === 'women' || /^여|우먼|여성/.test(label) || /female|woman/.test(id);
+    if (isWomen) {
+      if (/2/.test(label) || /2/.test(id)) return 'staff-female-2.jpg';
+      if (/1/.test(label) || /1/.test(id)) return 'staff-female-1.jpg';
+      return idx % 2 === 1 ? 'staff-female-2.jpg' : 'staff-female-1.jpg';
+    }
+    if (/매니저|점장|manager/i.test(label) || /manager/i.test(id)) return 'staff-male-manager.jpg';
+    return 'staff-male-staff.jpg';
+  }
     const key = ['slim', 'regular', 'loose'].includes(fitKey) ? fitKey : 'regular';
     const list = currentStaffFitNotesByFit?.[key];
     if (Array.isArray(list) && list.length) return list;
@@ -388,6 +399,7 @@
           <div class="staff-review-head">
             <label class="staff-review-check">
               <input type="checkbox" class="sr-enabled"${s.enabled ? ' checked' : ''}>
+              <img src="/smartstore-template/${esc(staffAvatarFile(s, i))}" alt="" aria-hidden="true" style="width:28px;height:28px;border-radius:50%;object-fit:cover;object-position:center 18%;border:1px solid #d4c7b4;flex-shrink:0;">
               <strong>${esc(s.label)}</strong>
               <span class="sr-gender-tag">${esc(GENDER_LABELS[s.gender] || '공용')}</span>
             </label>
@@ -604,6 +616,9 @@
       currentPresets = Array.isArray(data.presets) ? data.presets : currentPresets;
       currentStaffProfiles = Array.isArray(data.staffProfiles) ? data.staffProfiles : currentStaffProfiles;
       currentStaffNotePresets = Array.isArray(data.staffNotePresets) ? data.staffNotePresets : currentStaffNotePresets;
+      if (data.staffFitNotesByFit && typeof data.staffFitNotesByFit === 'object') {
+        currentStaffFitNotesByFit = data.staffFitNotesByFit;
+      }
       if (!data.hasProduct) {
         currentStyle = '';
         currentSourceUrl = '';
