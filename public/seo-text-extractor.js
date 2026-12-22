@@ -29,7 +29,7 @@
             <button id="seoTextSaveCurrent" type="button">💾 업로드 문구 저장</button>
             <button id="seoTextResetCurrent" type="button" class="secondary">↺ 자동 문구로 초기화</button>
             <button id="seoTextCopyCurrent" type="button" class="secondary">📋 상단 2줄 복사</button>
-            <button id="seoTextCopyCurrentBottom" type="button" class="secondary">📋 최하단 상세 복사</button>
+            <button id="seoTextCopyCurrentBottom" type="button" class="secondary">📋 최하단 서식 복사</button>
             <button id="seoTextCopyCurrentKw" type="button" class="secondary">🏷️ 핵심 키워드 복사</button>
           </div>
         </div>
@@ -112,13 +112,65 @@
   let batchItems = [];
   let copiedStyles = new Set();
   let currentKeywords = [];
-  let currentMiddleText = '';
+  let currentBottomRichHtml = '';
   let currentBannerUrl = 'https://shopping.naver.com/window/department/store/101731950';
   let lastLoadedStyle = '';
   let lastLoadedSourceUrl = '';
   let currentIsCustom = false;
   let dirtyCurrent = false;
   let saveTimer = null;
+
+  const SEO_RICH_FACT_RE = /(100%\s*정품|롯데백화점\s*동탄점(?:\s+지하\s*1층\s*지오다노|\s+지오다노\s+공식\s+매장)?|오전\s*11시\s*30분|주\s*7일|당일(?:\s+매장에서)?\s+출고|왕복\s*6,000원|수령\s+후\s+7일\s+이내|여유\s*·\s*오버핏|정사이즈|슬림하게\s*나옴|(?:남매니저|남직원|여직원\s*\d+)\([^)]+\)\s*[A-Za-z0-9가-힣]+\s*착용)/g;
+
+  function highlightClientRichFacts(escapedLine) {
+    return String(escapedLine || '').replace(
+      SEO_RICH_FACT_RE,
+      m => `<strong style="color:#7a5c3c;font-weight:700;">${m}</strong>`
+    );
+  }
+
+  function buildClientSeoRichHtml(text) {
+    const clean = String(text || '').replace(/\r\n?/g, '\n').trim();
+    if (!clean) return '';
+    const blocks = clean.split(/\n{2,}/).map(part => part.trim()).filter(Boolean);
+    const out = [];
+    for (let bIdx = 0; bIdx < blocks.length; bIdx++) {
+      const lines = blocks[bIdx].split('\n').map(l => l.trim()).filter(Boolean);
+      if (!lines.length) continue;
+      if (lines.length === 1 && /^(?:■ |\[.+\]$)/.test(lines[0])) {
+        const mt = bIdx === 0 ? '0' : '20px';
+        out.push(
+          `<p style="margin:${mt} 0 8px;font-size:16px;line-height:1.65;color:#7a5c3c;font-weight:700;letter-spacing:-0.2px;">`
+          + `<span style="color:#7a5c3c;font-size:16px;"><strong>${escapeHtml(lines[0])}</strong></span>`
+          + `</p>`
+        );
+        continue;
+      }
+      const rendered = lines.map((line, idx) => {
+        const br = idx < lines.length - 1 ? '<br>' : '';
+        if (/^Q\.\s*/.test(line)) {
+          return `<span style="color:#171717;font-size:16px;"><strong>${escapeHtml(line)}</strong></span>${br}`;
+        }
+        if (/^A\.\s*/.test(line)) {
+          const rest = escapeHtml(line.replace(/^A\.\s*/, ''));
+          return `<span style="color:#7a5c3c;font-size:16px;"><strong>A.</strong></span> <span style="color:#444444;font-size:16px;">${highlightClientRichFacts(rest)}</span>${br}`;
+        }
+        if (/^(?:•|-)\s*/.test(line)) {
+          const colonMatch = line.match(/^((?:•|-)\s*[^:]{1,42}:)\s*(.+)$/);
+          if (colonMatch) {
+            return `<span style="color:#171717;font-size:16px;"><strong>${escapeHtml(colonMatch[1])}</strong></span> <span style="color:#444444;font-size:16px;">${highlightClientRichFacts(escapeHtml(colonMatch[2]))}</span>${br}`;
+          }
+          return `<span style="color:#171717;font-size:16px;"><strong>${escapeHtml(line)}</strong></span>${br}`;
+        }
+        if (idx === 0 && lines.length > 1 && /^(?:소재|색상|사이즈|제조 정보|세탁·관리)/.test(line)) {
+          return `<span style="color:#171717;font-size:16px;"><strong>${escapeHtml(line)}</strong></span>${br}`;
+        }
+        return `<span style="color:#444444;font-size:16px;">${highlightClientRichFacts(escapeHtml(line))}</span>${br}`;
+      }).join('');
+      out.push(`<p style="margin:0 0 12px;font-size:16px;line-height:1.72;color:#444444;word-break:keep-all;">${rendered}</p>`);
+    }
+    return out.join('');
+  }
 
   function escapeHtml(s) {
     return String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -147,6 +199,47 @@
     const ok = document.execCommand('copy');
     ta.remove();
     if (!ok) throw Error('클립보드 복사에 실패했습니다. 텍스트를 직접 선택해 Ctrl+C 해 주세요.');
+  }
+
+  async function copyRichHtmlSafe(plainText, richHtml) {
+    const cleanPlain = String(plainText || '').trim();
+    const cleanHtml = String(richHtml || '').trim() || buildClientSeoRichHtml(cleanPlain);
+    if (!cleanPlain) throw Error('복사할 내용이 없습니다.');
+    if (navigator.clipboard?.write && typeof ClipboardItem === 'function' && cleanHtml) {
+      try {
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            'text/html': new Blob([cleanHtml], { type: 'text/html' }),
+            'text/plain': new Blob([cleanPlain], { type: 'text/plain' }),
+          }),
+        ]);
+        return { rich: true };
+      } catch {}
+    }
+    if (cleanHtml) {
+      try {
+        const host = document.createElement('div');
+        host.setAttribute('contenteditable', 'true');
+        host.style.position = 'fixed';
+        host.style.left = '-9999px';
+        host.style.top = '0';
+        host.style.opacity = '0';
+        host.style.pointerEvents = 'none';
+        host.innerHTML = cleanHtml;
+        document.body.appendChild(host);
+        const range = document.createRange();
+        range.selectNodeContents(host);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        const ok = document.execCommand('copy');
+        sel.removeAllRanges();
+        host.remove();
+        if (ok) return { rich: true };
+      } catch {}
+    }
+    await copyTextSafe(cleanPlain);
+    return { rich: false };
   }
 
   function formatKeywordChips(keywords) {
@@ -216,7 +309,10 @@
   let topPreviewText = null;
   let topPreviewStatus = null;
   let bottomPreviewBox = null;
+  let bottomPreviewRich = null;
   let bottomPreviewText = null;
+  let bottomPreviewEditToggle = null;
+  let bottomPreviewEditing = false;
   let bottomPreviewStatus = null;
   let manualCopyBar = null;
   let manualCopyStatus = null;
@@ -295,17 +391,43 @@
     bottomPreviewBox.hidden = true;
     bottomPreviewBox.innerHTML = `
       <div class="detail-seo-preview-head">
-        <span class="detail-seo-preview-badge">📝 최하단 자동 입력 · 네이버 상세 SEO (포인트·스펙·Q&amp;A)</span>
+        <span class="detail-seo-preview-badge">📝 최하단 통합 입력 · 핵심 포인트 · 공식 스펙 · AEO Q&amp;A (브론즈·차콜 강조)</span>
         <div class="detail-seo-preview-actions">
-          <span class="detail-seo-preview-note" data-seo-status>클릭해 바로 수정 · 1초 자동저장</span>
+          <span class="detail-seo-preview-note" data-seo-status>더블클릭 또는 [직접 수정]으로 편집</span>
+          <button type="button" class="detail-seo-preview-btn is-subtle" data-seo-toggle-edit>✏️ 직접 수정</button>
           <button type="button" class="detail-seo-preview-btn" data-seo-save>저장</button>
           <button type="button" class="detail-seo-preview-btn is-subtle" data-seo-reset="bottom">초기화</button>
         </div>
       </div>
-      <textarea class="detail-seo-preview-body" rows="10" spellcheck="false" aria-label="최하단 네이버 상세 SEO 텍스트 직접 수정" placeholder="클릭해서 최하단 상세 SEO 텍스트를 바로 수정할 수 있습니다."></textarea>
+      <div class="detail-seo-rich-view" data-seo-rich-view title="더블클릭하면 텍스트를 직접 수정할 수 있습니다."></div>
+      <textarea class="detail-seo-preview-body" rows="12" spellcheck="false" hidden aria-label="최하단 네이버 상세 SEO 텍스트 직접 수정" placeholder="클릭해서 최하단 상세 SEO 텍스트를 바로 수정할 수 있습니다."></textarea>
     `;
+    bottomPreviewRich = bottomPreviewBox.querySelector('[data-seo-rich-view]');
     bottomPreviewText = bottomPreviewBox.querySelector('.detail-seo-preview-body');
+    bottomPreviewEditToggle = bottomPreviewBox.querySelector('[data-seo-toggle-edit]');
     bottomPreviewStatus = bottomPreviewBox.querySelector('[data-seo-status]');
+
+    function setBottomEditMode(editing) {
+      bottomPreviewEditing = Boolean(editing);
+      if (bottomPreviewRich) bottomPreviewRich.hidden = bottomPreviewEditing;
+      if (bottomPreviewText) bottomPreviewText.hidden = !bottomPreviewEditing;
+      if (bottomPreviewEditToggle) {
+        bottomPreviewEditToggle.textContent = bottomPreviewEditing ? '👁 서식 미리보기' : '✏️ 직접 수정';
+      }
+      if (bottomPreviewEditing && bottomPreviewText) {
+        autoResizePreviewTextarea(bottomPreviewText, 200, 420);
+        bottomPreviewText.focus();
+      } else if (bottomPreviewRich && bottomPreviewText) {
+        bottomPreviewRich.innerHTML = buildClientSeoRichHtml(bottomPreviewText.value);
+      }
+    }
+
+    bottomPreviewEditToggle?.addEventListener('click', () => {
+      setBottomEditMode(!bottomPreviewEditing);
+    });
+    bottomPreviewRich?.addEventListener('dblclick', () => {
+      setBottomEditMode(true);
+    });
 
     topPreviewText.addEventListener('input', () => {
       autoResizePreviewTextarea(topPreviewText, 56, 140);
@@ -314,8 +436,10 @@
       scheduleAutoSave();
     });
     bottomPreviewText.addEventListener('input', () => {
-      autoResizePreviewTextarea(bottomPreviewText, 180, 360);
+      autoResizePreviewTextarea(bottomPreviewText, 200, 420);
       currentBottomBox.value = bottomPreviewText.value;
+      currentBottomRichHtml = buildClientSeoRichHtml(bottomPreviewText.value);
+      if (bottomPreviewRich) bottomPreviewRich.innerHTML = currentBottomRichHtml;
       setPreviewSaveStatus('수정 중… 잠시 후 자동 저장');
       scheduleAutoSave();
     });
@@ -336,13 +460,12 @@
     manualCopyBar.hidden = true;
     manualCopyBar.innerHTML = `
       <div class="detail-manual-copy-head">
-        <strong>📋 수동 복붙 바로가기</strong>
-        <span class="detail-manual-copy-status" data-manual-status>저장한 분할 PNG를 편집기에 드래그한 뒤 버튼 1번씩 눌러 Ctrl+V 하세요.</span>
+        <strong>📋 수동 복붙 바로가기 (2단 통합 · 서식 포함)</strong>
+        <span class="detail-manual-copy-status" data-manual-status>분할 PNG를 편집기에 드래그한 뒤 상단·하단 버튼 1번씩 눌러 Ctrl+V 하세요.</span>
       </div>
       <div class="detail-manual-copy-actions">
         <button type="button" class="secondary" data-manual-copy="top">① 상단 SEO 복사</button>
-        <button type="button" class="secondary" data-manual-copy="middle">② 중단 포인트 복사</button>
-        <button type="button" class="secondary" data-manual-copy="bottom">③ 하단 스펙·Q&amp;A 복사</button>
+        <button type="button" class="secondary" data-manual-copy="bottom">② 하단 스펙·Q&amp;A 서식 복사</button>
         <button type="button" class="secondary" data-manual-copy="banner">🔗 배너 링크 복사</button>
         <button type="button" class="secondary" data-manual-open-folder>📂 저장 폴더 열기</button>
       </div>
@@ -371,11 +494,11 @@
       const btn = e.target.closest('[data-manual-copy]');
       if (!btn) return;
       const kind = btn.dataset.manualCopy;
+      const bottomVal = (bottomPreviewText?.value || currentBottomBox.value || '').trim();
       const map = {
-        top: { text: (topPreviewText?.value || currentBox.value || '').trim(), label: '① 상단 SEO 텍스트 (편집기 맨 위에 Ctrl+V)' },
-        middle: { text: String(currentMiddleText || '').trim(), label: '② 중단 핵심 포인트 (01 이미지와 02 공식상세 사이에 Ctrl+V)' },
-        bottom: { text: (bottomPreviewText?.value || currentBottomBox.value || '').trim(), label: '③ 하단 스펙·Q&A (편집기 맨 아래에 Ctrl+V)' },
-        banner: { text: String(currentBannerUrl || '').trim(), label: '🔗 스토어 배너 링크 (03 배너 이미지 클릭 → 링크에 Ctrl+V)' },
+        top: { text: (topPreviewText?.value || currentBox.value || '').trim(), rich: false, label: '① 상단 SEO 텍스트 (편집기 맨 위에 Ctrl+V)' },
+        bottom: { text: bottomVal, rich: true, html: buildClientSeoRichHtml(bottomVal) || currentBottomRichHtml, label: '② 하단 포인트·스펙·Q&A (브론즈·차콜 강조 서식 포함 · 맨 아래 Ctrl+V)' },
+        banner: { text: String(currentBannerUrl || '').trim(), rich: false, label: '🔗 스토어 배너 링크 (배너 이미지 클릭 → 링크에 Ctrl+V)' },
       };
       const picked = map[kind];
       if (!picked?.text) {
@@ -383,15 +506,24 @@
         return;
       }
       try {
-        await copyTextSafe(picked.text);
-        if (manualCopyStatus) manualCopyStatus.textContent = `✓ 복사 완료 · ${picked.label}`;
+        if (picked.rich) {
+          const res = await copyRichHtmlSafe(picked.text, picked.html);
+          if (manualCopyStatus) {
+            manualCopyStatus.textContent = res.rich
+              ? `✓ 서식 복사 완료 · ${picked.label}`
+              : `✓ 텍스트 복사 완료 · ${picked.label}`;
+          }
+        } else {
+          await copyTextSafe(picked.text);
+          if (manualCopyStatus) manualCopyStatus.textContent = `✓ 복사 완료 · ${picked.label}`;
+        }
       } catch (err) {
         if (manualCopyStatus) manualCopyStatus.textContent = err.message || '복사에 실패했습니다.';
       }
     });
   }
 
-  function updateDetailSeoPreview(topText, bottomText) {
+  function updateDetailSeoPreview(topText, bottomText, bottomRichHtml = '') {
     const rawTop = String(topText || '');
     const rawBottom = String(bottomText || '');
     const hasTop = Boolean(rawTop.trim());
@@ -403,11 +535,16 @@
     }
     if (bottomPreviewBox && bottomPreviewText) {
       if (document.activeElement !== bottomPreviewText) bottomPreviewText.value = rawBottom.trim();
+      const resolvedRich = String(bottomRichHtml || '').trim() || buildClientSeoRichHtml(rawBottom.trim());
+      currentBottomRichHtml = resolvedRich;
+      if (bottomPreviewRich) bottomPreviewRich.innerHTML = resolvedRich;
       bottomPreviewBox.hidden = !hasBottom && document.activeElement !== bottomPreviewText;
-      if (!bottomPreviewBox.hidden) autoResizePreviewTextarea(bottomPreviewText, 180, 360);
+      if (!bottomPreviewBox.hidden && bottomPreviewEditing) {
+        autoResizePreviewTextarea(bottomPreviewText, 200, 420);
+      }
     }
     if (manualCopyBar) {
-      manualCopyBar.hidden = !(hasTop || hasBottom || Boolean(String(currentMiddleText || '').trim()));
+      manualCopyBar.hidden = !(hasTop || hasBottom);
     }
   }
 
@@ -421,7 +558,7 @@
   function applyCurrentPayload(data, { quiet = false, customMsg = '' } = {}) {
     currentBox.value = data.text || '';
     currentBottomBox.value = data.bottomText || '';
-    currentMiddleText = data.middleText || '';
+    currentBottomRichHtml = data.bottomRichHtml || buildClientSeoRichHtml(data.bottomText || '');
     if (data.bannerUrl) currentBannerUrl = data.bannerUrl;
     currentKeywords = Array.isArray(data.keywords) ? data.keywords : [];
     lastLoadedStyle = data.style || '';
@@ -434,7 +571,7 @@
     else if (data.isCustomBottom) customStateEl.textContent = '최하단 상세 직접 저장됨';
     updateLineCounter();
     updateBadge();
-    updateDetailSeoPreview(currentBox.value, currentBottomBox.value);
+    updateDetailSeoPreview(currentBox.value, currentBottomBox.value, currentBottomRichHtml);
 
     if (currentKeywords.length) {
       currentKwEl.innerHTML = `<span class="seo-kw-label">추천 키워드 ${currentKeywords.length}개 (클릭 시 복사 · Shift+클릭 시 상단 2줄 추가):</span>${formatKeywordChips(currentKeywords)}`;
@@ -679,8 +816,8 @@
 
   copyCurBottomBtn.onclick = async () => {
     try {
-      await copyTextSafe(currentBottomBox.value);
-      setMsg(currentMsg, `✓ ${lastLoadedStyle || '현재 품번'} 최하단 상세 SEO 텍스트를 복사했습니다.`);
+      const res = await copyRichHtmlSafe(currentBottomBox.value, buildClientSeoRichHtml(currentBottomBox.value));
+      setMsg(currentMsg, `✓ ${lastLoadedStyle || '현재 품번'} 최하단 상세 SEO를 ${res.rich ? '브론즈·차콜 강조 서식 포함으로 ' : ''}복사했습니다.`);
     } catch (e) {
       setMsg(currentMsg, e.message, true);
     }
@@ -782,8 +919,8 @@
       const bi = resultsEl.querySelector(`[data-edit-bottom-idx="${idx}"]`);
       const content = bi ? bi.value : item.bottomText;
       try {
-        await copyTextSafe(content);
-        setMsg(batchMsg, `✓ ${item.style} 최하단 상세 SEO 텍스트 복사 완료 · 상세 맨 아래에 Ctrl+V로 붙여넣으세요.`);
+        const res = await copyRichHtmlSafe(content, buildClientSeoRichHtml(content));
+        setMsg(batchMsg, `✓ ${item.style} 최하단 상세 SEO ${res.rich ? '서식 ' : ''}복사 완료 · 상세 맨 아래에 Ctrl+V로 붙여넣으세요.`);
       } catch (err) {
         setMsg(batchMsg, err.message, true);
       }
