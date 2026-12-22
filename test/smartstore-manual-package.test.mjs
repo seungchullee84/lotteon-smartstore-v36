@@ -75,8 +75,12 @@ test('수동 업로드 패키지가 분할 PNG와 상·중·하단 SEO 텍스트
   }
 });
 
-test('buildManualSeoTextDocument는 빈 텍스트 구간도 깨지지 않고 안내를 출력한다', () => {
-  const doc = buildManualSeoTextDocument({ style: '375908', template: 2 });
+test('buildManualSeoTextDocument는 빈 텍스트 구간도 깨지지 않고 2단 안내를 출력한다', () => {
+  const doc = buildManualSeoTextDocument({ style: '375908', template: 2, topText: '상단 2줄', bottomText: '[상품 핵심 포인트]\n- 가벼운 착용감' });
   assert.match(doc, /품번: 375908 \| 템플릿 2/);
+  assert.match(doc, /상단\/최하단 2단 텍스트/);
+  assert.match(doc, /2\. 최하단 핵심 포인트 · 소재·세탁 스펙 & AEO Q&A/);
+  assert.match(doc, /3\. 스토어 배너 클릭 링크/);
+  assert.equal(/중단 핵심 포인트/.test(doc), false, '2단 모드에서는 중단 안내가 나오지 않아야 합니다');
   assert.match(doc, /https:\/\/shopping\.naver\.com\/window\/department\/store\/101731950/);
 });
