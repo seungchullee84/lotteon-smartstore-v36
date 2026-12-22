@@ -6,6 +6,7 @@ import path from 'node:path';
 import {
  buildSmartstoreSeoTopText,
  buildSmartstoreSeoMiddleText,
+ buildSmartstoreSeoRichHtml,
  injectSmartstorePreviewSeoBlocks,
  buildSmartstoreStyleLine,
  buildComplementaryDetailTitle,
@@ -102,7 +103,10 @@ test('트레이닝팬츠 상품은 상단 2줄 + 최하단 2·3·4번(포인트�
  assert.match(middle,/- 부드러운 기모 안감: 기모 가공으로 보온성을 높였어요\./);
 
  const bottom=buildSmartstoreSeoBottomText(product);
- assert.equal(bottom.includes('부드러운 기모 안감'),false,'중단에 들어간 핵심 포인트는 최하단에 중복 노출하지 않아야 합니다');
+ assert.match(bottom,/\[상품 핵심 포인트\]/);
+ assert.match(bottom,/- 부드러운 기모 안감\n기모 가공으로 보온성을 높였어요\./);
+ const bottomWithoutPoints=buildSmartstoreSeoBottomText(product,[],{includePoints:false});
+ assert.equal(bottomWithoutPoints.includes('부드러운 기모 안감'),false,'includePoints:false 옵션이면 핵심 포인트를 제외할 수 있어야 합니다');
  assert.match(bottom,/\[소재 및 관리 안내\]/);
  assert.match(bottom,/소재\n면 60%, 폴리에스터 40%/);
  assert.match(bottom,/색상 \(총 2종\)\n블랙, 그레이/);
@@ -662,7 +666,19 @@ test('AEO·GEO 보강: 의류는 사이즈·핏·스태프 실착과 교환·동
  assert.match(bottom,/Q\. 교환·반품이나 매장 방문·상담은 어떻게 하나요\?/);
  assert.match(bottom,/왕복 6,000원/);
  assert.match(bottom,/동탄역로 160/);
- const totalLen=(top+middle+bottom).length;
- assert.ok(totalLen>=650&&totalLen<=1450,`총 SEO/AEO/GEO 분량 적정 범위 확인: ${totalLen}자`);
+ const totalLen=(top+bottom).length;
+ assert.ok(totalLen>=650&&totalLen<=1450,`총 2단 SEO/AEO/GEO 분량 적정 범위 확인: ${totalLen}자`);
  assert.equal(/026980/.test(middle+bottom),false,'중·하단에 품번이 노출되지 않아야 합니다');
+
+ const rich=buildSmartstoreSeoRichHtml(bottom);
+ assert.match(rich,/color:#7a5c3c;font-size:16px;"><strong>\[상품 핵심 포인트\]<\/strong>/);
+ assert.match(rich,/color:#7a5c3c;font-size:16px;"><strong>\[소재 및 관리 안내\]<\/strong>/);
+ assert.match(rich,/color:#7a5c3c;font-size:16px;"><strong>\[자주 묻는 질문\]<\/strong>/);
+ assert.match(rich,/color:#171717;font-size:16px;"><strong>Q\. 정품인가요\? 어디에서 출고되나요\?<\/strong>/);
+ assert.match(rich,/<strong style="color:#7a5c3c;font-weight:700;">100% 정품<\/strong>/);
+ assert.match(rich,/<strong style="color:#7a5c3c;font-weight:700;">오전 11시 30분<\/strong>/);
+ assert.match(rich,/<strong style="color:#7a5c3c;font-weight:700;">왕복 6,000원<\/strong>/);
+ assert.match(rich,/<strong style="color:#7a5c3c;font-weight:700;">남매니저\(175cm·77kg\) L 착용<\/strong>/);
+ const xssRich=buildSmartstoreSeoRichHtml('[테스트]\n\nQ. <script>alert(1)</script>');
+ assert.equal(/<script>/i.test(xssRich),false,'리치 HTML 생성 시 스크립트 태그를 반드시 이스케이프해야 합니다');
 });
