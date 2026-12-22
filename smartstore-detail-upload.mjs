@@ -15,7 +15,7 @@ import {STORE_BANNER_URL} from './smartstore-store-banner.mjs';
 import {normalizeSmartstoreProductLink} from './smartstore-product-link.mjs';
 import {isSmartstoreDetailEditUrl,waitForSmartstoreScope} from './smartstore-detail-only.mjs';
 import {bindSmartstoreDraft} from './smartstore-upload-recovery.mjs';
-import {normalizeSeoTextForCompare} from './smartstore-seo-text.mjs';
+import {normalizeSeoTextForCompare,buildSmartstoreSeoRichHtml} from './smartstore-seo-text.mjs';
 export async function waitForSmartstoreEditorInput(editor,{check=()=>{},timeout=30000}={}){
  check();
  const raw=editor?.__rawPage||editor;
@@ -454,7 +454,57 @@ async function ensureTrailingEditorTextComponent(editor,{check=()=>{}}={}){
  return await isLastText();
 }
 
-export async function insertSmartstoreBottomSeoText(editor,text,{check=()=>{},log=()=>{}}={}){
+async function pasteSmartstoreRichHtml(editor,plainText,richHtml,{check=()=>{}}={}){
+ const raw=editor?.__rawPage||editor;
+ if(!raw||typeof raw.frames!=='function'||!richHtml)return false;
+ const plainLines=String(plainText||'').split('\n').map(s=>s.trim()).filter(Boolean);
+ const probeTarget=normalizeSeoTextForCompare(plainLines.at(-1)||plainLines[0]||'').slice(-18);
+ if(!probeTarget)return false;
+ try{
+  check();
+  const beforeNorm=normalizeSeoTextForCompare(
+   await editor.locator('.se-component.se-text').evaluateAll(nodes=>nodes.map(n=>n.innerText||'').join('')).catch(()=>'')
+  );
+  const dispatched=await editor.evaluate(({html,text})=>{
+   try{
+    const dt=new DataTransfer();
+    dt.setData('text/html',html);
+    dt.setData('text/plain',text);
+    const active=document.activeElement;
+    let target=active;
+    if(active&&active.tagName==='IFRAME'){
+     try{
+      const doc=active.contentDocument;
+      if(doc?.body)target=doc.activeElement||doc.body;
+     }catch{}
+    }
+    const ev=new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:dt});
+    if(target){
+     target.dispatchEvent(ev);
+     return true;
+    }
+    document.dispatchEvent(ev);
+    return true;
+   }catch{
+    return false;
+   }
+  },{html:richHtml,text:plainText}).catch(()=>false);
+  if(!dispatched)return false;
+  await new Promise(r=>setTimeout(r,260));
+  await editor.evaluate(()=>new Promise(requestAnimationFrame)).catch(()=>{});
+  const afterNorm=normalizeSeoTextForCompare(
+   await editor.locator('.se-component.se-text').evaluateAll(nodes=>nodes.map(n=>n.innerText||'').join('')).catch(()=>'')
+  );
+  if(afterNorm.length>beforeNorm.length&&afterNorm.includes(probeTarget)){
+   return true;
+  }
+  return false;
+ }catch{
+  return false;
+ }
+}
+
+export async function insertSmartstoreBottomSeoText(editor,text,{check=()=>{},log=()=>{},richHtml=''}={}){
  const rawLines=String(text||'').replace(/\r\n?/g,'\n').split('\n').map(s=>s.trim());
  const paragraphs=[];
  let current=[];
@@ -479,6 +529,15 @@ export async function insertSmartstoreBottomSeoText(editor,text,{check=()=>{},lo
  check();
  await editor.keyboard.press('End');
  await editor.keyboard.press('Enter');
+ if(richHtml){
+  const pasted=await pasteSmartstoreRichHtml(editor,text,richHtml,{check});
+  if(pasted){
+   const totalLines=paragraphs.reduce((acc,lines)=>acc+lines.length,0);
+   log(`상세 최하단 SEO 서식 붙여넣기 완료 · ${paragraphs.length}단락(${totalLines}줄 · 브론즈·차콜 강조 · 크기 16)`);
+   return true;
+  }
+  log('편집기 HTML 서식 붙여넣기 미반영 → 글자 크기 16 안전 타이핑으로 자동 전환');
+ }
  await ensureSmartstoreEditorFontSize16(editor,{check});
  for(let p=0;p<paragraphs.length;p++){
   const lines=paragraphs[p];
@@ -618,7 +677,8 @@ export async function uploadSmartstoreDetail(page,parts,{check:checkForm=()=>{},
   if(!parts.bannerLinkSubmitted)await applySmartstoreBannerLink(editor,parts,{check,log});
   if(parts.seoBottomText&&!resume?.seoBottomTextInserted){
    try{
-    const inserted=await insertSmartstoreBottomSeoText(editor,parts.seoBottomText,{check,log});
+    const richHtml=parts.seoBottomRichHtml||buildSmartstoreSeoRichHtml(parts.seoBottomText);
+    const inserted=await insertSmartstoreBottomSeoText(editor,parts.seoBottomText,{check,log,richHtml});
     if(inserted&&resume)resume.seoBottomTextInserted=true;
    }catch(e){
     check();

@@ -23,8 +23,8 @@ import { saveSmartstoreAIKey } from './smartstore-ai-settings.mjs';
 import { smartstoreUploadParts } from './smartstore-detail-upload.mjs';
 import {
   buildSmartstoreSeoTopText,
-  buildSmartstoreSeoMiddleText,
   buildSmartstoreSeoBottomText,
+  buildSmartstoreSeoRichHtml,
   buildComplementaryDetailTitle,
   buildSmartstoreSeoBottomTextFromKeywords,
   applyKeywordsToSeoTopText,
@@ -227,19 +227,20 @@ export function createSmartstoreRoutes({
     });
     const parts = await prepareSmartstoreParts(output, folder, detail, workRoot, { signal, log, style: product.style });
     try {
-      const { text: seoTopText, middleText: seoMiddleText, bottomText: seoBottomText } = await buildSeoTextAndKeywords(product);
+      const { text: seoTopText, bottomText: seoBottomText, bottomRichHtml: seoBottomRichHtml } = await buildSeoTextAndKeywords(product);
       if (seoTopText) parts.seoTopText = seoTopText;
-      if (seoMiddleText) parts.seoMiddleText = seoMiddleText;
       if (seoBottomText) parts.seoBottomText = seoBottomText;
+      if (seoBottomRichHtml) parts.seoBottomRichHtml = seoBottomRichHtml;
     } catch {
       const resolved = resolveSmartstoreSeoText(product, {
         text: buildSmartstoreSeoTopText(product),
         bottomText: buildSmartstoreSeoBottomText(product, []),
       });
-      const middleText = buildSmartstoreSeoMiddleText(product);
       if (resolved.text) parts.seoTopText = resolved.text;
-      if (middleText) parts.seoMiddleText = middleText;
-      if (resolved.bottomText) parts.seoBottomText = resolved.bottomText;
+      if (resolved.bottomText) {
+        parts.seoBottomText = resolved.bottomText;
+        parts.seoBottomRichHtml = buildSmartstoreSeoRichHtml(resolved.bottomText);
+      }
     }
     return { detail, parts };
   }
@@ -315,13 +316,13 @@ export function createSmartstoreRoutes({
       keywordSource = tagRes?.source || '';
     } catch {}
     const autoText = buildSmartstoreSeoTopText(product, keywords);
-    const middleText = buildSmartstoreSeoMiddleText(product);
     const autoBottomText = buildSmartstoreSeoBottomText(product, keywords);
     const resolved = resolveSmartstoreSeoText(product, { text: autoText, bottomText: autoBottomText });
     return {
       text: resolved.text,
-      middleText,
+      middleText: '',
       bottomText: resolved.bottomText,
+      bottomRichHtml: buildSmartstoreSeoRichHtml(resolved.bottomText),
       autoText: resolved.autoText,
       autoBottomText: resolved.autoBottomText,
       isCustomTop: resolved.isCustomTop,
@@ -372,7 +373,7 @@ export function createSmartstoreRoutes({
         return true;
       }
       const merged = await enrichCurrentProductForSeo(product);
-      const { text, middleText, bottomText, autoText, autoBottomText, isCustomTop, isCustomBottom, keywords, existingTags, keywordSource } = await buildSeoTextAndKeywords(merged);
+      const { text, middleText, bottomText, bottomRichHtml, autoText, autoBottomText, isCustomTop, isCustomBottom, keywords, existingTags, keywordSource } = await buildSeoTextAndKeywords(merged);
       json(res, 200, {
         ok: true,
         style: merged.style,
@@ -381,6 +382,7 @@ export function createSmartstoreRoutes({
         text,
         middleText: middleText || '',
         bottomText,
+        bottomRichHtml: bottomRichHtml || '',
         autoText,
         autoBottomText,
         isCustomTop,
@@ -599,7 +601,6 @@ export function createSmartstoreRoutes({
       let preview = localSmartstorePreview(p).html;
       try {
         const showAllSeo = url.searchParams.get('seoAll') === '1';
-        const middleText = buildSmartstoreSeoMiddleText(p);
         if (showAllSeo) {
           const resolvedSeo = resolveSmartstoreSeoText(p, {
             text: buildSmartstoreSeoTopText(p),
@@ -607,12 +608,9 @@ export function createSmartstoreRoutes({
           });
           preview = injectSmartstorePreviewSeoBlocks(preview, {
             topText: resolvedSeo.text,
-            middleText,
+            middleText: '',
             bottomText: resolvedSeo.bottomText,
           });
-        } else {
-          // 웹 UI 미리보기(#detailPreview) 위·아래에 직접 편집 가능한 상·하단 SEO 박스가 표시되므로 iframe 내부에는 중단 텍스트만 중복 없이 표시
-          preview = injectSmartstorePreviewSeoBlocks(preview, { middleText });
         }
       } catch {}
       res.end(comparison ? preview.replace('<body>', () => '<body>' + linkedComparisonPreview(comparison)) : preview);
@@ -1506,7 +1504,7 @@ export function createSmartstoreRoutes({
       parts,
       seoTexts: {
         topText: seo.text,
-        middleText: seo.middleText,
+        middleText: '',
         bottomText: seo.bottomText,
       },
       saveFolder,

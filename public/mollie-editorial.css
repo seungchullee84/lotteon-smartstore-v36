@@ -2600,6 +2600,40 @@ html {
   max-height: 420px;
   overflow-y: auto;
 }
+.detail-seo-rich-view {
+  padding: 16px 18px;
+  background: #ffffff;
+  border: 1px solid #e5dfd4;
+  border-left: 3px solid #7a5c3c;
+  border-radius: 8px;
+  max-height: 440px;
+  overflow-y: auto;
+  font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.detail-seo-rich-view:hover {
+  border-color: #c5b39b;
+  box-shadow: 0 2px 8px rgba(122, 92, 60, 0.08);
+}
+.detail-seo-rich-view p:last-child {
+  margin-bottom: 0 !important;
+}
+.detail-seo-preview.is-bottom {
+  border-color: #c5b39b;
+  background: #faf8f4;
+}
+.detail-seo-preview.is-bottom .detail-seo-preview-badge {
+  color: #7a5c3c;
+}
+.detail-seo-preview.is-bottom .detail-seo-preview-btn:not(.is-subtle) {
+  background: #7a5c3c;
+  border-color: #7a5c3c;
+}
+.detail-seo-preview.is-bottom .detail-seo-preview-btn:not(.is-subtle):hover {
+  background: #61482d;
+}
 
 /* ── 매장 SALES 4분면 SEO 진단 패널 (B안) ───────────────────────────────── */
 .sales-diag-panel {
