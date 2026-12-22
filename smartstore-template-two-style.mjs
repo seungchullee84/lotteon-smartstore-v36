@@ -231,17 +231,17 @@ export const templateTwoCss=`
   margin:0;
 }
 
-/* 4. 컬러 팔레트 (4색 이하 2열 · 5색 이상 3열) */
+/* 4. 컬러 팔레트 (한 줄 최대 4장 나열) */
 .ss2-palette{
   margin:0;
-  padding:64px 44px;
+  padding:64px 36px;
   background:var(--card);
   border-bottom:1px solid var(--border);
 }
 .ss2-palette-grid{
   display:grid;
-  grid-template-columns:repeat(var(--columns,3),minmax(0,1fr));
-  gap:32px 18px;
+  grid-template-columns:repeat(var(--columns,4),minmax(0,1fr));
+  gap:28px 14px;
   align-items:start;
 }
 .ss2-palette-item{
@@ -256,14 +256,14 @@ export const templateTwoCss=`
 }
 .ss2-palette-name{
   display:block;
-  margin-top:14px;
-  padding-top:12px;
+  margin-top:12px;
+  padding-top:10px;
   border-top:1.5px solid var(--ink);
 }
 .ss2-palette-num{
   display:block;
   font-family:'Poppins','Pretendard',sans-serif;
-  font-size:22px;
+  font-size:20px;
   font-weight:800;
   letter-spacing:0.04em;
   line-height:1.2;
@@ -272,27 +272,29 @@ export const templateTwoCss=`
 }
 .ss2-palette-label{
   display:block;
-  font-size:26px;
-  line-height:1.3;
+  font-size:23px;
+  line-height:1.28;
   font-weight:800;
-  letter-spacing:-0.025em;
+  letter-spacing:-0.03em;
   color:var(--ink);
 }
-.ss2-palette-label-long{font-size:23px}
+.ss2-palette-label-mid{font-size:20px}
+.ss2-palette-label-long{font-size:18px}
+.ss2-palette-grid[data-palette-cols="3"] .ss2-palette-num{font-size:22px}
+.ss2-palette-grid[data-palette-cols="3"] .ss2-palette-label{font-size:26px}
+.ss2-palette-grid[data-palette-cols="3"] .ss2-palette-label-long{font-size:23px}
+.ss2-palette-grid[data-palette-cols="2"] .ss2-palette-num,
+.ss2-palette-grid[data-palette-cols="1"] .ss2-palette-num{font-size:22px}
 .ss2-palette-grid[data-palette-cols="2"] .ss2-palette-label,
-.ss2-palette-grid[data-palette-cols="1"] .ss2-palette-label{
-  font-size:30px;
-}
+.ss2-palette-grid[data-palette-cols="1"] .ss2-palette-label{font-size:30px}
 .ss2-palette-grid[data-palette-cols="2"] .ss2-palette-label-long,
-.ss2-palette-grid[data-palette-cols="1"] .ss2-palette-label-long{
-  font-size:27px;
-}
+.ss2-palette-grid[data-palette-cols="1"] .ss2-palette-label-long{font-size:27px}
 .ss2-pending{
   aspect-ratio:3 / 4;
   display:flex;
   align-items:center;
   justify-content:center;
-  font-size:23px;
+  font-size:21px;
   font-weight:600;
   color:var(--muted);
   background:var(--soft);

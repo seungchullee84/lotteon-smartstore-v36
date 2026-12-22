@@ -13,7 +13,7 @@ import {templateTwoCss} from './smartstore-template-two-style.mjs';
 import {templateTwoSxoBody,templateTwoSxoCss} from './smartstore-template-two-sxo.mjs';
 
 export {mannequinWearingNote,productSellingPoints};
-export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-magazine-20261222-v5';
+export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-magazine-20261222-v6';
 const shippingPromoAssets={men:'shipping-promo-men.png',women:'shipping-promo-women.png',neutral:STORE_SHIPPING_PROMO_ASSET};
 export const TEMPLATE_ASSET_NAMES=['giordano-official.png','lotte-department-official.png','store.jpg','GowunDodum-Regular.ttf',...Object.values(shippingPromoAssets)];
 export const TEMPLATE_ASSET_BASE='https://raw.githubusercontent.com/seungchullee84/lotteon-smartstore-v36/main/public/smartstore-template/';
@@ -44,17 +44,17 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
  }
 
  if(groups.length){
-  const paletteCols=groups.length<=4?Math.min(2,groups.length):3;
+  const paletteCols=Math.min(4,groups.length);
   body+=`<section class="ss2-palette"><div class="ss2-section-bar"><h2 class="ss2-section-title">색상, 한눈에 비교해 보세요.</h2><span class="ss2-section-index">${groups.length} COLORS</span></div><div data-color-palette class="ss2-palette-grid" data-palette-cols="${paletteCols}" style="--columns:${paletteCols}">`;
   for(const g of groups){
    const front=(draft?.acceptAllFolderPhotos?draft.paletteImages?.[g.color]:g.urls[0])||draft?.paletteImages?.[g.color],tag=includeNavigation&&g.urls.length?'a':'div';
    const numMatch=g.color.match(/^\s*(\d{2})\s*(.+)$/);
    const colorNameText=numMatch?numMatch[2]:g.color;
-   const isLong=colorNameText.length>=9;
+   const sizeClass=colorNameText.length>=9?' ss2-palette-label-long':colorNameText.length>=7?' ss2-palette-label-mid':'';
    const labelHtml=numMatch
-    ?`<span class="ss2-palette-num">${esc(numMatch[1])}</span><span class="ss2-palette-label${isLong?' ss2-palette-label-long':''}">${esc(numMatch[2])}</span>`
-    :`<span class="ss2-palette-label${isLong?' ss2-palette-label-long':''}">${esc(g.color)}</span>`;
-   body+=`<${tag} class="ss2-palette-item" data-palette-color="${esc(g.color)}"${tag==='a'?' href="#smartstore-color-'+g.index+'"':''}><div class="ss2-palette-photo">${front?photo(front,g.color+(draft?.paletteSources?.[g.color]==='official'?' 공식 상품 사진':' 정면')):'<div data-palette-photo-pending class="ss2-pending">사진 준비 중</div>'}</div><span class="ss2-palette-name">${labelHtml}</span>${draft?.paletteSources?.[g.color]==='official'?'<small data-official-palette-original style="display:block;font-size:21px;font-weight:600;color:#666;margin-top:4px;">공식몰 원본</small>':''}</${tag}>`;
+    ?`<span class="ss2-palette-num">${esc(numMatch[1])}</span><span class="ss2-palette-label${sizeClass}">${esc(numMatch[2])}</span>`
+    :`<span class="ss2-palette-label${sizeClass}">${esc(g.color)}</span>`;
+   body+=`<${tag} class="ss2-palette-item" data-palette-color="${esc(g.color)}"${tag==='a'?' href="#smartstore-color-'+g.index+'"':''}><div class="ss2-palette-photo">${front?photo(front,g.color+(draft?.paletteSources?.[g.color]==='official'?' 공식 상품 사진':' 정면')):'<div data-palette-photo-pending class="ss2-pending">사진 준비 중</div>'}</div><span class="ss2-palette-name">${labelHtml}</span>${draft?.paletteSources?.[g.color]==='official'?'<small data-official-palette-original style="display:block;font-size:17px;font-weight:600;color:#666;margin-top:4px;">공식몰 원본</small>':''}</${tag}>`;
   }
   body+='</div><p class="ss2-source-note">촬영 조명과 화면 설정에 따라 실제 색상과 차이가 있을 수 있습니다.</p></section>';
 

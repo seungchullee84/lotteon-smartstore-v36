@@ -17,7 +17,7 @@ export function templateTwoSxoBody(html,product,name,points=[]){
  $('.ss2-points').insertAfter('[data-product-intro]');
  $('[data-brand-video-heading], [data-brand-video]').insertBefore('[data-store-banner]');
  const paletteCount=$('.ss2-palette-grid .ss2-palette-item').length;
- const paletteCols=paletteCount<=4?Math.min(2,Math.max(1,paletteCount)):3;
+ const paletteCols=Math.min(4,Math.max(1,paletteCount));
  $('.ss2-palette-grid').attr('data-palette-cols',String(paletteCols)).attr('style',`--columns:${paletteCols}`);
  $('.ss2-palette .ss2-section-title').text('색상, 한눈에 비교해 보세요.');
  $('.ss2-detail-bridge').remove();

@@ -8,7 +8,7 @@ import {officialSellingPoints,displaySellingPoints,sellingPointIntro} from './sm
 import {sellingPointEditorialIcon} from './smartstore-point-icons.mjs';
 import {officialTemplateTitle} from './smartstore-template-title.mjs';
 
-export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-mobile-20261222-v6';
+export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-mobile-20261222-v7';
 export const STORE_SHIPPING_PROMO_ASSET='shipping-promo.png';
 export const STORE_SHIPPING_PROMO_ALT='롯데백화점 동탄점 지오다노의 공휴일 포함 주 7일 배송 안내. 주말 출고 상품은 배송 상황에 따라 월요일에 받으실 수 있어요. 오전 11시 30분까지 구매하시면 당일 발송해요. 백화점 정기휴무일은 제외하며, 매장에 재고가 없으면 발송까지 2~3일 더 걸릴 수 있어요.';
 export const OFFICIAL_DETAIL_TITLE='디테일까지, 차근차근 살펴보세요.';
@@ -179,34 +179,37 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
  // 3. 핏 가이드 (해당 품목일 때만)
  body+=fitGuideSection({...p,detailTemplate:1},photo,{interactiveProductTags});
 
- // 4. 컬러 팔레트 (4색 이하 2열 · 5색 이상 3열 자동 분기로 모바일 색상명 가독성 극대화)
+ // 4. 컬러 팔레트 (한 줄 최대 4장 나열 + 2단 번호/색상명·길이별 폰트로 모바일 가독성 확보)
  const paletteGroups=allGroups.map(g=>({...g,paletteUrl:(draft?.acceptAllFolderPhotos?draft.paletteImages?.[g.color]:g.urls[0])||draft?.paletteImages?.[g.color]}));
  if(paletteGroups.length){
-  const paletteCols=paletteGroups.length<=4?Math.min(2,paletteGroups.length):3;
+  const paletteCols=Math.min(4,paletteGroups.length);
   const palTitle=paletteGroups.length>=10
    ?`취향대로 <strong data-color-count style="font-size:52px;font-weight:800;color:#7a5c3c;white-space:nowrap;">${esc(paletteGroups.length)}가지</strong>`
    :`취향에 맞춰, ${esc(paletteGroups.length)}가지.`;
-  body+=`<section data-aida="desire" style="padding:64px 44px 56px;background:#ffffff;border-top:1px solid #ece8df;">`
+  body+=`<section data-aida="desire" style="padding:64px 36px 56px;background:#ffffff;border-top:1px solid #ece8df;">`
    +sectionHead(palTitle,`${paletteGroups.length} COLORS`)
    +(includeNavigation?'<p style="padding:14px 18px;background:#faf9f6;color:#7a5c3c;border-left:3px solid #7a5c3c;font-size:23px;font-weight:600;margin:0 0 24px;">색상 사진을 클릭하면 해당 색상으로 이동합니다.</p>':'')
-   +`<div data-color-palette style="display:grid;grid-template-columns:repeat(${paletteCols},minmax(0,1fr));gap:32px 18px;align-items:start;">`
+   +`<div data-color-palette style="display:grid;grid-template-columns:repeat(${paletteCols},minmax(0,1fr));gap:28px 14px;align-items:start;">`
    +paletteGroups.map(g=>{
     const isOff=draft?.paletteSources?.[g.color]==='official';
     const tag=includeNavigation&&g.urls.length?`a href="#smartstore-color-${g.index}"`:'div';
     const numMatch=g.color.match(/^\s*(\d{2})\s*(.+)$/);
     const colorNameText=numMatch?numMatch[2]:g.color;
-    const nameFontSize=paletteCols<=2?(colorNameText.length>=10?27:30):(colorNameText.length>=9?23:26);
+    const nameFontSize=paletteCols>=4
+     ?(colorNameText.length>=9?18:colorNameText.length>=7?20:23)
+     :(paletteCols<=2?(colorNameText.length>=10?27:30):(colorNameText.length>=9?23:26));
+    const numFontSize=paletteCols>=4?20:22;
     const colorLabelHtml=numMatch
-     ?`<span class="ss1-en" style="display:block;color:#7a5c3c;font-size:22px;font-weight:800;letter-spacing:0.6px;line-height:1.2;margin-bottom:4px;">${esc(numMatch[1])}</span><span style="display:block;font-size:${nameFontSize}px;font-weight:800;line-height:1.3;letter-spacing:-0.5px;color:#141414;">${esc(numMatch[2])}</span>`
-     :`<span style="display:block;font-size:${nameFontSize}px;font-weight:800;line-height:1.3;letter-spacing:-0.5px;color:#141414;">${esc(g.color)}</span>`;
+     ?`<span class="ss1-en" style="display:block;color:#7a5c3c;font-size:${numFontSize}px;font-weight:800;letter-spacing:0.5px;line-height:1.2;margin-bottom:4px;">${esc(numMatch[1])}</span><span style="display:block;font-size:${nameFontSize}px;font-weight:800;line-height:1.28;letter-spacing:-0.6px;color:#141414;">${esc(numMatch[2])}</span>`
+     :`<span style="display:block;font-size:${nameFontSize}px;font-weight:800;line-height:1.28;letter-spacing:-0.6px;color:#141414;">${esc(g.color)}</span>`;
     return `<${tag} style="flex:1;min-width:0;text-decoration:none;color:inherit;">`
      +`<div style="background:#f3f1ec;overflow:hidden;">`
      +(g.paletteUrl
       ?photo(g.paletteUrl,g.color+(isOff?' 공식몰 원본':''),'aspect-ratio:3/4;object-fit:'+(isOff?'contain':'cover')+';')
-      :'<div data-palette-photo-pending style="aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;background:#f3f1ec;color:#666;text-align:center;font-size:23px;font-weight:600;padding:12px;">사진 준비 중</div>')
+      :'<div data-palette-photo-pending style="aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;background:#f3f1ec;color:#666;text-align:center;font-size:21px;font-weight:600;padding:10px;">사진 준비 중</div>')
      +`</div>`
-     +`<b style="display:block;margin-top:14px;padding-top:12px;border-top:1.5px solid #171717;">${colorLabelHtml}</b>`
-     +(isOff?'<small data-official-palette-original style="display:block;font-size:20px;font-weight:600;color:#666;margin-top:5px;">공식 이미지</small>':'')
+     +`<b style="display:block;margin-top:12px;padding-top:10px;border-top:1.5px solid #171717;">${colorLabelHtml}</b>`
+     +(isOff?'<small data-official-palette-original style="display:block;font-size:17px;font-weight:600;color:#666;margin-top:4px;">공식 이미지</small>':'')
      +`</${includeNavigation&&g.urls.length?'a':'div'}>`;
    }).join('')
    +`</div>`
