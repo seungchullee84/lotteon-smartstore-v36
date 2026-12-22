@@ -81,8 +81,24 @@
     details.querySelectorAll('.size-guide-fit-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (!currentGuide) return;
-        currentGuide.fitFeel = btn.dataset.fit;
+        const nextFit = btn.dataset.fit;
+        currentGuide.fitFeel = nextFit;
         syncFitButtons();
+        const presetId = nextFit === 'slim'
+          ? 'slim-fit'
+          : nextFit === 'loose'
+            ? 'loose-fit'
+            : currentGuide.kind === 'bottom'
+              ? 'pants-thigh'
+              : currentGuide.kind === 'outer'
+                ? 'regular-outer'
+                : 'regular-top';
+        const matched = currentPresets.find((p) => p.id === presetId);
+        const tipInput = details.querySelector('#sizeGuideTipInput');
+        if (matched && tipInput) {
+          tipInput.value = matched.text;
+          currentGuide.managerTip = matched.text;
+        }
       });
     });
 
