@@ -20,6 +20,10 @@ const icons={
  water:'<path d="M24 6S11 22 11 30a13 13 0 0 0 26 0C37 22 24 6 24 6ZM17 30c0 4 3 7 7 7"/>',
  hood:'<path d="M24 7c-12 0-17 14-17 24l10 10h14l10-10C41 21 36 7 24 7ZM17 41V25c0-10 14-10 14 0v16M20 32v9m8-9v9"/>',
  material:'<path d="M10 10h28v28H10zm0 9h28M10 29h28M19 10v28m10-28v28"/>',
+ padding:'<rect x="9" y="9" width="30" height="30" rx="5"/><path d="M9 19h30M9 29h30M19 9v30M29 9v30"/><path d="M14 14h0M24 14h0M34 14h0M14 24h0M24 24h0M34 24h0M14 34h0M24 34h0M34 34h0" stroke-width="2.6"/>',
+ wash:'<path d="M9 17h30l-4 21H13ZM11 22c3-2.5 6-2.5 9 0s6 2.5 9 0 5-2 8 0"/><path d="M24 9v5m-5-3 5 3 5-3"/>',
+ collar:'<path d="m14 11-7 7 5 8 4-2v15h16V24l4 2 5-8-7-7"/><path d="M14 11h20l-5 11-5-5-5 5Z"/><path d="M24 17v22"/>',
+ button:'<circle cx="24" cy="24" r="14"/><circle cx="24" cy="24" r="10"/><circle cx="20.5" cy="20.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="27.5" cy="20.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="20.5" cy="27.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="27.5" cy="27.5" r="1.4" fill="currentColor" stroke="none"/>',
  design:'<path d="m24 7 5 11 12 2-9 9 2 12-10-6-10 6 2-12-9-9 12-2z"/>',
  neutral:'<path d="M24 8v32M8 24h32M13 13l22 22m0-22L13 35"/>',
 };
@@ -38,6 +42,10 @@ const surfaces={
  embroidery:'<rect x="8" y="10" width="32" height="28" rx="7" fill="#e2e8d8"/>',
  hood:'<path d="M24 7c-12 0-17 14-17 24l10 10h14l10-10C41 21 36 7 24 7" fill="#e2e8d8"/>',
  material:'<rect x="10" y="10" width="28" height="28" rx="3" fill="#e2e8d8"/>',
+ padding:'<rect x="9" y="9" width="30" height="30" rx="5" fill="#eadab8"/>',
+ wash:'<path d="M11 22c3-2.5 6-2.5 9 0s6 2.5 9 0 5-2 8 0l-2 16H13Z" fill="#d6e5e2"/>',
+ collar:'<path d="M14 11h20l-5 11-5-5-5 5Z" fill="#eadab8"/>',
+ button:'<circle cx="24" cy="24" r="14" fill="#eadab8"/>',
  light:'<path d="M12 36c0-18 10-27 27-27 0 17-9 27-27 27" fill="#eadab8"/>',
  water:'<path d="M24 6S11 22 11 30a13 13 0 0 0 26 0C37 22 24 6 24 6" fill="#d6e5e2"/>',
  design:'<path d="m24 7 5 11 12 2-9 9 2 12-10-6-10 6 2-12-9-9 12-2Z" fill="#eadab8"/>',
@@ -57,7 +65,11 @@ const rules=[
  ['light',/가벼|가볍|경량/],
  ['fit',/핏|실루엣|여유|편안/],
  ['hood',/후드|스트링/],
- ['material',/소재|코튼|면|울|모달|테리|혼용/],
+ ['padding',/충전재|웰론|다운|오리털|거위털|패딩|퀼팅/],
+ ['wash',/세탁|물세탁|형태\s*변형|구김|보풀/],
+ ['collar',/카라|칼라|오픈카라|차이나넥|차이나\s*칼라/],
+ ['button',/버튼|단추|스냅|여밈/],
+ ['material',/소재|코튼|면|울|모달|테리|혼용|원단|조직/],
  ['design',/그래픽|디자인|프린트|포인트/],
 ];
 function specificKind(text){
@@ -81,7 +93,14 @@ export function sellingPointIconKind(point,product={}){
 }
 export function sellingPointIcon(point,product={}){
  const kind=sellingPointIconKind(point,product);
- const warm=['wool','warmth','light','design'].includes(kind),cool=['water','cooling','airflow'].includes(kind);
+ const warm=['wool','warmth','light','design','padding','collar','button'].includes(kind),cool=['water','cooling','airflow','wash'].includes(kind);
  const tile=warm?'#f6f0e4':cool?'#edf3f1':'#edf1e7',border=warm?'#e9dfcc':cool?'#dce7e3':'#dfe6d7',ink=warm?'#8b7047':cool?'#557a72':'#536a4d';
  return `<svg data-point-icon="${kind}" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" style="display:block;flex:none;" fill="none"><rect x="1" y="2" width="62" height="60" rx="17" fill="${tile}" stroke="${border}"/><path d="M10 13c3-5 7-7 14-7h25" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/><g transform="translate(8 7)"><ellipse cx="24" cy="41" rx="17" ry="2.5" fill="${ink}" opacity=".08"/>${surfaces[kind]||''}<g stroke="${ink}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icons[kind]}</g></g></svg>`;
+}
+export function sellingPointEditorialIcon(point,product={},{size=76}={}){
+ const kind=sellingPointIconKind(point,product);
+ const accent=['wool','warmth','light','design','padding','collar','button','hidden-banding'].includes(kind)?'#7a5c3c':['water','cooling','airflow','wash'].includes(kind)?'#3f5f66':'#2c2a27';
+ const washBg=['wool','warmth','light','design','padding','collar','button','hidden-banding'].includes(kind)?'#f4efe6':['water','cooling','airflow','wash'].includes(kind)?'#eef2f2':'#f3f1ec';
+ const tint=surfaces[kind]?surfaces[kind].replace(/fill="#[0-9a-f]{6}"/gi,`fill="${washBg}"`):'';
+ return `<svg data-point-icon="${kind}" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${size}" height="${size}" style="display:block;flex:none;color:${accent};" fill="none"><rect x="1" y="1" width="62" height="62" rx="4" fill="#ffffff" stroke="#dfd9ce" stroke-width="1.5"/><g transform="translate(8 8)">${tint}<g stroke="${accent}" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">${icons[kind]}</g></g></svg>`;
 }
