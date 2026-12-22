@@ -7,8 +7,9 @@ import {brandVideoHtml,brandVideoHeadingHtml,productVideoUrl} from './smartstore
 import {officialSellingPoints,displaySellingPoints,sellingPointIntro} from './smartstore-selling-points.mjs';
 import {sellingPointEditorialIcon} from './smartstore-point-icons.mjs';
 import {officialTemplateTitle} from './smartstore-template-title.mjs';
+import {sizeGuideSection} from './smartstore-size-guide.mjs';
 
-export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-mobile-20261222-v9';
+export const SMARTSTORE_DETAIL_TEMPLATE='dongtan-editorial-mobile-20261222-v10';
 export const STORE_SHIPPING_PROMO_ASSET='shipping-promo.png';
 export const STORE_SHIPPING_PROMO_ALT='롯데백화점 동탄점 지오다노의 공휴일 포함 주 7일 배송 안내. 주말 출고 상품은 배송 상황에 따라 월요일에 받으실 수 있어요. 오전 11시 30분까지 구매하시면 당일 발송해요. 백화점 정기휴무일은 제외하며, 매장에 재고가 없으면 발송까지 2~3일 더 걸릴 수 있어요.';
 export const OFFICIAL_DETAIL_TITLE='디테일까지, 차근차근 살펴보세요.';
@@ -254,6 +255,9 @@ export function buildSmartstoreDetail(p,{assetBase=TEMPLATE_ASSET_BASE,imageUrl=
   body+='<div data-folder-photos style="padding:0 36px 40px;">'+folderPhotos.map(src=>photo(src,'현재 상품 '+p.style+' 착용사진','margin-bottom:8px;')).join('')+'</div>';
  }
 
+ // 5.5 동탄 롯데백화점 매니저 체형별 사이즈 추천 가이드 (의류 기본 ON · 잡화/단일사이즈 자동 숨김 · 품번별 수정/OFF 지원)
+ body+=sizeGuideSection(p,{mannequinNote:wearing});
+
  // 6. 백화점 스톤 톤 당일 출고 안내 바
  body+=darkShippingPromoSection();
 
@@ -342,6 +346,7 @@ h1,h2,h3,b,strong{word-break:keep-all;overflow-wrap:break-word;text-wrap:pretty}
  [data-header-logos]{flex-wrap:wrap!important;gap:10px!important;padding-bottom:16px!important;margin-bottom:22px!important}
  [data-product-intro] [data-attention-benefit]{font-size:32px!important}
  [data-shipping-promo]{padding:32px 20px!important}
+ [data-size-guide]{padding:36px 20px!important}
  [data-shipping-rows] > div{grid-template-columns:1fr!important;gap:8px!important}
  [data-store-banner]{padding:28px 20px!important}
  [data-store-banner] > div{grid-template-columns:1fr!important}
