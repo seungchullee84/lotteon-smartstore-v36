@@ -106,7 +106,8 @@ test('하단 공통 MP4는 기본 제외하며 미리보기 HTML에 임베드 �
 test('스마트스토어에만 확정 템플릿·공식 원본·백화점 신뢰 안내를 적용하고 롯데ON과 분리한다',()=>{
  const approved=buildSmartstoreDetail(product).html;
  assert.ok(approved.indexOf('data-store-banner')<approved.indexOf('data-store-footer'));
- assert.match(approved,/store-discovery-women(?:-[2-4])?\.jpg/);
+ assert.match(approved,/data-store-banner-card="1"/);
+ assert.match(approved,/스토어 바로가기/);
  assert.equal(approved.includes('href="https://shopping.naver.com'),false);
  const lotte=buildDetailContent(product.images,product.colors,{},product.originalDetailUrl).html;
  assert.match(smartstorePlan(product,50000).html,/data-smartstore-template="3"/);

@@ -386,6 +386,25 @@ function buildStoreTrustInfoRichHtml() {
   return { plainText: plainLines.join('\n'), richHtml };
 }
 
+function buildStoreBannerCardHtml() {
+  return `<section data-store-banner-card="1" style="width:100%;background:#141414;border-top:4px solid #9b1c24;padding:52px 52px 50px;position:relative;overflow:hidden;box-sizing:border-box;">`
+    + `<div data-banner-head="1" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding-bottom:22px;border-bottom:1px solid rgba(255,255,255,0.14);margin-bottom:32px;">`
+    + `<span class="ss1-en" style="font-size:20px;font-weight:700;letter-spacing:1.8px;color:#e5a9ac;">LOTTE DEPARTMENT STORE × GIORDANO</span>`
+    + `<span style="font-size:20px;font-weight:600;color:#b8b3aa;">관심고객 5만+ 공식관</span>`
+    + `</div>`
+    + `<div data-banner-body="1" style="display:flex;align-items:flex-end;justify-content:space-between;gap:32px;">`
+    + `<div>`
+    + `<h2 style="margin:0 0 16px;font-size:46px;font-weight:800;line-height:1.25;letter-spacing:-1.1px;color:#ffffff;">동탄롯데 지오다노<br>신상 · 인기템 전체 보기</h2>`
+    + `<p style="margin:0;font-size:22px;font-weight:500;line-height:1.55;color:#c7c3bc;">지금 보신 상품과 어울리는 아우터 · 이너 · 팬츠를<br>백화점 공식 스토어에서 바로 확인해 보세요.</p>`
+    + `</div>`
+    + `<div data-banner-cta="1" style="flex-shrink:0;display:inline-flex;align-items:center;gap:18px;padding:22px 34px;background:#9b1c24;color:#ffffff;font-size:26px;font-weight:800;letter-spacing:-0.4px;white-space:nowrap;">`
+    + `<span>스토어 바로가기</span>`
+    + `<span style="font-size:28px;line-height:1;">→</span>`
+    + `</div>`
+    + `</div>`
+    + `</section>`;
+}
+
 export function buildSmartstoreDetail(p, options = {}) {
   if (p?.smartstoreDetail?.style && String(p.smartstoreDetail.style) !== String(p?.style || '')) {
     throw Error('다른 품번의 스마트스토어 상세 자료는 사용할 수 없습니다.');
@@ -504,11 +523,11 @@ export function buildSmartstoreDetail(p, options = {}) {
     + darkShippingPromoSection()
     + `</div><hr class="se-hr" />`;
 
-  // 7. 스토어 링크 배너 1장 + 동탄롯데백화점 매장 실사 신뢰 섹션 (store.jpg + 공식 매장 안내 네이티브)
+  // 7. 스토어 링크 배너 1장(2안 딥 차콜 풀폭 백화점 배너) + 동탄롯데백화점 매장 실사 신뢰 섹션
   const storeTrust = buildStoreTrustInfoRichHtml();
-  body += `<figure data-store-banner="1" class="se-media se-fit" data-crawl="readable"><span class="crawl-tag">스토어 링크 배너 (자동 링크 연결)</span>`
-    + `<img src="${esc(imageUrl(assetBase + bannerFile))}" alt="롯데백화점 동탄점 지오다노 스토어 바로가기" />`
-    + `<figcaption class="se-cap">이미지 클릭 시 롯데백화점 동탄점 지오다노 공식 스토어로 이동합니다.</figcaption></figure><hr class="se-hr" />`;
+  body += `<div data-store-banner="1" class="se-store-banner-card" data-crawl="readable"><span class="crawl-tag" style="margin:12px 36px 0;">스토어 링크 배너 (자동 링크 연결 · 사계절 공용)</span>`
+    + buildStoreBannerCardHtml()
+    + `<p class="se-cap">배너 클릭 시 롯데백화점 동탄점 지오다노 공식 스토어로 이동합니다.</p></div><hr class="se-hr" />`;
   body += `<figure data-store-footer="1" class="se-media se-fit" data-crawl="readable"><span class="crawl-tag">동탄롯데백화점 오프라인 매장 실사 (store.jpg)</span>`
     + `<img src="${esc(imageUrl(assetBase + 'store.jpg'))}" alt="지오다노 롯데백화점 동탄점 지하 1층 오프라인 공식 매장 전경" />`
     + `</figure>`
@@ -566,6 +585,12 @@ export function buildSmartstoreDetail(p, options = {}) {
       .se-media.se-fit { padding: 8px 18px; }
       .se-size-guide-card section[data-size-guide],
       .se-shipping-card section[data-shipping-promo] { padding: 24px 16px !important; }
+      .se-store-banner-card section[data-store-banner-card] { padding: 28px 20px !important; }
+      .se-store-banner-card [data-banner-head] span { font-size: 13px !important; letter-spacing: 0.8px !important; }
+      .se-store-banner-card [data-banner-body] { flex-direction: column !important; align-items: flex-start !important; gap: 18px !important; }
+      .se-store-banner-card [data-banner-body] h2 { font-size: 26px !important; }
+      .se-store-banner-card [data-banner-body] p { font-size: 14px !important; }
+      .se-store-banner-card [data-banner-cta] { font-size: 16px !important; padding: 13px 20px !important; }
       .se-shipping-card [data-shipping-rows] > div { grid-template-columns: 1fr !important; gap: 6px !important; }
       .se-size-guide-card table th, .se-size-guide-card table td { padding: 10px 6px !important; font-size: 14px !important; width: auto !important; }
     }
@@ -765,13 +790,52 @@ async function renderTopLogoJpeg(lotteLogoPath, giordanoLogoPath, outPath, { can
   return outPath;
 }
 
-async function renderCardSectionJpeg(sectionHtml, selector, outPath, { signal } = {}) {
+let cachedCardFontCssPromise = null;
+async function loadCardFontCss(rootDir) {
+  if (!rootDir) return '';
+  if (!cachedCardFontCssPromise) {
+    cachedCardFontCssPromise = (async () => {
+      const fontsDir = path.join(rootDir, 'public', 'fonts');
+      const load = async (fname) => {
+        try {
+          return 'data:font/woff2;base64,' + (await readFile(path.join(fontsDir, fname))).toString('base64');
+        } catch {
+          return '';
+        }
+      };
+      const [pretMed, pretSemi, pretBold, pretExtra, pop500, pop700] = await Promise.all([
+        load('Pretendard-Medium.woff2'),
+        load('Pretendard-SemiBold.woff2'),
+        load('Pretendard-Bold.woff2'),
+        load('Pretendard-ExtraBold.woff2'),
+        load('Poppins-500.woff2'),
+        load('Poppins-700.woff2'),
+      ]);
+      return [
+        pretMed ? `@font-face{font-family:'Pretendard';src:url('${pretMed}') format('woff2');font-weight:500;}` : '',
+        pretSemi ? `@font-face{font-family:'Pretendard';src:url('${pretSemi}') format('woff2');font-weight:600;}` : '',
+        pretBold ? `@font-face{font-family:'Pretendard';src:url('${pretBold}') format('woff2');font-weight:700;}` : '',
+        pretExtra ? `@font-face{font-family:'Pretendard';src:url('${pretExtra}') format('woff2');font-weight:800;}` : '',
+        pop500 ? `@font-face{font-family:'Poppins';src:url('${pop500}') format('woff2');font-weight:500;}` : '',
+        pop700 ? `@font-face{font-family:'Poppins';src:url('${pop700}') format('woff2');font-weight:700;}` : '',
+      ].filter(Boolean).join('\n');
+    })().catch(() => {
+      cachedCardFontCssPromise = null;
+      return '';
+    });
+  }
+  return cachedCardFontCssPromise;
+}
+
+async function renderCardSectionJpeg(sectionHtml, selector, outPath, { rootDir, signal } = {}) {
   signal?.throwIfAborted();
   if (!sectionHtml) return null;
+  const fontCss = await loadCardFontCss(rootDir);
   const docHtml = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>
+    ${fontCss}
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; width: 860px; background: #ffffff; font-family: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; word-break: keep-all; overflow-wrap: break-word; -webkit-font-smoothing: antialiased; }
-    .ss1-en { font-family: 'Pretendard', 'Segoe UI', Arial, sans-serif; }
+    .ss1-en { font-family: 'Poppins', 'Pretendard', 'Segoe UI', Arial, sans-serif; }
     /* 모바일 360px 축소(0.42x) 시에도 확대 없이 또렷하게 읽히도록 카드 내부 폰트·스택 보강 */
     section[data-shipping-promo] { padding: 52px 38px !important; }
     section[data-shipping-promo] > div:first-child span { font-size: 25px !important; }
@@ -800,6 +864,7 @@ async function renderCardSectionJpeg(sectionHtml, selector, outPath, { signal } 
     signal?.throwIfAborted();
     page = await browser.newPage({ viewport: { width: 860, height: 1200 }, deviceScaleFactor: 1 });
     await page.setContent(docHtml, { waitUntil: 'load' });
+    await page.evaluate(() => document.fonts.ready).catch(() => {});
     const locator = page.locator(selector).first();
     await locator.waitFor({ state: 'visible', timeout: 5000 });
     const buf = await locator.screenshot({ type: 'jpeg', quality: 94 });
@@ -827,11 +892,15 @@ async function renderSizeGuideCardJpeg(p, outPath, { rootDir, wearing = '', sign
     imageUrl: src => avatarDataMap.get(src) || src,
     usePhotoAvatars: avatarDataMap.size > 0,
   });
-  return renderCardSectionJpeg(sectionHtml, 'section[data-size-guide]', outPath, { signal });
+  return renderCardSectionJpeg(sectionHtml, 'section[data-size-guide]', outPath, { rootDir, signal });
 }
 
-async function renderShippingPromoCardJpeg(outPath, { signal } = {}) {
-  return renderCardSectionJpeg(darkShippingPromoSection(), 'section[data-shipping-promo]', outPath, { signal });
+async function renderShippingPromoCardJpeg(outPath, { rootDir, signal } = {}) {
+  return renderCardSectionJpeg(darkShippingPromoSection(), 'section[data-shipping-promo]', outPath, { rootDir, signal });
+}
+
+async function renderStoreBannerCardJpeg(outPath, { rootDir, signal } = {}) {
+  return renderCardSectionJpeg(buildStoreBannerCardHtml(), 'section[data-store-banner-card]', outPath, { rootDir, signal });
 }
 
 /**
@@ -1019,22 +1088,22 @@ export async function prepareSmartstoreNativeUploadBundle(p, folder, workRoot, {
   try {
     signal?.throwIfAborted();
     const shippingOut = path.join(destDir, `${slug}-동탄점-주7일당일출고.jpg`);
-    const renderedShipping = await renderShippingPromoCardJpeg(shippingOut, { signal });
+    const renderedShipping = await renderShippingPromoCardJpeg(shippingOut, { rootDir, signal });
     if (renderedShipping) {
       blocks.push({ type: 'divider' });
       pushImageBlock(renderedShipping, { layout: 'extend' });
     }
   } catch {}
 
-  // 7. 스토어 링크 배너 1장 + 동탄롯데백화점 매장 실사(store.jpg) 및 공식 매장 안내
-  const bannerAssetName = storeBannerAsset(p);
-  const bannerSrcPath = path.join(templateDir, bannerAssetName);
+  // 7. 스토어 링크 배너 1장(2안 딥 차콜 풀폭 백화점 배너) + 동탄롯데백화점 매장 실사(store.jpg) 및 공식 매장 안내
   try {
-    await access(bannerSrcPath);
+    signal?.throwIfAborted();
     const bannerOut = path.join(destDir, `${slug}-동탄롯데-스토어배너.jpg`);
-    await renderSinglePhotoJpeg(bannerSrcPath, bannerOut, { width: 860, quality: 92 });
-    blocks.push({ type: 'spacer', lines: 1 });
-    pushImageBlock(bannerOut, { layout: 'fit', isBanner: true });
+    const renderedBanner = await renderStoreBannerCardJpeg(bannerOut, { rootDir, signal });
+    if (renderedBanner) {
+      blocks.push({ type: 'spacer', lines: 1 });
+      pushImageBlock(renderedBanner, { layout: 'extend', isBanner: true });
+    }
   } catch {}
 
   const storePhotoSrc = path.join(templateDir, 'store.jpg');
