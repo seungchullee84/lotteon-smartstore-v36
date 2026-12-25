@@ -11,6 +11,7 @@ import { prepareSmartstoreDetail, localSmartstorePreview, saveSmartstoreDetail, 
 import { loadSmartstoreLinkedComparison, prependSmartstoreLinkedComparison, linkedComparisonPreview } from './smartstore-linked-comparison.mjs';
 import { TEMPLATE_ASSET_NAMES } from './smartstore-detail.mjs';
 import { resolveDetailTemplate } from './smartstore-template-choice.mjs';
+import { prepareSmartstoreNativeUploadBundle } from './smartstore-template-three-native.mjs';
 import { serveBrandVideo } from './smartstore-brand-video.mjs';
 import { runSmartstoreAuto } from './smartstore-auto.mjs';
 import { smartstoreAssetStamp, smartstoreSourceStamp } from './smartstore-upload-recovery.mjs';
@@ -180,6 +181,7 @@ export function createSmartstoreRoutes({
     }
     const previous = uploadWarmup;
     previous?.controller.abort();
+    if (resolveDetailTemplate(product?.detailTemplate) === 3) return;
     if (
       product.photoSelectionPending ||
       !product.smartstoreDetail?.photoFiles ||
@@ -242,6 +244,22 @@ export function createSmartstoreRoutes({
     }
     signal?.throwIfAborted();
     const workRoot = await smartstoreUploadWorkRoot();
+    if (resolveDetailTemplate(product?.detailTemplate) === 3) {
+      const preparedProduct = prepared ? product : await prepareSmartstoreDetail(product, folder, { signal, log, dataRoot });
+      let keywords = [];
+      try {
+        const kwRes = await buildSeoTextAndKeywords(preparedProduct);
+        if (Array.isArray(kwRes?.keywords)) keywords = kwRes.keywords;
+      } catch {}
+      const parts = await prepareSmartstoreNativeUploadBundle(preparedProduct, folder, workRoot, {
+        rootDir: root,
+        dataRoot,
+        log,
+        signal,
+        keywords,
+      });
+      return { detail: { templateVariant: 3, nativeBlocks: true }, parts };
+    }
     const render = prepared ? renderPreparedSmartstoreDetail : saveSmartstoreDetail;
     const detail = await render(product, folder, output, {
       signal,
@@ -654,18 +672,20 @@ export function createSmartstoreRoutes({
         'Content-Security-Policy': "default-src 'none'; img-src " + imageSources + "; media-src 'self'; font-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'",
       });
       let preview = localSmartstorePreview(p).html;
-      try {
-        const showAllSeo = url.searchParams.get('seoAll') === '1';
-        const resolvedSeo = resolveSmartstoreSeoText(p, {
-          text: buildSmartstoreSeoTopText(p),
-          bottomText: buildSmartstoreSeoBottomText(p, []),
-        });
-        preview = injectSmartstorePreviewSeoBlocks(preview, {
-          topText: showAllSeo ? resolvedSeo.text : '',
-          middleText: '',
-          bottomText: resolvedSeo.bottomText,
-        });
-      } catch {}
+      if (detailTemplate !== 3) {
+        try {
+          const showAllSeo = url.searchParams.get('seoAll') === '1';
+          const resolvedSeo = resolveSmartstoreSeoText(p, {
+            text: buildSmartstoreSeoTopText(p),
+            bottomText: buildSmartstoreSeoBottomText(p, []),
+          });
+          preview = injectSmartstorePreviewSeoBlocks(preview, {
+            topText: showAllSeo ? resolvedSeo.text : '',
+            middleText: '',
+            bottomText: resolvedSeo.bottomText,
+          });
+        } catch {}
+      }
       res.end(comparison ? preview.replace('<body>', () => '<body>' + linkedComparisonPreview(comparison)) : preview);
       return true;
     }

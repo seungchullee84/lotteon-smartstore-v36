@@ -1,4 +1,7 @@
-export function smartstorePartLayout(parts,index){return 'extend';}
+export function smartstorePartLayout(parts,index){
+ if(parts?.mode==='native-blocks'&&parts?.bannerLink?.index===index)return 'fit';
+ return 'extend';
+}
 export function smartstoreMediaOrder(parts){
  if(!Array.isArray(parts.files)||!parts.files.length)throw Error('첨부할 상세이미지가 없습니다.');
  const include=parts.includeVideo!==false,index=parts.videoAfterIndex??0;
@@ -590,7 +593,7 @@ async function pasteSmartstoreRichHtml(editor,plainText,richHtml,{check=()=>{}}=
  try{
   check();
   const beforeNorm=normalizeSeoTextForCompare(
-   await editor.locator('.se-component.se-text').evaluateAll(nodes=>nodes.map(n=>n.innerText||'').join('')).catch(()=>'')
+   await editor.locator('.se-component.se-text, .se-component.se-table').evaluateAll(nodes=>nodes.map(n=>n.innerText||'').join('')).catch(()=>'')
   );
   const dispatched=await editor.evaluate(({html,text})=>{
    try{
@@ -620,7 +623,7 @@ async function pasteSmartstoreRichHtml(editor,plainText,richHtml,{check=()=>{}}=
   await new Promise(r=>setTimeout(r,260));
   await editor.evaluate(()=>new Promise(requestAnimationFrame)).catch(()=>{});
   const afterNorm=normalizeSeoTextForCompare(
-   await editor.locator('.se-component.se-text').evaluateAll(nodes=>nodes.map(n=>n.innerText||'').join('')).catch(()=>'')
+   await editor.locator('.se-component.se-text, .se-component.se-table').evaluateAll(nodes=>nodes.map(n=>n.innerText||'').join('')).catch(()=>'')
   );
   if(afterNorm.length>beforeNorm.length&&afterNorm.includes(probeTarget)){
    return true;
@@ -682,7 +685,164 @@ export async function insertSmartstoreBottomSeoText(editor,text,{check=()=>{},lo
  return true;
 }
 
+export async function uploadSmartstoreNativeBlocks(page,parts,{check:checkForm=()=>{},log=()=>{},mode='copy',applyEditor=false,measure=(_,fn)=>fn(),resume}={}){
+ const allowed=mode==='edit'?isSmartstoreDetailEditUrl(page.url()):mode==='copy'&&/^https:\/\/sell\.smartstore\.naver\.com\/(?:#\/)?products\/copy\/\d+(?:\?|$)/.test(page.url());
+ if(!allowed)throw Error(mode==='edit'?'상세설명만 교체는 조회/수정 화면에서 실행해 주세요.':'상세페이지는 스마트스토어 복사등록 화면에서만 교체합니다.');
+ const blocks=Array.isArray(parts?.blocks)?parts.blocks:[];
+ if(!blocks.length)throw Error('업로드할 네이티브 상세 블록이 없습니다.');
+ const check=()=>{checkForm();resume?.binding?.check();};
+
+ const editor=await measure('editor',async()=>{
+  const existing=resume?.binding;
+  if(existing)await existing.verify();
+  const ed=existing?.page?await waitForSmartstoreScope(existing.page,{timeout:20000}):await openSmartstoreEditor(page,{check});
+  if(resume&&!existing)resume.binding=await bindSmartstoreDraft(ed,'html');
+  check();await waitForSmartstoreEditorInput(ed,{check});
+  if(parts.includeVideo&&parts.video?.file){
+   await requireBrandVideo(parts.dataRoot,parts.videoOptions);
+   await assertNativeVideoToolbar(ed);
+  }
+  await ed.waitForFunction(()=>{
+   const signature=[...document.querySelectorAll('.se-component')].map(n=>n.id).join('|');
+   const state=window.__smartstoreUIReady;
+   if(!state||state.signature!==signature){window.__smartstoreUIReady={signature,since:performance.now()};return false;}
+   return signature&&performance.now()-state.since>800;
+  });
+  await focusSmartstoreEditorInput(ed,{check});
+  await ed.keyboard.press('Control+A');await ed.evaluate(()=>new Promise(requestAnimationFrame));
+  await ed.keyboard.press('Control+A');await ed.evaluate(()=>new Promise(requestAnimationFrame));
+  check();
+  await ed.keyboard.press('Backspace');
+  await ed.waitForFunction(()=>document.querySelectorAll('.se-component').length<=1);
+  if(await ed.locator(detailMediaSelector).count())throw Error('기존 상세설명이 남아 있어 새 네이티브 상세를 올리지 않았습니다.');
+  return ed;
+ });
+
+ const pasteOrTypeText=async(plainText,richHtml,fallbackHtml,label)=>{
+  check();
+  await ensureTrailingEditorTextComponent(editor,{check});
+  await focusSmartstoreEditorInput(editor,{check});
+  await editor.keyboard.press('End').catch(()=>{});
+  let ok=false;
+  if(richHtml){
+   ok=await pasteSmartstoreRichHtml(editor,plainText,richHtml,{check});
+  }
+  if(!ok&&fallbackHtml){
+   ok=await pasteSmartstoreRichHtml(editor,plainText,fallbackHtml,{check});
+  }
+  if(!ok){
+   await insertSmartstoreBottomSeoText(editor,plainText,{check,log});
+  }else{
+   await editor.keyboard.press('Enter').catch(()=>{});
+   await editor.evaluate(()=>new Promise(requestAnimationFrame)).catch(()=>{});
+   if(label)log(`네이티브 블록 입력 완료 · ${label}`);
+  }
+ };
+
+ const insertHorizontalLine=async()=>{
+  check();
+  await ensureTrailingEditorTextComponent(editor,{check});
+  await focusSmartstoreEditorInput(editor,{check});
+  await editor.keyboard.press('End').catch(()=>{});
+  await editor.keyboard.press('Enter').catch(()=>{});
+  const hrBtn=editor.locator('button[data-group="documentToolbar"][data-name="horizontal-line"]').filter({visible:true}).first();
+  if(await hrBtn.count()){
+   const beforeHr=await editor.locator('.se-component.se-horizontalLine').count().catch(()=>0);
+   await hrBtn.click({timeout:3000}).catch(()=>{});
+   await editor.waitForFunction(prev=>document.querySelectorAll('.se-component.se-horizontalLine').length>prev,beforeHr,{timeout:2500}).catch(()=>{});
+  }
+  await ensureTrailingEditorTextComponent(editor,{check});
+  await focusSmartstoreEditorInput(editor,{check});
+  await editor.keyboard.press('End').catch(()=>{});
+  await editor.keyboard.press('Enter').catch(()=>{});
+  await editor.evaluate(()=>new Promise(requestAnimationFrame)).catch(()=>{});
+ };
+
+ const insertSpacer=async(lines=1)=>{
+  check();
+  await ensureTrailingEditorTextComponent(editor,{check});
+  await focusSmartstoreEditorInput(editor,{check});
+  await editor.keyboard.press('End').catch(()=>{});
+  const count=Math.max(1,Math.min(3,Number(lines)||1));
+  for(let i=0;i<count;i++)await editor.keyboard.press('Enter').catch(()=>{});
+  await editor.evaluate(()=>new Promise(requestAnimationFrame)).catch(()=>{});
+ };
+
+ let uploadedImageCount=0;
+ for(let bIdx=0;bIdx<blocks.length;bIdx++){
+  const block=blocks[bIdx];
+  check();
+  if(block.type==='divider'){
+   await insertHorizontalLine();
+   continue;
+  }
+  if(block.type==='spacer'){
+   await insertSpacer(block.lines||1);
+   continue;
+  }
+  if(block.type==='richText'){
+   await pasteOrTypeText(block.plainText,block.richHtml,'',block.label);
+   continue;
+  }
+  if(block.type==='table'){
+   await pasteOrTypeText(block.plainText,block.richHtml,block.fallbackTextHtml,block.label);
+   continue;
+  }
+  if(block.type==='video'){
+   await measure('detailVideo',async()=>{
+    check();
+    await ensureTrailingEditorTextComponent(editor,{check});
+    await focusSmartstoreEditorInput(editor,{check});
+    parts.videoIdentity=await insertSmartstoreVideo(editor,{check,dataRoot:parts.dataRoot,videoOptions:parts.videoOptions});
+   });
+   continue;
+  }
+  if(block.type==='image'){
+   const imgIndex=uploadedImageCount;
+   await measure('detailImage'+(imgIndex+1),async()=>{
+    check();
+    await ensureTrailingEditorTextComponent(editor,{check});
+    const empty=editor.locator('.se-component.se-text .se-text-paragraph').filter({visible:true}).last();
+    if(await empty.count())await focusSmartstoreEditorInput(editor,{check});
+    if(block.isBanner&&imgIndex>0){
+     await editor.keyboard.press('End').catch(()=>{});
+     await editor.keyboard.press('Enter').catch(()=>{});
+     await editor.evaluate(()=>new Promise(requestAnimationFrame)).catch(()=>{});
+    }
+    await attachSmartstorePhoto(editor,block.file,{check});
+    await waitDetailImage(editor,imgIndex,block.file);
+    await applySmartstoreImageLayout(editor,editor.locator('.se-component.se-image img').nth(imgIndex),{
+     check,
+     layout:block.layout==='fit'?'fit':'extend',
+    });
+    uploadedImageCount++;
+   });
+  }
+ }
+
+ return measure('detailFinish',async()=>{
+  if(parts.bannerLink&&!parts.bannerLinkSubmitted){
+   await applySmartstoreBannerLink(editor,parts,{check,log});
+  }
+  log(`템플릿 3 네이티브 블록 조립 완료 · 사진 ${uploadedImageCount}장 + 텍스트/표 블록`);
+  await editor.waitForFunction(count=>{
+   const imgs=[...document.querySelectorAll('.se-component.se-image img')];
+   return imgs.length===count&&imgs.every(n=>/^https:\/\//.test(n.src));
+  },uploadedImageCount,{timeout:30000});
+  if(applyEditor){
+   await Promise.all([editor.waitForEvent('close',{timeout:30000}),editor.getByRole('button',{name:'등록',exact:true}).click()]);
+   if(await page.locator('textarea[name="editorContent"]').inputValue()!=='true')throw Error('판매자센터 상세설명 반영 결과를 확인하지 못했습니다.');
+   return {editorPrepared:true,editorApplied:true,detailUploaded:true,detailParts:uploadedImageCount,bannerLinkStatus:parts.bannerLinkSubmitted?'submitted-unverified':'unverified',videoUploaded:Boolean(parts.includeVideo&&parts.videoIdentity),saved:false,published:false};
+  }
+  log('템플릿 3 네이티브 상세 교체 완료 · 편집기 등록 버튼 누르지 않음 · 현재 창에서 직접 확인해 주세요.');
+  return {editorPrepared:true,editorApplied:false,detailUploaded:false,detailParts:uploadedImageCount,bannerLinkStatus:parts.bannerLinkSubmitted?'submitted-unverified':'unverified',videoUploaded:Boolean(parts.includeVideo&&parts.videoIdentity),saved:false,published:false};
+ });
+}
+
 export async function uploadSmartstoreDetail(page,parts,{check:checkForm=()=>{},log=()=>{},mode='copy',applyEditor=false,measure=(_,fn)=>fn(),resume}={}){
+ if(parts?.mode==='native-blocks'){
+  return uploadSmartstoreNativeBlocks(page,parts,{check:checkForm,log,mode,applyEditor,measure,resume});
+ }
  const allowed=mode==='edit'?isSmartstoreDetailEditUrl(page.url()):mode==='copy'&&/^https:\/\/sell\.smartstore\.naver\.com\/(?:#\/)?products\/copy\/\d+(?:\?|$)/.test(page.url());
  if(!allowed)throw Error(mode==='edit'?'상세설명만 교체는 조회/수정 화면에서 실행해 주세요.':'상세페이지는 스마트스토어 복사등록 화면에서만 교체합니다.');
  smartstoreMediaOrder(parts); // Validate the sequence before opening the editor.

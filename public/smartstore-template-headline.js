@@ -1,6 +1,7 @@
 function syncTemplateHeadlineInput(){
  const input=document.getElementById('templateHeadline');if(!input||!product)return;
- const key='templateHeadline'+(product.detailTemplate===2?2:1),fields=editedValuesFor(product);
+ const n=Number(product.detailTemplate);
+ const key='templateHeadline'+(n===2||n===3?n:1),fields=editedValuesFor(product);
  input.value=fields[key]??product[key]??fields.templateHeadline??product.templateHeadline??'';
 }
 function applyTemplateHeadlinePreview(){
@@ -37,9 +38,9 @@ function applyTemplateHeadlinePreview(){
  }
  function changed(event){
   if(!product)return;
-  const detailTemplate=product.detailTemplate===2?2:1,key='templateHeadline'+detailTemplate,other='templateHeadline'+(detailTemplate===1?2:1);
-  product[other]=editedValuesFor(product)[other]??product[other]??product.templateHeadline??'';
-  rememberProductField(other,product[other]);rememberProductField(key,input.value);product[key]=input.value;
+  const n=Number(product.detailTemplate),detailTemplate=n===2||n===3?n:1,key='templateHeadline'+detailTemplate;
+  for(const otherN of [1,2,3]){if(otherN===detailTemplate)continue;const other='templateHeadline'+otherN;product[other]=editedValuesFor(product)[other]??product[other]??product.templateHeadline??'';rememberProductField(other,product[other]);}
+  rememberProductField(key,input.value);product[key]=input.value;
   rememberProductField('templateHeadline',input.value);product.templateHeadline=input.value;
   pending={style:product.style,sourceUrl:product.sourceUrl,title:input.value,detailTemplate};
   applyTemplateHeadlinePreview();status.textContent=(input.value.trim()?'직접 입력한 제목 반영':'자동 제목 반영')+' · 저장 중…';

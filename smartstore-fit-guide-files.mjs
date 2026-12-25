@@ -63,7 +63,7 @@ export async function prepareFitGuide(product,folder,{dataRoot=path.join(appRoot
   const root=await realpath(pack),parent=await realpath(path.dirname(pack));
   requireGuide(inside(parent,root),'자료 폴더가 다른 위치로 연결되어 있습니다.');
   const manifest=JSON.parse((await boundedFile(root,'manifest.json',128*1024)).toString('utf8'));
-  requireGuide(manifest?.version===1&&[1,2].includes(manifest.detailTemplate)&&manifest.style===style,'품번 또는 템플릿 자료를 확인해 주세요.');
+  requireGuide(manifest?.version===1&&[1,2,3].includes(manifest.detailTemplate)&&manifest.style===style,'품번 또는 템플릿 자료를 확인해 주세요.');
   if(manifest.detailTemplate!==detailTemplate)return null;
   requireGuide(officialUrl(manifest.sourceUrl)===product.sourceUrl,'공식 주소가 현재 상품과 다릅니다.');
   requireGuide(hashPattern.test(manifest.anchor?.detailSha256)&&hashPattern.test(manifest.anchor?.sizeSha256),'현재 공식 원본의 확인 해시가 없습니다.');

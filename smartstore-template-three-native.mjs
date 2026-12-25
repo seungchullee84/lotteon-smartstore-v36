@@ -1,0 +1,1005 @@
+import { readFile, writeFile, mkdir, access } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import path from 'node:path';
+import sharp from 'sharp';
+import { mannequinWearingNote, productSellingPoints, darkShippingPromoSection } from './smartstore-template-one.mjs';
+import { STORE_BANNER_URL, STORE_BANNER_ASSET_NAMES, storeBannerAsset } from './smartstore-store-banner.mjs';
+import { templateMainHeadline } from './smartstore-template-headline.mjs';
+import { displaySellingPoints } from './smartstore-selling-points.mjs';
+import { defaultSizeGuide, SIZE_GUIDE_FITS, sizeGuideSection, STAFF_AVATAR_ASSET_NAMES } from './smartstore-size-guide.mjs';
+import { acquireSharedHeadlessBrowser, releaseSharedHeadlessBrowser } from './browser-connection.mjs';
+import {
+  buildComplementaryDetailTitle,
+  buildSmartstoreStyleLine,
+  buildSmartstoreSeoBottomText,
+  buildSmartstoreSeoRichHtml,
+} from './smartstore-seo-text.mjs';
+import { requireBrandVideo } from './smartstore-brand-video.mjs';
+
+export const TEMPLATE_ASSET_NAMES = Object.freeze([
+  'lotte-department-official.png',
+  'giordano-official.png',
+  'store.jpg',
+  ...STORE_BANNER_ASSET_NAMES,
+  ...STAFF_AVATAR_ASSET_NAMES,
+]);
+
+export const SMARTSTORE_NATIVE_TEMPLATE_VERSION = 'native-blocks-v1';
+
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function cleanInline(v) {
+  return String(v ?? '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function sanitizeFileSlug(text, fallback = 'item') {
+  const s = String(text ?? '')
+    .replace(/[<>:"/\\|?*\x00-\x1f]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 36);
+  return s || fallback;
+}
+
+/**
+ * 사용자 지정 색상별 사진 배치 규칙:
+ * - 1컷: [ [0] ]
+ * - 2컷: [ [0, 1] ]
+ * - 3컷: [ [0], [1, 2] ] (상단 1컷 먼저 크게 + 하단 2컷 나란히)
+ * - 4컷: [ [0, 1], [2, 3] ] (상단 2컷 + 하단 2컷 나란히)
+ */
+export function buildColorPhotoRows(files) {
+  const list = Array.isArray(files) ? files.filter(Boolean).slice(0, 4) : [];
+  if (list.length === 0) return [];
+  if (list.length === 1) return [[list[0]]];
+  if (list.length === 2) return [[list[0], list[1]]];
+  if (list.length === 3) return [[list[0]], [list[1], list[2]]];
+  return [[list[0], list[1]], [list[2], list[3]]];
+}
+
+function resolveFitLabel(fitKey) {
+  return SIZE_GUIDE_FITS.find(f => f.key === fitKey)?.label || '정사이즈';
+}
+
+function cleanColorDisplay(color) {
+  const raw = cleanInline(color);
+  const m = raw.match(/^(\d{2})\s*(.+)$/);
+  return m ? `${m[1]} ${m[2]}` : raw;
+}
+
+function resolveSellingPointsList(p) {
+  const raw = Array.isArray(p?.smartstoreDetail?.sellingPoints) && p.smartstoreDetail.sellingPoints.length
+    ? p.smartstoreDetail.sellingPoints
+    : productSellingPoints(p);
+  const normalized = displaySellingPoints(raw);
+  const source = normalized.length ? normalized : raw;
+  return source
+    .map(pt => ({
+      title: cleanInline(pt?.title),
+      description: cleanInline(pt?.description),
+    }))
+    .filter(pt => pt.title);
+}
+
+function resolveColorGroups(p) {
+  const detail = p?.smartstoreDetail || {};
+  const colorImages = detail.colorImages || {};
+  const ordered = [];
+  const seen = new Set();
+  const displayColors = Array.isArray(detail.displayColors) && detail.displayColors.length
+    ? detail.displayColors
+    : (Array.isArray(p?.colors) ? p.colors : Object.keys(colorImages));
+
+  for (const color of [...displayColors, ...Object.keys(colorImages)]) {
+    if (!color || seen.has(color)) continue;
+    const files = Array.isArray(colorImages[color]) ? colorImages[color].filter(Boolean) : [];
+    if (!files.length) continue;
+    seen.add(color);
+    ordered.push({
+      color,
+      label: cleanColorDisplay(color),
+      source: detail.colorSources?.[color] || 'store-mannequin',
+      files: files.slice(0, 4),
+      rows: buildColorPhotoRows(files),
+    });
+  }
+  return ordered;
+}
+
+function resolveOfficialKeys(p) {
+  const embedded = p?.smartstoreDetail?.embeddedOfficialSections;
+  const isIncluded = key =>
+    (Array.isArray(embedded) && embedded.includes(key)) ||
+    embedded?.[key] === true ||
+    embedded?.matches?.[key]?.included === true ||
+    (Array.isArray(embedded?.included) && embedded.included.includes(key));
+  const images = p?.images || {};
+  const keys = [];
+  if (images.detail) keys.push('detail');
+  if (images.size && images.size !== images.detail && !isIncluded('size')) keys.push('size');
+  if (images.check && images.check !== images.detail && !isIncluded('check')) keys.push('check');
+  if (images.info && images.info !== images.detail && !isIncluded('info')) keys.push('info');
+  return keys;
+}
+
+function buildHeaderRichHtml(p, keywords = []) {
+  const style = cleanInline(p?.style);
+  const fallbackTitle = cleanInline(p?.smartstoreName || p?.name || p?.rawName || '');
+  const mainTitle = cleanInline(templateMainHeadline(p, fallbackTitle, 3)) || fallbackTitle;
+  const displayTitle = style && !mainTitle.includes(style) ? `${mainTitle} (${style})` : mainTitle;
+  const compLine = buildComplementaryDetailTitle(p).replace(/\s*\(\d{5,8}\)\s*$/, '').trim();
+  const styleLine = buildSmartstoreStyleLine(p, keywords, { maxKeywords: 4 });
+
+  const subLines = [];
+  if (compLine && compLine.replace(/\s+/g, '') !== mainTitle.replace(/\s*\d{6}\s*/g, '').replace(/\s+/g, '')) {
+    subLines.push(compLine);
+  }
+  if (styleLine) subLines.push(styleLine);
+
+  const plainLines = [
+    '롯데백화점 동탄점 · 지오다노 공식 매장',
+    displayTitle,
+    ...subLines,
+  ];
+
+  const html = [
+    `<p style="margin:0 0 8px;text-align:center;font-size:14px;line-height:1.5;color:#9b1c24;font-weight:700;"><span style="color:#9b1c24;font-size:14px;"><strong>롯데백화점 동탄점 · 지오다노 공식 매장</strong></span></p>`,
+    `<p style="margin:0 0 12px;text-align:center;font-size:22px;line-height:1.42;color:#111111;font-weight:800;"><span style="color:#111111;font-size:22px;"><strong>${esc(displayTitle)}</strong></span></p>`,
+    ...(subLines.length
+      ? [`<p style="margin:0 0 12px;text-align:center;font-size:15px;line-height:1.7;color:#555555;"><span style="color:#555555;font-size:15px;">${subLines.map(esc).join('<br>')}</span></p>`]
+      : []),
+  ].join('');
+
+  return { plainText: plainLines.join('\n'), richHtml: html };
+}
+
+function buildSellingPointsRichHtml(points) {
+  if (!points.length) return null;
+  const plainLines = ['[이 상품을 추천하는 핵심 포인트]'];
+  const htmlParts = [
+    `<p style="margin:0 0 6px;font-size:13px;line-height:1.4;color:#9b1c24;font-weight:700;"><span style="color:#9b1c24;font-size:13px;"><strong>WHY THIS ITEM</strong></span></p>`,
+    `<p style="margin:0 0 14px;font-size:20px;line-height:1.4;color:#111111;font-weight:800;"><span style="color:#111111;font-size:20px;"><strong>핵심 포인트 ${points.length}가지</strong></span></p>`,
+    `<p style="margin:0;"><br></p>`,
+  ];
+  points.forEach((pt, idx) => {
+    const num = String(idx + 1).padStart(2, '0');
+    plainLines.push(`${num}. ${pt.title}${pt.description ? '\n' + pt.description : ''}`);
+    htmlParts.push(
+      `<p style="margin:0 0 6px;font-size:17px;line-height:1.5;color:#111111;">`
+      + `<span style="color:#9b1c24;font-size:17px;"><strong>${num}.</strong></span> `
+      + `<span style="color:#111111;font-size:17px;"><strong>${esc(pt.title)}</strong></span>`
+      + `</p>`
+    );
+    if (pt.description) {
+      htmlParts.push(
+        `<p style="margin:0 0 12px;font-size:15px;line-height:1.72;color:#555555;">`
+        + `<span style="color:#555555;font-size:15px;">${esc(pt.description)}</span>`
+        + `</p>`
+      );
+    }
+    if (idx < points.length - 1) {
+      htmlParts.push(`<p style="margin:0;"><br></p>`);
+    }
+  });
+  return { plainText: plainLines.join('\n'), richHtml: htmlParts.join('') };
+}
+
+function buildColorSectionHeaderRichHtml(p, groups) {
+  const wearing = cleanInline(mannequinWearingNote(p));
+  const hasStoreMannequin = groups.some(g => g.source !== 'official');
+  const title = hasStoreMannequin ? '매장 마네킹 실제 착용사진' : '색상별 착용사진';
+  const line1 = wearing ? `${wearing} 기준` : '';
+  const line2 = '조명에 따라 실제 색감과 다소 차이가 있을 수 있습니다.';
+
+  const plainLines = [title, ...(line1 ? [line1, line2] : [])];
+  const html = [
+    `<p style="margin:0 0 6px;text-align:center;font-size:13px;line-height:1.4;color:#9b1c24;font-weight:700;"><span style="color:#9b1c24;font-size:13px;"><strong>${hasStoreMannequin ? 'STORE REAL FIT' : 'COLOR GALLERY'}</strong></span></p>`,
+    `<p style="margin:0 0 10px;text-align:center;font-size:20px;line-height:1.4;color:#111111;font-weight:800;"><span style="color:#111111;font-size:20px;"><strong>${esc(title)}</strong></span></p>`,
+    ...(line1
+      ? [
+          `<p style="margin:0 0 4px;text-align:center;font-size:15px;line-height:1.6;color:#222222;"><span style="color:#222222;font-size:15px;"><strong>${esc(line1)}</strong></span></p>`,
+          `<p style="margin:0 0 12px;text-align:center;font-size:13px;line-height:1.6;color:#777777;"><span style="color:#777777;font-size:13px;">${esc(line2)}</span></p>`,
+        ]
+      : []),
+  ].join('');
+  return { plainText: plainLines.join('\n'), richHtml: html };
+}
+
+function buildColorTitleRichHtml(group) {
+  const html = `<p style="margin:22px 0 8px;font-size:24px;line-height:1.38;color:#111111;font-weight:800;letter-spacing:-0.3px;"><span style="color:#111111;font-size:24px;"><strong>${esc(group.label)}</strong></span></p>`;
+  return { plainText: group.label, richHtml: html };
+}
+
+function buildSizeGuideBlock(p) {
+  const rawGuide = p?.smartstoreDetail?.sizeGuide || defaultSizeGuide(p);
+  if (!rawGuide || rawGuide.enabled !== true) return null;
+  const fitLabel = resolveFitLabel(rawGuide.fitFeel);
+  const rows = Array.isArray(rawGuide.rows) ? rawGuide.rows.filter(r => r && (r.size || r.usual || r.body)) : [];
+  const staffReviews = (Array.isArray(rawGuide.staffReviews) ? rawGuide.staffReviews : [])
+    .filter(s => s?.enabled === true && cleanInline(s?.wornSize));
+  const managerTip = cleanInline(rawGuide.managerTip || '');
+  if (!rows.length && !staffReviews.length && !managerTip) return null;
+
+  const usualHeader = cleanInline(rawGuide.usualHeader || '평소 호수');
+  const plainLines = [
+    '[동탄롯데 매장 사이즈 추천 및 스태프 실착 가이드]',
+    `전체 핏감: ${fitLabel}${managerTip ? ' · ' + managerTip : ''}`,
+  ];
+  for (const r of rows) {
+    plainLines.push(`- ${cleanInline(r.size)} (${cleanInline(r.usual)}): ${cleanInline(r.body)}`);
+  }
+  for (const s of staffReviews) {
+    const specs = [s.height ? `${s.height}cm` : '', s.weight ? `${s.weight}kg` : '', s.usual ? `평소 ${s.usual}` : ''].filter(Boolean).join(' · ');
+    const worn = /착용$/.test(String(s.wornSize)) ? cleanInline(s.wornSize) : `${cleanInline(s.wornSize)} 착용`;
+    plainLines.push(`- ${cleanInline(s.label)} (${specs}) → ${worn}${s.note ? ': ' + cleanInline(s.note) : ''}`);
+  }
+
+  const tableHtml = rows.length
+    ? `<table style="width:100%;border-collapse:collapse;margin:10px 0 14px;font-size:15px;">`
+      + `<thead><tr>`
+      + `<th style="border:1px solid #d4d4d8;background:#f5f5f4;padding:8px 10px;text-align:center;color:#111111;">사이즈</th>`
+      + `<th style="border:1px solid #d4d4d8;background:#f5f5f4;padding:8px 10px;text-align:center;color:#111111;">${esc(usualHeader)}</th>`
+      + `<th style="border:1px solid #d4d4d8;background:#f5f5f4;padding:8px 10px;text-align:center;color:#111111;">추천 체형</th>`
+      + `</tr></thead><tbody>`
+      + rows.map(r =>
+          `<tr>`
+          + `<td style="border:1px solid #d4d4d8;padding:8px 10px;text-align:center;color:#111111;"><strong>${esc(cleanInline(r.size))}</strong></td>`
+          + `<td style="border:1px solid #d4d4d8;padding:8px 10px;text-align:center;color:#333333;">${esc(cleanInline(r.usual))}</td>`
+          + `<td style="border:1px solid #d4d4d8;padding:8px 10px;text-align:center;color:#555555;">${esc(cleanInline(r.body))}</td>`
+          + `</tr>`
+        ).join('')
+      + `</tbody></table>`
+    : '';
+
+  const staffHtml = staffReviews.map(s => {
+    const specs = [s.height ? `${s.height}cm` : '', s.weight ? `${s.weight}kg` : '', s.usual ? `평소 ${s.usual}` : ''].filter(Boolean).join(' · ');
+    const worn = /착용$/.test(String(s.wornSize)) ? cleanInline(s.wornSize) : `${cleanInline(s.wornSize)} 착용`;
+    return `<p style="margin:0 0 10px;font-size:15px;line-height:1.65;color:#555555;">`
+      + `<span style="color:#111111;font-size:15px;"><strong>${esc(cleanInline(s.label))} (${esc(specs)}) → </strong></span>`
+      + `<span style="color:#9b1c24;font-size:15px;"><strong>${esc(worn)}</strong></span>`
+      + (s.note ? `<br><span style="color:#555555;font-size:15px;">"${esc(cleanInline(s.note))}"</span>` : '')
+      + `</p>`;
+  }).join('');
+
+  const headHtml = [
+    `<p style="margin:0 0 6px;font-size:13px;line-height:1.4;color:#9b1c24;font-weight:700;"><span style="color:#9b1c24;font-size:13px;"><strong>SIZE GUIDE · 동탄롯데 매장 기준</strong></span></p>`,
+    `<p style="margin:0 0 8px;font-size:19px;line-height:1.4;color:#111111;font-weight:800;"><span style="color:#111111;font-size:19px;"><strong>사이즈 추천 및 매장 스태프 실착 가이드</strong></span></p>`,
+    `<p style="margin:0 0 10px;font-size:15px;line-height:1.6;color:#555555;"><span style="color:#555555;font-size:15px;">전체 핏감: </span><span style="color:#9b1c24;font-size:15px;"><strong>${esc(fitLabel)}</strong></span>`
+    + (managerTip ? `<span style="color:#555555;font-size:15px;"> · ${esc(managerTip)}</span>` : '')
+    + `</p>`,
+  ].join('');
+
+  return {
+    plainText: plainLines.join('\n'),
+    richHtml: headHtml + tableHtml + staffHtml,
+    fallbackTextHtml: headHtml
+      + rows.map(r => `<p style="margin:0 0 6px;font-size:15px;color:#333333;"><strong>${esc(cleanInline(r.size))}</strong> (${esc(cleanInline(r.usual))}) · ${esc(cleanInline(r.body))}</p>`).join('')
+      + staffHtml,
+    rows,
+    staffReviews,
+    fitLabel,
+    usualHeader,
+    managerTip,
+  };
+}
+
+function buildOfficialHeadingRichHtml() {
+  const plainText = '디테일까지, 차근차근 살펴보세요.\n공식 실측 사이즈 · 체크포인트 · 상품정보고시';
+  const richHtml = [
+    `<p style="margin:0 0 6px;text-align:center;font-size:13px;line-height:1.4;color:#9b1c24;font-weight:700;"><span style="color:#9b1c24;font-size:13px;"><strong>OFFICIAL DETAIL</strong></span></p>`,
+    `<p style="margin:0 0 8px;text-align:center;font-size:20px;line-height:1.4;color:#111111;font-weight:800;"><span style="color:#111111;font-size:20px;"><strong>디테일까지, 차근차근 살펴보세요.</strong></span></p>`,
+    `<p style="margin:0 0 12px;text-align:center;font-size:14px;line-height:1.6;color:#666666;"><span style="color:#666666;font-size:14px;">공식 실측 사이즈 · 체크포인트 · 상품정보고시</span></p>`,
+  ].join('');
+  return { plainText, richHtml };
+}
+
+function formatMobileFaqText(rawFaqText) {
+  return String(rawFaqText || '')
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map(line => {
+      if (!/^A\.\s*/.test(line)) return line;
+      // 모바일에서 긴 답변 문장이 한 덩어리로 뭉치지 않도록 문장 끝(. )마다 자연스럽게 줄바꿈
+      return line.replace(/\.\s+(?=[가-힣A-Za-z0-9(])/g, '.\n');
+    })
+    .join('\n');
+}
+
+function buildSpecAndFaqBlocks(p, keywords = []) {
+  const style = cleanInline(p?.style);
+  const material = cleanInline(p?.material || '');
+  const colors = (Array.isArray(p?.colors) ? p.colors : []).map(cleanColorDisplay).filter(Boolean);
+  const sizes = (Array.isArray(p?.sizes) ? p.sizes : []).map(cleanInline).filter(Boolean);
+  const country = cleanInline(p?.country || p?.origin || '');
+  const manufactured = cleanInline(p?.manufactured || p?.manufactureDate || '');
+  const washing = cleanInline(p?.washing || p?.care || '');
+
+  // 모바일 360px에서 왼쪽 열이 2줄로 꺾이지 않도록 짧은 항목명 사용
+  const specRows = [
+    ['품번', `${style ? style + ' · ' : ''}지오다노 백화점 정품`],
+    ...(material ? [['소재', material]] : []),
+    ...(colors.length ? [['색상', `${colors.join(', ')} (총 ${colors.length}종)`]] : []),
+    ...(sizes.length ? [['사이즈', sizes.join(', ')]] : []),
+    ...(country || manufactured ? [['제조', [country, manufactured].filter(Boolean).join(' · ')]] : []),
+    ...(washing ? [['세탁', washing]] : []),
+  ];
+
+  const specPlain = ['[상품 공식 스펙 및 관리 안내]', ...specRows.map(([k, v]) => `${k}: ${v}`)].join('\n');
+  const specHead = `<p style="margin:0 0 6px;font-size:13px;color:#9b1c24;font-weight:700;"><span style="color:#9b1c24;font-size:13px;"><strong>SPECIFICATION</strong></span></p>`
+    + `<p style="margin:0 0 12px;font-size:20px;color:#111111;font-weight:800;"><span style="color:#111111;font-size:20px;"><strong>상품 공식 스펙 · 관리 안내</strong></span></p>`;
+  const specTableHtml = specHead
+    + `<table style="width:100%;border-collapse:collapse;margin:8px 0 16px;font-size:15px;"><tbody>`
+    + specRows.map(([k, v]) =>
+        `<tr><th style="width:24%;border:1px solid #d4d4d8;background:#f5f5f4;padding:10px 8px;text-align:left;color:#111111;white-space:nowrap;">${esc(k)}</th>`
+        + `<td style="border:1px solid #d4d4d8;padding:10px 10px;text-align:left;color:#444444;line-height:1.6;">${esc(v)}</td></tr>`
+      ).join('')
+    + `</tbody></table>`;
+  const specFallbackHtml = specHead
+    + specRows.map(([k, v]) => `<p style="margin:0 0 8px;font-size:15px;line-height:1.65;color:#444444;"><strong>${esc(k)}</strong> · ${esc(v)}</p>`).join('');
+
+  // 최하단 AEO Q&A + 동탄롯데 구매혜택/출고/교환 안내 (모바일 줄바꿈 최적화)
+  const fullBottom = buildSmartstoreSeoBottomText(p, keywords, { includePoints: false });
+  const faqStart = fullBottom.indexOf('[자주 묻는 질문]');
+  const faqText = formatMobileFaqText(faqStart >= 0 ? fullBottom.slice(faqStart).trim() : fullBottom);
+  const faqRichHtml = buildSmartstoreSeoRichHtml(faqText, { fontSize: 16 });
+
+  return {
+    specRows,
+    specPlain,
+    specTableHtml,
+    specFallbackHtml,
+    faqText,
+    faqRichHtml,
+  };
+}
+
+function buildStoreTrustInfoRichHtml() {
+  const plainLines = [
+    '[지오다노 롯데백화점 동탄점 공식 매장]',
+    '· 100% 백화점 정품 직접 검수',
+    '· 5만+ 관심 등록 공식 스토어',
+    '· 주 7일 오전 11:30 당일 매장출고',
+    '',
+    '매장 위치',
+    '경기도 화성시 동탄역로 160',
+    '롯데백화점 동탄점 지하 1층 지오다노',
+    '',
+    '상담 전화',
+    '031-8036-3539',
+    '평일 10:30~20:00 · 주말 10:30~20:30',
+    '(매장 응대로 상품 문의·Q&A 이용 권장)',
+  ];
+  const richHtml = [
+    `<p style="margin:0 0 6px;font-size:13px;line-height:1.4;color:#9b1c24;font-weight:700;"><span style="color:#9b1c24;font-size:13px;"><strong>OFFICIAL OFFLINE STORE</strong></span></p>`,
+    `<p style="margin:0 0 12px;font-size:20px;line-height:1.38;color:#111111;font-weight:800;"><span style="color:#111111;font-size:20px;"><strong>지오다노 롯데백화점 동탄점</strong></span></p>`,
+    `<p style="margin:0 0 12px;font-size:15px;line-height:1.8;color:#444444;">`
+    + `· <span style="color:#9b1c24;font-size:15px;"><strong>100% 백화점 정품</strong></span> 직접 검수<br>`
+    + `· 5만+ 관심 등록 공식 스토어<br>`
+    + `· <span style="color:#9b1c24;font-size:15px;"><strong>주 7일 오전 11:30</strong></span> 당일 매장출고</p>`,
+    `<p style="margin:0;"><br></p>`,
+    `<p style="margin:0 0 12px;font-size:15px;line-height:1.72;color:#444444;">`
+    + `<span style="color:#111111;font-size:15px;"><strong>매장 위치</strong></span><br>`
+    + `경기도 화성시 동탄역로 160<br>`
+    + `롯데백화점 동탄점 지하 1층 지오다노</p>`,
+    `<p style="margin:0;"><br></p>`,
+    `<p style="margin:0 0 8px;font-size:15px;line-height:1.72;color:#444444;">`
+    + `<span style="color:#111111;font-size:15px;"><strong>상담 전화</strong></span><br>`
+    + `<span style="color:#111111;font-size:18px;"><strong>031-8036-3539</strong></span><br>`
+    + `평일 10:30~20:00 · 주말 10:30~20:30<br>`
+    + `<span style="color:#777777;font-size:13px;">※ 매장 응대로 통화가 지연될 수 있어 상품 문의·Q&amp;A 권장</span></p>`,
+  ].join('');
+  return { plainText: plainLines.join('\n'), richHtml };
+}
+
+export function buildSmartstoreDetail(p, options = {}) {
+  const assetBase = options.assetBase || '/smartstore-template/';
+  const imageUrl = options.imageUrl || (src => src);
+  const points = resolveSellingPointsList(p);
+  const colorGroups = resolveColorGroups(p);
+  const officialKeys = resolveOfficialKeys(p);
+  const wearing = cleanInline(mannequinWearingNote(p));
+  const bannerFile = storeBannerAsset(p);
+  const header = buildHeaderRichHtml(p, options.keywords || []);
+  const sizeGuide = buildSizeGuideBlock(p);
+  const specFaq = buildSpecAndFaqBlocks(p, options.keywords || []);
+
+  const heroSrc = p?.smartstoreDetail?.heroImage
+    || colorGroups[0]?.files?.[0]
+    || p?.images?.main
+    || null;
+
+  const totalColorImages = colorGroups.reduce((sum, g) => sum + g.rows.length, 0);
+  const summaryText = `템플릿 3 · 네이티브 블록형 (SEO·GEO·AEO) · 텍스트·표 네이티브 + 색상별 사진 ${totalColorImages}행 (2컷 / 3컷=1+2) + 공식상세 + 배너`;
+
+  let body = '';
+  // 미리보기 전용 상단 안내 + 순수 CSS 크롤러 시선 토글 (CSP script-src 'none' 100% 호환)
+  body += `<input type="checkbox" id="nativeCrawlerToggle" class="native-crawler-chk" />`;
+  body += `<div class="native-meta-bar">`
+    + `<span>${esc(summaryText)}</span>`
+    + `<label for="nativeCrawlerToggle" class="native-crawler-btn">SEO·GEO·AEO 크롤러 시선 전환</label>`
+    + `</div>`;
+
+  body += `<div data-smartstore-template="3" class="se-native-root">`;
+
+  // 1. 로고 + 최상단 SEO/GEO 헤더
+  body += `<div class="se-logo"><img src="${esc(imageUrl(assetBase + 'lotte-department-official.png'))}" alt="롯데백화점 공식 로고" /></div>`;
+  body += `<section class="se-block se-pad" data-crawl="readable"><span class="crawl-tag">SEO · GEO 최상단 헤더 (네이티브 텍스트)</span>${header.richHtml}</section>`;
+
+  // 2. 대표 히어로 사진 1장
+  if (heroSrc) {
+    const heroCap = wearing ? `동탄롯데 매장 실물 촬영 · ${wearing}` : '동탄롯데 매장 실물 촬영';
+    body += `<figure class="se-media" data-crawl="readable"><img src="${esc(imageUrl(heroSrc))}" alt="${esc(heroCap)}" />`
+      + `<figcaption class="se-cap">${esc(heroCap)}</figcaption></figure>`;
+  }
+
+  // 3. 핵심 소구점 (네이티브 텍스트/인용구)
+  if (points.length) {
+    body += `<section class="se-block se-pad" data-crawl="readable"><span class="crawl-tag">GEO · AEO 핵심 소구점 (네이티브 텍스트)</span>`
+      + `<p class="se-kicker">WHY THIS ITEM</p><h2 class="se-h2">핵심 포인트 ${points.length}가지</h2>`
+      + points.map((pt, idx) =>
+          `<blockquote class="se-quote"><strong>${String(idx + 1).padStart(2, '0')}. ${esc(pt.title)}</strong>`
+          + (pt.description ? `<br/><span>${esc(pt.description)}</span>` : '')
+          + `</blockquote>`
+        ).join('')
+      + `</section><hr class="se-hr" />`;
+  }
+
+  // 4. 색상별 착용사진 (2컷 나란히 / 3컷 = 상단 1컷 + 하단 2컷)
+  if (colorGroups.length) {
+    const secHead = buildColorSectionHeaderRichHtml(p, colorGroups);
+    body += `<section class="se-block se-pad" data-crawl="readable"><span class="crawl-tag">SEO · 색상별 실착 섹션 (품절 시 ONE에서 바로 수정/삭제 가능)</span>${secHead.richHtml}</section>`;
+    for (const g of colorGroups) {
+      const titleBlock = buildColorTitleRichHtml(g);
+      body += `<section class="se-block se-pad" data-crawl="readable">${titleBlock.richHtml}</section>`;
+      for (const row of g.rows) {
+        if (row.length === 1) {
+          body += `<figure class="se-media" data-crawl="readable"><img src="${esc(imageUrl(row[0]))}" alt="${esc(g.label)} 착용사진" /></figure>`;
+        } else {
+          body += `<div class="se-row-2" data-crawl="readable">`
+            + `<img src="${esc(imageUrl(row[0]))}" alt="${esc(g.label)} 착용사진 1" />`
+            + `<img src="${esc(imageUrl(row[1]))}" alt="${esc(g.label)} 착용사진 2" />`
+            + `</div>`;
+        }
+      }
+    }
+    body += `<hr class="se-hr" />`;
+  }
+
+  // 5. 동탄점 사이즈 가이드 + 스태프 실착 (독립 디자인 카드 이미지화 + 아래 1줄 SEO/AEO 요약)
+  const sizeGuideCardHtml = sizeGuideSection(p, {
+    mannequinNote: wearing,
+    assetBase,
+    imageUrl,
+    usePhotoAvatars: true,
+  });
+  if (sizeGuideCardHtml) {
+    body += `<div class="se-size-guide-card" data-crawl="readable">`
+      + `<span class="crawl-tag" style="margin:12px 36px 0;">동탄점 사이즈 추천 가이드 (독립 카드 JPEG 1장 + 하단 텍스트 요약)</span>`
+      + sizeGuideCardHtml
+      + `</div>`;
+    if (sizeGuide) {
+      const briefRows = sizeGuide.rows.slice(0, 5).map(r => `${cleanInline(r.size)}(${cleanInline(r.usual)})`).join(' · ');
+      const briefCap = `동탄롯데 매장 사이즈 추천 요약 · ${sizeGuide.fitLabel}${briefRows ? ' · ' + briefRows : ''}`;
+      body += `<p class="se-cap" data-crawl="readable">${esc(briefCap)}</p>`;
+    }
+    body += `<hr class="se-hr" />`;
+  }
+
+  // 6. 본사 공식 상세 원본
+  if (officialKeys.length) {
+    const offHead = buildOfficialHeadingRichHtml();
+    body += `<section data-official-detail="1" class="se-block se-pad" data-crawl="readable"><span class="crawl-tag">본사 공식 원본 (업로드 시 6500px 기준 2등분 JPEG)</span>${offHead.richHtml}</section>`;
+    for (const key of officialKeys) {
+      body += `<figure class="se-media"><img src="${esc(imageUrl(p.images[key]))}" alt="공식 상세 ${esc(key)}" /></figure>`;
+    }
+    body += `<hr class="se-hr" />`;
+  }
+
+  // 6-2. 주 7일 당일 출고 안내 (독립 스톤 톤 카드 JPEG 1장)
+  body += `<div class="se-shipping-card" data-crawl="readable">`
+    + `<span class="crawl-tag" style="margin:12px 36px 0;">동탄점 주 7일 당일 출고 안내 (독립 카드 JPEG 1장)</span>`
+    + darkShippingPromoSection()
+    + `</div><hr class="se-hr" />`;
+
+  // 7. 스토어 링크 배너 1장 + 동탄롯데백화점 매장 실사 신뢰 섹션 (store.jpg + 공식 매장 안내 네이티브)
+  const storeTrust = buildStoreTrustInfoRichHtml();
+  body += `<figure class="se-media se-fit" data-crawl="readable"><span class="crawl-tag">스토어 링크 배너 (자동 링크 연결)</span>`
+    + `<img src="${esc(imageUrl(assetBase + bannerFile))}" alt="롯데백화점 동탄점 지오다노 스토어 바로가기" />`
+    + `<figcaption class="se-cap">이미지 클릭 시 롯데백화점 동탄점 지오다노 공식 스토어로 이동합니다.</figcaption></figure><hr class="se-hr" />`;
+  body += `<figure class="se-media se-fit" data-crawl="readable"><span class="crawl-tag">동탄롯데백화점 오프라인 매장 실사 (store.jpg)</span>`
+    + `<img src="${esc(imageUrl(assetBase + 'store.jpg'))}" alt="지오다노 롯데백화점 동탄점 지하 1층 오프라인 공식 매장 전경" />`
+    + `</figure>`
+    + `<section class="se-block se-pad" data-crawl="readable"><span class="crawl-tag">SEO · GEO · AEO 오프라인 공식 매장 정보 (주소·전화·영업시간·당일출고)</span>${storeTrust.richHtml}</section><hr class="se-hr" />`;
+
+  // 8. 공식 스펙표 + 동탄롯데 구매혜택/출고/교환 안내 + AEO FAQ
+  body += `<section class="se-block se-pad" data-crawl="readable"><span class="crawl-tag">SEO · GEO 공식 스펙표 (네이티브 표)</span>${specFaq.specTableHtml}</section>`;
+  body += `<section class="se-block se-pad" data-crawl="readable"><span class="crawl-tag">AEO 자주 묻는 질문 · 구매혜택 · 출고 · 교환 안내 (네이티브 통합)</span>${specFaq.faqRichHtml}</section>`;
+
+  body += `</div>`;
+
+  const styleCss = `
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #ffffff; color: #222222; font-family: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 16px; line-height: 1.7; word-break: keep-all; }
+    .native-crawler-chk { display: none; }
+    .native-meta-bar { position: sticky; top: 0; z-index: 20; background: #111827; color: #f9fafb; padding: 10px 18px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+    .native-crawler-btn { cursor: pointer; background: #374151; color: #f9fafb; padding: 5px 11px; border-radius: 6px; font-weight: 700; white-space: nowrap; }
+    .native-crawler-chk:checked + .native-meta-bar .native-crawler-btn { background: #10b981; color: #052e16; }
+    .se-native-root { max-width: 860px; margin: 0 auto; background: #ffffff; padding-bottom: 40px; }
+    .se-logo { padding: 20px 20px 6px; text-align: center; }
+    .se-logo img { height: 34px; width: auto; display: inline-block; }
+    .se-pad { padding: 12px 36px; }
+    .se-block { position: relative; }
+    .se-kicker { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: #9b1c24; letter-spacing: 0.4px; }
+    .se-h2 { margin: 0 0 12px; font-size: 20px; font-weight: 800; color: #111111; line-height: 1.4; }
+    .se-quote { margin: 10px 0; padding: 6px 0 6px 16px; border-left: 3px solid #9b1c24; color: #555555; }
+    .se-quote strong { color: #111111; }
+    .se-hr { margin: 24px 36px; border: 0; border-top: 1px solid #e5e5e5; }
+    .se-media { margin: 0 0 8px; }
+    .se-media img { display: block; width: 100%; height: auto; }
+    .se-media.se-fit { padding: 8px 36px; }
+    .se-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 8px; }
+    .se-row-2 img { display: block; width: 100%; height: auto; object-fit: cover; }
+    .se-cap { margin: 0 0 14px; padding: 6px 20px; text-align: center; font-size: 14px; color: #666666; }
+    .crawl-tag { display: none; font-size: 12px; font-weight: 700; color: #047857; background: #ecfdf5; border: 1px solid #6ee7b7; border-radius: 4px; padding: 2px 8px; margin-bottom: 8px; }
+    .native-crawler-chk:checked ~ .se-native-root [data-crawl="readable"] { outline: 2px dashed #10b981; outline-offset: -2px; background-color: rgba(16, 185, 129, 0.04); }
+    .native-crawler-chk:checked ~ .se-native-root .crawl-tag { display: inline-block; }
+  `;
+
+  return {
+    html: body,
+    style: styleCss,
+    templateVariant: 3,
+    templateLabel: '템플릿 3 (네이티브)',
+  };
+}
+
+export function smartstoreDetailDocument(p, options = {}) {
+  const built = buildSmartstoreDetail(p, options);
+  const title = cleanInline(p?.smartstoreName || p?.name || p?.style || '스마트스토어 상세');
+  return {
+    ...built,
+    html: `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${built.style}</style></head><body>${built.html}</body></html>`,
+  };
+}
+
+async function splitImageVerticallyJpeg(inputBuffer, destDir, prefix, { maxHeight = 2200, quality = 90 } = {}) {
+  const normalized = await sharp(inputBuffer, { limitInputPixels: false })
+    .rotate()
+    .resize({ width: 860, withoutEnlargement: true })
+    .png()
+    .toBuffer();
+  const meta = await sharp(normalized, { limitInputPixels: false }).metadata();
+  const width = meta.width || 860;
+  const height = meta.height || 0;
+  if (!height) return [];
+
+  const splitYs = [0];
+  if (height > maxHeight) {
+    const sampleW = Math.min(215, width);
+    const raw = await sharp(normalized, { limitInputPixels: false })
+      .resize({ width: sampleW, height, fit: 'fill', kernel: 'nearest' })
+      .greyscale()
+      .raw()
+      .toBuffer();
+    const isSafe = new Uint8Array(height);
+    const spread = new Uint8Array(height);
+    for (let y = 0; y < height; y++) {
+      const off = y * sampleW;
+      let min = 255, max = 0, sum = 0;
+      for (let x = 0; x < sampleW; x++) {
+        const v = raw[off + x];
+        if (v < min) min = v;
+        if (v > max) max = v;
+        sum += v;
+      }
+      const sp = max - min;
+      spread[y] = sp;
+      if ((sp <= 8 && sum / sampleW >= 235) || sp <= 3) isSafe[y] = 1;
+    }
+    const bands = [];
+    let y = 0;
+    while (y < height) {
+      if (!isSafe[y]) { y++; continue; }
+      const s = y;
+      while (y < height && isSafe[y]) y++;
+      if (y - s >= 8) bands.push({ mid: Math.floor((s + y) / 2), len: y - s });
+    }
+    let cursor = 0;
+    while (height - cursor > maxHeight) {
+      const minCut = cursor + Math.floor(maxHeight * 0.45);
+      const maxCut = Math.min(cursor + maxHeight, height - 450);
+      if (maxCut <= minCut) break;
+      const inRange = bands.filter(b => b.mid >= minCut && b.mid <= maxCut);
+      const thick = inRange.filter(b => b.len >= 18);
+      let chosen = thick.length ? thick[thick.length - 1].mid : (inRange.length ? inRange[inRange.length - 1].mid : null);
+      if (!chosen) {
+        let bestY = maxCut, bestSp = 999;
+        for (let sy = maxCut; sy >= Math.max(minCut, maxCut - 600); sy--) {
+          if (spread[sy] < bestSp) { bestSp = spread[sy]; bestY = sy; if (bestSp <= 2) break; }
+        }
+        chosen = bestY;
+      }
+      if (!chosen || chosen <= cursor) break;
+      splitYs.push(chosen);
+      cursor = chosen;
+    }
+  }
+  splitYs.push(height);
+
+  const outFiles = [];
+  for (let i = 0; i < splitYs.length - 1; i++) {
+    const top = splitYs[i];
+    const h = splitYs[i + 1] - top;
+    if (h < 20) continue;
+    const outPath = path.join(destDir, `${prefix}-${String(i + 1).padStart(2, '0')}.jpg`);
+    const buf = await sharp(normalized, { limitInputPixels: false })
+      .extract({ left: 0, top, width, height: h })
+      .jpeg({ quality, mozjpeg: true })
+      .toBuffer();
+    await writeFile(outPath, buf);
+    outFiles.push(outPath);
+  }
+  return outFiles;
+}
+
+async function readFileWithRetry(filePath) {
+  let lastErr;
+  for (let i = 0; i < 5; i++) {
+    try { return await readFile(filePath); } catch (err) {
+      lastErr = err;
+      if (!['UNKNOWN', 'EBUSY', 'EPERM', 'EACCES'].includes(err?.code)) throw err;
+      await new Promise(r => setTimeout(r, 80 * (i + 1)));
+    }
+  }
+  throw lastErr;
+}
+
+async function composeTwoUpRowJpeg(fileA, fileB, outPath, { quality = 90 } = {}) {
+  const colW = 426;
+  const gap = 8;
+  const totalW = colW * 2 + gap; // 860
+  const [rawA, rawB] = await Promise.all([readFileWithRetry(fileA), readFileWithRetry(fileB)]);
+  const bufA = await sharp(rawA, { limitInputPixels: false }).rotate().resize({ width: colW }).toBuffer();
+  const bufB = await sharp(rawB, { limitInputPixels: false }).rotate().resize({ width: colW }).toBuffer();
+  const mA = await sharp(bufA).metadata();
+  const mB = await sharp(bufB).metadata();
+  const targetH = Math.max(240, Math.min(mA.height || 560, mB.height || 560));
+
+  const fittedA = await sharp(bufA).resize({ width: colW, height: targetH, fit: 'cover', position: 'attention' }).toBuffer();
+  const fittedB = await sharp(bufB).resize({ width: colW, height: targetH, fit: 'cover', position: 'attention' }).toBuffer();
+
+  const out = await sharp({
+    create: { width: totalW, height: targetH, channels: 3, background: { r: 255, g: 255, b: 255 } },
+  })
+    .composite([
+      { input: fittedA, left: 0, top: 0 },
+      { input: fittedB, left: colW + gap, top: 0 },
+    ])
+    .jpeg({ quality, mozjpeg: true })
+    .toBuffer();
+
+  await writeFile(outPath, out);
+  return outPath;
+}
+
+async function renderSinglePhotoJpeg(filePath, outPath, { width = 860, quality = 90 } = {}) {
+  const raw = await readFileWithRetry(filePath);
+  const out = await sharp(raw, { limitInputPixels: false })
+    .rotate()
+    .resize({ width, withoutEnlargement: true })
+    .jpeg({ quality, mozjpeg: true })
+    .toBuffer();
+  await writeFile(outPath, out);
+  return outPath;
+}
+
+async function renderCardSectionJpeg(sectionHtml, selector, outPath, { signal } = {}) {
+  signal?.throwIfAborted();
+  if (!sectionHtml) return null;
+  const docHtml = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; width: 860px; background: #ffffff; font-family: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; word-break: keep-all; overflow-wrap: break-word; -webkit-font-smoothing: antialiased; }
+    .ss1-en { font-family: 'Pretendard', 'Segoe UI', Arial, sans-serif; }
+    [data-shipping-rows] > div { grid-template-columns: 270px minmax(0, 1fr) !important; }
+  </style></head><body>${sectionHtml}</body></html>`;
+
+  const browser = await acquireSharedHeadlessBrowser();
+  let page;
+  try {
+    signal?.throwIfAborted();
+    page = await browser.newPage({ viewport: { width: 860, height: 1200 }, deviceScaleFactor: 1 });
+    await page.setContent(docHtml, { waitUntil: 'load' });
+    const locator = page.locator(selector).first();
+    await locator.waitFor({ state: 'visible', timeout: 5000 });
+    const buf = await locator.screenshot({ type: 'jpeg', quality: 92 });
+    await writeFile(outPath, buf);
+    return outPath;
+  } finally {
+    if (page) await page.close().catch(() => {});
+    releaseSharedHeadlessBrowser(browser);
+  }
+}
+
+async function renderSizeGuideCardJpeg(p, outPath, { rootDir, wearing = '', signal } = {}) {
+  signal?.throwIfAborted();
+  const templateDir = path.join(rootDir, 'public', 'smartstore-template');
+  const avatarDataMap = new Map();
+  for (const name of STAFF_AVATAR_ASSET_NAMES) {
+    try {
+      const buf = await readFile(path.join(templateDir, name));
+      avatarDataMap.set('/smartstore-template/' + name, 'data:image/jpeg;base64,' + buf.toString('base64'));
+    } catch {}
+  }
+  const sectionHtml = sizeGuideSection(p, {
+    mannequinNote: wearing,
+    assetBase: '/smartstore-template/',
+    imageUrl: src => avatarDataMap.get(src) || src,
+    usePhotoAvatars: avatarDataMap.size > 0,
+  });
+  return renderCardSectionJpeg(sectionHtml, 'section[data-size-guide]', outPath, { signal });
+}
+
+async function renderShippingPromoCardJpeg(outPath, { signal } = {}) {
+  return renderCardSectionJpeg(darkShippingPromoSection(), 'section[data-shipping-promo]', outPath, { signal });
+}
+
+/**
+ * 템플릿 3(네이티브 블록형) 실제 SmartEditor ONE 업로드 번들 생성.
+ * 통짜 PNG 렌더링 없이 경량 JPEG 파일(SEO 파일명) + 네이티브 텍스트/표 블록 배열을 즉시 조립한다.
+ */
+export async function prepareSmartstoreNativeUploadBundle(p, folder, workRoot, { rootDir, dataRoot, log = () => {}, signal, keywords = [] } = {}) {
+  signal?.throwIfAborted();
+  const style = cleanInline(p?.style || 'item');
+  const slug = sanitizeFileSlug(`giordano-${style}`, `giordano-${style}`);
+  const detail = p?.smartstoreDetail || {};
+  const photoFiles = detail.photoFiles || {};
+  const templateDir = path.join(rootDir, 'public', 'smartstore-template');
+
+  const resolveLocalPhoto = src => {
+    if (!src) return null;
+    if (photoFiles[src]) return path.join(folder, photoFiles[src]);
+    for (const [k, url] of Object.entries(p?.images || {})) {
+      if (url === src) return path.join(folder, `${k}.jpg`);
+    }
+    return null;
+  };
+
+  const bundleHash = createHash('sha256')
+    .update(JSON.stringify({
+      v: SMARTSTORE_NATIVE_TEMPLATE_VERSION,
+      style,
+      colors: p?.colors,
+      photoKeys: Object.values(photoFiles),
+      officialDetail: p?.images?.detail,
+    }))
+    .digest('hex')
+    .slice(0, 12);
+
+  const destDir = path.join(workRoot || path.join(folder, 'smartstore-upload'), 'native-parts', `${style}-${bundleHash}`);
+  await mkdir(destDir, { recursive: true });
+
+  const blocks = [];
+  const files = [];
+  let bannerLink = null;
+  let video = null;
+  let videoAfterIndex = null;
+
+  const pushImageBlock = (filePath, { layout = 'extend', caption = '', isBanner = false } = {}) => {
+    const imageIndex = files.length;
+    files.push(filePath);
+    if (isBanner) {
+      bannerLink = { index: imageIndex, file: filePath, url: STORE_BANNER_URL };
+    }
+    blocks.push({ type: 'image', index: imageIndex, file: filePath, layout, caption, isBanner });
+    return imageIndex;
+  };
+
+  // 공통 브랜드 MP4가 실제 존재하면 포함, 없으면 건너뛰고 정상 진행
+  try {
+    const v = await requireBrandVideo(dataRoot);
+    if (v?.file) video = { file: v.file, sha256: v.sha256 };
+  } catch {
+    video = null;
+  }
+
+  // 1. 최상단 롯데백화점 정품 로고 + SEO/GEO 헤더
+  const header = buildHeaderRichHtml(p, keywords);
+  blocks.push({ type: 'richText', label: '최상단 SEO·GEO 헤더', plainText: header.plainText, richHtml: header.richHtml });
+
+  // 2. 히어로 대표 사진 1장 + (선택) 공통 MP4 영상
+  const colorGroups = resolveColorGroups(p);
+  const wearing = cleanInline(mannequinWearingNote(p));
+  const heroSrc = detail.heroImage || colorGroups[0]?.files?.[0] || p?.images?.main || null;
+  const heroLocal = resolveLocalPhoto(heroSrc);
+  if (heroLocal) {
+    signal?.throwIfAborted();
+    const heroOut = path.join(destDir, `${slug}-00-대표.jpg`);
+    await renderSinglePhotoJpeg(heroLocal, heroOut);
+    const heroIdx = pushImageBlock(heroOut, {
+      layout: 'extend',
+      caption: wearing ? `동탄롯데 매장 실물 촬영 · ${wearing}` : '동탄롯데 매장 실물 촬영',
+    });
+    if (video) {
+      videoAfterIndex = heroIdx;
+      blocks.push({ type: 'video', label: '공통 브랜드 영상' });
+    }
+  } else if (video) {
+    blocks.push({ type: 'video', label: '공통 브랜드 영상' });
+  }
+
+  // 3. 핵심 소구점 (네이티브 텍스트)
+  const points = resolveSellingPointsList(p);
+  const pointsBlock = buildSellingPointsRichHtml(points);
+  if (pointsBlock) {
+    blocks.push({ type: 'spacer', lines: 1 });
+    blocks.push({ type: 'richText', label: '핵심 소구점', plainText: pointsBlock.plainText, richHtml: pointsBlock.richHtml });
+  }
+
+  // 4. 색상별 실착 섹션 (2컷 나란히 / 3컷 = 1컷 크게 + 하단 2컷)
+  if (colorGroups.length) {
+    blocks.push({ type: 'divider' });
+    const secHead = buildColorSectionHeaderRichHtml(p, colorGroups);
+    blocks.push({ type: 'richText', label: '색상별 실착 안내', plainText: secHead.plainText, richHtml: secHead.richHtml });
+
+    for (const g of colorGroups) {
+      signal?.throwIfAborted();
+      blocks.push({ type: 'spacer', lines: 2 });
+      const colorSlug = sanitizeFileSlug(g.color, 'color');
+      const titleBlock = buildColorTitleRichHtml(g);
+      blocks.push({ type: 'richText', label: `${g.label} 소제목`, plainText: titleBlock.plainText, richHtml: titleBlock.richHtml });
+
+      let rowIdx = 0;
+      for (const row of g.rows) {
+        rowIdx++;
+        const locals = row.map(resolveLocalPhoto).filter(Boolean);
+        if (!locals.length) continue;
+        if (locals.length === 1) {
+          const outFile = path.join(destDir, `${slug}-${colorSlug}-${String(rowIdx).padStart(2, '0')}-단독.jpg`);
+          await renderSinglePhotoJpeg(locals[0], outFile);
+          pushImageBlock(outFile, { layout: 'extend' });
+        } else {
+          const outFile = path.join(destDir, `${slug}-${colorSlug}-${String(rowIdx).padStart(2, '0')}-2컷.jpg`);
+          await composeTwoUpRowJpeg(locals[0], locals[1], outFile);
+          pushImageBlock(outFile, { layout: 'extend' });
+        }
+      }
+    }
+  }
+
+  // 5. 동탄점 사이즈 가이드 + 스태프 실착 (독립 카드 JPEG 1장 + 아래 1줄 SEO/AEO 요약)
+  const sizeGuide = buildSizeGuideBlock(p);
+  if (sizeGuide) {
+    signal?.throwIfAborted();
+    blocks.push({ type: 'divider' });
+    let renderedCard = null;
+    try {
+      const sizeCardOut = path.join(destDir, `${slug}-동탄점-사이즈가이드.jpg`);
+      renderedCard = await renderSizeGuideCardJpeg(p, sizeCardOut, { rootDir, wearing, signal });
+    } catch {
+      renderedCard = null;
+    }
+    if (renderedCard) {
+      pushImageBlock(renderedCard, { layout: 'extend' });
+      const briefRows = sizeGuide.rows.slice(0, 5).map(r => `${cleanInline(r.size)}(${cleanInline(r.usual)})`).join(' · ');
+      const staffBrief = sizeGuide.staffReviews
+        .slice(0, 4)
+        .map(s => `${cleanInline(s.label)}(${s.height ? s.height + 'cm' : ''}${s.height && s.weight ? '·' : ''}${s.weight ? s.weight + 'kg' : ''}) ${cleanInline(s.wornSize)}`)
+        .join(', ');
+      const briefLines = [
+        `동탄롯데 매장 사이즈 추천 요약 · ${sizeGuide.fitLabel}${briefRows ? ' · ' + briefRows : ''}`,
+        ...(staffBrief ? [`매장 스태프 착용 참고: ${staffBrief}`] : []),
+      ];
+      blocks.push({
+        type: 'richText',
+        label: '사이즈 가이드 1줄 요약 (SEO·AEO)',
+        plainText: briefLines.join('\n'),
+        richHtml: `<p style="margin:4px 0 14px;text-align:center;font-size:14px;line-height:1.6;color:#666666;"><span style="color:#666666;font-size:14px;">${briefLines.map(esc).join('<br>')}</span></p>`,
+      });
+    } else {
+      blocks.push({
+        type: 'table',
+        label: '동탄점 사이즈 가이드 · 스태프 실착',
+        plainText: sizeGuide.plainText,
+        richHtml: sizeGuide.richHtml,
+        fallbackTextHtml: sizeGuide.fallbackTextHtml,
+      });
+    }
+  }
+
+  // 6. 본사 공식 상세 원본 (6500px 기준 2등분 JPEG)
+  const officialKeys = resolveOfficialKeys(p);
+  if (officialKeys.length) {
+    blocks.push({ type: 'divider' });
+    const offHead = buildOfficialHeadingRichHtml();
+    blocks.push({ type: 'richText', label: '공식 상세 표제', plainText: offHead.plainText, richHtml: offHead.richHtml });
+    for (const key of officialKeys) {
+      signal?.throwIfAborted();
+      const srcPath = path.join(folder, `${key}.jpg`);
+      try { await access(srcPath); } catch { continue; }
+      const rawBuf = await readFile(srcPath);
+      const splitFiles = await splitImageVerticallyJpeg(rawBuf, destDir, `${slug}-공식-${key}`, { maxHeight: 6500, quality: 90 });
+      for (const sf of splitFiles) {
+        pushImageBlock(sf, { layout: 'extend' });
+      }
+    }
+  }
+
+  // 6-2. 주 7일 당일 출고 안내 (독립 스톤 톤 카드 JPEG 1장)
+  try {
+    signal?.throwIfAborted();
+    const shippingOut = path.join(destDir, `${slug}-동탄점-주7일당일출고.jpg`);
+    const renderedShipping = await renderShippingPromoCardJpeg(shippingOut, { signal });
+    if (renderedShipping) {
+      blocks.push({ type: 'divider' });
+      pushImageBlock(renderedShipping, { layout: 'extend' });
+    }
+  } catch {}
+
+  // 7. 스토어 링크 배너 1장 + 동탄롯데백화점 매장 실사(store.jpg) 및 공식 매장 안내
+  const bannerAssetName = storeBannerAsset(p);
+  const bannerSrcPath = path.join(templateDir, bannerAssetName);
+  try {
+    await access(bannerSrcPath);
+    const bannerOut = path.join(destDir, `${slug}-동탄롯데-스토어배너.jpg`);
+    await renderSinglePhotoJpeg(bannerSrcPath, bannerOut, { width: 860, quality: 92 });
+    blocks.push({ type: 'spacer', lines: 1 });
+    pushImageBlock(bannerOut, { layout: 'fit', isBanner: true });
+  } catch {}
+
+  const storePhotoSrc = path.join(templateDir, 'store.jpg');
+  try {
+    await access(storePhotoSrc);
+    const storePhotoOut = path.join(destDir, `${slug}-동탄롯데-매장실사.jpg`);
+    await renderSinglePhotoJpeg(storePhotoSrc, storePhotoOut, { width: 860, quality: 90 });
+    blocks.push({ type: 'divider' });
+    pushImageBlock(storePhotoOut, { layout: 'extend' });
+  } catch {}
+  const storeTrust = buildStoreTrustInfoRichHtml();
+  blocks.push({ type: 'spacer', lines: 1 });
+  blocks.push({
+    type: 'richText',
+    label: '동탄롯데 오프라인 공식 매장 안내',
+    plainText: storeTrust.plainText,
+    richHtml: storeTrust.richHtml,
+  });
+
+  // 8. 공식 스펙표 + 동탄롯데 구매혜택/출고/교환 안내 + AEO FAQ (네이티브 통합)
+  blocks.push({ type: 'divider' });
+  const specFaq = buildSpecAndFaqBlocks(p, keywords);
+  blocks.push({
+    type: 'table',
+    label: '공식 스펙표',
+    plainText: specFaq.specPlain,
+    richHtml: specFaq.specTableHtml,
+    fallbackTextHtml: specFaq.specFallbackHtml,
+  });
+  if (specFaq.faqText) {
+    blocks.push({ type: 'spacer', lines: 2 });
+    blocks.push({
+      type: 'richText',
+      label: '자주 묻는 질문 · 구매혜택 · 출고/교환 안내',
+      plainText: specFaq.faqText,
+      richHtml: specFaq.faqRichHtml,
+    });
+  }
+
+  const totalBytes = (await Promise.all(files.map(f => readFile(f).then(b => b.length).catch(() => 0)))).reduce((a, b) => a + b, 0);
+  log(`템플릿 3 네이티브 번들 준비 완료 · 사진 ${files.length}장 (${(totalBytes / 1024 / 1024).toFixed(2)} MB) · 텍스트/표 ${blocks.filter(b => b.type === 'richText' || b.type === 'table').length}블록`);
+
+  return {
+    mode: 'native-blocks',
+    templateVariant: 3,
+    blocks,
+    files,
+    bannerLink,
+    includeVideo: Boolean(video),
+    video,
+    videoAfterIndex,
+    dataRoot,
+    hash: bundleHash,
+    totalBytes,
+  };
+}

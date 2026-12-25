@@ -4,14 +4,19 @@ export function validateTemplateHeadline(value){
  return value.replace(/\r\n?/g,'\n');
 }
 export function templateMainHeadline(product,fallback='',variant=product?.detailTemplate){
- const key=variant===1||variant===2?'templateHeadline'+variant:'templateHeadline';
+ const key=variant===1||variant===2||variant===3?'templateHeadline'+variant:'templateHeadline';
  const value=typeof product?.[key]==='string'?product[key]:product?.templateHeadline;
  const custom=typeof value==='string'?value.slice(0,TEMPLATE_HEADLINE_LIMIT).replace(/\r\n?/g,'\n').trim():'';
  return custom||fallback;
 }
 
 export function templateHeadlineEdits(product,title,variant){
- if(variant!==1&&variant!==2)throw Error('템플릿 1 또는 2를 선택해 주세요.');
- const key='templateHeadline'+variant,other='templateHeadline'+(variant===1?2:1);
- return {templateHeadline:validateTemplateHeadline(title),[key]:validateTemplateHeadline(title),[other]:validateTemplateHeadline(product?.[other]??product?.templateHeadline??'')};
+ if(variant!==1&&variant!==2&&variant!==3)throw Error('템플릿 1, 2 또는 3을 선택해 주세요.');
+ const clean=validateTemplateHeadline(title);
+ const out={templateHeadline:clean,['templateHeadline'+variant]:clean};
+ for(const n of [1,2,3]){
+  if(n===variant)continue;
+  out['templateHeadline'+n]=validateTemplateHeadline(product?.['templateHeadline'+n]??product?.templateHeadline??'');
+ }
+ return out;
 }

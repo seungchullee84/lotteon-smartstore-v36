@@ -4,7 +4,7 @@ import {channelCategoryPath} from './category.mjs';
 import {validateTemplateHeadline} from './smartstore-template-headline.mjs';
 import {readManualLotteCategory} from './lotte-category-choice.mjs';
 
-const strings=['name','gender','material','country','washing','manufactured','keywords','smartstoreName','templateHeadline','templateHeadline1','templateHeadline2','seoTopText','seoBottomText'];
+const strings=['name','gender','material','country','washing','manufactured','keywords','smartstoreName','templateHeadline','templateHeadline1','templateHeadline2','templateHeadline3','seoTopText','seoBottomText'];
 const categories=['commonMiddle','commonSmall','channelMiddle','channelSmall'];
 const allowed=new Set([...strings,...categories,'consumerPrice','colors','customColors','sizes','lotteCategorySelection']);
 export function normalizeCustomColorName(raw){
@@ -32,7 +32,7 @@ export function validateProductEdits(record,expectedStyle=record?.style){
   if(!allowed.has(key)||typeof value!=='string'||value.length>2000)throw Error('저장할 수 없는 수정 항목입니다: '+key);
   if(key==='consumerPrice'&&value!==''&&(!Number.isSafeInteger(Number(value))||Number(value)<0||Number(value)>100000000))throw Error('소비자가 수정값을 확인해 주세요.');
   if(key==='lotteCategorySelection'&&value){const selection=JSON.parse(value);if(selection.version!==1||selection.style!==record.style||!selection.category)throw Error('직접 선택한 분류의 품번을 확인해 주세요.');}
-  fields[key]=/^templateHeadline[12]?$/.test(key)?validateTemplateHeadline(value):value;
+  fields[key]=/^templateHeadline[123]?$/.test(key)?validateTemplateHeadline(value):value;
  }
  return {style:record.style,fields};
 }

@@ -12,8 +12,132 @@ export async function selectLottePage(pages,previous){
  for(const page of [...eligible].reverse())if(await page.getByText('로그아웃',{exact:true}).first().isVisible().catch(()=>false))return page;
  return eligible.at(-1)||null;
 }
+export async function installLotteOtpEnterSupport(page){
+ if(!page||page.isClosed()||!isLottePortalPage(page))return false;
+ return await page.evaluate(()=>{
+  if(window.__lotteOtpEnterVersion===2)return true;
+  if(typeof window.__lotteOtpEnterCleanup==='function'){
+   try{window.__lotteOtpEnterCleanup();}catch{}
+  }
+  window.__lotteOtpEnterInstalled=true;
+  window.__lotteOtpEnterVersion=2;
+  const OTP_INPUT_SEL='[id$="BSCFUROtpInpM_form_info_edt_athnNo_input"]';
+  const OTP_BTN_SEL='[id$="BSCFUROtpInpM_form_info_btn_confirm"]';
+  const isVisible=el=>{
+   if(!el)return false;
+   const r=el.getBoundingClientRect();
+   const cs=getComputedStyle(el);
+   return r.width>0&&r.height>0&&cs.visibility!=='hidden'&&cs.display!=='none';
+  };
+  const getNexacroParts=()=>{
+   const inp=document.querySelector(OTP_INPUT_SEL);
+   const btn=document.querySelector(OTP_BTN_SEL);
+   const btnComp=btn&&btn._linked_element&&btn._linked_element.linkedcontrol||null;
+   const edtComp=btnComp&&btnComp.parent&&btnComp.parent.edt_athnNo||null;
+   return {inp,btn,btnComp,edtComp};
+  };
+  const readOtpValue=(inp,edtComp)=>{
+   const domVal=inp?String(inp.value||''):'';
+   if(domVal.trim())return domVal.trim();
+   const compVal=edtComp?String(edtComp.value||edtComp.text||''):'';
+   return compVal.trim();
+  };
+  let lastTriggerAt=0;
+  let lastAutoFocusedEl=null;
+  const focusOtpInput=(force=false)=>{
+   const inp=document.querySelector(OTP_INPUT_SEL);
+   if(!isVisible(inp))return false;
+   if(!force&&inp===lastAutoFocusedEl)return false;
+   if(document.activeElement!==inp){
+    try{inp.focus();}catch{}
+   }
+   lastAutoFocusedEl=inp;
+   return true;
+  };
+  const submitOtp=()=>{
+   const now=Date.now();
+   if(now-lastTriggerAt<450)return false;
+   const {inp,btn,btnComp,edtComp}=getNexacroParts();
+   if(!isVisible(inp)||!isVisible(btn))return false;
+   const val=readOtpValue(inp,edtComp);
+   if(!val)return false;
+   lastTriggerAt=now;
+   try{
+    if(edtComp){
+     if(typeof edtComp.set_value==='function')edtComp.set_value(val);
+     if(typeof edtComp.updateToDataset==='function')edtComp.updateToDataset();
+    }
+   }catch{}
+   try{inp.dispatchEvent(new Event('input',{bubbles:true}));}catch{}
+   try{inp.dispatchEvent(new Event('change',{bubbles:true}));}catch{}
+   try{inp.blur();}catch{}
+   setTimeout(()=>{
+    const parts=getNexacroParts();
+    if(!isVisible(parts.btn))return;
+    try{
+     if(parts.edtComp){
+      const latest=readOtpValue(parts.inp,parts.edtComp)||val;
+      if(typeof parts.edtComp.set_value==='function')parts.edtComp.set_value(latest);
+      if(typeof parts.edtComp.updateToDataset==='function')parts.edtComp.updateToDataset();
+     }
+    }catch{}
+    if(parts.btnComp&&typeof parts.btnComp.click==='function'){
+     parts.btnComp.click();
+     return;
+    }
+    if(parts.btnComp&&typeof parts.btnComp.on_fire_onclick==='function'){
+     parts.btnComp.on_fire_onclick('none',false,false,false,-1,-1,-1,-1,-1,-1,parts.btnComp,parts.btnComp);
+     return;
+    }
+    try{parts.btn.click();}catch{}
+   },30);
+   return true;
+  };
+  const onKeyDown=e=>{
+   if(e.key!=='Enter'&&e.keyCode!==13)return;
+   const {inp,btn,edtComp}=getNexacroParts();
+   if(!isVisible(inp)||!isVisible(btn))return;
+   const val=readOtpValue(inp,edtComp);
+   if(!val)return;
+   const active=document.activeElement;
+   const inOtpPopup=!active||active===document.body||active===inp||!!(active.id&&(active.id.includes('BSCFUROtpInpM')||active.id==='mainframe'));
+   if(!inOtpPopup)return;
+   e.preventDefault();
+   e.stopPropagation();
+   e.stopImmediatePropagation();
+   submitOtp();
+  };
+  const onFocus=()=>{
+   const {inp,edtComp}=getNexacroParts();
+   if(isVisible(inp)&&!readOtpValue(inp,edtComp)){
+    setTimeout(()=>focusOtpInput(true),60);
+   }
+  };
+  window.addEventListener('keydown',onKeyDown,true);
+  window.addEventListener('focus',onFocus);
+  const observer=new MutationObserver(()=>{
+   const inp=document.querySelector(OTP_INPUT_SEL);
+   if(isVisible(inp)){
+    if(inp!==lastAutoFocusedEl){
+     setTimeout(()=>focusOtpInput(false),80);
+    }
+   }else{
+    lastAutoFocusedEl=null;
+   }
+  });
+  observer.observe(document.documentElement||document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class']});
+  window.__lotteOtpEnterCleanup=()=>{
+   window.removeEventListener('keydown',onKeyDown,true);
+   window.removeEventListener('focus',onFocus);
+   observer.disconnect();
+  };
+  focusOtpInput(true);
+  return true;
+ }).catch(()=>false);
+}
 export async function tryLotteLogin(page,{store,log=()=>{},check=()=>{},timeout=12000,waitForForm=false}={}){
  if(!isLottePortalPage(page))return {status:'unrelated'};
+ await installLotteOtpEnterSupport(page);
  const id=page.locator(idSelector),password=page.locator(passwordSelector),button=page.locator(buttonSelector);
  if(await lotteSessionExpired(page))return {status:'expired'};
  if(waitForForm&&!await id.isVisible().catch(()=>false)&&!await page.getByText('로그아웃',{exact:true}).first().isVisible().catch(()=>false)){

@@ -8,7 +8,41 @@ import {mannequinPhotoRegions,registerLongPhotoLayout} from './smartstore-long-p
 import {collectCaptionTones} from './smartstore-caption-tone.mjs';
 import {reviewSellingPoints,officialPointSource,sellingPointsOmitted} from './smartstore-selling-point-review.mjs';
 import {importedPhotoSelection} from './smartstore-imported-selection.mjs';
-import {readFile,writeFile,mkdir,readdir,realpath,access,unlink,stat} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,readdir,realpath,access,unlink,stat,rename} from 'node:fs/promises';
+async function writeImmutablePhoto(targetPath,bytes){
+ try{
+  const st=await stat(targetPath);
+  if(st.isFile()&&st.size===bytes.length)return;
+ }catch{}
+ let lastErr;
+ for(let attempt=0;attempt<5;attempt++){
+  const tmp=`${targetPath}.${process.pid}.${Date.now()}.${attempt}.tmp`;
+  try{
+   await writeFile(tmp,bytes);
+   try{
+    await rename(tmp,targetPath);
+    return;
+   }catch(renErr){
+    await unlink(tmp).catch(()=>{});
+    try{
+     const st=await stat(targetPath);
+     if(st.isFile()&&st.size===bytes.length)return;
+    }catch{}
+    throw renErr;
+   }
+  }catch(err){
+   await unlink(tmp).catch(()=>{});
+   lastErr=err;
+   if(!['UNKNOWN','EBUSY','EPERM','EACCES'].includes(err?.code))throw err;
+   await new Promise(r=>setTimeout(r,80*(attempt+1)));
+  }
+ }
+ try{
+  const st=await stat(targetPath);
+  if(st.isFile()&&st.size===bytes.length)return;
+ }catch{}
+ throw lastErr;
+}
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
@@ -117,7 +151,7 @@ export async function prepareSmartstoreDetail(product,folder,{dataRoot=path.join
   const meta=await sharp(bytes,{limitInputPixels:80000000}).metadata();
   if(!['jpeg','png','webp'].includes(meta.format))throw Error('지원하지 않는 마네킨 이미지 형식');
   const hash=createHash('sha256').update(bytes).update(draft?.acceptAllFolderPhotos?canonical:'').digest('hex').slice(0,24);const name='smartstore-photo-'+hash+'.jpg';
-  await writeFile(path.join(folder,name),await readFile(await workingProductPhoto({bytes},product,{dataRoot})));
+  await writeImmutablePhoto(path.join(folder,name),await readFile(await workingProductPhoto({bytes},product,{dataRoot})));
   const src='/smartstore-photo/'+hash;prepared.photoFiles[src]=name;
   if(sourceDigest===officialMainHash)prepared.photoSources[src]='official-model';
   prepared.colorImages[color]||=[];
@@ -147,7 +181,7 @@ export async function prepareSmartstoreDetail(product,folder,{dataRoot=path.join
    if(record?.role==='care-label'||(draft.careLabels||[]).some(r=>r.sourceName===photo.name&&r.sourceHash===digest))continue;
    if(record?.color&&record.role!=='provided'&&product.colors.includes(record.color)){await attach(record.color,photo.file,path.dirname(photo.file));continue;}
    const id=createHash('sha256').update(photo.name+'|'+digest).digest('hex').slice(0,24),src='/smartstore-photo/'+id,name='smartstore-photo-'+id+'.jpg';
-   await writeFile(path.join(folder,name),await readFile(await workingProductPhoto(photo,product,{dataRoot})));prepared.photoFiles[src]=name;prepared.providedImages.push(src);prepared.photoCount++;
+   await writeImmutablePhoto(path.join(folder,name),await readFile(await workingProductPhoto(photo,product,{dataRoot})));prepared.photoFiles[src]=name;prepared.providedImages.push(src);prepared.photoCount++;
   }
   for(const replacement of substitutions)await attach(replacement.color,replacement.file,path.dirname(replacement.file));
  }else if(draft?.photos){
@@ -190,7 +224,7 @@ export async function prepareSmartstoreDetail(product,folder,{dataRoot=path.join
    if(!current.has(digest)||labels.has(digest))continue;
    const id=createHash('sha256').update(digest).update(draft.acceptAllFolderPhotos?relative:'').digest('hex').slice(0,24),src='/smartstore-photo/'+id,name='smartstore-photo-'+id+'.jpg';
    if(prepared.photoFiles[src])continue;
-   await writeFile(path.join(folder,name),await readFile(await workingProductPhoto({bytes},product,{dataRoot})));
+   await writeImmutablePhoto(path.join(folder,name),await readFile(await workingProductPhoto({bytes},product,{dataRoot})));
    prepared.photoFiles[src]=name;prepared.providedImages.push(src);prepared.photoCount++;
   }
  }
@@ -213,7 +247,7 @@ export async function prepareSmartstoreDetail(product,folder,{dataRoot=path.join
   const main=await originalListingMain(product,{dataRoot,photoRoots:await configuredPhotoRoots()});
   const bytes=await readFile(main),id=createHash('sha256').update(bytes).digest('hex').slice(0,24);
   const name='smartstore-photo-'+id+'.jpg',src='/smartstore-photo/'+id;
-  await writeFile(path.join(folder,name),bytes);prepared.photoFiles[src]=name;prepared.heroImage=src;
+  await writeImmutablePhoto(path.join(folder,name),bytes);prepared.photoFiles[src]=name;prepared.heroImage=src;
   prepared.heroSource='store-mannequin';
  }
  prepared.storeColorPhotoCounts=Object.fromEntries(Object.entries(prepared.colorImages).map(([color,urls])=>[color,urls.length]));
@@ -233,7 +267,7 @@ export async function prepareSmartstoreDetail(product,folder,{dataRoot=path.join
     if(!inside(canonicalRoot,file))throw Error('공식 사진이 자료 폴더 밖에 있습니다.');
     const bytes=await readFile(file),hash=createHash('sha256').update(bytes).digest('hex');if(hash!==entry.sha256)throw Error('확인된 공식 사진 원본과 다릅니다.');
     const id=hash.slice(0,24),name='smartstore-photo-'+id+'.jpg',src='/smartstore-photo/'+id;
-    await writeFile(path.join(folder,name),bytes);prepared.photoFiles[src]=name;prepared.colorImages[group.color]||=[];if(!prepared.colorImages[group.color].includes(src))prepared.colorImages[group.color].push(src);
+    await writeImmutablePhoto(path.join(folder,name),bytes);prepared.photoFiles[src]=name;prepared.colorImages[group.color]||=[];if(!prepared.colorImages[group.color].includes(src))prepared.colorImages[group.color].push(src);
    }
    prepared.colorSources[group.color]='official';
    if(prepared.paletteImages&&prepared.colorImages[group.color]?.length)prepared.paletteImages[group.color]=prepared.colorImages[group.color][0];
@@ -250,7 +284,7 @@ export async function prepareSmartstoreDetail(product,folder,{dataRoot=path.join
    if(prepared.paletteImages[entry.color]||!product.colors.includes(entry.color)||entry.verified!==true||entry.sourceUrl!==product.sourceUrl||entry.sourceImageUrl!==product.images.detail||entry.sourceImageHash!==sourceHash)continue;
    if(!r||!['left','top','width','height'].every(k=>Number.isInteger(r[k]))||r.left<0||r.top<0||r.width<100||r.height<100||r.left+r.width>meta.width||r.top+r.height>meta.height)continue;
    const output=await sharp(bytes).extract(r).jpeg({quality:95}).toBuffer(),id=createHash('sha256').update(output).digest('hex').slice(0,24),name='smartstore-photo-'+id+'.jpg',src='/smartstore-photo/'+id;
-   await writeFile(path.join(folder,name),output);prepared.photoFiles[src]=name;prepared.paletteImages[entry.color]=src;
+   await writeImmutablePhoto(path.join(folder,name),output);prepared.photoFiles[src]=name;prepared.paletteImages[entry.color]=src;
   }
  }
  await attachOfficialPalette(product,prepared,draft?.officialPalettePhotos,{folder,draftRoot});

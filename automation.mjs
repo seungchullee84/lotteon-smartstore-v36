@@ -3,8 +3,9 @@ import {sameCategoryLabel} from './lotte-category-validation.mjs';
 import {requireLotteCategoryBridge} from './lotte-category-bridge.mjs';
 import {categoryKey,saveCategoryMatch} from './category-cache.mjs';
 import {BrowserAutomation} from './browser-connection.mjs';
+import {openEnteAuthSplitLayout} from './ente-auth-split.mjs';
 import {createBrowserLoginStore} from './browser-login-store.mjs';
-import {tryLotteLogin,selectLottePage,lotteSessionExpired,LOTTE_SESSION_EXPIRED} from './browser-login.mjs';
+import {tryLotteLogin,selectLottePage,lotteSessionExpired,LOTTE_SESSION_EXPIRED,installLotteOtpEnterSupport} from './browser-login.mjs';
 import {openLotteRegistration,closeLoginNotices} from './lotte-registration.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -32,10 +33,14 @@ export class LotteAutomation extends BrowserAutomation {
     this.page=await selectLottePage(pages,this.page)||await this.context.newPage();
     this.page.setDefaultTimeout(8000);
     if(!this.page.url().startsWith('https://together.lotteshopping.com/'))await this.page.goto(PORTAL,{waitUntil:'domcontentloaded'});
-    const cdp=await this.context.newCDPSession(this.page);
-    try{const {windowId,bounds}=await cdp.send('Browser.getWindowForTarget');if(bounds?.windowState==='minimized')await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'normal'}});if(bounds?.windowState!=='maximized')await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'maximized'}});}finally{await cdp.detach();}
+    const split=await openEnteAuthSplitLayout({appRoot:path.dirname(this.root),log:this.log}).catch(()=>({opened:false}));
+    if(!split?.opened){
+      const cdp=await this.context.newCDPSession(this.page);
+      try{const {windowId,bounds}=await cdp.send('Browser.getWindowForTarget');if(bounds?.windowState==='minimized')await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'normal'}});if(bounds?.windowState!=='maximized')await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'maximized'}});}finally{await cdp.detach();}
+      await this.page.bringToFront();
+    }
     this.check();
-    await this.page.bringToFront();
+    await installLotteOtpEnterSupport(this.page);
     const login=await this.ensureLogin(true);
     if(login.status==='authenticated'||login.status==='session'){
       const closed=await closeLoginNotices(this.page,()=>this.check(),{waitInitialMs:login.status==='authenticated'?2500:350}).catch(()=>0);
