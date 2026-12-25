@@ -536,8 +536,13 @@ export function buildSmartstoreDetail(p, options = {}) {
     .native-crawler-chk:checked ~ .se-native-root [data-crawl="readable"] { outline: 2px dashed #10b981; outline-offset: -2px; background-color: rgba(16, 185, 129, 0.04); }
     .native-crawler-chk:checked ~ .se-native-root .crawl-tag { display: inline-block; }
     @media (max-width: 520px) {
+      .se-native-root { overflow-x: hidden; }
       .se-pad { padding: 10px 18px; }
       .se-media.se-fit { padding: 8px 18px; }
+      .se-size-guide-card section[data-size-guide],
+      .se-shipping-card section[data-shipping-promo] { padding: 24px 16px !important; }
+      .se-shipping-card [data-shipping-rows] > div { grid-template-columns: 1fr !important; gap: 6px !important; }
+      .se-size-guide-card table th, .se-size-guide-card table td { padding: 10px 6px !important; font-size: 14px !important; width: auto !important; }
     }
   `;
 
@@ -699,7 +704,7 @@ async function renderCardSectionJpeg(sectionHtml, selector, outPath, { signal } 
     /* 모바일 360px 축소(0.42x) 시에도 확대 없이 또렷하게 읽히도록 카드 내부 폰트·스택 보강 */
     section[data-shipping-promo] { padding: 52px 38px !important; }
     section[data-shipping-promo] > div:first-child span { font-size: 25px !important; }
-    section[data-shipping-promo] h2 { font-size: 44px !important; line-height: 1.36 !important; margin-bottom: 34px !important; }
+    section[data-shipping-promo] h2 { font-size: 40px !important; letter-spacing: -1.1px !important; line-height: 1.38 !important; margin-bottom: 34px !important; }
     [data-shipping-rows] > div { grid-template-columns: 1fr !important; gap: 10px !important; padding: 26px 0 !important; }
     [data-shipping-rows] > div > div:first-child > div:first-child { font-size: 24px !important; margin-bottom: 6px !important; }
     [data-shipping-rows] > div > div:first-child > div:last-child { font-size: 33px !important; }
