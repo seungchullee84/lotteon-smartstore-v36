@@ -1,4 +1,4 @@
-import { readFile, writeFile, mkdir, access } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, access, copyFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -413,43 +413,43 @@ function buildTopShippingStripHtml() {
 function buildShippingCompareCardHtml() {
   const weekdays = ['월', '화', '수', '목', '금']
     .map(d => `<div data-cal-day="weekday" style="background:#ffffff;border:1px solid #d8d2c6;padding:16px 4px;text-align:center;">`
-      + `<div style="font-size:24px;font-weight:800;color:#222222;margin-bottom:4px;">${d}</div>`
-      + `<div style="font-size:17px;font-weight:600;color:#666666;">당일출고</div>`
+      + `<div style="font-size:26px;font-weight:800;color:#222222;margin-bottom:4px;">${d}</div>`
+      + `<div style="font-size:19px;font-weight:600;color:#666666;">당일출고</div>`
       + `</div>`)
     .join('');
   const weekend = ['토', '일']
     .map(d => `<div data-cal-day="weekend" style="background:#9b1c24;border:1px solid #9b1c24;padding:16px 4px;text-align:center;">`
-      + `<div style="font-size:24px;font-weight:800;color:#ffffff;margin-bottom:4px;">${d}</div>`
-      + `<div style="font-size:17px;font-weight:800;color:#fde8e9;">주말출고</div>`
+      + `<div style="font-size:26px;font-weight:800;color:#ffffff;margin-bottom:4px;">${d}</div>`
+      + `<div style="font-size:19px;font-weight:800;color:#fde8e9;">주말출고</div>`
       + `</div>`)
     .join('');
-  return `<section data-shipping-promo="1" data-shipping-compare-card="1" style="width:100%;background:#f7f5f0;border-top:3px solid #141414;border-bottom:1px solid #dcd6ca;padding:54px 46px 46px;color:#141414;box-sizing:border-box;">`
+  return `<section data-shipping-promo="1" data-shipping-compare-card="1" style="width:100%;background:#f7f5f0;border-top:3px solid #141414;border-bottom:1px solid #dcd6ca;padding:54px 42px 46px;color:#141414;box-sizing:border-box;">`
     + `<div data-ship-head="1" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;">`
-    + `<span class="ss1-en" style="font-size:20px;font-weight:700;letter-spacing:1.4px;color:#9b1c24;">WHY DONGTAN LOTTE · 7 DAYS SHIPPING</span>`
-    + `<span style="font-size:20px;font-weight:700;color:#666666;">타 매장과의 가장 큰 차이</span>`
+    + `<span class="ss1-en" style="font-size:21px;font-weight:700;letter-spacing:1.3px;color:#9b1c24;">WHY DONGTAN LOTTE · 7 DAYS SHIPPING</span>`
+    + `<span style="font-size:21px;font-weight:700;color:#666666;">타 매장과의 가장 큰 차이</span>`
     + `</div>`
     + `<h2 style="margin:0 0 14px;font-size:44px;font-weight:800;line-height:1.28;letter-spacing:-1px;color:#111111;">같은 지오다노,<br>주말·공휴일에도 쉬지 않고 보냅니다.</h2>`
-    + `<p data-ship-sub="1" style="margin:0 0 34px;font-size:24px;font-weight:500;color:#4a4742;line-height:1.5;">평일·주말·공휴일 구분 없이 <strong style="color:#9b1c24;font-weight:800;">오전 11:30 이전 결제 시 당일 백화점 매장 직출고</strong></p>`
+    + `<p data-ship-sub="1" style="margin:0 0 34px;font-size:25px;font-weight:500;color:#4a4742;line-height:1.5;">평일·주말·공휴일 구분 없이 <strong style="color:#9b1c24;font-weight:800;">오전 11:30 이전 결제 시 당일 직출고</strong></p>`
     + `<div style="margin-bottom:32px;">`
     + `<div data-cal-head="1" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;">`
-    + `<span style="font-size:21px;font-weight:700;color:#333333;">동탄롯데 지오다노 출고 요일</span>`
-    + `<span style="font-size:20px;font-weight:700;color:#9b1c24;">토 · 일 · 공휴일 모두 출고</span>`
+    + `<span style="font-size:22px;font-weight:700;color:#333333;">동탄롯데 지오다노 출고 요일</span>`
+    + `<span style="font-size:22px;font-weight:700;color:#9b1c24;">토 · 일 · 공휴일 모두 출고</span>`
     + `</div>`
     + `<div data-cal-grid="1" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;">${weekdays}${weekend}</div>`
     + `</div>`
     + `<div data-ship-compare="1" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:28px;">`
-    + `<div style="background:#ece9e2;border:1px solid #dad4c8;padding:26px;">`
-    + `<div style="font-size:19px;font-weight:700;color:#777777;margin-bottom:8px;">일반 쇼핑몰 · 타 매장</div>`
-    + `<div data-compare-title="1" style="font-size:27px;font-weight:800;color:#555555;margin-bottom:14px;line-height:1.3;">금 오후 ~ 주말 주문 시<br>월요일에 출고 시작</div>`
-    + `<div data-compare-desc="1" style="font-size:21px;font-weight:500;color:#666666;line-height:1.5;border-top:1px solid #d5cfc3;padding-top:14px;">주말·공휴일 택배 마감 휴무<br>보통 <strong>화~수요일</strong> 수령</div>`
+    + `<div style="background:#ece9e2;border:1px solid #dad4c8;padding:26px 24px;">`
+    + `<div style="font-size:21px;font-weight:700;color:#777777;margin-bottom:8px;">일반 쇼핑몰 · 타 매장</div>`
+    + `<div data-compare-title="1" style="font-size:30px;font-weight:800;color:#555555;margin-bottom:14px;line-height:1.28;letter-spacing:-0.6px;">금 오후~주말 주문 시<br>월요일에 출고 시작</div>`
+    + `<div data-compare-desc="1" style="font-size:24px;font-weight:500;color:#5f5c56;line-height:1.48;border-top:1px solid #d5cfc3;padding-top:14px;">주말·공휴일 출고 휴무<br>보통 <strong>화~수요일</strong> 수령</div>`
     + `</div>`
-    + `<div style="background:#141414;border:1px solid #141414;padding:26px;color:#ffffff;">`
-    + `<div style="font-size:19px;font-weight:700;color:#e5a9ac;margin-bottom:8px;">롯데백화점 동탄점 지오다노</div>`
-    + `<div data-compare-title="1" style="font-size:27px;font-weight:800;color:#ffffff;margin-bottom:14px;line-height:1.3;">토·일·공휴일 11:30 전 결제<br><span style="color:#ff8a90;">주말에도 당일 직출고</span></div>`
-    + `<div data-compare-desc="1" style="font-size:21px;font-weight:500;color:#d6d2cb;line-height:1.5;border-top:1px solid rgba(255,255,255,0.16);padding-top:14px;">주말에 기다리지 않고 바로 출발<br>빠르면 <strong style="color:#ffffff;">다음 날 ~ 월요일</strong> 수령</div>`
+    + `<div style="background:#141414;border:1px solid #141414;padding:26px 24px;color:#ffffff;">`
+    + `<div style="font-size:21px;font-weight:700;color:#e5a9ac;margin-bottom:8px;">롯데백화점 동탄점 지오다노</div>`
+    + `<div data-compare-title="1" style="font-size:30px;font-weight:800;color:#ffffff;margin-bottom:14px;line-height:1.28;letter-spacing:-0.6px;">토·일·공휴일 11:30 전<br><span style="color:#ff8a90;">주말에도 당일 직출고</span></div>`
+    + `<div data-compare-desc="1" style="font-size:24px;font-weight:500;color:#d6d2cb;line-height:1.48;border-top:1px solid rgba(255,255,255,0.16);padding-top:14px;">기다리지 않고 바로 출발<br>빠르면 <strong style="color:#ffffff;">다음 날~월요일</strong> 수령</div>`
     + `</div>`
     + `</div>`
-    + `<p data-ship-note="1" style="margin:0;font-size:20px;font-weight:500;color:#6b6760;line-height:1.55;">※ 백화점 정기휴무일 제외 · 매장 재고 소진 시 타 점포 수급으로 2~3일 소요 · 주말 출고 건은 택배사 일정에 따라 월요일 수령 가능</p>`
+    + `<p data-ship-note="1" style="margin:0;font-size:22px;font-weight:500;color:#6b6760;line-height:1.55;">※ 백화점 정기휴무일 제외 · 매장 재고 소진 시 2~3일 소요 · 주말 출고 건은 택배사 일정에 따라 월요일 수령 가능</p>`
     + `</section>`;
 }
 
@@ -983,16 +983,39 @@ async function renderSizeGuideCardJpeg(p, outPath, { rootDir, wearing = '', sign
   return renderCardSectionJpeg(sectionHtml, 'section[data-size-guide]', outPath, { rootDir, signal });
 }
 
-async function renderTopShippingStripJpeg(outPath, { rootDir, signal } = {}) {
-  return renderCardSectionJpeg(buildTopShippingStripHtml(), 'div[data-top-shipping-strip]', outPath, { rootDir, signal });
+async function renderCachedStaticCardJpeg(cacheName, sectionHtml, selector, outPath, { rootDir, dataRoot, signal } = {}) {
+  signal?.throwIfAborted();
+  if (!sectionHtml) return null;
+  if (dataRoot) {
+    const hash = createHash('sha256').update(sectionHtml).digest('hex').slice(0, 12);
+    const cacheDir = path.join(dataRoot, 'smartstore-card-cache');
+    const cachedFile = path.join(cacheDir, `${cacheName}-${hash}.jpg`);
+    try {
+      await access(cachedFile);
+      await copyFile(cachedFile, outPath);
+      return outPath;
+    } catch {}
+    await mkdir(cacheDir, { recursive: true });
+    const rendered = await renderCardSectionJpeg(sectionHtml, selector, cachedFile, { rootDir, signal });
+    if (rendered) {
+      await copyFile(cachedFile, outPath);
+      return outPath;
+    }
+    return null;
+  }
+  return renderCardSectionJpeg(sectionHtml, selector, outPath, { rootDir, signal });
 }
 
-async function renderShippingPromoCardJpeg(outPath, { rootDir, signal } = {}) {
-  return renderCardSectionJpeg(buildShippingCompareCardHtml(), 'section[data-shipping-compare-card]', outPath, { rootDir, signal });
+async function renderTopShippingStripJpeg(outPath, { rootDir, dataRoot, signal } = {}) {
+  return renderCachedStaticCardJpeg('top-shipping-strip', buildTopShippingStripHtml(), 'div[data-top-shipping-strip]', outPath, { rootDir, dataRoot, signal });
 }
 
-async function renderStoreBannerCardJpeg(outPath, { rootDir, signal } = {}) {
-  return renderCardSectionJpeg(buildStoreBannerCardHtml(), 'section[data-store-banner-card]', outPath, { rootDir, signal });
+async function renderShippingPromoCardJpeg(outPath, { rootDir, dataRoot, signal } = {}) {
+  return renderCachedStaticCardJpeg('shipping-compare-card', buildShippingCompareCardHtml(), 'section[data-shipping-compare-card]', outPath, { rootDir, dataRoot, signal });
+}
+
+async function renderStoreBannerCardJpeg(outPath, { rootDir, dataRoot, signal } = {}) {
+  return renderCachedStaticCardJpeg('store-banner-card', buildStoreBannerCardHtml(), 'section[data-store-banner-card]', outPath, { rootDir, dataRoot, signal });
 }
 
 /**
@@ -1021,8 +1044,15 @@ export async function prepareSmartstoreNativeUploadBundle(p, folder, workRoot, {
       v: SMARTSTORE_NATIVE_TEMPLATE_VERSION,
       style,
       colors: p?.colors,
+      heroImage: detail.heroImage || null,
       photoKeys: Object.values(photoFiles),
       officialDetail: p?.images?.detail,
+      sizeGuide: detail.sizeGuide || null,
+      sellingPoints: detail.sellingPoints || null,
+      templateHeadline: p?.templateHeadline || '',
+      templateHeadline3: p?.templateHeadline3 || '',
+      seoTopText: p?.seoTopText || '',
+      seoBottomText: p?.seoBottomText || '',
     }))
     .digest('hex')
     .slice(0, 12);
@@ -1059,30 +1089,80 @@ export async function prepareSmartstoreNativeUploadBundle(p, folder, workRoot, {
     }
   }
 
-  // 1. 최상단 공식 로고 헤더(좌 롯데백화점 · 우 지오다노) + SEO/GEO 헤더
-  const lotteLogoSrc = path.join(templateDir, 'lotte-department-official.png');
-  const giordanoLogoSrc = path.join(templateDir, 'giordano-official.png');
-  try {
-    const logoOut = path.join(destDir, `${slug}-00-롯데지오다노로고.jpg`);
-    const renderedLogo = await renderTopLogoJpeg(lotteLogoSrc, giordanoLogoSrc, logoOut);
-    if (renderedLogo) {
-      pushImageBlock(renderedLogo, { layout: 'extend' });
-      blocks.push({ type: 'spacer', lines: 1 });
-    }
-  } catch {}
-  const header = buildHeaderRichHtml(p, keywords);
-  blocks.push({ type: 'richText', label: '최상단 SEO·GEO 헤더', plainText: header.plainText, richHtml: header.richHtml });
-
-  // 2. 히어로 대표 사진 1장 + ① 상단 1초 각인 주 7일 출고 바 + (선택) 공통 MP4 영상
   const colorGroups = resolveColorGroups(p);
   const wearing = cleanInline(mannequinWearingNote(p));
   const heroSrc = detail.heroImage || colorGroups[0]?.files?.[0] || p?.images?.main || null;
   const heroLocal = resolveLocalPhoto(heroSrc);
-  if (heroLocal) {
-    signal?.throwIfAborted();
-    const heroOut = path.join(destDir, `${slug}-00-대표.jpg`);
-    await renderSinglePhotoJpeg(heroLocal, heroOut);
-    const heroIdx = pushImageBlock(heroOut, {
+  const sizeGuide = buildSizeGuideBlock(p);
+  const officialKeys = resolveOfficialKeys(p);
+
+  // 독립적인 이미지·카드 생성을 병렬 선행 준비 (고정 카드 3장은 공용 캐시로 즉시 재사용)
+  const lotteLogoSrc = path.join(templateDir, 'lotte-department-official.png');
+  const giordanoLogoSrc = path.join(templateDir, 'giordano-official.png');
+  const logoOut = path.join(destDir, `${slug}-00-롯데지오다노로고.jpg`);
+  const heroOut = path.join(destDir, `${slug}-00-대표.jpg`);
+  const stripOut = path.join(destDir, `${slug}-00-주7일출고띠.jpg`);
+  const sizeCardOut = path.join(destDir, `${slug}-동탄점-사이즈가이드.jpg`);
+  const shippingOut = path.join(destDir, `${slug}-동탄점-주7일당일출고.jpg`);
+  const bannerOut = path.join(destDir, `${slug}-동탄롯데-스토어배너.jpg`);
+  const storePhotoSrc = path.join(templateDir, 'store.jpg');
+  const storePhotoOut = path.join(destDir, `${slug}-동탄롯데-매장실사.jpg`);
+
+  const [
+    renderedLogo,
+    renderedHero,
+    renderedStrip,
+    renderedSizeCard,
+    renderedShipping,
+    renderedBanner,
+    renderedStorePhoto,
+    renderedColorRowsMap,
+    renderedOfficialMap,
+  ] = await Promise.all([
+    renderTopLogoJpeg(lotteLogoSrc, giordanoLogoSrc, logoOut).catch(() => null),
+    heroLocal ? renderSinglePhotoJpeg(heroLocal, heroOut).catch(() => null) : Promise.resolve(null),
+    renderTopShippingStripJpeg(stripOut, { rootDir, dataRoot, signal }).catch(() => null),
+    sizeGuide ? renderSizeGuideCardJpeg(p, sizeCardOut, { rootDir, wearing, signal }).catch(() => null) : Promise.resolve(null),
+    renderShippingPromoCardJpeg(shippingOut, { rootDir, dataRoot, signal }).catch(() => null),
+    renderStoreBannerCardJpeg(bannerOut, { rootDir, dataRoot, signal }).catch(() => null),
+    access(storePhotoSrc).then(() => renderSinglePhotoJpeg(storePhotoSrc, storePhotoOut, { width: 860, quality: 90 })).catch(() => null),
+    Promise.all(colorGroups.map(async g => {
+      const colorSlug = sanitizeFileSlug(g.color, 'color');
+      const rowFiles = await Promise.all(g.rows.map(async (row, idx) => {
+        signal?.throwIfAborted();
+        const locals = row.map(resolveLocalPhoto).filter(Boolean);
+        if (!locals.length) return null;
+        const rowNum = String(idx + 1).padStart(2, '0');
+        if (locals.length === 1) {
+          const outFile = path.join(destDir, `${slug}-${colorSlug}-${rowNum}-단독.jpg`);
+          return renderSinglePhotoJpeg(locals[0], outFile);
+        }
+        const outFile = path.join(destDir, `${slug}-${colorSlug}-${rowNum}-2컷.jpg`);
+        return composeTwoUpRowJpeg(locals[0], locals[1], outFile);
+      }));
+      return [g.color, rowFiles.filter(Boolean)];
+    })).then(entries => new Map(entries)),
+    Promise.all(officialKeys.map(async key => {
+      signal?.throwIfAborted();
+      const srcPath = path.join(folder, `${key}.jpg`);
+      try { await access(srcPath); } catch { return [key, []]; }
+      const rawBuf = await readFile(srcPath);
+      const splitFiles = await splitImageVerticallyJpeg(rawBuf, destDir, `${slug}-공식-${key}`, { maxHeight: 6500, quality: 90 });
+      return [key, splitFiles];
+    })).then(entries => new Map(entries)),
+  ]);
+
+  // 1. 최상단 공식 로고 헤더(좌 롯데백화점 · 우 지오다노) + SEO/GEO 헤더
+  if (renderedLogo) {
+    pushImageBlock(renderedLogo, { layout: 'extend' });
+    blocks.push({ type: 'spacer', lines: 1 });
+  }
+  const header = buildHeaderRichHtml(p, keywords);
+  blocks.push({ type: 'richText', label: '최상단 SEO·GEO 헤더', plainText: header.plainText, richHtml: header.richHtml });
+
+  // 2. 히어로 대표 사진 1장 + ① 상단 1초 각인 주 7일 출고 바 + (선택) 공통 MP4 영상
+  if (renderedHero) {
+    const heroIdx = pushImageBlock(renderedHero, {
       layout: 'extend',
       caption: wearing ? `동탄롯데 매장 실물 촬영 · ${wearing}` : '동탄롯데 매장 실물 촬영',
     });
@@ -1093,14 +1173,9 @@ export async function prepareSmartstoreNativeUploadBundle(p, folder, workRoot, {
   } else if (video) {
     blocks.push({ type: 'video', label: '공통 브랜드 영상' });
   }
-  try {
-    signal?.throwIfAborted();
-    const stripOut = path.join(destDir, `${slug}-00-주7일출고띠.jpg`);
-    const renderedStrip = await renderTopShippingStripJpeg(stripOut, { rootDir, signal });
-    if (renderedStrip) {
-      pushImageBlock(renderedStrip, { layout: 'extend' });
-    }
-  } catch {}
+  if (renderedStrip) {
+    pushImageBlock(renderedStrip, { layout: 'extend' });
+  }
 
   // 3. 핵심 소구점 (네이티브 텍스트)
   const points = resolveSellingPointsList(p);
@@ -1117,44 +1192,21 @@ export async function prepareSmartstoreNativeUploadBundle(p, folder, workRoot, {
     blocks.push({ type: 'richText', label: '색상별 실착 안내', plainText: secHead.plainText, richHtml: secHead.richHtml });
 
     for (const g of colorGroups) {
-      signal?.throwIfAborted();
       blocks.push({ type: 'spacer', lines: 2 });
-      const colorSlug = sanitizeFileSlug(g.color, 'color');
       const titleBlock = buildColorTitleRichHtml(g);
       blocks.push({ type: 'richText', label: `${g.label} 소제목`, plainText: titleBlock.plainText, richHtml: titleBlock.richHtml });
-
-      let rowIdx = 0;
-      for (const row of g.rows) {
-        rowIdx++;
-        const locals = row.map(resolveLocalPhoto).filter(Boolean);
-        if (!locals.length) continue;
-        if (locals.length === 1) {
-          const outFile = path.join(destDir, `${slug}-${colorSlug}-${String(rowIdx).padStart(2, '0')}-단독.jpg`);
-          await renderSinglePhotoJpeg(locals[0], outFile);
-          pushImageBlock(outFile, { layout: 'extend' });
-        } else {
-          const outFile = path.join(destDir, `${slug}-${colorSlug}-${String(rowIdx).padStart(2, '0')}-2컷.jpg`);
-          await composeTwoUpRowJpeg(locals[0], locals[1], outFile);
-          pushImageBlock(outFile, { layout: 'extend' });
-        }
+      const rowFiles = renderedColorRowsMap.get(g.color) || [];
+      for (const outFile of rowFiles) {
+        pushImageBlock(outFile, { layout: 'extend' });
       }
     }
   }
 
   // 5. 동탄점 사이즈 가이드 + 스태프 실착 (독립 카드 JPEG 1장 · 텍스트 색인은 하단 Q&A에 통합)
-  const sizeGuide = buildSizeGuideBlock(p);
   if (sizeGuide) {
-    signal?.throwIfAborted();
     blocks.push({ type: 'divider' });
-    let renderedCard = null;
-    try {
-      const sizeCardOut = path.join(destDir, `${slug}-동탄점-사이즈가이드.jpg`);
-      renderedCard = await renderSizeGuideCardJpeg(p, sizeCardOut, { rootDir, wearing, signal });
-    } catch {
-      renderedCard = null;
-    }
-    if (renderedCard) {
-      pushImageBlock(renderedCard, { layout: 'extend' });
+    if (renderedSizeCard) {
+      pushImageBlock(renderedSizeCard, { layout: 'extend' });
     } else {
       blocks.push({
         type: 'table',
@@ -1167,53 +1219,34 @@ export async function prepareSmartstoreNativeUploadBundle(p, folder, workRoot, {
   }
 
   // 6. 본사 공식 상세 원본 (6500px 기준 2등분 JPEG)
-  const officialKeys = resolveOfficialKeys(p);
   if (officialKeys.length) {
     blocks.push({ type: 'divider' });
     const offHead = buildOfficialHeadingRichHtml();
     blocks.push({ type: 'richText', label: '공식 상세 표제', plainText: offHead.plainText, richHtml: offHead.richHtml });
     for (const key of officialKeys) {
-      signal?.throwIfAborted();
-      const srcPath = path.join(folder, `${key}.jpg`);
-      try { await access(srcPath); } catch { continue; }
-      const rawBuf = await readFile(srcPath);
-      const splitFiles = await splitImageVerticallyJpeg(rawBuf, destDir, `${slug}-공식-${key}`, { maxHeight: 6500, quality: 90 });
+      const splitFiles = renderedOfficialMap.get(key) || [];
       for (const sf of splitFiles) {
         pushImageBlock(sf, { layout: 'extend' });
       }
     }
   }
 
-  // 6-2. 주 7일 당일 출고 안내 (독립 스톤 톤 카드 JPEG 1장)
-  try {
-    signal?.throwIfAborted();
-    const shippingOut = path.join(destDir, `${slug}-동탄점-주7일당일출고.jpg`);
-    const renderedShipping = await renderShippingPromoCardJpeg(shippingOut, { rootDir, signal });
-    if (renderedShipping) {
-      blocks.push({ type: 'divider' });
-      pushImageBlock(renderedShipping, { layout: 'extend' });
-    }
-  } catch {}
+  // 6-2. 주 7일 당일 출고 차별점 비교 카드 (②-A안 웜 스톤 7일 캘린더 + 좌우 비교)
+  if (renderedShipping) {
+    blocks.push({ type: 'divider' });
+    pushImageBlock(renderedShipping, { layout: 'extend' });
+  }
 
   // 7. 스토어 링크 배너 1장(2안 딥 차콜 풀폭 백화점 배너) + 동탄롯데백화점 매장 실사(store.jpg) 및 공식 매장 안내
-  try {
-    signal?.throwIfAborted();
-    const bannerOut = path.join(destDir, `${slug}-동탄롯데-스토어배너.jpg`);
-    const renderedBanner = await renderStoreBannerCardJpeg(bannerOut, { rootDir, signal });
-    if (renderedBanner) {
-      blocks.push({ type: 'spacer', lines: 1 });
-      pushImageBlock(renderedBanner, { layout: 'extend', isBanner: true });
-    }
-  } catch {}
+  if (renderedBanner) {
+    blocks.push({ type: 'spacer', lines: 1 });
+    pushImageBlock(renderedBanner, { layout: 'extend', isBanner: true });
+  }
 
-  const storePhotoSrc = path.join(templateDir, 'store.jpg');
-  try {
-    await access(storePhotoSrc);
-    const storePhotoOut = path.join(destDir, `${slug}-동탄롯데-매장실사.jpg`);
-    await renderSinglePhotoJpeg(storePhotoSrc, storePhotoOut, { width: 860, quality: 90 });
+  if (renderedStorePhoto) {
     blocks.push({ type: 'divider' });
-    pushImageBlock(storePhotoOut, { layout: 'extend' });
-  } catch {}
+    pushImageBlock(renderedStorePhoto, { layout: 'extend' });
+  }
   const storeTrust = buildStoreTrustInfoRichHtml();
   blocks.push({ type: 'spacer', lines: 1 });
   blocks.push({

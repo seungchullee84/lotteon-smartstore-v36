@@ -333,6 +333,16 @@
     }
   }
 
+  function refreshDetailPreviewIframe() {
+    const frame = detailPreviewEl?.querySelector('iframe');
+    if (!frame || !frame.src) return;
+    try {
+      const u = new URL(frame.src, window.location.origin);
+      u.searchParams.set('seoTs', String(Date.now()));
+      frame.src = u.pathname + u.search;
+    } catch {}
+  }
+
   async function resetSeoTarget(target) {
     if (!lastLoadedStyle) {
       setPreviewSaveStatus('먼저 품번을 조회해 주세요', true);
@@ -358,6 +368,7 @@
         customMsg: `↺ ${data.style} ${label} 문구를 기본 자동 생성으로 초기화했습니다.`,
       });
       setPreviewSaveStatus('↺ 기본값 복원됨');
+      refreshDetailPreviewIframe();
     } catch (e) {
       setMsg(currentMsg, e.message || '초기화에 실패했습니다.', true);
       setPreviewSaveStatus('초기화 실패', true);
@@ -372,17 +383,32 @@
     topPreviewBox.hidden = true;
     topPreviewBox.innerHTML = `
       <div class="detail-seo-preview-head">
-        <span class="detail-seo-preview-badge">📝 최상단 자동 입력 · 네이버 SEO 상단 2줄</span>
+        <span class="detail-seo-preview-badge">📝 최상단 SEO 문구 직접 수정 (미리보기·업로드 연동)</span>
         <div class="detail-seo-preview-actions">
-          <span class="detail-seo-preview-note" data-seo-status>클릭해 바로 수정 · 1초 자동저장</span>
-          <button type="button" class="detail-seo-preview-btn" data-seo-save>저장</button>
-          <button type="button" class="detail-seo-preview-btn is-subtle" data-seo-reset="top">초기화</button>
+          <span class="detail-seo-preview-note" data-seo-status>필요 시 펼쳐 수정</span>
+          <button type="button" class="detail-seo-preview-btn is-subtle" data-seo-collapse="top">✏️ 수정 열기 ▾</button>
+          <button type="button" class="detail-seo-preview-btn" data-seo-save hidden>저장</button>
+          <button type="button" class="detail-seo-preview-btn is-subtle" data-seo-reset="top" hidden>초기화</button>
         </div>
       </div>
-      <textarea class="detail-seo-preview-body" rows="2" spellcheck="false" aria-label="최상단 네이버 SEO 상단 2줄 직접 수정" placeholder="클릭해서 최상단 SEO 텍스트를 바로 수정할 수 있습니다."></textarea>
+      <textarea class="detail-seo-preview-body" rows="2" hidden spellcheck="false" aria-label="최상단 네이버 SEO 상단 2줄 직접 수정" placeholder="클릭해서 최상단 SEO 텍스트를 바로 수정할 수 있습니다."></textarea>
     `;
     topPreviewText = topPreviewBox.querySelector('.detail-seo-preview-body');
     topPreviewStatus = topPreviewBox.querySelector('[data-seo-status]');
+    const topCollapseBtn = topPreviewBox.querySelector('[data-seo-collapse="top"]');
+    const topSaveBtn = topPreviewBox.querySelector('[data-seo-save]');
+    const topResetBtn = topPreviewBox.querySelector('[data-seo-reset="top"]');
+    topCollapseBtn?.addEventListener('click', () => {
+      const opening = topPreviewText.hidden;
+      topPreviewText.hidden = !opening;
+      if (topSaveBtn) topSaveBtn.hidden = !opening;
+      if (topResetBtn) topResetBtn.hidden = !opening;
+      topCollapseBtn.textContent = opening ? '접기 ▴' : '✏️ 수정 열기 ▾';
+      if (opening) {
+        autoResizePreviewTextarea(topPreviewText, 56, 140);
+        topPreviewText.focus();
+      }
+    });
 
     bottomPreviewBox = document.createElement('div');
     bottomPreviewBox.id = 'detailSeoBottomPreview';
@@ -391,24 +417,47 @@
     bottomPreviewBox.hidden = true;
     bottomPreviewBox.innerHTML = `
       <div class="detail-seo-preview-head">
-        <span class="detail-seo-preview-badge">📝 최하단 통합 입력 · 핵심 포인트 · 공식 스펙 · AEO Q&amp;A (버건디·블랙 강조)</span>
+        <span class="detail-seo-preview-badge">📝 최하단 AEO Q&amp;A 직접 수정 (미리보기·업로드 연동)</span>
         <div class="detail-seo-preview-actions">
-          <span class="detail-seo-preview-note" data-seo-status>더블클릭 또는 [직접 수정]으로 편집</span>
-          <button type="button" class="detail-seo-preview-btn is-subtle" data-seo-toggle-edit>✏️ 직접 수정</button>
-          <button type="button" class="detail-seo-preview-btn" data-seo-save>저장</button>
-          <button type="button" class="detail-seo-preview-btn is-subtle" data-seo-reset="bottom">초기화</button>
+          <span class="detail-seo-preview-note" data-seo-status>필요 시 펼쳐 수정</span>
+          <button type="button" class="detail-seo-preview-btn is-subtle" data-seo-collapse="bottom">✏️ 수정 열기 ▾</button>
+          <button type="button" class="detail-seo-preview-btn is-subtle" data-seo-toggle-edit hidden>✏️ 직접 수정</button>
+          <button type="button" class="detail-seo-preview-btn" data-seo-save hidden>저장</button>
+          <button type="button" class="detail-seo-preview-btn is-subtle" data-seo-reset="bottom" hidden>초기화</button>
         </div>
       </div>
-      <div class="detail-seo-rich-view" data-seo-rich-view title="더블클릭하면 텍스트를 직접 수정할 수 있습니다."></div>
+      <div class="detail-seo-rich-view" data-seo-rich-view hidden title="더블클릭하면 텍스트를 직접 수정할 수 있습니다."></div>
       <textarea class="detail-seo-preview-body" rows="12" spellcheck="false" hidden aria-label="최하단 네이버 상세 SEO 텍스트 직접 수정" placeholder="클릭해서 최하단 상세 SEO 텍스트를 바로 수정할 수 있습니다."></textarea>
     `;
     bottomPreviewRich = bottomPreviewBox.querySelector('[data-seo-rich-view]');
     bottomPreviewText = bottomPreviewBox.querySelector('.detail-seo-preview-body');
     bottomPreviewEditToggle = bottomPreviewBox.querySelector('[data-seo-toggle-edit]');
     bottomPreviewStatus = bottomPreviewBox.querySelector('[data-seo-status]');
+    const bottomCollapseBtn = bottomPreviewBox.querySelector('[data-seo-collapse="bottom"]');
+    const bottomSaveBtn = bottomPreviewBox.querySelector('[data-seo-save]');
+    const bottomResetBtn = bottomPreviewBox.querySelector('[data-seo-reset="bottom"]');
+    let bottomPanelExpanded = false;
+    bottomCollapseBtn?.addEventListener('click', () => {
+      bottomPanelExpanded = !bottomPanelExpanded;
+      bottomCollapseBtn.textContent = bottomPanelExpanded ? '접기 ▴' : '✏️ 수정 열기 ▾';
+      if (bottomPreviewEditToggle) bottomPreviewEditToggle.hidden = !bottomPanelExpanded;
+      if (bottomSaveBtn) bottomSaveBtn.hidden = !bottomPanelExpanded;
+      if (bottomResetBtn) bottomResetBtn.hidden = !bottomPanelExpanded;
+      if (!bottomPanelExpanded) {
+        if (bottomPreviewRich) bottomPreviewRich.hidden = true;
+        if (bottomPreviewText) bottomPreviewText.hidden = true;
+      } else {
+        setBottomEditMode(true);
+      }
+    });
 
     function setBottomEditMode(editing) {
       bottomPreviewEditing = Boolean(editing);
+      if (!bottomPanelExpanded) {
+        if (bottomPreviewRich) bottomPreviewRich.hidden = true;
+        if (bottomPreviewText) bottomPreviewText.hidden = true;
+        return;
+      }
       if (bottomPreviewRich) bottomPreviewRich.hidden = bottomPreviewEditing;
       if (bottomPreviewText) bottomPreviewText.hidden = !bottomPreviewEditing;
       if (bottomPreviewEditToggle) {
@@ -698,7 +747,8 @@
       applyCurrentPayload(data, {
         customMsg: `✓ ${data.style} 상단 2줄·최하단 상세 저장 완료 (상세페이지 업로드 시 자동 반영됩니다)`,
       });
-      setPreviewSaveStatus('✓ 저장 완료 (업로드 반영)');
+      setPreviewSaveStatus('✓ 저장 완료 (미리보기·업로드 반영)');
+      refreshDetailPreviewIframe();
     } catch (e) {
       setMsg(currentMsg, e.message || '문구 저장 중 오류가 발생했습니다.', true);
       setPreviewSaveStatus('저장 실패', true);
