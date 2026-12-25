@@ -167,15 +167,20 @@ function buildHeaderRichHtml(p, keywords = []) {
 
   const plainLines = [
     '롯데백화점 동탄점 · 지오다노 공식 매장',
+    '',
     displayTitle,
-    ...subLines,
+    ...(subLines.length ? ['', ...subLines] : []),
   ];
 
   const html = [
-    `<p style="margin:0 0 12px;text-align:center;font-size:13px;line-height:1.55;color:#9b1c24;font-weight:700;"><span style="color:#9b1c24;font-size:13px;"><strong>롯데백화점 동탄점 · 지오다노 공식 매장</strong></span></p>`,
-    `<p data-template-main-title="1" style="margin:0 0 14px;text-align:center;font-size:24px;line-height:1.45;color:#111111;font-weight:800;letter-spacing:-0.4px;"><span style="color:#111111;font-size:24px;"><strong>${displayTitleHtml}</strong></span></p>`,
+    `<p style="margin:0;text-align:center;font-size:13px;line-height:1.5;color:#9b1c24;font-weight:700;"><span style="color:#9b1c24;font-size:13px;"><strong>롯데백화점 동탄점 · 지오다노 공식 매장</strong></span></p>`,
+    `<p style="margin:0;line-height:1.2;"><br></p>`,
+    `<p data-template-main-title="1" style="margin:0;text-align:center;font-size:24px;line-height:1.42;color:#111111;font-weight:800;letter-spacing:-0.4px;"><span style="color:#111111;font-size:24px;"><strong>${displayTitleHtml}</strong></span></p>`,
     ...(subLines.length
-      ? [`<p style="margin:0 0 14px;text-align:center;font-size:14px;line-height:1.65;color:#555555;text-wrap:balance;"><span style="color:#555555;font-size:14px;">${subLines.map(esc).join('<br>')}</span></p>`]
+      ? [
+          `<p style="margin:0;line-height:1.2;"><br></p>`,
+          `<p style="margin:0 0 8px;text-align:center;font-size:14px;line-height:1.62;color:#555555;text-wrap:balance;"><span style="color:#555555;font-size:14px;">${subLines.map(esc).join('<br>')}</span></p>`,
+        ]
       : []),
   ].join('');
 
