@@ -2,6 +2,7 @@
   'use strict';
 
   const FIT_LABELS = { slim: '슬림하게 나옴', regular: '정사이즈', loose: '여유 · 오버핏' };
+  const SEASON_LABELS = { spring_fall: '봄·가을', summer: '여름', winter: '겨울' };
   const GENDER_LABELS = { men: '남성', women: '여성', unisex: '공용' };
   let currentStyle = '';
   let currentSourceUrl = '';
@@ -13,6 +14,7 @@
   let currentStaffNotePresets = [];
   let currentStaffFitNotesByFit = {};
   let currentStaffFitNotesByKind = {};
+  let currentStaffSeasonNotesByKind = {};
   let showAllStaff = false;
   let noteShuffleOffset = 0;
   let loading = false;
@@ -70,14 +72,17 @@
     return '상의';
   }
 
-  function notesForFit(fitKey, kind, bottomStyle) {
+  function notesForFit(fitKey, kind, bottomStyle, season) {
     const k = ['slim', 'regular', 'loose'].includes(fitKey) ? fitKey : 'regular';
     const bKey = currentBucketKey(kind, bottomStyle);
+    const sKey = ['spring_fall', 'summer', 'winter'].includes(season || currentGuide?.season) ? (season || currentGuide?.season) : 'spring_fall';
+    const seasonalBucket = currentStaffSeasonNotesByKind?.[sKey]?.[bKey] || currentStaffSeasonNotesByKind?.[sKey]?.[kind || currentGuide?.kind || 'top'];
+    const seasonalList = Array.isArray(seasonalBucket?.[k]) ? seasonalBucket[k] : [];
     const bucket = currentStaffFitNotesByKind?.[bKey] || currentStaffFitNotesByKind?.[kind || currentGuide?.kind || 'top'] || currentStaffFitNotesByKind?.top;
-    if (Array.isArray(bucket?.[k]) && bucket[k].length) return bucket[k];
-    const list = currentStaffFitNotesByFit?.[k];
-    if (Array.isArray(list) && list.length) return list;
-    return currentStaffNotePresets;
+    const baseList = Array.isArray(bucket?.[k]) && bucket[k].length
+      ? bucket[k]
+      : (Array.isArray(currentStaffFitNotesByFit?.[k]) && currentStaffFitNotesByFit[k].length ? currentStaffFitNotesByFit[k] : currentStaffNotePresets);
+    return [...seasonalList, ...baseList];
   }
 
   function isKnownPresetNote(text) {
@@ -88,6 +93,15 @@
       if (!grp || typeof grp !== 'object') continue;
       for (const arr of Object.values(grp)) {
         if (Array.isArray(arr)) all.push(...arr);
+      }
+    }
+    for (const seasonMap of Object.values(currentStaffSeasonNotesByKind || {})) {
+      if (!seasonMap || typeof seasonMap !== 'object') continue;
+      for (const grp of Object.values(seasonMap)) {
+        if (!grp || typeof grp !== 'object') continue;
+        for (const arr of Object.values(grp)) {
+          if (Array.isArray(arr)) all.push(...arr);
+        }
       }
     }
     return all.some((p) => p?.text === clean);
@@ -193,11 +207,19 @@
       </summary>
       <div class="size-guide-body">
         <div class="size-guide-row">
-          <span class="size-guide-label">착용 핏 체감 <small>(누르면 선택한 핏에 맞는 직원 멘트 8종으로 자연스럽게 자동 매핑)</small></span>
+          <span class="size-guide-label">착용 핏 체감 <small>(누르면 계절·핏 맞춤 구어체 멘트로 자동 매핑)</small></span>
           <div id="sizeGuideFitGroup" class="size-guide-fit-group" role="group" aria-label="착용 핏 체감 선택">
             <button type="button" class="secondary size-guide-fit-btn" data-fit="slim">슬림하게 나옴</button>
             <button type="button" class="secondary size-guide-fit-btn" data-fit="regular">정사이즈</button>
             <button type="button" class="secondary size-guide-fit-btn" data-fit="loose">여유 · 오버핏</button>
+          </div>
+        </div>
+        <div class="size-guide-row">
+          <span class="size-guide-label">상품 계절감 <small>(상품명·소재로 자동 판별 · 클릭 시 계절 맞춤 멘트 즉시 전환)</small></span>
+          <div id="sizeGuideSeasonGroup" class="size-guide-fit-group" role="group" aria-label="상품 계절감 선택">
+            <button type="button" class="secondary size-guide-season-btn" data-season="spring_fall">🌸 봄·가을</button>
+            <button type="button" class="secondary size-guide-season-btn" data-season="summer">☀️ 여름</button>
+            <button type="button" class="secondary size-guide-season-btn" data-season="winter">❄️ 겨울</button>
           </div>
         </div>
         <div id="sizeGuideBottomStyleRow" class="size-guide-row" hidden>
@@ -293,6 +315,22 @@
       });
     });
 
+    details.querySelectorAll('.size-guide-season-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!currentGuide) return;
+        const nextSeason = btn.dataset.season;
+        currentGuide.season = nextSeason;
+        noteShuffleOffset = 0;
+        syncFitButtons();
+        currentGuide.staffReviews = collectStaffReviews();
+        renderStaffReviews();
+        autoMapStaffNotesForFit(currentGuide.fitFeel || 'regular', { forceAll: true });
+        const status = details.querySelector('#sizeGuideStatus');
+        if (status) status.textContent = `[${SEASON_LABELS[nextSeason] || '봄·가을'} · ${currentKindTag()}] 맞춤 멘트 전환 · 반영 중...`;
+        scheduleAutoSave(250);
+      });
+    });
+
     details.querySelectorAll('.size-guide-bottom-style-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (!currentGuide) return;
@@ -362,6 +400,12 @@
     if (!panel || !currentGuide) return;
     panel.querySelectorAll('.size-guide-fit-btn').forEach((btn) => {
       const active = btn.dataset.fit === currentGuide.fitFeel;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    const curSeason = currentGuide.season || 'spring_fall';
+    panel.querySelectorAll('.size-guide-season-btn').forEach((btn) => {
+      const active = btn.dataset.season === curSeason;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
@@ -797,6 +841,7 @@
             sourceUrl: targetSourceUrl,
             enabled: toggle.checked === true,
             fitFeel: currentGuide.fitFeel || 'regular',
+            season: currentGuide.season || 'spring_fall',
             ...(currentGuide.kind === 'bottom' ? { bottomStyle: currentGuide.bottomStyle || 'straight' } : {}),
             usualHeader: enabledOnly ? currentGuide.usualHeader : (usualHeaderInput.value || '').trim(),
             mannequinNote: enabledOnly ? currentGuide.mannequinNote : (mannequinInput.value || '').trim(),
@@ -852,6 +897,9 @@
       }
       if (data.staffFitNotesByKind && typeof data.staffFitNotesByKind === 'object') {
         currentStaffFitNotesByKind = data.staffFitNotesByKind;
+      }
+      if (data.staffSeasonNotesByKind && typeof data.staffSeasonNotesByKind === 'object') {
+        currentStaffSeasonNotesByKind = data.staffSeasonNotesByKind;
       }
       if (!data.hasProduct) {
         cancelAutoSave();

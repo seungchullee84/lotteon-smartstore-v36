@@ -65,6 +65,7 @@ import {
   STAFF_FIT_NOTE_PRESETS,
   STAFF_FIT_NOTES_BY_FIT,
   STAFF_FIT_NOTES_BY_KIND,
+  STAFF_SEASON_NOTES_BY_KIND,
 } from './smartstore-size-guide.mjs';
 import { mannequinWearingNote } from './smartstore-template-one.mjs';
 import { spawn } from 'node:child_process';
@@ -454,6 +455,7 @@ export function createSmartstoreRoutes({
           staffNotePresets: STAFF_FIT_NOTE_PRESETS,
           staffFitNotesByFit: STAFF_FIT_NOTES_BY_FIT,
           staffFitNotesByKind: STAFF_FIT_NOTES_BY_KIND,
+          staffSeasonNotesByKind: STAFF_SEASON_NOTES_BY_KIND,
         });
         return true;
       }
@@ -471,6 +473,7 @@ export function createSmartstoreRoutes({
         staffNotePresets: STAFF_FIT_NOTE_PRESETS,
         staffFitNotesByFit: STAFF_FIT_NOTES_BY_FIT,
         staffFitNotesByKind: STAFF_FIT_NOTES_BY_KIND,
+        staffSeasonNotesByKind: STAFF_SEASON_NOTES_BY_KIND,
       });
       return true;
     }
