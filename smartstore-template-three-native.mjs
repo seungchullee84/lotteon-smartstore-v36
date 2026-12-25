@@ -423,7 +423,7 @@ function buildShippingCompareCardHtml() {
       + `<div style="font-size:17px;font-weight:800;color:#fde8e9;">주말출고</div>`
       + `</div>`)
     .join('');
-  return `<section data-shipping-compare-card="1" style="width:100%;background:#f7f5f0;border-top:3px solid #141414;border-bottom:1px solid #dcd6ca;padding:54px 46px 46px;color:#141414;box-sizing:border-box;">`
+  return `<section data-shipping-promo="1" data-shipping-compare-card="1" style="width:100%;background:#f7f5f0;border-top:3px solid #141414;border-bottom:1px solid #dcd6ca;padding:54px 46px 46px;color:#141414;box-sizing:border-box;">`
     + `<div data-ship-head="1" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;">`
     + `<span class="ss1-en" style="font-size:20px;font-weight:700;letter-spacing:1.4px;color:#9b1c24;">WHY DONGTAN LOTTE · 7 DAYS SHIPPING</span>`
     + `<span style="font-size:20px;font-weight:700;color:#666666;">타 매장과의 가장 큰 차이</span>`
@@ -925,9 +925,9 @@ async function renderCardSectionJpeg(sectionHtml, selector, outPath, { rootDir, 
     html, body { margin: 0; padding: 0; width: 860px; background: #ffffff; font-family: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; word-break: keep-all; overflow-wrap: break-word; -webkit-font-smoothing: antialiased; }
     .ss1-en { font-family: 'Poppins', 'Pretendard', 'Segoe UI', Arial, sans-serif; }
     /* 모바일 360px 축소(0.42x) 시에도 확대 없이 또렷하게 읽히도록 카드 내부 폰트·스택 보강 */
-    section[data-shipping-promo] { padding: 52px 38px !important; }
-    section[data-shipping-promo] > div:first-child span { font-size: 25px !important; }
-    section[data-shipping-promo] h2 { font-size: 40px !important; letter-spacing: -1.1px !important; line-height: 1.38 !important; margin-bottom: 34px !important; }
+    section[data-shipping-promo]:not([data-shipping-compare-card]) { padding: 52px 38px !important; }
+    section[data-shipping-promo]:not([data-shipping-compare-card]) > div:first-child span { font-size: 25px !important; }
+    section[data-shipping-promo]:not([data-shipping-compare-card]) h2 { font-size: 40px !important; letter-spacing: -1.1px !important; line-height: 1.38 !important; margin-bottom: 34px !important; }
     [data-shipping-rows] > div { grid-template-columns: 1fr !important; gap: 10px !important; padding: 26px 0 !important; }
     [data-shipping-rows] > div > div:first-child > div:first-child { font-size: 24px !important; margin-bottom: 6px !important; }
     [data-shipping-rows] > div > div:first-child > div:last-child { font-size: 33px !important; }
