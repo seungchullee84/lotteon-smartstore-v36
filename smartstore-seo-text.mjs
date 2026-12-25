@@ -816,6 +816,10 @@ export function buildSmartstoreSeoBottomText(product,keywords=[],opts={}){
   const fitText=fitLabelForSeo(guide.fitFeel);
   const tipText=cleanInline(guide.managerTip||'').replace(/브러쉬드|브러시드/g,'기모');
   const staffBrief=formatStaffBriefForSeo(guide.staffReviews);
+  const sizeRows=(Array.isArray(guide.rows)?guide.rows:[])
+   .filter(r=>cleanInline(r?.size)&&cleanInline(r?.usual))
+   .slice(0,5)
+   .map(r=>`${cleanInline(r.size)}(${cleanInline(r.usual)})`);
   const answerParts=[];
   if(tipText){
    const normalizedFit=fitText.replace(/\s*·\s*/g,'').slice(0,2);
@@ -823,6 +827,9 @@ export function buildSmartstoreSeoBottomText(product,keywords=[],opts={}){
    answerParts.push(alreadyHasFit?tipText:`${fitText} 기준이며, ${tipText}`);
   }else{
    answerParts.push(`${fitText} 기준으로 평소 입으시는 호수에 맞춰 선택하시면 됩니다.`);
+  }
+  if(sizeRows.length){
+   answerParts.push(`추천 호수 기준: ${sizeRows.join(' · ')}`);
   }
   if(staffBrief){
    answerParts.push(`동탄점 매장 스태프 참고: ${staffBrief}`);
@@ -862,7 +869,7 @@ export function buildSmartstoreSeoBottomText(product,keywords=[],opts={}){
   }
  }
 
- blocks.push('Q. 오늘 주문하면 언제 발송되나요?\nA. 평일·주말·공휴일(주 7일) 모두 오전 11시 30분 전까지 결제하시면 당일 매장에서 출고됩니다.\n(백화점 정기휴무일 제외 · 매장 재고 소진 시 2~3일 소요)');
+ blocks.push('Q. 오늘 주문하면 언제 발송되나요?\nA. 주말·공휴일에 쉬는 일반 매장과 달리, 롯데백화점 동탄점 지오다노는 평일·토·일·공휴일(주 7일) 모두 오전 11시 30분 전 결제 시 매장에서 당일 직출고됩니다.\n(백화점 정기휴무일 제외 · 매장 재고 소진 시 2~3일 소요)');
 
  const unusedLabel=isAccessoryNoun(noun)?'미사용·택 미제거':'미착용·택 미제거';
  blocks.push(`Q. 교환·반품이나 매장 방문·상담은 어떻게 하나요?\nA. 수령 후 7일 이내 ${unusedLabel} 상태에서 교환·반품 가능합니다. (왕복 6,000원, 환불금 차감 권장)\n오프라인 매장: 경기도 화성시 동탄역로 160 롯데백화점 동탄점 지하 1층 지오다노 (평일 10:30~20:00 · 주말 10:30~20:30)`);

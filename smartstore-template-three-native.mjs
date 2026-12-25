@@ -13,6 +13,8 @@ import {
   buildSmartstoreStyleLine,
   buildSmartstoreSeoBottomText,
   buildSmartstoreSeoRichHtml,
+  sanitizeCustomSeoTopText,
+  sanitizeCustomSeoBottomText,
 } from './smartstore-seo-text.mjs';
 import { requireBrandVideo, productVideoOptions } from './smartstore-brand-video.mjs';
 
@@ -134,15 +136,28 @@ function buildHeaderRichHtml(p, keywords = []) {
     ? customHeadline
     : (style && !mainTitle.includes(style) ? `${mainTitle} (${style})` : mainTitle);
   const displayTitleHtml = displayTitle.split('\n').map(esc).join('<br>');
-  const compLine = buildComplementaryDetailTitle(p).replace(/\s*\(\d{5,8}\)\s*$/, '').trim();
-  const styleLine = buildSmartstoreStyleLine(p, keywords, { maxKeywords: 4 });
+  const normMain = mainTitle.replace(/\s*\d{6}\s*/g, '').replace(/\s+/g, '');
 
-  // 모바일 첫 화면에서 대표 사진까지 바로 노출되도록 보조 줄은 최대 1줄로 압축
+  const customSeoTop = sanitizeCustomSeoTopText(p?.seoTopText || '');
   const subLines = [];
-  if (styleLine) {
-    subLines.push(styleLine);
-  } else if (compLine && compLine.replace(/\s+/g, '') !== mainTitle.replace(/\s*\d{6}\s*/g, '').replace(/\s+/g, '')) {
-    subLines.push(compLine);
+  if (customSeoTop) {
+    // 사용자가 등록기/키워드조회기에서 직접 저장한 상단 SEO 문구를 최우선 반영
+    for (const line of customSeoTop.split('\n')) {
+      const cleaned = cleanInline(line);
+      if (!cleaned) continue;
+      if (cleaned.replace(/\s*\(\d{5,8}\)\s*/g, '').replace(/\s*\d{6}\s*/g, '').replace(/\s+/g, '') === normMain) continue;
+      subLines.push(cleaned);
+    }
+  } else {
+    // 상품명과 유의어를 교차 보완(예: 목폴라↔터틀넥, 여성↔여자, 겨울) + 차별화 키워드 스타일 문장 결합
+    const compLine = buildComplementaryDetailTitle(p).replace(/\s*\(\d{5,8}\)\s*$/, '').trim();
+    const styleLine = buildSmartstoreStyleLine(p, keywords, { maxKeywords: 4 });
+    if (compLine && compLine.replace(/\s+/g, '') !== normMain) {
+      subLines.push(compLine);
+    }
+    if (styleLine) {
+      subLines.push(styleLine);
+    }
   }
 
   const plainLines = [
@@ -346,10 +361,12 @@ function buildSpecAndFaqBlocks(p, keywords = []) {
   const specFallbackHtml = specHead
     + specRows.map(([k, v]) => `<p style="margin:0 0 8px;font-size:15px;line-height:1.65;color:#444444;"><strong>${esc(k)}</strong> · ${esc(v)}</p>`).join('');
 
-  // 최하단 AEO Q&A + 동탄롯데 구매혜택/출고/교환 안내 (모바일 줄바꿈 최적화)
-  const fullBottom = buildSmartstoreSeoBottomText(p, keywords, { includePoints: false });
+  // 최하단 AEO Q&A + 동탄롯데 구매혜택/출고/교환 안내 (사용자 수동 저장 seoBottomText 우선 반영 · 모바일 줄바꿈 최적화)
+  const customSeoBottom = sanitizeCustomSeoBottomText(p?.seoBottomText || '');
+  const fullBottom = customSeoBottom || buildSmartstoreSeoBottomText(p, keywords, { includePoints: false });
   const faqStart = fullBottom.indexOf('[자주 묻는 질문]');
-  const faqText = formatMobileFaqText(faqStart >= 0 ? fullBottom.slice(faqStart).trim() : fullBottom);
+  const faqSource = faqStart >= 0 ? fullBottom.slice(faqStart).trim() : fullBottom;
+  const faqText = formatMobileFaqText(faqSource);
   const faqRichHtml = buildSmartstoreSeoRichHtml(faqText, { fontSize: 16 });
 
   return {

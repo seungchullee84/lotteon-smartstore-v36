@@ -245,3 +245,34 @@ test('findEnteAuthExecutable은 G: 이외의 Google Drive 루트와 portable-aut
     await rm(tmp, { recursive: true, force: true });
   }
 });
+
+test('템플릿 3은 최상단 유의어 교차·수동 SEO 저장값(seoTopText/seoBottomText)·하단 주7일 차별점과 사이즈 호수를 반영한다', () => {
+  const p = sampleProduct({
+    style: '326921',
+    name: '여성 웜 립 터틀넥 긴팔티 326921',
+    smartstoreName: '지오다노 여성 긴팔 목폴라 스판 티셔츠 326921',
+    rawName: '웜 립 터틀넥 긴팔티',
+    gender: '여성',
+    material: '레이온 94% 폴리우레탄 6%',
+    sizes: ['S', 'M', 'L'],
+    smartstoreDetail: { ...sampleProduct().smartstoreDetail, style: '326921' },
+  });
+
+  const autoHtml = buildSmartstoreDetail(p, { keywords: ['이너티셔츠', '여성긴팔티'] }).html;
+  // 1) 최상단 유의어 교차(여자·겨울·터틀넥) + 스타일 문장(이너 티셔츠) 동시 포함
+  assert.match(autoHtml, /여자 겨울/);
+  assert.match(autoHtml, /이너 티셔츠/);
+  // 3) 하단 Q&A에 사이즈 호수 기준 + 일반 매장 대비 주 7일 직출고 차별 문구 포함
+  assert.match(autoHtml, /추천 호수 기준:/);
+  assert.match(autoHtml, /일반 매장과 달리/);
+  assert.match(autoHtml, /주 7일/);
+
+  // 2) 수동 저장 seoTopText / seoBottomText 우선 반영
+  const customHtml = buildSmartstoreDetail({
+    ...p,
+    seoTopText: '수동 추가 여성 이너 목폴라티 추천 문구',
+    seoBottomText: '[자주 묻는 질문]\n\nQ. 수동 저장 질문인가요?\nA. 네, 사용자가 저장한 하단 문구가 우선 반영됩니다.',
+  }).html;
+  assert.match(customHtml, /수동 추가 여성 이너 목폴라티 추천 문구/);
+  assert.match(customHtml, /사용자가 저장한 하단 문구가 우선 반영됩니다/);
+});
