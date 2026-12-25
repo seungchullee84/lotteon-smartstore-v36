@@ -24,7 +24,7 @@ export const TEMPLATE_ASSET_NAMES = Object.freeze([
   ...STAFF_AVATAR_ASSET_NAMES,
 ]);
 
-export const SMARTSTORE_NATIVE_TEMPLATE_VERSION = 'native-blocks-v1';
+export const SMARTSTORE_NATIVE_TEMPLATE_VERSION = 'native-blocks-v2';
 
 function esc(v) {
   return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -133,11 +133,13 @@ function buildHeaderRichHtml(p, keywords = []) {
   const compLine = buildComplementaryDetailTitle(p).replace(/\s*\(\d{5,8}\)\s*$/, '').trim();
   const styleLine = buildSmartstoreStyleLine(p, keywords, { maxKeywords: 4 });
 
+  // 모바일 첫 화면에서 대표 사진까지 바로 노출되도록 보조 줄은 최대 1줄로 압축
   const subLines = [];
-  if (compLine && compLine.replace(/\s+/g, '') !== mainTitle.replace(/\s*\d{6}\s*/g, '').replace(/\s+/g, '')) {
+  if (styleLine) {
+    subLines.push(styleLine);
+  } else if (compLine && compLine.replace(/\s+/g, '') !== mainTitle.replace(/\s*\d{6}\s*/g, '').replace(/\s+/g, '')) {
     subLines.push(compLine);
   }
-  if (styleLine) subLines.push(styleLine);
 
   const plainLines = [
     '롯데백화점 동탄점 · 지오다노 공식 매장',
@@ -146,10 +148,10 @@ function buildHeaderRichHtml(p, keywords = []) {
   ];
 
   const html = [
-    `<p style="margin:0 0 8px;text-align:center;font-size:14px;line-height:1.5;color:#9b1c24;font-weight:700;"><span style="color:#9b1c24;font-size:14px;"><strong>롯데백화점 동탄점 · 지오다노 공식 매장</strong></span></p>`,
-    `<p style="margin:0 0 12px;text-align:center;font-size:22px;line-height:1.42;color:#111111;font-weight:800;"><span style="color:#111111;font-size:22px;"><strong>${esc(displayTitle)}</strong></span></p>`,
+    `<p style="margin:0 0 6px;text-align:center;font-size:13px;line-height:1.45;color:#9b1c24;font-weight:700;"><span style="color:#9b1c24;font-size:13px;"><strong>롯데백화점 동탄점 · 지오다노 공식 매장</strong></span></p>`,
+    `<p style="margin:0 0 8px;text-align:center;font-size:24px;line-height:1.38;color:#111111;font-weight:800;letter-spacing:-0.4px;"><span style="color:#111111;font-size:24px;"><strong>${esc(displayTitle)}</strong></span></p>`,
     ...(subLines.length
-      ? [`<p style="margin:0 0 12px;text-align:center;font-size:15px;line-height:1.7;color:#555555;"><span style="color:#555555;font-size:15px;">${subLines.map(esc).join('<br>')}</span></p>`]
+      ? [`<p style="margin:0 0 8px;text-align:center;font-size:14px;line-height:1.55;color:#555555;"><span style="color:#555555;font-size:14px;">${subLines.map(esc).join('<br>')}</span></p>`]
       : []),
   ].join('');
 
@@ -209,7 +211,7 @@ function buildColorSectionHeaderRichHtml(p, groups) {
 }
 
 function buildColorTitleRichHtml(group) {
-  const html = `<p style="margin:22px 0 8px;font-size:24px;line-height:1.38;color:#111111;font-weight:800;letter-spacing:-0.3px;"><span style="color:#111111;font-size:24px;"><strong>${esc(group.label)}</strong></span></p>`;
+  const html = `<p style="margin:20px 0 8px;font-size:19px;line-height:1.4;color:#141414;font-weight:800;letter-spacing:-0.2px;"><span style="color:#9b1c24;font-size:16px;">▪</span> <span style="color:#141414;font-size:19px;"><strong>${esc(group.label)}</strong></span></p>`;
   return { plainText: group.label, richHtml: html };
 }
 
@@ -357,36 +359,22 @@ function buildSpecAndFaqBlocks(p, keywords = []) {
 }
 
 function buildStoreTrustInfoRichHtml() {
+  // 위 당일 출고 카드와 중복되는 정품·11:30 출고 문구를 줄이고 오프라인 매장 고유 정보에 집중
   const plainLines = [
-    '[지오다노 롯데백화점 동탄점 공식 매장]',
-    '· 100% 백화점 정품 직접 검수',
-    '· 5만+ 관심 등록 공식 스토어',
-    '· 주 7일 오전 11:30 당일 매장출고',
-    '',
-    '매장 위치',
-    '경기도 화성시 동탄역로 160',
-    '롯데백화점 동탄점 지하 1층 지오다노',
-    '',
-    '상담 전화',
-    '031-8036-3539',
-    '평일 10:30~20:00 · 주말 10:30~20:30',
-    '(매장 응대로 상품 문의·Q&A 이용 권장)',
+    '[지오다노 롯데백화점 동탄점 오프라인 공식 매장]',
+    '매장 위치: 경기도 화성시 동탄역로 160 · 롯데백화점 동탄점 지하 1층 지오다노',
+    '상담 전화: 031-8036-3539 (평일 10:30~20:00 · 주말 10:30~20:30)',
+    '※ 매장 응대로 통화가 지연될 수 있어 상품 문의·Q&A 이용을 권장합니다.',
   ];
   const richHtml = [
     `<p style="margin:0 0 6px;font-size:13px;line-height:1.4;color:#9b1c24;font-weight:700;"><span style="color:#9b1c24;font-size:13px;"><strong>OFFICIAL OFFLINE STORE</strong></span></p>`,
     `<p style="margin:0 0 12px;font-size:20px;line-height:1.38;color:#111111;font-weight:800;"><span style="color:#111111;font-size:20px;"><strong>지오다노 롯데백화점 동탄점</strong></span></p>`,
-    `<p style="margin:0 0 12px;font-size:15px;line-height:1.8;color:#444444;">`
-    + `· <span style="color:#9b1c24;font-size:15px;"><strong>100% 백화점 정품</strong></span> 직접 검수<br>`
-    + `· 5만+ 관심 등록 공식 스토어<br>`
-    + `· <span style="color:#9b1c24;font-size:15px;"><strong>주 7일 오전 11:30</strong></span> 당일 매장출고</p>`,
-    `<p style="margin:0;"><br></p>`,
-    `<p style="margin:0 0 12px;font-size:15px;line-height:1.72;color:#444444;">`
+    `<p style="margin:0 0 10px;font-size:15px;line-height:1.7;color:#444444;">`
     + `<span style="color:#111111;font-size:15px;"><strong>매장 위치</strong></span><br>`
     + `경기도 화성시 동탄역로 160<br>`
     + `롯데백화점 동탄점 지하 1층 지오다노</p>`,
-    `<p style="margin:0;"><br></p>`,
-    `<p style="margin:0 0 8px;font-size:15px;line-height:1.72;color:#444444;">`
-    + `<span style="color:#111111;font-size:15px;"><strong>상담 전화</strong></span><br>`
+    `<p style="margin:0 0 8px;font-size:15px;line-height:1.7;color:#444444;">`
+    + `<span style="color:#111111;font-size:15px;"><strong>상담 전화 · 영업시간</strong></span><br>`
     + `<span style="color:#111111;font-size:18px;"><strong>031-8036-3539</strong></span><br>`
     + `평일 10:30~20:00 · 주말 10:30~20:30<br>`
     + `<span style="color:#777777;font-size:13px;">※ 매장 응대로 통화가 지연될 수 있어 상품 문의·Q&amp;A 권장</span></p>`,
@@ -437,6 +425,7 @@ export function buildSmartstoreDetail(p, options = {}) {
 
   // 3. 핵심 소구점 (네이티브 텍스트/인용구)
   if (points.length) {
+    body += `<hr class="se-hr" />`;
     body += `<section class="se-block se-pad" data-crawl="readable"><span class="crawl-tag">GEO · AEO 핵심 소구점 (네이티브 텍스트)</span>`
       + `<p class="se-kicker">WHY THIS ITEM</p><h2 class="se-h2">핵심 포인트 ${points.length}가지</h2>`
       + points.map((pt, idx) =>
@@ -536,7 +525,7 @@ export function buildSmartstoreDetail(p, options = {}) {
     .se-h2 { margin: 0 0 12px; font-size: 20px; font-weight: 800; color: #111111; line-height: 1.4; }
     .se-quote { margin: 10px 0; padding: 6px 0 6px 16px; border-left: 3px solid #9b1c24; color: #555555; }
     .se-quote strong { color: #111111; }
-    .se-hr { margin: 24px 36px; border: 0; border-top: 1px solid #e5e5e5; }
+    .se-hr { margin: 28px 0; border: 0; border-top: 1px solid #d4d4d8; width: 100%; }
     .se-media { margin: 0 0 8px; }
     .se-media img { display: block; width: 100%; height: auto; }
     .se-media.se-fit { padding: 8px 36px; }
@@ -703,7 +692,26 @@ async function renderCardSectionJpeg(sectionHtml, selector, outPath, { signal } 
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; width: 860px; background: #ffffff; font-family: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; word-break: keep-all; overflow-wrap: break-word; -webkit-font-smoothing: antialiased; }
     .ss1-en { font-family: 'Pretendard', 'Segoe UI', Arial, sans-serif; }
-    [data-shipping-rows] > div { grid-template-columns: 270px minmax(0, 1fr) !important; }
+    /* 모바일 360px 축소(0.42x) 시에도 확대 없이 또렷하게 읽히도록 카드 내부 폰트·스택 보강 */
+    section[data-shipping-promo] { padding: 52px 38px !important; }
+    section[data-shipping-promo] > div:first-child span { font-size: 25px !important; }
+    section[data-shipping-promo] h2 { font-size: 44px !important; line-height: 1.36 !important; margin-bottom: 34px !important; }
+    [data-shipping-rows] > div { grid-template-columns: 1fr !important; gap: 10px !important; padding: 26px 0 !important; }
+    [data-shipping-rows] > div > div:first-child > div:first-child { font-size: 24px !important; margin-bottom: 6px !important; }
+    [data-shipping-rows] > div > div:first-child > div:last-child { font-size: 33px !important; }
+    [data-shipping-rows] > div > div:last-child { font-size: 28px !important; line-height: 1.5 !important; }
+    section[data-size-guide] { padding: 52px 34px !important; }
+    section[data-size-guide] h2 { font-size: 46px !important; }
+    section[data-size-guide] table thead th { font-size: 25px !important; padding: 18px 14px !important; }
+    section[data-size-guide] table tbody th { font-size: 33px !important; padding: 22px 14px !important; }
+    section[data-size-guide] table tbody td { font-size: 28px !important; padding: 22px 14px !important; line-height: 1.42 !important; }
+    section[data-size-guide] [data-fit-step] { font-size: 26px !important; padding: 18px 10px !important; }
+    section[data-size-guide] [data-staff-review] { padding: 24px 24px !important; }
+    section[data-size-guide] [data-staff-review] strong { font-size: 30px !important; }
+    section[data-size-guide] [data-staff-review] span { font-size: 26px !important; }
+    section[data-size-guide] [data-staff-review] p { padding-left: 0 !important; margin-top: 12px !important; font-size: 28px !important; line-height: 1.55 !important; }
+    section[data-size-guide] [data-size-guide-tip] span { font-size: 25px !important; line-height: 1.55 !important; }
+    section[data-size-guide] > p:last-child { font-size: 23px !important; line-height: 1.6 !important; }
   </style></head><body>${sectionHtml}</body></html>`;
 
   const browser = await acquireSharedHeadlessBrowser();
@@ -714,7 +722,7 @@ async function renderCardSectionJpeg(sectionHtml, selector, outPath, { signal } 
     await page.setContent(docHtml, { waitUntil: 'load' });
     const locator = page.locator(selector).first();
     await locator.waitFor({ state: 'visible', timeout: 5000 });
-    const buf = await locator.screenshot({ type: 'jpeg', quality: 92 });
+    const buf = await locator.screenshot({ type: 'jpeg', quality: 94 });
     await writeFile(outPath, buf);
     return outPath;
   } finally {
@@ -834,7 +842,7 @@ export async function prepareSmartstoreNativeUploadBundle(p, folder, workRoot, {
   const points = resolveSellingPointsList(p);
   const pointsBlock = buildSellingPointsRichHtml(points);
   if (pointsBlock) {
-    blocks.push({ type: 'spacer', lines: 1 });
+    blocks.push({ type: 'divider' });
     blocks.push({ type: 'richText', label: '핵심 소구점', plainText: pointsBlock.plainText, richHtml: pointsBlock.richHtml });
   }
 
