@@ -2,7 +2,7 @@ import { readFile, writeFile, mkdir, access } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import sharp from 'sharp';
-import { mannequinWearingNote, productSellingPoints, darkShippingPromoSection } from './smartstore-template-one.mjs';
+import { mannequinWearingNote, productSellingPoints, darkShippingPromoSection, TEMPLATE_ASSET_BASE } from './smartstore-template-one.mjs';
 import { STORE_BANNER_URL, STORE_BANNER_ASSET_NAMES, storeBannerAsset } from './smartstore-store-banner.mjs';
 import { templateMainHeadline } from './smartstore-template-headline.mjs';
 import { displaySellingPoints } from './smartstore-selling-points.mjs';
@@ -383,7 +383,7 @@ function buildStoreTrustInfoRichHtml() {
 }
 
 export function buildSmartstoreDetail(p, options = {}) {
-  const assetBase = options.assetBase || '/smartstore-template/';
+  const assetBase = options.assetBase || TEMPLATE_ASSET_BASE;
   const imageUrl = options.imageUrl || (src => src);
   const points = resolveSellingPointsList(p);
   const colorGroups = resolveColorGroups(p);
