@@ -152,10 +152,10 @@ function buildHeaderRichHtml(p, keywords = []) {
   ];
 
   const html = [
-    `<p style="margin:0 0 6px;text-align:center;font-size:13px;line-height:1.45;color:#9b1c24;font-weight:700;"><span style="color:#9b1c24;font-size:13px;"><strong>롯데백화점 동탄점 · 지오다노 공식 매장</strong></span></p>`,
-    `<p data-template-main-title="1" style="margin:0 0 8px;text-align:center;font-size:24px;line-height:1.38;color:#111111;font-weight:800;letter-spacing:-0.4px;"><span style="color:#111111;font-size:24px;"><strong>${displayTitleHtml}</strong></span></p>`,
+    `<p style="margin:0 0 12px;text-align:center;font-size:13px;line-height:1.55;color:#9b1c24;font-weight:700;"><span style="color:#9b1c24;font-size:13px;"><strong>롯데백화점 동탄점 · 지오다노 공식 매장</strong></span></p>`,
+    `<p data-template-main-title="1" style="margin:0 0 14px;text-align:center;font-size:24px;line-height:1.45;color:#111111;font-weight:800;letter-spacing:-0.4px;"><span style="color:#111111;font-size:24px;"><strong>${displayTitleHtml}</strong></span></p>`,
     ...(subLines.length
-      ? [`<p style="margin:0 0 8px;text-align:center;font-size:14px;line-height:1.55;color:#555555;"><span style="color:#555555;font-size:14px;">${subLines.map(esc).join('<br>')}</span></p>`]
+      ? [`<p style="margin:0 0 14px;text-align:center;font-size:14px;line-height:1.65;color:#555555;"><span style="color:#555555;font-size:14px;">${subLines.map(esc).join('<br>')}</span></p>`]
       : []),
   ].join('');
 
@@ -538,7 +538,7 @@ export function buildSmartstoreDetail(p, options = {}) {
     .native-crawler-btn { cursor: pointer; background: #374151; color: #f9fafb; padding: 5px 11px; border-radius: 6px; font-weight: 700; white-space: nowrap; }
     .native-crawler-chk:checked + .native-meta-bar .native-crawler-btn { background: #10b981; color: #052e16; }
     .se-native-root { max-width: 860px; margin: 0 auto; background: #ffffff; padding-bottom: 40px; }
-    .se-logo { padding: 22px 36px 10px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .se-logo { padding: 26px 36px 28px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
     .se-logo img { height: 36px; width: auto; display: block; }
     .se-logo img.se-logo-giordano { height: 20px; }
     .se-pad { padding: 12px 36px; }
@@ -559,7 +559,7 @@ export function buildSmartstoreDetail(p, options = {}) {
     .native-crawler-chk:checked ~ .se-native-root .crawl-tag { display: inline-block; }
     @media (max-width: 520px) {
       .se-native-root { overflow-x: hidden; }
-      .se-logo { padding: 16px 18px 8px; }
+      .se-logo { padding: 20px 18px 20px; }
       .se-logo img { height: 28px; }
       .se-logo img.se-logo-giordano { height: 15px; }
       .se-pad { padding: 10px 18px; }
@@ -721,8 +721,9 @@ async function renderSinglePhotoJpeg(filePath, outPath, { width = 860, quality =
   return outPath;
 }
 
-async function renderTopLogoJpeg(lotteLogoPath, giordanoLogoPath, outPath, { canvasWidth = 860, canvasHeight = 84, padX = 36, lotteHeight = 38, giordanoHeight = 20, quality = 94 } = {}) {
+async function renderTopLogoJpeg(lotteLogoPath, giordanoLogoPath, outPath, { canvasWidth = 860, canvasHeight = 104, padX = 36, padTop = 24, lotteHeight = 38, giordanoHeight = 20, quality = 94 } = {}) {
   const composites = [];
+  const bandHeight = Math.max(lotteHeight, giordanoHeight);
   if (lotteLogoPath) {
     try {
       const lotteRaw = await readFileWithRetry(lotteLogoPath);
@@ -734,7 +735,7 @@ async function renderTopLogoJpeg(lotteLogoPath, giordanoLogoPath, outPath, { can
       composites.push({
         input: lotteBuf,
         left: padX,
-        top: Math.max(0, Math.round((canvasHeight - (lm.height || 0)) / 2)),
+        top: Math.max(0, Math.round(padTop + (bandHeight - (lm.height || 0)) / 2)),
       });
     } catch {}
   }
@@ -749,7 +750,7 @@ async function renderTopLogoJpeg(lotteLogoPath, giordanoLogoPath, outPath, { can
       composites.push({
         input: gioBuf,
         left: Math.max(padX, canvasWidth - padX - (gm.width || 0)),
-        top: Math.max(0, Math.round((canvasHeight - (gm.height || 0)) / 2)),
+        top: Math.max(0, Math.round(padTop + (bandHeight - (gm.height || 0)) / 2)),
       });
     } catch {}
   }
@@ -905,6 +906,7 @@ export async function prepareSmartstoreNativeUploadBundle(p, folder, workRoot, {
     const renderedLogo = await renderTopLogoJpeg(lotteLogoSrc, giordanoLogoSrc, logoOut);
     if (renderedLogo) {
       pushImageBlock(renderedLogo, { layout: 'extend' });
+      blocks.push({ type: 'spacer', lines: 1 });
     }
   } catch {}
   const header = buildHeaderRichHtml(p, keywords);
