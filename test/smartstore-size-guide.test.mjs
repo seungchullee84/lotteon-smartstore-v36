@@ -149,7 +149,7 @@ test('템플릿 1·2 모두 색상별 사진 아래, 당일출고 바 바로 위
   }
   for (const kind of ['top', 'outer', 'bottom', 'bottom_straight', 'bottom_wide', 'bottom_slim']) {
     for (const fit of ['slim', 'regular', 'loose']) {
-      assert.equal(STAFF_FIT_NOTES_BY_KIND[kind][fit].length, 5, `${kind}/${fit} 멘트는 5종이어야 합니다`);
+      assert.ok(STAFF_FIT_NOTES_BY_KIND[kind][fit].length >= 8, `${kind}/${fit} 멘트는 8종 이상이어야 합니다`);
     }
   }
   const bottomAll = ['bottom_straight', 'bottom_wide', 'bottom_slim']

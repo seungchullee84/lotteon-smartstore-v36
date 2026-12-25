@@ -33,71 +33,98 @@ export const BOTTOM_FIT_STYLES=Object.freeze([
 const STAFF_BOTTOM_NOTES=Object.freeze({
  straight:Object.freeze({
   slim:Object.freeze([
-   {id:'bottom-straight-slim-1',label:'허리·골반 타이트 업',text:'일자 스트레이트 핏이지만 허리·골반이 살짝 타이트하게 나와 여유 있게 입으시려면 한 치수 업 추천드려요.'},
-   {id:'bottom-straight-slim-2',label:'단정한 일자 정핏',text:'허벅지부터 밑단까지 반듯하게 떨어지는 스트레이트 핏으로 허벅지가 탄탄하신 분은 한 사이즈 크게 선택하세요.'},
-   {id:'bottom-straight-slim-3',label:'깔끔한 직선 라인',text:'군더더기 없이 똑 떨어지는 스트레이트 실루엣이라 평소 허리 사이즈 착용 시 딱 맞게 잡혀요.'},
-   {id:'bottom-straight-slim-4',label:'출근룩·데일리 단정',text:'과하게 넓지 않은 깔끔한 일자 핏이라 셔츠·니트와 매치했을 때 다리 라인이 길고 단정해 보여요.'},
-   {id:'bottom-straight-slim-5',label:'앉을 때 여유 원하면 업',text:'허리선이 깔끔하게 맞는 스트레이트 핏이라 앉았을 때 여유감을 원하시면 한 치수 업이 편해요.'},
+   {id:'bottom-straight-slim-1',label:'허리·골반 살짝 핏',text:'일자핏인데 허리랑 골반 쪽이 살짝 타이트하게 나왔어요. 편하게 입으시려면 한 치수 올리는 게 낫더라고요.'},
+   {id:'bottom-straight-slim-2',label:'허벅지 있으면 업',text:'입어보니까 허벅지가 딱 맞게 잡히는 일자 바지예요. 하체 운동하시거나 허벅지 있으시면 한 사이즈 업 추천해요.'},
+   {id:'bottom-straight-slim-3',label:'단정한 직선 핏',text:'평소 허리 그대로 입으면 군더더기 없이 딱 떨어져요. 깔끔하게 정핏으로 입기 좋아하는 분들께 잘 맞을 거예요.'},
+   {id:'bottom-straight-slim-4',label:'출근룩 깔끔함',text:'통이 넓지 않고 반듯하게 내려와서 셔츠나 니트에 입으니까 다리가 꽤 길어 보이더라고요.'},
+   {id:'bottom-straight-slim-5',label:'앉을 때 여유 업',text:'서 있을 땐 딱 예쁜데 오래 앉아 있을 생각이면 한 치수 크게 입는 쪽이 배나 허리가 훨씬 편해요.'},
+   {id:'bottom-straight-slim-6',label:'신발 위 딱 정리',text:'밑단이 과하게 남지 않고 신발 위에 깔끔하게 얹혀서 단화나 로퍼 신을 때 특히 정돈돼 보였어요.'},
+   {id:'bottom-straight-slim-7',label:'상의 넣어 입기',text:'허리선이 쫀쫀하게 잡아주는 편이라 상의를 바지 안으로 넣어 입으실 거면 반 치수~한 치수 여유 두세요.'},
+   {id:'bottom-straight-slim-8',label:'슬림한 일자 느낌',text:'일자인데 살짝 슬림한 기분이 도는 핏이에요. 핏하게 입으면 날씬해 보이고, 편하게 입으려면 업하시면 좋아요.'},
   ]),
   regular:Object.freeze([
-   {id:'bottom-straight-regular-1',label:'평소 허리 그대로',text:'허리와 허벅지가 정사이즈로 편안하게 맞는 스트레이트 핏이라 평소 바지 사이즈 그대로 추천드려요.'},
-   {id:'bottom-straight-regular-2',label:'정석 일자 핏',text:'골반부터 밑단까지 군더더기 없이 떨어지는 정석 일자 핏이라 평소 허리 치수 선택 시 가장 깔끔해요.'},
-   {id:'bottom-straight-regular-3',label:'매일 입기 편함',text:'앉았다 일어날 때도 허리·허벅지가 편한 스트레이트 핏으로 출근룩·데일리 모두 두루 활용하기 좋아요.'},
-   {id:'bottom-straight-regular-4',label:'허벅지 여유 시 업',text:'평소 호수로 깔끔한 일자 핏이 나오고, 허벅지에 여유를 더 두고 싶으시면 한 치수 업해 주세요.'},
-   {id:'bottom-straight-regular-5',label:'신발 매치 만능',text:'밑단 폭이 과하지 않은 스트레이트 실루엣이라 운동화·로퍼·부츠 어디에나 자연스럽게 떨어져요.'},
+   {id:'bottom-straight-regular-1',label:'평소 허리 그대로',text:'평소 입던 허리 사이즈 그대로 입어봤는데 허리랑 허벅지가 딱 적당히 편했어요. 정사이즈로 가시면 무난합니다.'},
+   {id:'bottom-straight-regular-2',label:'정석 일자핏',text:'너무 좁지도 넓지도 않은 딱 기본 일자핏이에요. 유행 안 타고 몇 년씩 꺼내 입기 좋겠더라고요.'},
+   {id:'bottom-straight-regular-3',label:'오래 입어도 편함',text:'앉았다 일어났다 해봤는데 허리랑 허벅지가 당기는 느낌 없이 편해서 출근용으로도 데일리로도 손이 자주 갈 것 같아요.'},
+   {id:'bottom-straight-regular-4',label:'허벅지 여유 시 업',text:'기본 정사이즈로 깔끔하게 떨어지는데, 허벅지 쪽을 좀 더 넉넉하게 입고 싶으시면 한 치수 크게 보셔도 괜찮아요.'},
+   {id:'bottom-straight-regular-5',label:'운동화·로퍼 만능',text:'밑단 폭이 적당해서 운동화 신어도 끌리지 않고 로퍼에 맞춰도 어색하지 않더라고요.'},
+   {id:'bottom-straight-regular-6',label:'골반부터 똑 떨어짐',text:'골반 아래로 툭 일자로 떨어져서 다리 모양이 단정해 보여요. 평소 사이즈 고르시면 실패 없을 듯해요.'},
+   {id:'bottom-straight-regular-7',label:'기장감 무난함',text:'입어보니 기장도 과하게 길지 않고 딱 깔끔하게 떨어지네요. 체형 크게 안 타는 무난한 일자 바지예요.'},
+   {id:'bottom-straight-regular-8',label:'매일 입기 좋은 핏',text:'매장에서 직접 입어보면 왜 다들 기본템으로 찾는지 알겠더라고요. 부담 없이 딱 떨어지는 정사이즈예요.'},
   ]),
   loose:Object.freeze([
-   {id:'bottom-straight-loose-1',label:'여유 있는 일자핏',text:'허벅지부터 밑단까지 여유롭게 떨어지는 릴렉스 스트레이트 핏이라 평소 사이즈로도 아주 편안해요.'},
-   {id:'bottom-straight-loose-2',label:'체형 커버 일자선',text:'부담 없이 툭 떨어지는 여유 스트레이트 라인이라 하체 체형을 자연스럽게 커버해 줘요.'},
-   {id:'bottom-straight-loose-3',label:'허리 편안·활동성 굿',text:'허리와 허벅지 공간이 넉넉한 편이라 오래 입거나 움직일 때도 답답함이 전혀 없어요.'},
-   {id:'bottom-straight-loose-4',label:'자연스러운 세미루즈',text:'과한 와이드는 부담스럽고 적당히 여유로운 일자 핏을 원하시는 분께 평소 사이즈 그대로 추천드려요.'},
-   {id:'bottom-straight-loose-5',label:'단정 원하면 다운',text:'전체적으로 여유 있게 나온 스트레이트 핏이라 허리를 딱 맞게 입으시려면 한 치수 다운도 괜찮아요.'},
+   {id:'bottom-straight-loose-1',label:'여유로운 일자핏',text:'입어보니까 허벅지부터 밑단까지 전체적으로 여유가 있네요. 평소 사이즈 입어도 아주 편하게 떨어져요.'},
+   {id:'bottom-straight-loose-2',label:'하체 커버 굿',text:'다리 라인에 달라붙지 않고 툭 떨어지는 일자핏이라 허벅지나 종아리 신경 쓰일 때 입기 딱 좋아요.'},
+   {id:'bottom-straight-loose-3',label:'앉아도 답답함 없음',text:'허리랑 허벅지 공간이 넉넉해서 장시간 앉아 있거나 많이 걷는 날 입어도 전혀 답답하지 않더라고요.'},
+   {id:'bottom-straight-loose-4',label:'부담 없는 세미루즈',text:'완전 통 큰 바지는 부담스럽고 적당히 넉넉한 일자 바지 찾으시는 분들께 딱 맞는 핏이에요.'},
+   {id:'bottom-straight-loose-5',label:'딱 맞게는 다운',text:'조금 넉넉하게 나온 편이라 허리가 남는 걸 싫어하시면 한 치수 내려서 입어보셔도 괜찮을 거예요.'},
+   {id:'bottom-straight-loose-6',label:'주말 데일리 추천',text:'후드나 맨투맨에 운동화 신고 툭 걸쳐 입기 좋은 여유 일자핏이에요. 평소 사이즈로 충분합니다.'},
+   {id:'bottom-straight-loose-7',label:'허리 편안한 착용감',text:'평소 허리 치수로 입었을 때 배 쪽이 조이지 않고 편하게 감겨서 식사 후에도 부담이 덜했어요.'},
+   {id:'bottom-straight-loose-8',label:'자연스러운 릴렉스',text:'억지로 커 보이는 느낌이 아니라 자연스럽게 여유가 잡혀서 캐주얼하게 입기 참 좋더라고요.'},
   ]),
  }),
  wide:Object.freeze({
   slim:Object.freeze([
-   {id:'bottom-wide-slim-1',label:'허리 타이트 시 업',text:'다리 통은 넉넉한 와이드 핏이지만 허리선이 다소 타이트하게 나와 편하게 입으시려면 한 치수 업 추천드려요.'},
-   {id:'bottom-wide-slim-2',label:'허리 딱·통은 와이드',text:'허리·골반은 안정적으로 잡아주고 아래로 시원하게 퍼지는 와이드 실루엣이라 사이즈가 애매하면 한 치수 업하세요.'},
-   {id:'bottom-wide-slim-3',label:'잘록한 허리 대비',text:'허리 라인이 깔끔하게 잡혀 와이드 핏 특유의 부해 보임 없이 다리가 길어 보이는 비율이 나와요.'},
-   {id:'bottom-wide-slim-4',label:'하이웨이스트 정핏감',text:'허리 쪽이 정핏에 가깝게 맞는 와이드 핏이라 상의를 넣어 입으실 분은 한 사이즈 여유 있게 선택하세요.'},
-   {id:'bottom-wide-slim-5',label:'체형 보완 와이드',text:'골반 아래부터는 통이 여유롭게 떨어져 허벅지·종아리 부담 없이 깔끔하게 착용할 수 있어요.'},
+   {id:'bottom-wide-slim-1',label:'통은 넓고 허리는 핏',text:'다리 통은 시원한 와이드인데 허리 쪽이 살짝 타이트하게 나왔어요. 편하게 입으시려면 한 치수 업 추천해요.'},
+   {id:'bottom-wide-slim-2',label:'허리 안정감 있음',text:'허리랑 골반을 딱 잡아주고 아래로 퍼지는 와이드 핏이라 사이즈 애매하시면 한 치수 크게 가시는 게 편해요.'},
+   {id:'bottom-wide-slim-3',label:'부해 보이지 않음',text:'와이드 바지인데 허리를 깔끔하게 잡아줘서 생각보다 부해 보이지 않고 다리가 길어 보이더라고요.'},
+   {id:'bottom-wide-slim-4',label:'상의 넣어 입기 업',text:'허리 라인이 정핏에 가까워서 두꺼운 니트나 셔츠를 넣어 입으실 거면 한 치수 여유 있게 고르세요.'},
+   {id:'bottom-wide-slim-5',label:'하체 부담 싹 커버',text:'골반 아래부터는 통이 넉넉하게 떨어지는 와이드라 허벅지랑 종아리 라인이 전혀 안 드러나요.'},
+   {id:'bottom-wide-slim-6',label:'비율 살아나는 와이드',text:'허리는 단정하게 맞고 밑단으로 툭 떨어져서 크롭 상의나 짧은 자켓이랑 입으면 비율이 확 살아나요.'},
+   {id:'bottom-wide-slim-7',label:'벨트 없이도 깔끔',text:'허리가 헐렁하지 않고 딱 붙는 편이라 벨트 없이 입어도 흘러내리지 않더라고요. 여유 원하면 업하세요.'},
+   {id:'bottom-wide-slim-8',label:'단정한 세미와이드',text:'허벅지부터 편하게 퍼지는 와이드 핏인데 허리가 단정해서 출근할 때 입어도 깔끔했어요.'},
   ]),
   regular:Object.freeze([
-   {id:'bottom-wide-regular-1',label:'평소 허리 추천',text:'허리는 정사이즈로 안정감 있게 맞고 허벅지부터 밑단까지 시원하게 떨어지는 와이드 핏이라 평소 사이즈 추천드려요.'},
-   {id:'bottom-wide-regular-2',label:'세련된 와이드 드레이프',text:'과하지 않게 툭 떨어지는 와이드 실루엣이라 평소 허리 치수 선택 시 가장 멋스러운 비율이 나와요.'},
-   {id:'bottom-wide-regular-3',label:'하체 커버 편안함',text:'허벅지·종아리 통이 넉넉해 체형 커버가 잘 되고 앉았다 일어날 때도 아주 편안해요.'},
-   {id:'bottom-wide-regular-4',label:'여유 연출 시 업',text:'평소 호수로 깔끔한 세미와이드 핏이 나오고, 더 넉넉한 루즈 와이드를 원하시면 한 치수 업해 주세요.'},
-   {id:'bottom-wide-regular-5',label:'트렌디 데일리 코디',text:'밑단까지 여유롭게 흐르는 와이드 라인이라 스니커즈·크롭 상의·니트와 두루 잘 어울려요.'},
+   {id:'bottom-wide-regular-1',label:'허리 딱·통은 시원',text:'허리는 평소 사이즈대로 딱 맞고 허벅지부터 밑단까지 시원하게 떨어지는 와이드 핏이에요. 정사이즈 추천해요.'},
+   {id:'bottom-wide-regular-2',label:'과하지 않은 와이드',text:'너무 펄럭거리지 않고 적당히 멋스럽게 떨어지는 와이드라 평소 허리 치수 입었을 때 핏이 제일 예뻤어요.'},
+   {id:'bottom-wide-regular-3',label:'앉고 걷기 정말 편함',text:'허벅지랑 종아리 통이 넉넉한 와이드라서 앉았다 일어날 때도 걸리는 느낌 없이 하루 종일 편하더라고요.'},
+   {id:'bottom-wide-regular-4',label:'루즈하게 입으려면 업',text:'평소 사이즈로 세미와이드 느낌 딱 좋고, 좀 더 힙하고 넉넉하게 입고 싶으시면 한 치수 올려보셔도 돼요.'},
+   {id:'bottom-wide-regular-5',label:'운동화·니트 찰떡',text:'밑단까지 자연스럽게 흐르는 와이드 라인이라 스니커즈에 니트나 맨투맨만 입어도 코디가 금방 완성돼요.'},
+   {id:'bottom-wide-regular-6',label:'하체 체형 커버',text:'입어보면 허벅지 군살이 싹 가려지는 와이드 핏이에요. 하체 커버되는 편한 바지 찾으시면 만족하실 거예요.'},
+   {id:'bottom-wide-regular-7',label:'처음 입는 와이드 추천',text:'와이드 바지 처음 도전하시는 분들도 부담 없을 정도의 깔끔한 통이에요. 평소 사이즈 그대로 입어보세요.'},
+   {id:'bottom-wide-regular-8',label:'자연스러운 드레이프',text:'걸을 때 밑단이 툭툭 자연스럽게 떨어지는 와이드라 실물이 훨씬 멋스럽더라고요.'},
   ]),
   loose:Object.freeze([
-   {id:'bottom-wide-loose-1',label:'허리·통 모두 넉넉',text:'허리부터 밑단 통까지 전체적으로 여유롭게 나온 와이드 핏이라 평소 사이즈로도 넉넉하고 편안해요.'},
-   {id:'bottom-wide-loose-2',label:'풍성한 트렌디 실루엣',text:'존재감 있게 툭 떨어지는 루즈 와이드 핏으로 평소 허리 치수 선택 시 트렌디한 분위기가 살아나요.'},
-   {id:'bottom-wide-loose-3',label:'체형 구애 없는 여유',text:'하체 라인이 전혀 드러나지 않는 넉넉한 와이드 핏이라 체형 고민 없이 하루 종일 편하게 입기 좋아요.'},
-   {id:'bottom-wide-loose-4',label:'단정·허리 맞춤 다운',text:'허리와 통 모두 여유가 큰 편이라 허리가 남는 게 싫으시면 한 치수 다운도 고려해 보세요.'},
-   {id:'bottom-wide-loose-5',label:'벨트·루즈핏 연출',text:'여유 있는 와이드 실루엣이라 평소 사이즈에 벨트로 허리를 살짝 잡아 입어도 자연스럽게 멋스러워요.'},
+   {id:'bottom-wide-loose-1',label:'허리·통 전부 넉넉',text:'허리부터 밑단까지 전체적으로 넉넉하게 나온 와이드 핏이에요. 평소 사이즈 입어도 꽤 여유롭고 편해요.'},
+   {id:'bottom-wide-loose-2',label:'요즘 감성 루즈와이드',text:'존재감 있게 툭 떨어지는 루즈 와이드라 평소 허리 사이즈로 입으면 요즘 느낌 제대로 나더라고요.'},
+   {id:'bottom-wide-loose-3',label:'체형 안 타는 편한 핏',text:'하체 라인이 아예 안 드러나는 넉넉한 와이드 바지라서 체형 신경 쓰지 않고 하루 종일 편하게 입기 좋아요.'},
+   {id:'bottom-wide-loose-4',label:'허리 남으면 다운',text:'허리랑 통 둘 다 여유가 꽤 큰 와이드예요. 허리가 남는 게 불편하시면 한 치수 내려서 입으셔도 괜찮아요.'},
+   {id:'bottom-wide-loose-5',label:'벨트로 잡으면 멋스러움',text:'여유 있는 와이드라 평소 사이즈에 벨트로 허리만 살짝 잡아 입으니까 핏이 자연스럽게 살아나더라고요.'},
+   {id:'bottom-wide-loose-6',label:'굽 있는 신발·운동화',text:'밑단 통이 넉넉한 와이드 핏이라 볼드한 운동화랑 신었을 때 바지 주름이 예쁘게 잡혀요.'},
+   {id:'bottom-wide-loose-7',label:'장거리·외출용 굿',text:'조이는 데가 하나도 없는 넉넉한 와이드라서 장시간 외출하거나 여행 갈 때 입기 정말 편할 것 같아요.'},
+   {id:'bottom-wide-loose-8',label:'꾸안꾸 데일리 찰떡',text:'티셔츠 하나만 대충 걸쳐도 멋 나는 여유 와이드 핏이에요. 편한 바지 좋아하시면 무조건 좋아하실 거예요.'},
   ]),
  }),
  slim:Object.freeze({
   slim:Object.freeze([
-   {id:'bottom-slim-slim-1',label:'허벅지 탄탄 시 업',text:'허벅지와 종아리 라인이 슬림하게 잡히는 핏이라 여유 있게 입으시려면 한 치수 업 추천드려요.'},
-   {id:'bottom-slim-slim-2',label:'길고 날렵한 다리선',text:'다리 라인을 깔끔하게 정리해 주는 슬림·테이퍼드 핏으로 출근룩·데일리 모두 단정하게 어울려요.'},
-   {id:'bottom-slim-slim-3',label:'군더더기 없는 정핏',text:'평소 허리 사이즈 착용 시 허리부터 밑단까지 군더더기 없이 딱 맞게 떨어지는 정핏감이에요.'},
-   {id:'bottom-slim-slim-4',label:'허리·골반 밀착 핏',text:'허리와 골반이 탄탄하게 감기는 슬림 핏이라 활동 여유를 원하시면 한 사이즈 크게 선택하세요.'},
-   {id:'bottom-slim-slim-5',label:'깔끔한 발목·밑단',text:'밑단으로 갈수록 슬림하게 좁아지는 실루엣이라 로퍼·단화·스니커즈 어디에나 단정하게 매치돼요.'},
+   {id:'bottom-slim-slim-1',label:'허벅지 탄탄하면 업',text:'허벅지부터 밑단까지 쫀쫀하게 붙는 슬림핏이라 여유 있게 입으시려면 한 치수 올리시는 게 편해요.'},
+   {id:'bottom-slim-slim-2',label:'날렵한 다리 라인',text:'입어보니까 다리 라인이 확 정리되는 슬림 테이퍼드예요. 출근룩이나 깔끔한 자리 입기 딱 단정해요.'},
+   {id:'bottom-slim-slim-3',label:'군더더기 없는 정핏',text:'평소 허리 사이즈 입었을 때 허리부터 발목까지 딱 맞게 감기는 핏이에요. 슬림한 바지 좋아하시면 그대로 가세요.'},
+   {id:'bottom-slim-slim-4',label:'활동 여유 원하면 업',text:'허리랑 골반이 꽉 잡아주는 편이라 앉았다 일어날 때 여유가 필요하시면 한 사이즈 크게 추천해요.'},
+   {id:'bottom-slim-slim-5',label:'발목 깔끔하게 정리',text:'아래로 갈수록 좁아지는 테이퍼드라 로퍼나 단화 신었을 때 발목 주변이 진짜 깔끔하게 떨어져요.'},
+   {id:'bottom-slim-slim-6',label:'깔끔한 오피스룩',text:'자켓이나 셔츠랑 맞춰 입어보니 군살 없이 반듯해 보이더라고요. 단정한 슬림 바지 찾으실 때 딱이에요.'},
+   {id:'bottom-slim-slim-7',label:'기장 수선 부담 적음',text:'밑단이 좁게 잡혀서 살짝 길어도 신발 위에 깔끔하게 얹히고 끌리지 않아 편했어요.'},
+   {id:'bottom-slim-slim-8',label:'딱 떨어지는 슬림핏',text:'전체적으로 슬림하게 빠진 바지라 체격 있으시거나 허벅지 탄탄하신 분들은 한 치수 업하시는 걸 권해드려요.'},
   ]),
   regular:Object.freeze([
-   {id:'bottom-slim-regular-1',label:'평소 허리 정사이즈',text:'허리·허벅지는 편하게 맞고 밑단으로 갈수록 단정하게 좁아지는 테이퍼드 핏이라 평소 사이즈 추천드려요.'},
-   {id:'bottom-slim-regular-2',label:'부담 없는 슬림 핏',text:'너무 달라붙지 않는 깔끔한 슬림·테이퍼드 실루엣이라 평소 허리 치수로 딱 보기 좋게 떨어져요.'},
-   {id:'bottom-slim-regular-3',label:'단정한 오피스·데일리',text:'다리선이 매끄럽게 정리되면서 움직임도 편해 출근룩과 데일리 바지로 손이 자주 가요.'},
-   {id:'bottom-slim-regular-4',label:'허벅지 여유 시 업',text:'평소 사이즈로 슬림하게 딱 맞고, 허벅지 쪽 여유를 원하시면 한 치수 업하시면 편해요.'},
-   {id:'bottom-slim-regular-5',label:'신발 위 깔끔 정리',text:'밑단이 깔끔하게 정리되는 테이퍼드 라인이라 발목이 드러나거나 신발 위에 얹혀도 단정해요.'},
+   {id:'bottom-slim-regular-1',label:'허벅지 편한 테이퍼드',text:'허리랑 허벅지는 편하게 맞고 밑단으로 갈수록 단정하게 좁아져서 평소 사이즈 그대로 입기 딱 좋아요.'},
+   {id:'bottom-slim-regular-2',label:'안 답답한 슬림핏',text:'막 쫄쫄이처럼 달라붙는 슬림이 아니라 적당히 여유 있는 테이퍼드라 평소 허리 치수로 딱 보기 좋았어요.'},
+   {id:'bottom-slim-regular-3',label:'출근·데일리 둘 다 굿',text:'다리선이 깔끔하게 정리되면서 움직임도 편해서 출근 바지로도 주말 데일리로도 제일 무난하더라고요.'},
+   {id:'bottom-slim-regular-4',label:'허벅지 여유 시 업',text:'정사이즈로 입으면 깔끔한 테이퍼드 핏이 나오고, 허벅지 쪽을 좀 더 편하게 입으시려면 한 치수 업하시면 돼요.'},
+   {id:'bottom-slim-regular-5',label:'신발 위 깔끔함',text:'밑단이 깔끔하게 좁아져서 스니커즈나 구두 어디에 신어도 바짓단이 정돈돼 보이네요.'},
+   {id:'bottom-slim-regular-6',label:'앉아도 무릎 편함',text:'슬림한 실루엣인데도 막상 입어보면 허벅지랑 무릎 쪽이 생각보다 편해서 오래 입고 있기 좋았어요.'},
+   {id:'bottom-slim-regular-7',label:'누구나 무난한 기본핏',text:'평소 입던 사이즈 그대로 입어보시면 가장 단정한 테이퍼드 핏이 나와요. 호불호 거의 없을 바지예요.'},
+   {id:'bottom-slim-regular-8',label:'셔츠·니트 다 잘 어울림',text:'밑단이 깔끔해서 위에 뭘 걸쳐도 단정하게 받쳐주더라고요. 기본 슬랙스나 면바지 필요할 때 추천해요.'},
   ]),
   loose:Object.freeze([
-   {id:'bottom-slim-loose-1',label:'허벅지 여유 테이퍼드',text:'허벅지 공간은 여유롭고 밑단만 살짝 좁아지는 릴렉스 테이퍼드 핏이라 평소 사이즈로도 아주 편해요.'},
-   {id:'bottom-slim-loose-2',label:'슬림하지만 편안함',text:'외관은 단정한 테이퍼드 라인이면서 안쪽 여유가 있어 답답함 없이 착용하기 좋아요.'},
-   {id:'bottom-slim-loose-3',label:'체형 보완 테이퍼드',text:'허벅지가 있는 체형도 부담 없이 입을 수 있고 아래로 갈수록 깔끔하게 정리돼요.'},
-   {id:'bottom-slim-loose-4',label:'딱 맞게 원하면 다운',text:'테이퍼드 핏 중에서도 여유 있게 나온 편이라 슬림하게 딱 맞추시려면 한 치수 다운도 괜찮아요.'},
-   {id:'bottom-slim-loose-5',label:'활동성 좋은 단정핏',text:'앉고 일어날 때 허리·허벅지가 넉넉하면서도 밑단이 정돈돼 깔끔한 인상을 줘요.'},
+   {id:'bottom-slim-loose-1',label:'허벅지 넉넉 테이퍼드',text:'허벅지 쪽은 꽤 여유롭고 밑단만 살짝 좁아지는 릴렉스 테이퍼드라 평소 사이즈 입어도 정말 편해요.'},
+   {id:'bottom-slim-loose-2',label:'겉은 단정·속은 편함',text:'겉으로 보기엔 깔끔한 테이퍼드인데 안쪽 공간이 넉넉해서 하루 종일 입어도 답답함이 없더라고요.'},
+   {id:'bottom-slim-loose-3',label:'허벅지 체형 보완',text:'허벅지가 좀 있는 편인데도 전혀 끼지 않고 아래로 갈수록 얄쌍하게 정리돼서 핏이 참 괜찮았어요.'},
+   {id:'bottom-slim-loose-4',label:'딱 맞게는 한 치수 다운',text:'테이퍼드 중에서도 여유 있게 나온 편이라 슬림하게 딱 맞춰 입고 싶으시면 한 치수 다운도 괜찮아요.'},
+   {id:'bottom-slim-loose-5',label:'활동성 좋은 바지',text:'앉고 일어날 때 허리랑 허벅지가 여유로운데 밑단은 깔끔하게 잡혀서 단정한 인상까지 챙길 수 있어요.'},
+   {id:'bottom-slim-loose-6',label:'편한 출근 바지 추천',text:'정장 바지처럼 답답한 건 싫고 깔끔해 보이고 싶을 때 입기 딱 좋은 여유 테이퍼드 핏이에요.'},
+   {id:'bottom-slim-loose-7',label:'와이드 부담스러울 때',text:'와이드는 너무 넓고 스키니는 불편할 때, 그 중간에서 딱 편하고 단정하게 떨어지는 핏이네요.'},
+   {id:'bottom-slim-loose-8',label:'평소 사이즈로 충분',text:'허벅지에 여유가 잘 들어가 있어서 일부러 크게 안 사셔도 평소 허리 사이즈로 충분히 편합니다.'},
   ]),
  }),
 });
@@ -105,48 +132,66 @@ const STAFF_BOTTOM_NOTES=Object.freeze({
 export const STAFF_FIT_NOTES_BY_KIND=Object.freeze({
  top:Object.freeze({
   slim:Object.freeze([
-   {id:'top-slim-1',label:'한 치수 업 추천',text:'전체적으로 슬림하게 붙는 핏이라 여유 있게 입으시려면 한 치수 업을 추천드려요.'},
-   {id:'top-slim-2',label:'이너 활용 딱 좋음',text:'몸에 가볍게 밀착되는 슬림 핏으로 아우터 안 이너로 입기 딱 좋아요.'},
-   {id:'top-slim-3',label:'단정한 어깨·라인',text:'어깨와 팔 라인이 단정하게 잡히는 핏이라 깔끔하게 떨어져요.'},
-   {id:'top-slim-4',label:'딱 맞는 정핏감',text:'평소 호수 착용 시 딱 맞는 핏감이고, 넉넉한 핏은 한 사이즈 크게 선택하세요.'},
-   {id:'top-slim-5',label:'단품·레이어드',text:'라인이 슬림하게 정리돼 단품으로도, 레이어드 이너로도 활용하기 좋아요.'},
+   {id:'top-slim-1',label:'여유 원하면 한 치수 업',text:'입어보니 몸에 슬림하게 붙는 핏이에요. 답답한 거 싫으시면 한 치수 크게 입으시는 게 훨씬 편해요.'},
+   {id:'top-slim-2',label:'아우터 안 이너 찰떡',text:'부피감이 적고 깔끔하게 감기는 슬림핏이라 자켓이나 코트 안에 받쳐 입기 딱 좋더라고요.'},
+   {id:'top-slim-3',label:'어깨·팔 단정하게',text:'어깨랑 팔 라인이 군더더기 없이 딱 잡혀서 입었을 때 단정하고 슬림해 보여요.'},
+   {id:'top-slim-4',label:'딱 맞는 정핏감',text:'평소 호수 입으면 딱 맞게 붙는 느낌이고, 적당히 여유 있게 입으시려면 한 사이즈 업 추천드려요.'},
+   {id:'top-slim-5',label:'단품·레이어드 겸용',text:'라인이 깔끔하게 정리돼서 단독으로 입어도 예쁘고, 가디건이나 셔츠 안에 겹쳐 입기도 편해요.'},
+   {id:'top-slim-6',label:'팔뚝·가슴 여유 시 업',text:'어깨나 가슴 쪽이 있는 체형이시면 평소 사이즈가 살짝 타이트할 수 있어서 한 치수 업이 무난해요.'},
+   {id:'top-slim-7',label:'넣어 입기 깔끔함',text:'품이 많이 안 남아서 바지나 치마 안에 넣어 입었을 때 허리 주변이 울지 않고 깔끔하더라고요.'},
+   {id:'top-slim-8',label:'날씬해 보이는 핏',text:'과하게 꽉 끼지는 않으면서 라인만 단정하게 잡아줘서 깔끔한 코디에 자주 손이 갈 것 같아요.'},
   ]),
   regular:Object.freeze([
-   {id:'top-regular-1',label:'평소 호수 추천',text:'어깨와 품이 정사이즈로 깔끔하게 떨어져 평소 호수 그대로 추천드려요.'},
-   {id:'top-regular-2',label:'스탠다드 핏',text:'부담 없는 스탠다드 핏이라 평소 입으시는 사이즈 선택 시 딱 보기 좋아요.'},
-   {id:'top-regular-3',label:'편안한 데일리',text:'팔·어깨 움직임이 편하고 기장감도 적당해 데일리로 자주 손이 가요.'},
-   {id:'top-regular-4',label:'단품·이너 겸용',text:'딱 맞지도 크지도 않은 정석 핏이라 이너와 단품 모두 활용하기 좋아요.'},
-   {id:'top-regular-5',label:'여유 원하면 업',text:'평소 호수로 깔끔하게 맞고, 여유 있는 실루엣을 원하시면 한 치수 업해 주세요.'},
+   {id:'top-regular-1',label:'평소 호수 그대로',text:'어깨랑 품이 딱 정사이즈로 떨어지네요. 고민 없이 평소 입으시던 호수 그대로 가시면 무난합니다.'},
+   {id:'top-regular-2',label:'호불호 없는 기본핏',text:'너무 붙지도 않고 크지도 않은 딱 기본 핏이에요. 입어보면 제일 손이 자주 가는 그런 스타일이더라고요.'},
+   {id:'top-regular-3',label:'팔·어깨 움직임 편함',text:'팔 들어 올리거나 움직일 때 어깨가 당기지 않고 기장도 적당해서 데일리로 입기 정말 편했어요.'},
+   {id:'top-regular-4',label:'단품·이너 다 무난',text:'단독으로 입어도 허전하지 않고, 추울 때 아우터 안에 입어도 끼지 않는 딱 좋은 정사이즈예요.'},
+   {id:'top-regular-5',label:'넉넉하게 입으려면 업',text:'평소 호수로 깔끔하게 맞는데, 요즘처럼 살짝 여유 있게 입고 싶으시면 한 치수 업하셔도 예뻐요.'},
+   {id:'top-regular-6',label:'기장감 딱 적당함',text:'기장이 너무 길지도 짧지도 않아서 바지 밖으로 꺼내 입어도 넣어 입어도 둘 다 자연스럽더라고요.'},
+   {id:'top-regular-7',label:'깔끔한 출근·데일리',text:'단정하게 떨어지는 핏이라 슬랙스에 입으면 출근룩, 청바지에 입으면 주말룩으로 두루 쓰기 좋아요.'},
+   {id:'top-regular-8',label:'실물 핏이 깔끔해요',text:'매장에서 직접 걸쳐보니 어깨선이 딱 맞아서 단정해 보이네요. 정사이즈 추천합니다.'},
   ]),
   loose:Object.freeze([
-   {id:'top-loose-1',label:'자연스러운 루즈핏',text:'품과 어깨가 여유 있게 나온 핏이라 평소 호수로도 자연스럽게 루즈하게 떨어져요.'},
-   {id:'top-loose-2',label:'이너 겹쳐입기 여유',text:'넉넉한 세미 오버핏이라 활동하기 편하고, 안에 이너를 겹쳐 입어도 여유 있어요.'},
-   {id:'top-loose-3',label:'체형 커버 여유핏',text:'어깨선이 자연스럽게 내려오는 여유 핏이라 체형 커버에도 부담이 없어요.'},
-   {id:'top-loose-4',label:'트렌디 실루엣',text:'여유 있는 실루엣으로 나와 평소 호수 선택 시 트렌디하게 입기 좋아요.'},
-   {id:'top-loose-5',label:'단정 원하면 다운',text:'넉넉하게 입는 핏이 매력적이고, 단정하게 딱 맞게 입으시려면 한 치수 다운도 괜찮아요.'},
+   {id:'top-loose-1',label:'평소 호수로 루즈핏',text:'품이랑 어깨가 넉넉하게 나온 편이라 평소 사이즈 그대로 입어도 자연스럽게 루즈한 핏이 나와요.'},
+   {id:'top-loose-2',label:'안에 껴입기 편함',text:'세미 오버핏 느낌이라 활동할 때 아주 편하고, 안에 티셔츠나 셔츠 겹쳐 입어도 여유가 남더라고요.'},
+   {id:'top-loose-3',label:'체형 커버 부담 없음',text:'어깨선이 자연스럽게 내려오고 품이 넉넉해서 상체 체형 신경 쓰일 때 편하게 입기 좋아요.'},
+   {id:'top-loose-4',label:'자연스러운 여유감',text:'막 부해 보이는 큰 옷이 아니라 멋스럽게 툭 떨어지는 여유 핏이라 평소 호수 고르시면 딱 예뻐요.'},
+   {id:'top-loose-5',label:'단정 원하면 다운',text:'여유 있게 입는 맛으로 나온 옷인데, 딱 맞게 단정하게 입고 싶으시면 한 치수 내려 보셔도 괜찮아요.'},
+   {id:'top-loose-6',label:'소매·품 넉넉함',text:'팔통이랑 품이 여유로워서 오래 입고 있어도 전혀 답답하지 않고 편하게 툭 걸치기 좋았어요.'},
+   {id:'top-loose-7',label:'주말 꾸안꾸 추천',text:'평소 사이즈로 입었을 때 힙하게 툭 떨어져서 와이드 팬츠나 데님이랑 입으면 딱 요즘 느낌 나요.'},
+   {id:'top-loose-8',label:'여유 있게 툭 떨어짐',text:'일부러 크게 안 사셔도 이미 여유가 잘 들어가 있어요. 평소 입던 호수로 편하게 입으세요.'},
   ]),
  }),
  outer:Object.freeze({
   slim:Object.freeze([
-   {id:'outer-slim-1',label:'두꺼운 이너 시 업',text:'군더더기 없이 슬림하게 떨어지는 아우터라 두꺼운 이너를 입으실 분은 한 치수 업 추천드려요.'},
-   {id:'outer-slim-2',label:'얇은 이너에 깔끔',text:'얇은 티셔츠나 니트 위에 깔끔하게 걸치기 좋은 단정한 핏이에요.'},
-   {id:'outer-slim-3',label:'이너 아우터 겸용',text:'어깨와 품이 슬림하게 잡혀 코트 안 경량 이너 아우터로도 활용하기 좋아요.'},
-   {id:'outer-slim-4',label:'딱 감기는 정핏',text:'평소 호수 착용 시 딱 맞게 감기는 핏감이고, 여유 있게 걸치려면 한 사이즈 크게 추천해요.'},
-   {id:'outer-slim-5',label:'부해 보이지 않음',text:'부해 보이지 않고 라인이 깔끔하게 정리돼 출근룩·데일리 아우터로 잘 어울려요.'},
+   {id:'outer-slim-1',label:'두꺼운 이너엔 업',text:'슬림하게 딱 떨어지는 아우터예요. 안에 두꺼운 맨투맨이나 니트 입으실 거면 한 치수 올리시는 게 편해요.'},
+   {id:'outer-slim-2',label:'얇은 이너에 딱 깔끔',text:'얇은 긴팔티나 가벼운 니트 위에 걸치니까 어깨랑 품이 군더더기 없이 깔끔하게 잡히더라고요.'},
+   {id:'outer-slim-3',label:'코트 안 이너 아우터',text:'부피가 크지 않고 단정하게 붙는 편이라 한겨울엔 코트 안에 이너 아우터로 겹쳐 입기도 좋아요.'},
+   {id:'outer-slim-4',label:'정핏 vs 여유 선택',text:'평소 호수 입으면 딱 맞게 감기는 느낌이고, 넉넉하게 툭 걸치고 싶으시면 한 사이즈 업 추천해요.'},
+   {id:'outer-slim-5',label:'부해 보이지 않아 굿',text:'아우터 입으면 덩치 커 보이는 게 싫은 분들께 딱이에요. 라인이 단정해서 출근용으로도 좋았어요.'},
+   {id:'outer-slim-6',label:'잠갔을 때 단정함',text:'앞을 다 잠갔을 때 핏이 딱 잡히는 스타일이라 안에 얇게 입으면 정사이즈, 두껍게 입으면 업하세요.'},
+   {id:'outer-slim-7',label:'가볍게 걸치기 편함',text:'어깨가 과하게 크지 않아서 간절기나 실내에서 가볍게 걸치고 활동하기 참 깔끔하더라고요.'},
+   {id:'outer-slim-8',label:'단정한 실루엣',text:'품이 타이트한 편이라 평소 어깨 있으신 분들은 한 치수 크게 입으시는 쪽이 팔 움직임이 편할 거예요.'},
   ]),
   regular:Object.freeze([
-   {id:'outer-regular-1',label:'평소 호수 추천',text:'기본 니트나 맨투맨 위에 평소 호수로 깔끔하게 걸치기 좋은 정사이즈 아우터예요.'},
-   {id:'outer-regular-2',label:'어깨·소매 정석핏',text:'어깨와 소매 기장이 정석으로 떨어져 평소 입으시는 사이즈 그대로 추천드려요.'},
-   {id:'outer-regular-3',label:'두꺼운 후드 시 업',text:'두꺼운 후드나 두툼한 니트와 겹쳐 입으실 분은 한 치수 업하시면 더 여유로워요.'},
-   {id:'outer-regular-4',label:'편안한 암홀·활동성',text:'움직일 때 어깨·암홀이 편하고 실루엣이 단정해 매일 손이 가는 아우터예요.'},
-   {id:'outer-regular-5',label:'깔끔한 아우터 핏',text:'평소 호수 선택 시 부해 보이지 않고 가장 깔끔한 아우터 핏이 나와요.'},
+   {id:'outer-regular-1',label:'기본 니트 위 정사이즈',text:'기본 니트나 맨투맨 위에 평소 호수 걸쳐봤는데 딱 깔끔하게 맞았어요. 정사이즈로 가시면 무난해요.'},
+   {id:'outer-regular-2',label:'어깨·소매 딱 떨어짐',text:'어깨선이랑 소매 길이가 과하지 않고 정석대로 떨어져서 평소 입던 사이즈 그대로 추천합니다.'},
+   {id:'outer-regular-3',label:'두꺼운 후드엔 업',text:'기본 이너엔 정사이즈가 제일 예쁘고, 두툼한 기모 후드 자주 껴입으시면 한 치수 업하시면 여유로워요.'},
+   {id:'outer-regular-4',label:'암홀 편해서 손 자주 감',text:'입고 팔 움직여보니 어깨랑 암홀이 끼지 않고 편해서 매일 출근길에 툭 걸치기 좋겠더라고요.'},
+   {id:'outer-regular-5',label:'부하지 않은 깔끔 핏',text:'평소 호수로 입었을 때 부해 보이지 않고 전체 비율이 가장 단정하게 떨어지는 아우터예요.'},
+   {id:'outer-regular-6',label:'잠가도 열어도 예쁨',text:'지퍼나 단추를 다 잠가도 답답하지 않고, 풀어서 걸쳐도 핏이 깔끔해서 코디하기 편했어요.'},
+   {id:'outer-regular-7',label:'가볍고 활동성 좋음',text:'몸에 무겁게 얹히는 느낌 없이 정사이즈로 딱 감겨서 운전하거나 오래 걸을 때도 편하더라고요.'},
+   {id:'outer-regular-8',label:'호불호 없는 기본 아우터',text:'딱 기본에 충실한 정사이즈 아우터라 선물용이나 기본템으로 고르셔도 실패 없을 거예요.'},
   ]),
   loose:Object.freeze([
-   {id:'outer-loose-1',label:'두꺼운 이너도 여유',text:'품과 암홀이 넉넉하게 나와 두꺼운 후드나 니트 위에 걸쳐도 편안해요.'},
-   {id:'outer-loose-2',label:'자연스러운 오버핏',text:'여유 있는 오버핏 실루엣이라 평소 호수 그대로 입으시면 자연스럽게 멋스러워요.'},
-   {id:'outer-loose-3',label:'겹쳐입기 답답함 X',text:'어깨선이 여유롭게 떨어져 겨울철 겹쳐 입기에도 답답함이 없어요.'},
-   {id:'outer-loose-4',label:'활동성 좋은 여유핏',text:'넉넉한 아우터 핏이라 활동성이 좋고 체형에 구애 없이 편하게 걸치기 좋아요.'},
-   {id:'outer-loose-5',label:'단정 원하면 다운',text:'여유롭게 나온 아우터라 딱 맞게 입으시려면 한 치수 다운도 고려해 보세요.'},
+   {id:'outer-loose-1',label:'두꺼운 후드도 넉넉',text:'품이랑 암홀이 넉넉하게 나와서 안에 두꺼운 후드나 두툼한 니트 껴입어도 전혀 안 끼더라고요.'},
+   {id:'outer-loose-2',label:'평소 호수로 오버핏',text:'여유 있는 오버핏 아우터라 평소 사이즈 그대로 입으시면 자연스럽게 멋스러운 핏이 나와요.'},
+   {id:'outer-loose-3',label:'겨울 겹쳐입기 최고',text:'어깨랑 품 공간이 넉넉해서 한겨울에 여러 겹 껴입고 걸쳐도 팔 움직임이 참 편했어요.'},
+   {id:'outer-loose-4',label:'체형 안 타는 여유핏',text:'넉넉하게 툭 걸치는 스타일이라 체형에 크게 구애받지 않고 누구나 편하게 입기 좋을 것 같아요.'},
+   {id:'outer-loose-5',label:'딱 맞게는 다운',text:'품이 꽤 여유롭게 나온 아우터라서 정핏으로 단정하게 입고 싶으시면 한 치수 다운도 괜찮아요.'},
+   {id:'outer-loose-6',label:'툭 걸쳐도 멋스러움',text:'일부러 사이즈 업 안 하셔도 적당히 넉넉해서 편한 바지나 트레이닝복 위에 툭 걸치기 좋아요.'},
+   {id:'outer-loose-7',label:'소매·품 넉넉한 착용감',text:'안에 두꺼운 옷 입었을 때 겨드랑이가 꽉 끼는 게 싫으신 분들께 이 여유 핏 정말 추천해요.'},
+   {id:'outer-loose-8',label:'편안한 데일리 아우터',text:'전체적으로 여유가 있어서 활동하기 편하고, 겨울 내내 제일 자주 손이 갈 스타일이네요.'},
   ]),
  }),
  bottom:STAFF_BOTTOM_NOTES.straight,
@@ -154,6 +199,84 @@ export const STAFF_FIT_NOTES_BY_KIND=Object.freeze({
  bottom_wide:STAFF_BOTTOM_NOTES.wide,
  bottom_slim:STAFF_BOTTOM_NOTES.slim,
 });
+
+const LEGACY_PRESET_TEXTS=new Set([
+ '일자 스트레이트 핏이지만 허리·골반이 살짝 타이트하게 나와 여유 있게 입으시려면 한 치수 업 추천드려요.',
+ '허벅지부터 밑단까지 반듯하게 떨어지는 스트레이트 핏으로 허벅지가 탄탄하신 분은 한 사이즈 크게 선택하세요.',
+ '군더더기 없이 똑 떨어지는 스트레이트 실루엣이라 평소 허리 사이즈 착용 시 딱 맞게 잡혀요.',
+ '과하게 넓지 않은 깔끔한 일자 핏이라 셔츠·니트와 매치했을 때 다리 라인이 길고 단정해 보여요.',
+ '허리선이 깔끔하게 맞는 스트레이트 핏이라 앉았을 때 여유감을 원하시면 한 치수 업이 편해요.',
+ '허리와 허벅지가 정사이즈로 편안하게 맞는 스트레이트 핏이라 평소 바지 사이즈 그대로 추천드려요.',
+ '골반부터 밑단까지 군더더기 없이 떨어지는 정석 일자 핏이라 평소 허리 치수 선택 시 가장 깔끔해요.',
+ '앉았다 일어날 때도 허리·허벅지가 편한 스트레이트 핏으로 출근룩·데일리 모두 두루 활용하기 좋아요.',
+ '평소 호수로 깔끔한 일자 핏이 나오고, 허벅지에 여유를 더 두고 싶으시면 한 치수 업해 주세요.',
+ '밑단 폭이 과하지 않은 스트레이트 실루엣이라 운동화·로퍼·부츠 어디에나 자연스럽게 떨어져요.',
+ '허벅지부터 밑단까지 여유롭게 떨어지는 릴렉스 스트레이트 핏이라 평소 사이즈로도 아주 편안해요.',
+ '부담 없이 툭 떨어지는 여유 스트레이트 라인이라 하체 체형을 자연스럽게 커버해 줘요.',
+ '허리와 허벅지 공간이 넉넉한 편이라 오래 입거나 움직일 때도 답답함이 전혀 없어요.',
+ '과한 와이드는 부담스럽고 적당히 여유로운 일자 핏을 원하시는 분께 평소 사이즈 그대로 추천드려요.',
+ '전체적으로 여유 있게 나온 스트레이트 핏이라 허리를 딱 맞게 입으시려면 한 치수 다운도 괜찮아요.',
+ '다리 통은 넉넉한 와이드 핏이지만 허리선이 다소 타이트하게 나와 편하게 입으시려면 한 치수 업 추천드려요.',
+ '허리·골반은 안정적으로 잡아주고 아래로 시원하게 퍼지는 와이드 실루엣이라 사이즈가 애매하면 한 치수 업하세요.',
+ '허리 라인이 깔끔하게 잡혀 와이드 핏 특유의 부해 보임 없이 다리가 길어 보이는 비율이 나와요.',
+ '허리 쪽이 정핏에 가깝게 맞는 와이드 핏이라 상의를 넣어 입으실 분은 한 사이즈 여유 있게 선택하세요.',
+ '골반 아래부터는 통이 여유롭게 떨어져 허벅지·종아리 부담 없이 깔끔하게 착용할 수 있어요.',
+ '허리는 정사이즈로 안정감 있게 맞고 허벅지부터 밑단까지 시원하게 떨어지는 와이드 핏이라 평소 사이즈 추천드려요.',
+ '과하지 않게 툭 떨어지는 와이드 실루엣이라 평소 허리 치수 선택 시 가장 멋스러운 비율이 나와요.',
+ '허벅지·종아리 통이 넉넉해 체형 커버가 잘 되고 앉았다 일어날 때도 아주 편안해요.',
+ '평소 호수로 깔끔한 세미와이드 핏이 나오고, 더 넉넉한 루즈 와이드를 원하시면 한 치수 업해 주세요.',
+ '밑단까지 여유롭게 흐르는 와이드 라인이라 스니커즈·크롭 상의·니트와 두루 잘 어울려요.',
+ '허리부터 밑단 통까지 전체적으로 여유롭게 나온 와이드 핏이라 평소 사이즈로도 넉넉하고 편안해요.',
+ '존재감 있게 툭 떨어지는 루즈 와이드 핏으로 평소 허리 치수 선택 시 트렌디한 분위기가 살아나요.',
+ '하체 라인이 전혀 드러나지 않는 넉넉한 와이드 핏이라 체형 고민 없이 하루 종일 편하게 입기 좋아요.',
+ '허리와 통 모두 여유가 큰 편이라 허리가 남는 게 싫으시면 한 치수 다운도 고려해 보세요.',
+ '여유 있는 와이드 실루엣이라 평소 사이즈에 벨트로 허리를 살짝 잡아 입어도 자연스럽게 멋스러워요.',
+ '허벅지와 종아리 라인이 슬림하게 잡히는 핏이라 여유 있게 입으시려면 한 치수 업 추천드려요.',
+ '다리 라인을 깔끔하게 정리해 주는 슬림·테이퍼드 핏으로 출근룩·데일리 모두 단정하게 어울려요.',
+ '평소 허리 사이즈 착용 시 허리부터 밑단까지 군더더기 없이 딱 맞게 떨어지는 정핏감이에요.',
+ '허리와 골반이 탄탄하게 감기는 슬림 핏이라 활동 여유를 원하시면 한 사이즈 크게 선택하세요.',
+ '밑단으로 갈수록 슬림하게 좁아지는 실루엣이라 로퍼·단화·스니커즈 어디에나 단정하게 매치돼요.',
+ '허리·허벅지는 편하게 맞고 밑단으로 갈수록 단정하게 좁아지는 테이퍼드 핏이라 평소 사이즈 추천드려요.',
+ '너무 달라붙지 않는 깔끔한 슬림·테이퍼드 실루엣이라 평소 허리 치수로 딱 보기 좋게 떨어져요.',
+ '다리선이 매끄럽게 정리되면서 움직임도 편해 출근룩과 데일리 바지로 손이 자주 가요.',
+ '평소 사이즈로 슬림하게 딱 맞고, 허벅지 쪽 여유를 원하시면 한 치수 업하시면 편해요.',
+ '밑단이 깔끔하게 정리되는 테이퍼드 라인이라 발목이 드러나거나 신발 위에 얹혀도 단정해요.',
+ '허벅지 공간은 여유롭고 밑단만 살짝 좁아지는 릴렉스 테이퍼드 핏이라 평소 사이즈로도 아주 편해요.',
+ '외관은 단정한 테이퍼드 라인이면서 안쪽 여유가 있어 답답함 없이 착용하기 좋아요.',
+ '허벅지가 있는 체형도 부담 없이 입을 수 있고 아래로 갈수록 깔끔하게 정리돼요.',
+ '테이퍼드 핏 중에서도 여유 있게 나온 편이라 슬림하게 딱 맞추시려면 한 치수 다운도 괜찮아요.',
+ '앉고 일어날 때 허리·허벅지가 넉넉하면서도 밑단이 정돈돼 깔끔한 인상을 줘요.',
+ '전체적으로 슬림하게 붙는 핏이라 여유 있게 입으시려면 한 치수 업을 추천드려요.',
+ '몸에 가볍게 밀착되는 슬림 핏으로 아우터 안 이너로 입기 딱 좋아요.',
+ '어깨와 팔 라인이 단정하게 잡히는 핏이라 깔끔하게 떨어져요.',
+ '평소 호수 착용 시 딱 맞는 핏감이고, 넉넉한 핏은 한 사이즈 크게 선택하세요.',
+ '라인이 슬림하게 정리돼 단품으로도, 레이어드 이너로도 활용하기 좋아요.',
+ '어깨와 품이 정사이즈로 깔끔하게 떨어져 평소 호수 그대로 추천드려요.',
+ '부담 없는 스탠다드 핏이라 평소 입으시는 사이즈 선택 시 딱 보기 좋아요.',
+ '팔·어깨 움직임이 편하고 기장감도 적당해 데일리로 자주 손이 가요.',
+ '딱 맞지도 크지도 않은 정석 핏이라 이너와 단품 모두 활용하기 좋아요.',
+ '평소 호수로 깔끔하게 맞고, 여유 있는 실루엣을 원하시면 한 치수 업해 주세요.',
+ '품과 어깨가 여유 있게 나온 핏이라 평소 호수로도 자연스럽게 루즈하게 떨어져요.',
+ '넉넉한 세미 오버핏이라 활동하기 편하고, 안에 이너를 겹쳐 입어도 여유 있어요.',
+ '어깨선이 자연스럽게 내려오는 여유 핏이라 체형 커버에도 부담이 없어요.',
+ '여유 있는 실루엣으로 나와 평소 호수 선택 시 트렌디하게 입기 좋아요.',
+ '넉넉하게 입는 핏이 매력적이고, 단정하게 딱 맞게 입으시려면 한 치수 다운도 괜찮아요.',
+ '군더더기 없이 슬림하게 떨어지는 아우터라 두꺼운 이너를 입으실 분은 한 치수 업 추천드려요.',
+ '얇은 티셔츠나 니트 위에 깔끔하게 걸치기 좋은 단정한 핏이에요.',
+ '어깨와 품이 슬림하게 잡혀 코트 안 경량 이너 아우터로도 활용하기 좋아요.',
+ '평소 호수 착용 시 딱 맞게 감기는 핏감이고, 여유 있게 걸치려면 한 사이즈 크게 추천해요.',
+ '부해 보이지 않고 라인이 깔끔하게 정리돼 출근룩·데일리 아우터로 잘 어울려요.',
+ '기본 니트나 맨투맨 위에 평소 호수로 깔끔하게 걸치기 좋은 정사이즈 아우터예요.',
+ '어깨와 소매 기장이 정석으로 떨어져 평소 입으시는 사이즈 그대로 추천드려요.',
+ '두꺼운 후드나 두툼한 니트와 겹쳐 입으실 분은 한 치수 업하시면 더 여유로워요.',
+ '움직일 때 어깨·암홀이 편하고 실루엣이 단정해 매일 손이 가는 아우터예요.',
+ '평소 호수 선택 시 부해 보이지 않고 가장 깔끔한 아우터 핏이 나와요.',
+ '품과 암홀이 넉넉하게 나와 두꺼운 후드나 니트 위에 걸쳐도 편안해요.',
+ '여유 있는 오버핏 실루엣이라 평소 호수 그대로 입으시면 자연스럽게 멋스러워요.',
+ '어깨선이 여유롭게 떨어져 겨울철 겹쳐 입기에도 답답함이 없어요.',
+ '넉넉한 아우터 핏이라 활동성이 좋고 체형에 구애 없이 편하게 걸치기 좋아요.',
+ '여유롭게 나온 아우터라 딱 맞게 입으시려면 한 치수 다운도 고려해 보세요.',
+]);
 
 export const STAFF_FIT_NOTES_BY_FIT=STAFF_FIT_NOTES_BY_KIND.top;
 
@@ -449,20 +572,21 @@ const PRESET_TEXTS_BY_BUCKET={
  bottom_slim:buildPresetTextSet('bottom_slim'),
 };
 
-function alignStaffNoteForKind(note,kind,bottomStyle,fitFeel,index){
+function alignStaffNoteForKind(note,kind,bottomStyle,fitFeel,index,style=''){
  if(!note||!kind)return note;
  const bucketKey=noteBucketKey(kind,bottomStyle);
  const ownSet=PRESET_TEXTS_BY_BUCKET[bucketKey];
  if(ownSet&&ownSet.has(note))return note;
- const isOtherPreset=Object.entries(PRESET_TEXTS_BY_BUCKET).some(([k,set])=>k!==bucketKey&&set.has(note));
+ const isOtherPreset=LEGACY_PRESET_TEXTS.has(note)||Object.entries(PRESET_TEXTS_BY_BUCKET).some(([k,set])=>k!==bucketKey&&set.has(note));
  if(!isOtherPreset)return note;
  const fit=['slim','regular','loose'].includes(fitFeel)?fitFeel:'regular';
  const pool=STAFF_FIT_NOTES_BY_KIND[bucketKey]?.[fit]||STAFF_FIT_NOTES_BY_KIND[bucketKey]?.regular||[];
  if(!pool.length)return note;
- return pool[index%pool.length].text;
+ const seed=[...String(style||'')].reduce((acc,ch)=>acc+ch.charCodeAt(0),0);
+ return pool[(seed+index)%pool.length].text;
 }
 
-function sanitizeStaffReviews(reviews,{kind='',bottomStyle='',fitFeel='regular',gender='unisex'}={}){
+function sanitizeStaffReviews(reviews,{kind='',bottomStyle='',fitFeel='regular',gender='unisex',style=''}={}){
  if(!Array.isArray(reviews))return [];
  const out=[];
  for(const item of reviews.slice(0,10)){
@@ -476,7 +600,7 @@ function sanitizeStaffReviews(reviews,{kind='',bottomStyle='',fitFeel='regular',
   const usual=clean(item?.usual).slice(0,28);
   const wornSize=clean(item?.wornSize).slice(0,24);
   const rawNote=clean(item?.note).slice(0,120);
-  const note=alignStaffNoteForKind(rawNote,kind,bottomStyle,fitFeel,out.length);
+  const note=alignStaffNoteForKind(rawNote,kind,bottomStyle,fitFeel,out.length,style);
   const enabled=item?.enabled===true;
   out.push({id,label,gender:staffGender,height,weight,usual,wornSize,note,enabled});
  }
@@ -534,7 +658,7 @@ export async function resolveSizeGuide(product,dataRoot){
   usualHeader:typeof saved.usualHeader==='string'&&clean(saved.usualHeader)?clean(saved.usualHeader).slice(0,24):base.usualHeader,
   mannequinNote:typeof saved.mannequinNote==='string'?clean(saved.mannequinNote).slice(0,80):null,
   rows:sanitizeRows(saved.rows,base.rows),
-  staffReviews:sanitizeStaffReviews(saved.staffReviews,{kind:base.kind,bottomStyle,fitFeel,gender:base.gender}),
+  staffReviews:sanitizeStaffReviews(saved.staffReviews,{kind:base.kind,bottomStyle,fitFeel,gender:base.gender,style:base.style}),
   managerTip:typeof saved.managerTip==='string'?clean(saved.managerTip).slice(0,220):base.managerTip,
   updatedAt:saved.updatedAt||null,
  };
@@ -551,7 +675,7 @@ export async function saveSizeGuideConfig(product,dataRoot,payload={}){
  const fitFeel=SIZE_GUIDE_FITS.some(f=>f.key===payload.fitFeel)?payload.fitFeel:base.fitFeel;
  const bottomStyle=base.kind==='bottom'?(BOTTOM_FIT_STYLES.some(s=>s.key===payload.bottomStyle)?payload.bottomStyle:base.bottomStyle):'';
  const rows=sanitizeRows(payload.rows,base.rows);
- const staffReviews=sanitizeStaffReviews(payload.staffReviews,{kind:base.kind,bottomStyle,fitFeel,gender:base.gender});
+ const staffReviews=sanitizeStaffReviews(payload.staffReviews,{kind:base.kind,bottomStyle,fitFeel,gender:base.gender,style});
  const managerTip=typeof payload.managerTip==='string'?clean(payload.managerTip).slice(0,220):base.managerTip;
  const usualHeader=typeof payload.usualHeader==='string'&&clean(payload.usualHeader)?clean(payload.usualHeader).slice(0,24):base.usualHeader;
  const mannequinNote=typeof payload.mannequinNote==='string'?clean(payload.mannequinNote).slice(0,80):null;

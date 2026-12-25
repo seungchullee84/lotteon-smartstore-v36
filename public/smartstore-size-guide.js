@@ -14,6 +14,7 @@
   let currentStaffFitNotesByFit = {};
   let currentStaffFitNotesByKind = {};
   let showAllStaff = false;
+  let noteShuffleOffset = 0;
   let loading = false;
   let autoSaveTimer = null;
   let saveInFlight = false;
@@ -131,11 +132,20 @@
     return '';
   }
 
-  function autoMapStaffNotesForFit(fitKey, { forceAll = false } = {}) {
+  function styleNoteSeed(style) {
+    const s = String(style || '');
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 997;
+    return h;
+  }
+
+  function autoMapStaffNotesForFit(fitKey, { forceAll = false, advance = false } = {}) {
     const panel = document.getElementById('sizeGuidePanel');
     if (!panel) return;
     const notes = notesForFit(fitKey);
     if (!notes.length) return;
+    if (advance) noteShuffleOffset = (noteShuffleOffset + 1) % notes.length;
+    const baseOffset = (styleNoteSeed(currentStyle) + noteShuffleOffset) % notes.length;
     const sizes = currentProductSizes.length ? currentProductSizes : (currentGuide?.rows || []).map((r) => r.size).filter(Boolean);
     const cards = Array.from(panel.querySelectorAll('.staff-review-card'));
     cards.forEach((card, idx) => {
@@ -143,7 +153,7 @@
       const sizeInput = card.querySelector('.sr-worn-size');
       const cb = card.querySelector('.sr-enabled');
       if (noteInput && (forceAll || isKnownPresetNote(noteInput.value))) {
-        noteInput.value = notes[idx % notes.length].text;
+        noteInput.value = notes[(baseOffset + idx * 2) % notes.length].text;
         card.querySelectorAll('.sr-note-chip').forEach((b) => b.classList.toggle('is-active', b.dataset.note === noteInput.value));
       }
       if (cb?.checked && sizeInput && !sizeInput.value.trim()) {
@@ -183,7 +193,7 @@
       </summary>
       <div class="size-guide-body">
         <div class="size-guide-row">
-          <span class="size-guide-label">착용 핏 체감 <small>(누르면 선택한 핏에 맞는 직원 멘트 5종으로 자동 매핑)</small></span>
+          <span class="size-guide-label">착용 핏 체감 <small>(누르면 선택한 핏에 맞는 직원 멘트 8종으로 자연스럽게 자동 매핑)</small></span>
           <div id="sizeGuideFitGroup" class="size-guide-fit-group" role="group" aria-label="착용 핏 체감 선택">
             <button type="button" class="secondary size-guide-fit-btn" data-fit="slim">슬림하게 나옴</button>
             <button type="button" class="secondary size-guide-fit-btn" data-fit="regular">정사이즈</button>
@@ -223,9 +233,9 @@
 
         <div class="size-guide-staff-box">
           <div class="size-guide-row-head">
-            <span class="size-guide-label">👥 동탄점 매장 스태프 착용 참고 <small>(착용 사이즈 선택 직원만 표시 · 핏별 5종 자동 매핑)</small></span>
+            <span class="size-guide-label">👥 동탄점 매장 스태프 착용 참고 <small>(착용 사이즈 선택 직원만 표시 · 핏별 8종 구어체 자동 매핑)</small></span>
             <div style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <button type="button" id="sizeGuideAutoMapNotesBtn" class="secondary size-guide-mini-btn" title="현재 선택한 착용 핏 체감에 맞춰 직원별 멘트를 서로 다르게 자동 채웁니다">🪄 핏 멘트 자동 채우기</button>
+              <button type="button" id="sizeGuideAutoMapNotesBtn" class="secondary size-guide-mini-btn" title="누를 때마다 현재 핏에 맞는 자연스러운 다른 직원 멘트 조합으로 바꿉니다">🪄 다른 멘트로 바꾸기</button>
               <label class="size-guide-inline-check">
                 <input type="checkbox" id="sizeGuideShowAllStaff">
                 <span>전체 직원 보기</span>
@@ -300,9 +310,9 @@
 
     details.querySelector('#sizeGuideAutoMapNotesBtn')?.addEventListener('click', () => {
       if (!currentGuide) return;
-      autoMapStaffNotesForFit(currentGuide.fitFeel || 'regular', { forceAll: true });
+      autoMapStaffNotesForFit(currentGuide.fitFeel || 'regular', { forceAll: true, advance: true });
       const status = details.querySelector('#sizeGuideStatus');
-      if (status) status.textContent = `✓ [${currentKindTag()} · ${FIT_LABELS[currentGuide.fitFeel] || '정사이즈'}] 멘트 자동 매핑 · 반영 중...`;
+      if (status) status.textContent = `✓ [${currentKindTag()} · ${FIT_LABELS[currentGuide.fitFeel] || '정사이즈'}] 새 멘트 조합으로 변경 · 반영 중...`;
       scheduleAutoSave(250);
     });
 
@@ -584,7 +594,8 @@
             const fitNotes = notesForFit(currentGuide?.fitFeel || 'regular');
             const idx = Number(card.dataset.srIdx) || 0;
             if (fitNotes.length) {
-              noteInput.value = fitNotes[idx % fitNotes.length].text;
+              const seed = (styleNoteSeed(currentStyle) + noteShuffleOffset) % fitNotes.length;
+              noteInput.value = fitNotes[(seed + idx * 2) % fitNotes.length].text;
               card.querySelectorAll('.sr-note-chip').forEach((b) => b.classList.toggle('is-active', b.dataset.note === noteInput.value));
             }
           }
@@ -602,7 +613,8 @@
             const fitNotes = notesForFit(currentGuide?.fitFeel || 'regular');
             const idx = Number(card.dataset.srIdx) || 0;
             if (fitNotes.length) {
-              noteInput.value = fitNotes[idx % fitNotes.length].text;
+              const seed = (styleNoteSeed(currentStyle) + noteShuffleOffset) % fitNotes.length;
+              noteInput.value = fitNotes[(seed + idx * 2) % fitNotes.length].text;
               card.querySelectorAll('.sr-note-chip').forEach((b) => b.classList.toggle('is-active', b.dataset.note === noteInput.value));
             }
           }
