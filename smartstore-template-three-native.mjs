@@ -467,7 +467,7 @@ export function buildSmartstoreDetail(p, options = {}) {
     body += `<hr class="se-hr" />`;
   }
 
-  // 5. 동탄점 사이즈 가이드 + 스태프 실착 (독립 디자인 카드 이미지화 + 아래 1줄 SEO/AEO 요약)
+  // 5. 동탄점 사이즈 가이드 + 스태프 실착 (독립 디자인 카드 이미지화)
   const sizeGuideCardHtml = sizeGuideSection(p, {
     mannequinNote: wearing,
     assetBase,
@@ -476,14 +476,9 @@ export function buildSmartstoreDetail(p, options = {}) {
   });
   if (sizeGuideCardHtml) {
     body += `<div class="se-size-guide-card" data-crawl="readable">`
-      + `<span class="crawl-tag" style="margin:12px 36px 0;">동탄점 사이즈 추천 가이드 (독립 카드 JPEG 1장 + 하단 텍스트 요약)</span>`
+      + `<span class="crawl-tag" style="margin:12px 36px 0;">동탄점 사이즈 추천 가이드 (독립 카드 JPEG 1장)</span>`
       + sizeGuideCardHtml
       + `</div>`;
-    if (sizeGuide) {
-      const briefRows = sizeGuide.rows.slice(0, 5).map(r => `${cleanInline(r.size)}(${cleanInline(r.usual)})`).join(' · ');
-      const briefCap = `동탄롯데 매장 사이즈 추천 요약 · ${sizeGuide.fitLabel}${briefRows ? ' · ' + briefRows : ''}`;
-      body += `<p class="se-cap" data-crawl="readable">${esc(briefCap)}</p>`;
-    }
     body += `<hr class="se-hr" />`;
   }
 
@@ -942,7 +937,7 @@ export async function prepareSmartstoreNativeUploadBundle(p, folder, workRoot, {
     }
   }
 
-  // 5. 동탄점 사이즈 가이드 + 스태프 실착 (독립 카드 JPEG 1장 + 아래 1줄 SEO/AEO 요약)
+  // 5. 동탄점 사이즈 가이드 + 스태프 실착 (독립 카드 JPEG 1장 · 텍스트 색인은 하단 Q&A에 통합)
   const sizeGuide = buildSizeGuideBlock(p);
   if (sizeGuide) {
     signal?.throwIfAborted();
@@ -956,21 +951,6 @@ export async function prepareSmartstoreNativeUploadBundle(p, folder, workRoot, {
     }
     if (renderedCard) {
       pushImageBlock(renderedCard, { layout: 'extend' });
-      const briefRows = sizeGuide.rows.slice(0, 5).map(r => `${cleanInline(r.size)}(${cleanInline(r.usual)})`).join(' · ');
-      const staffBrief = sizeGuide.staffReviews
-        .slice(0, 4)
-        .map(s => `${cleanInline(s.label)}(${s.height ? s.height + 'cm' : ''}${s.height && s.weight ? '·' : ''}${s.weight ? s.weight + 'kg' : ''}) ${cleanInline(s.wornSize)}`)
-        .join(', ');
-      const briefLines = [
-        `동탄롯데 매장 사이즈 추천 요약 · ${sizeGuide.fitLabel}${briefRows ? ' · ' + briefRows : ''}`,
-        ...(staffBrief ? [`매장 스태프 착용 참고: ${staffBrief}`] : []),
-      ];
-      blocks.push({
-        type: 'richText',
-        label: '사이즈 가이드 1줄 요약 (SEO·AEO)',
-        plainText: briefLines.join('\n'),
-        richHtml: `<p style="margin:4px 0 14px;text-align:center;font-size:14px;line-height:1.6;color:#666666;"><span style="color:#666666;font-size:14px;">${briefLines.map(esc).join('<br>')}</span></p>`,
-      });
     } else {
       blocks.push({
         type: 'table',
