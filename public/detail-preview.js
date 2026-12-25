@@ -32,6 +32,7 @@
  let inlineDataCache=null;
  let saving=false;
  let pendingScrollTop=null;
+ let pendingOpenTarget=null;
 
  const setStatus=(msg,kind='info')=>{
   if(!msg){statusBadge.hidden=true;statusBadge.textContent='';return;}
@@ -708,6 +709,24 @@
    const y=pendingScrollTop;pendingScrollTop=null;
    requestAnimationFrame(()=>{viewport.scrollTop=y;});
   }
+  if(pendingOpenTarget){
+   const spec=pendingOpenTarget;pendingOpenTarget=null;
+   const match=findMatchingInlineTarget(doc,spec);
+   if(match){
+    requestAnimationFrame(()=>{
+     try{match.scrollIntoView({block:'center'});}catch{}
+     handleInlineClick(match,doc);
+    });
+   }
+  }
+ }
+
+ function findMatchingInlineTarget(doc,spec){
+  if(!spec?.kind)return null;
+  if(spec.kind==='sellingPoint')return doc.querySelector(`[data-inline-edit="sellingPoint"][data-point-index="${CSS.escape(String(spec.pointIndex??''))}"]`);
+  if(spec.kind==='colorPhoto')return doc.querySelector(`[data-inline-edit="colorPhoto"][data-color="${CSS.escape(spec.color||'')}"]`+(spec.photoIndex!==undefined?`[data-photo-index="${CSS.escape(String(spec.photoIndex))}"]`:''));
+  if(spec.kind==='colorGroup')return doc.querySelector(`[data-inline-edit="colorGroup"][data-color="${CSS.escape(spec.color||'')}"]`);
+  return doc.querySelector(`[data-inline-edit="${CSS.escape(spec.kind)}"]`);
  }
 
  editToggle.onclick=()=>{
@@ -772,9 +791,22 @@
     try{
      const doc=frame.contentDocument;if(!doc)return;
      doc.addEventListener('click',event=>{
-      if(event.target.closest('img,[data-inline-edit]')){event.preventDefault();open();}
+      const inlineEl=event.target.closest('[data-inline-edit]');
+      if(inlineEl){
+       event.preventDefault();
+       pendingOpenTarget={
+        kind:inlineEl.getAttribute('data-inline-edit'),
+        pointIndex:inlineEl.getAttribute('data-point-index')??undefined,
+        color:inlineEl.getAttribute('data-color')??undefined,
+        photoIndex:inlineEl.getAttribute('data-photo-index')??undefined,
+       };
+       open();
+       return;
+      }
+      if(event.target.closest('img')){event.preventDefault();open();}
      });
      for(const image of doc.images)image.style.cursor='zoom-in';
+     for(const el of doc.querySelectorAll('[data-inline-edit]'))el.style.cursor='pointer';
     }catch{}
    };
    frame.addEventListener('load',bind);bind();
