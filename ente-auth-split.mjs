@@ -12,24 +12,54 @@ async function fileExists(filePath) {
   }
 }
 
-export async function findEnteAuthExecutable(appRoot) {
+const DRIVE_ROOT_NAMES = ['내 드라이브', 'My Drive'];
+
+async function detectGoogleDriveRoots(overrideRoots) {
+  if (Array.isArray(overrideRoots)) return overrideRoots.filter(Boolean);
+  if (process.platform !== 'win32') return [];
+
+  const fastHits = [];
+  for (const name of DRIVE_ROOT_NAMES) {
+    const dir = `G:\\${name}`;
+    if (await fileExists(dir)) fastHits.push(dir);
+  }
+  if (fastHits.length) return fastHits;
+
+  const checks = [];
+  for (let code = 68; code <= 90; code++) {
+    const letter = String.fromCharCode(code);
+    if (letter === 'G') continue;
+    for (const name of DRIVE_ROOT_NAMES) {
+      const dir = `${letter}:\\${name}`;
+      checks.push(fileExists(dir).then(ok => (ok ? dir : null)));
+    }
+  }
+  return (await Promise.all(checks)).filter(Boolean);
+}
+
+export async function findEnteAuthExecutable(appRoot, { driveRoots, ignoreSystemPaths = false } = {}) {
   if (process.platform !== 'win32') return null;
 
+  const gdriveRoots = await detectGoogleDriveRoots(driveRoots);
+  const gdriveAppCandidates = [];
   const hintCandidates = [];
-  const hintPath = 'G:\\내 드라이브\\Ente_Auth\\launcher\\portable-auth-path.txt';
-  try {
-    const raw = (await readFile(hintPath, 'utf8')).trim();
-    if (raw) hintCandidates.push(raw);
-  } catch {}
+  for (const root of gdriveRoots) {
+    gdriveAppCandidates.push(path.join(root, 'Ente_Auth', 'app', 'auth.exe'));
+    const hintPath = path.join(root, 'Ente_Auth', 'launcher', 'portable-auth-path.txt');
+    try {
+      const raw = (await readFile(hintPath, 'utf8')).trim();
+      if (raw) hintCandidates.push(raw);
+    } catch {}
+  }
 
   const parentDir = appRoot ? path.dirname(appRoot) : '';
   const grandParentDir = parentDir ? path.dirname(parentDir) : '';
 
   const candidates = [
-    process.env.ENTE_AUTH_EXE,
-    'C:\\Program Files\\Ente Auth\\auth.exe',
-    'G:\\내 드라이브\\Ente_Auth\\app\\auth.exe',
-    process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Programs', 'Ente Auth', 'auth.exe') : '',
+    ignoreSystemPaths ? '' : process.env.ENTE_AUTH_EXE,
+    ignoreSystemPaths ? '' : 'C:\\Program Files\\Ente Auth\\auth.exe',
+    ...gdriveAppCandidates,
+    ignoreSystemPaths ? '' : (process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Programs', 'Ente Auth', 'auth.exe') : ''),
     parentDir ? path.join(parentDir, 'Ente_Auth', 'app', 'auth.exe') : '',
     grandParentDir ? path.join(grandParentDir, 'Ente_Auth', 'app', 'auth.exe') : '',
     ...hintCandidates,

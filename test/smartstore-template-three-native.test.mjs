@@ -13,6 +13,7 @@ import { renderPreparedSmartstoreDetail } from '../smartstore-detail-files.mjs';
 import { smartstoreUploadParts } from '../smartstore-detail-upload.mjs';
 import { exportSmartstoreManualPackage } from '../smartstore-manual-package.mjs';
 import { BRAND_VIDEO_HASH, WOMEN_VIDEO_HASH } from '../smartstore-brand-video.mjs';
+import { findEnteAuthExecutable } from '../ente-auth-split.mjs';
 
 const appRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
@@ -144,6 +145,32 @@ test('템플릿 3 수동 저장(renderPreparedSmartstoreDetail + exportSmartstor
   }
 });
 
+test('findEnteAuthExecutable은 G: 이외의 Google Drive 루트와 portable-auth-path.txt 힌트에서 auth.exe를 찾는다', async () => {
+  if (process.platform !== 'win32') return;
+  const tmp = await mkdtemp(path.join(os.tmpdir(), 'ente-drive-'));
+  try {
+    const driveA = path.join(tmp, 'H_MyDrive');
+    const directExe = path.join(driveA, 'Ente_Auth', 'app', 'auth.exe');
+    await mkdir(path.dirname(directExe), { recursive: true });
+    await writeFile(directExe, 'stub');
+
+    const foundDirect = await findEnteAuthExecutable(tmp, { driveRoots: [driveA], ignoreSystemPaths: true });
+    assert.equal(foundDirect, directExe);
+
+    const driveB = path.join(tmp, 'E_Drive');
+    const hintTarget = path.join(tmp, 'portable', 'auth.exe');
+    await mkdir(path.join(driveB, 'Ente_Auth', 'launcher'), { recursive: true });
+    await mkdir(path.dirname(hintTarget), { recursive: true });
+    await writeFile(hintTarget, 'stub');
+    await writeFile(path.join(driveB, 'Ente_Auth', 'launcher', 'portable-auth-path.txt'), hintTarget, 'utf8');
+
+    const foundHint = await findEnteAuthExecutable(tmp, { driveRoots: [driveB], ignoreSystemPaths: true });
+    assert.equal(foundHint, hintTarget);
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});
+
 test('템플릿 3 네이티브 업로드 번들은 기본/includeBrandVideo:false에서 영상을 제외하고, 여성 includeVideo:true일 때 women.mp4 옵션을 선택한다', async () => {
   const tmp = await mkdtemp(path.join(os.tmpdir(), 'ss-t3-video-'));
   try {
@@ -209,6 +236,32 @@ test('템플릿 3 네이티브 업로드 번들은 기본/includeBrandVideo:fals
     assert.equal(bMen.videoOptions.filename, undefined);
     assert.notEqual(bMen.videoOptions.expectedHash, WOMEN_VIDEO_HASH);
     assert.ok(BRAND_VIDEO_HASH.length === 64);
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});
+
+test('findEnteAuthExecutable은 G: 이외의 Google Drive 루트와 portable-auth-path.txt 힌트에서 auth.exe를 찾는다', async () => {
+  if (process.platform !== 'win32') return;
+  const tmp = await mkdtemp(path.join(os.tmpdir(), 'ente-drive-'));
+  try {
+    const driveA = path.join(tmp, 'H_MyDrive');
+    const directExe = path.join(driveA, 'Ente_Auth', 'app', 'auth.exe');
+    await mkdir(path.dirname(directExe), { recursive: true });
+    await writeFile(directExe, 'stub');
+
+    const foundDirect = await findEnteAuthExecutable(tmp, { driveRoots: [driveA], ignoreSystemPaths: true });
+    assert.equal(foundDirect, directExe);
+
+    const driveB = path.join(tmp, 'E_Drive');
+    const hintTarget = path.join(tmp, 'portable', 'auth.exe');
+    await mkdir(path.join(driveB, 'Ente_Auth', 'launcher'), { recursive: true });
+    await mkdir(path.dirname(hintTarget), { recursive: true });
+    await writeFile(hintTarget, 'stub');
+    await writeFile(path.join(driveB, 'Ente_Auth', 'launcher', 'portable-auth-path.txt'), hintTarget, 'utf8');
+
+    const foundHint = await findEnteAuthExecutable(tmp, { driveRoots: [driveB], ignoreSystemPaths: true });
+    assert.equal(foundHint, hintTarget);
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }
