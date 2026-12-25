@@ -198,23 +198,28 @@
             <button type="button" class="secondary size-guide-bottom-style-btn" data-bottom-style="slim">슬림 · 테이퍼드</button>
           </div>
         </div>
-        <div class="size-guide-two-col">
-          <div class="size-guide-row">
-            <label class="size-guide-label" for="sizeGuideMannequinInput">매장 마네킹 착용 기준 <small>(비우면 숨김)</small></label>
-            <input type="text" id="sizeGuideMannequinInput" maxlength="80" placeholder="예: 남성 상의 · L 사이즈 착용">
+        <details id="sizeGuideTableDetails" class="staff-profiles-editor">
+          <summary class="staff-profiles-summary">📊 마네킹 착용 기준 · 사이즈별 추천 표 직접 수정 (자동 적용됨 · 필요할 때만 펼치기)</summary>
+          <div class="staff-profiles-body">
+            <div class="size-guide-two-col">
+              <div class="size-guide-row">
+                <label class="size-guide-label" for="sizeGuideMannequinInput">매장 마네킹 착용 기준 <small>(비우면 숨김)</small></label>
+                <input type="text" id="sizeGuideMannequinInput" maxlength="80" placeholder="예: 남성 상의 · L 사이즈 착용">
+              </div>
+              <div class="size-guide-row">
+                <label class="size-guide-label" for="sizeGuideUsualHeaderInput">중간 열 제목</label>
+                <input type="text" id="sizeGuideUsualHeaderInput" maxlength="24" placeholder="평소 호수 또는 평소 허리">
+              </div>
+            </div>
+            <div class="size-guide-row">
+              <div class="size-guide-row-head">
+                <span class="size-guide-label">사이즈별 추천 표 <small>(모든 칸 직접 수정 · 행 추가/삭제 가능)</small></span>
+                <button type="button" id="sizeGuideAddRowBtn" class="secondary size-guide-mini-btn">+ 행 추가</button>
+              </div>
+              <div id="sizeGuideRows" class="size-guide-rows"></div>
+            </div>
           </div>
-          <div class="size-guide-row">
-            <label class="size-guide-label" for="sizeGuideUsualHeaderInput">중간 열 제목</label>
-            <input type="text" id="sizeGuideUsualHeaderInput" maxlength="24" placeholder="평소 호수 또는 평소 허리">
-          </div>
-        </div>
-        <div class="size-guide-row">
-          <div class="size-guide-row-head">
-            <span class="size-guide-label">사이즈별 추천 표 <small>(모든 칸 직접 수정 · 행 추가/삭제 가능)</small></span>
-            <button type="button" id="sizeGuideAddRowBtn" class="secondary size-guide-mini-btn">+ 행 추가</button>
-          </div>
-          <div id="sizeGuideRows" class="size-guide-rows"></div>
-        </div>
+        </details>
 
         <div class="size-guide-staff-box">
           <div class="size-guide-row-head">
