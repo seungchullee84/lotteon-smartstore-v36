@@ -215,7 +215,7 @@ function buildColorSectionHeaderRichHtml(p, groups) {
 }
 
 function buildColorTitleRichHtml(group) {
-  const html = `<p style="margin:20px 0 8px;font-size:19px;line-height:1.4;color:#141414;font-weight:800;letter-spacing:-0.2px;"><span style="color:#9b1c24;font-size:16px;">▪</span> <span style="color:#141414;font-size:19px;"><strong>${esc(group.label)}</strong></span></p>`;
+  const html = `<p style="margin:20px 0 8px;font-size:24px;line-height:1.4;color:#141414;font-weight:800;letter-spacing:-0.2px;"><span style="color:#9b1c24;font-size:20px;">▪</span> <span style="color:#141414;font-size:24px;"><strong>${esc(group.label)}</strong></span></p>`;
   return { plainText: group.label, richHtml: html };
 }
 
