@@ -139,24 +139,38 @@ function buildHeaderRichHtml(p, keywords = []) {
   const mainTitle = customHeadline || fallbackTitle;
   const displayTitle = customHeadline
     ? customHeadline
-    : (style && !mainTitle.includes(style) ? `${mainTitle} (${style})` : mainTitle);
+    : (style && !mainTitle.includes(style) ? `${mainTitle} ${style}` : mainTitle);
   const displayTitleHtml = displayTitle.split('\n').map(esc).join('<br>');
   const normMain = mainTitle.replace(/\s*\d{6}\s*/g, '').replace(/\s+/g, '');
+  const titleHasStyle = Boolean(style && displayTitle.includes(style));
+  const stripDuplicateStyle = text => {
+    let out = cleanInline(text);
+    if (!out) return '';
+    if (style && titleHasStyle) {
+      const escapedStyle = style.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      out = out
+        .replace(new RegExp(`\\s*\\(\\s*${escapedStyle}\\s*\\)`, 'g'), '')
+        .replace(new RegExp(`(?:^|\\s)${escapedStyle}(?=\\s|$)`, 'g'), ' ')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+    }
+    return out;
+  };
 
   const customSeoTop = sanitizeCustomSeoTopText(p?.seoTopText || '');
   const subLines = [];
   if (customSeoTop) {
-    // 사용자가 등록기/키워드조회기에서 직접 저장한 상단 SEO 문구를 최우선 반영
+    // 사용자가 등록기/키워드조회기에서 직접 저장한 상단 SEO 문구를 최우선 반영 (메인 제목과 품번 중복 제거)
     for (const line of customSeoTop.split('\n')) {
-      const cleaned = cleanInline(line);
+      const cleaned = stripDuplicateStyle(line);
       if (!cleaned) continue;
       if (cleaned.replace(/\s*\(\d{5,8}\)\s*/g, '').replace(/\s*\d{6}\s*/g, '').replace(/\s+/g, '') === normMain) continue;
       subLines.push(cleaned);
     }
   } else {
     // 상품명과 유의어를 교차 보완(예: 목폴라↔터틀넥, 여성↔여자, 겨울) + 차별화 키워드 스타일 문장 결합
-    const compLine = buildComplementaryDetailTitle(p).replace(/\s*\(\d{5,8}\)\s*$/, '').trim();
-    const styleLine = buildSmartstoreStyleLine(p, keywords, { maxKeywords: 4 });
+    const compLine = stripDuplicateStyle(buildComplementaryDetailTitle(p).replace(/\s*\(\d{5,8}\)\s*$/, '').trim());
+    const styleLine = stripDuplicateStyle(buildSmartstoreStyleLine(p, keywords, { maxKeywords: 4 }));
     if (compLine && compLine.replace(/\s+/g, '') !== normMain) {
       subLines.push(compLine);
     }

@@ -270,12 +270,13 @@ test('템플릿 3은 최상단 유의어 교차·수동 SEO 저장값(seoTopText
   assert.match(autoHtml, /일반 매장과 달리/);
   assert.match(autoHtml, /주 7일/);
 
-  // 2) 수동 저장 seoTopText / seoBottomText 우선 반영
+  // 2) 수동 저장 seoTopText / seoBottomText 우선 반영 + 메인 제목과 중복되는 (품번) 제거
   const customHtml = buildSmartstoreDetail({
     ...p,
-    seoTopText: '수동 추가 여성 이너 목폴라티 추천 문구',
+    seoTopText: '지오다노 여자 겨울 터틀넥 긴팔티 (326921)\n수동 추가 여성 이너 목폴라티 추천 문구',
     seoBottomText: '[자주 묻는 질문]\n\nQ. 수동 저장 질문인가요?\nA. 네, 사용자가 저장한 하단 문구가 우선 반영됩니다.',
   }).html;
+  assert.doesNotMatch(customHtml, /\(326921\)/);
   assert.match(customHtml, /수동 추가 여성 이너 목폴라티 추천 문구/);
   assert.match(customHtml, /사용자가 저장한 하단 문구가 우선 반영됩니다/);
 });
