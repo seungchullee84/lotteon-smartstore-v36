@@ -191,6 +191,9 @@ test('템플릿 3 네이티브 업로드 번들은 기본/includeBrandVideo:fals
     assert.equal(logoMeta.height, 104);
     assert.equal(bDefault.blocks[1].type, 'spacer');
     assert.equal(bDefault.blocks[2].type, 'richText');
+    assert.ok(bDefault.files.some(f => /shipping-strip\.gif$/.test(f)), '상단 주7일 출고 띠는 모션 GIF로 포함');
+    assert.ok(bDefault.files.some(f => /shipping-7days\.gif$/.test(f)), '하단 A안 주7일 비교 카드는 모션 GIF로 포함');
+    assert.match(bDefault.bannerLink.file, /스토어배너\.jpg$/, '하단 스토어 배너는 안정적인 정지 JPEG 유지');
     assert.ok(bDefault.bannerLink && bDefault.files[bDefault.bannerLink.index] === bDefault.bannerLink.file);
 
     // 여성 상품 + 명시적 includeVideo:true 일 때 videoOptions가 women.mp4로 설정되는지 검증
