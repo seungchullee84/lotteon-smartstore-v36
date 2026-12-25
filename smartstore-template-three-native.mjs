@@ -14,7 +14,7 @@ import {
   buildSmartstoreSeoBottomText,
   buildSmartstoreSeoRichHtml,
 } from './smartstore-seo-text.mjs';
-import { requireBrandVideo } from './smartstore-brand-video.mjs';
+import { requireBrandVideo, productVideoOptions } from './smartstore-brand-video.mjs';
 
 export const TEMPLATE_ASSET_NAMES = Object.freeze([
   'lotte-department-official.png',
@@ -401,14 +401,17 @@ export function buildSmartstoreDetail(p, options = {}) {
 
   const totalColorImages = colorGroups.reduce((sum, g) => sum + g.rows.length, 0);
   const summaryText = `템플릿 3 · 네이티브 블록형 (SEO·GEO·AEO) · 텍스트·표 네이티브 + 색상별 사진 ${totalColorImages}행 (2컷 / 3컷=1+2) + 공식상세 + 배너`;
+  const showPreviewBar = options.includeNavigation !== false;
 
   let body = '';
-  // 미리보기 전용 상단 안내 + 순수 CSS 크롤러 시선 토글 (CSP script-src 'none' 100% 호환)
-  body += `<input type="checkbox" id="nativeCrawlerToggle" class="native-crawler-chk" />`;
-  body += `<div class="native-meta-bar">`
-    + `<span>${esc(summaryText)}</span>`
-    + `<label for="nativeCrawlerToggle" class="native-crawler-btn">SEO·GEO·AEO 크롤러 시선 전환</label>`
-    + `</div>`;
+  if (showPreviewBar) {
+    // 미리보기 전용 상단 안내 + 순수 CSS 크롤러 시선 토글 (CSP script-src 'none' 100% 호환)
+    body += `<input type="checkbox" id="nativeCrawlerToggle" class="native-crawler-chk" />`;
+    body += `<div class="native-meta-bar">`
+      + `<span>${esc(summaryText)}</span>`
+      + `<label for="nativeCrawlerToggle" class="native-crawler-btn">SEO·GEO·AEO 크롤러 시선 전환</label>`
+      + `</div>`;
+  }
 
   body += `<div data-smartstore-template="3" class="se-native-root">`;
 
@@ -485,6 +488,8 @@ export function buildSmartstoreDetail(p, options = {}) {
       body += `<figure class="se-media"><img src="${esc(imageUrl(p.images[key]))}" alt="공식 상세 ${esc(key)}" /></figure>`;
     }
     body += `<hr class="se-hr" />`;
+  } else {
+    body += `<div data-official-detail="1"></div>`;
   }
 
   // 6-2. 주 7일 당일 출고 안내 (독립 스톤 톤 카드 JPEG 1장)
@@ -495,10 +500,10 @@ export function buildSmartstoreDetail(p, options = {}) {
 
   // 7. 스토어 링크 배너 1장 + 동탄롯데백화점 매장 실사 신뢰 섹션 (store.jpg + 공식 매장 안내 네이티브)
   const storeTrust = buildStoreTrustInfoRichHtml();
-  body += `<figure class="se-media se-fit" data-crawl="readable"><span class="crawl-tag">스토어 링크 배너 (자동 링크 연결)</span>`
+  body += `<figure data-store-banner="1" class="se-media se-fit" data-crawl="readable"><span class="crawl-tag">스토어 링크 배너 (자동 링크 연결)</span>`
     + `<img src="${esc(imageUrl(assetBase + bannerFile))}" alt="롯데백화점 동탄점 지오다노 스토어 바로가기" />`
     + `<figcaption class="se-cap">이미지 클릭 시 롯데백화점 동탄점 지오다노 공식 스토어로 이동합니다.</figcaption></figure><hr class="se-hr" />`;
-  body += `<figure class="se-media se-fit" data-crawl="readable"><span class="crawl-tag">동탄롯데백화점 오프라인 매장 실사 (store.jpg)</span>`
+  body += `<figure data-store-footer="1" class="se-media se-fit" data-crawl="readable"><span class="crawl-tag">동탄롯데백화점 오프라인 매장 실사 (store.jpg)</span>`
     + `<img src="${esc(imageUrl(assetBase + 'store.jpg'))}" alt="지오다노 롯데백화점 동탄점 지하 1층 오프라인 공식 매장 전경" />`
     + `</figure>`
     + `<section class="se-block se-pad" data-crawl="readable"><span class="crawl-tag">SEO · GEO · AEO 오프라인 공식 매장 정보 (주소·전화·영업시간·당일출고)</span>${storeTrust.richHtml}</section><hr class="se-hr" />`;
@@ -509,7 +514,17 @@ export function buildSmartstoreDetail(p, options = {}) {
 
   body += `</div>`;
 
+  const pf = options.pretendardFonts || {};
+  const fontFaceCss = [
+    pf.pretSemi ? `@font-face{font-family:'Pretendard';src:url('${pf.pretSemi}') format('woff2');font-weight:500 600;font-style:normal;}` : '',
+    pf.pretBold ? `@font-face{font-family:'Pretendard';src:url('${pf.pretBold}') format('woff2');font-weight:700;font-style:normal;}` : '',
+    pf.pretExtra ? `@font-face{font-family:'Pretendard';src:url('${pf.pretExtra}') format('woff2');font-weight:800;font-style:normal;}` : '',
+    pf.pop500 ? `@font-face{font-family:'Poppins';src:url('${pf.pop500}') format('woff2');font-weight:500;font-style:normal;}` : '',
+    pf.pop700 ? `@font-face{font-family:'Poppins';src:url('${pf.pop700}') format('woff2');font-weight:700;font-style:normal;}` : '',
+  ].filter(Boolean).join('\n');
+
   const styleCss = `
+    ${fontFaceCss}
     * { box-sizing: border-box; }
     body { margin: 0; background: #ffffff; color: #222222; font-family: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 16px; line-height: 1.7; word-break: keep-all; }
     .native-crawler-chk { display: none; }
@@ -767,7 +782,7 @@ async function renderShippingPromoCardJpeg(outPath, { signal } = {}) {
  * 템플릿 3(네이티브 블록형) 실제 SmartEditor ONE 업로드 번들 생성.
  * 통짜 PNG 렌더링 없이 경량 JPEG 파일(SEO 파일명) + 네이티브 텍스트/표 블록 배열을 즉시 조립한다.
  */
-export async function prepareSmartstoreNativeUploadBundle(p, folder, workRoot, { rootDir, dataRoot, log = () => {}, signal, keywords = [] } = {}) {
+export async function prepareSmartstoreNativeUploadBundle(p, folder, workRoot, { rootDir, dataRoot, log = () => {}, signal, keywords = [], includeVideo, videoOptions: customVideoOptions } = {}) {
   signal?.throwIfAborted();
   const style = cleanInline(p?.style || 'item');
   const slug = sanitizeFileSlug(`giordano-${style}`, `giordano-${style}`);
@@ -814,12 +829,17 @@ export async function prepareSmartstoreNativeUploadBundle(p, folder, workRoot, {
     return imageIndex;
   };
 
-  // 공통 브랜드 MP4가 실제 존재하면 포함, 없으면 건너뛰고 정상 진행
-  try {
-    const v = await requireBrandVideo(dataRoot);
-    if (v?.file) video = { file: v.file, sha256: v.sha256 };
-  } catch {
-    video = null;
+  // 공통 브랜드 MP4는 기본 제외(12/21 확정)하며, includeBrandVideo:false 상품 예외를 항상 존중한다.
+  // 명시적으로 includeVideo:true 또는 p.smartstoreDetail.includeBrandVideo:true인 경우에만 성별 맞춤 MP4를 포함한다.
+  const shouldIncludeVideo = includeVideo === true || (includeVideo !== false && detail.includeBrandVideo === true);
+  const videoOptions = { ...productVideoOptions(p), ...(customVideoOptions || {}) };
+  if (shouldIncludeVideo) {
+    try {
+      const v = await requireBrandVideo(dataRoot, videoOptions);
+      if (v?.file) video = { file: v.file, sha256: v.sha256 };
+    } catch {
+      video = null;
+    }
   }
 
   // 1. 최상단 롯데백화점 정품 로고 + SEO/GEO 헤더
@@ -1014,6 +1034,7 @@ export async function prepareSmartstoreNativeUploadBundle(p, folder, workRoot, {
     bannerLink,
     includeVideo: Boolean(video),
     video,
+    videoOptions,
     videoAfterIndex,
     dataRoot,
     hash: bundleHash,

@@ -372,9 +372,14 @@ export async function renderPreparedSmartstoreDetail(p,folder,output,{signal,...
   height=await page.evaluate(()=>document.documentElement.scrollHeight);photoRegions=await page.evaluate(mannequinPhotoRegions);
   brandIntroHeight=0;
   videoAfterTop=includeVideo?await page.locator('[data-brand-video-heading]').evaluate(n=>Math.floor(n.getBoundingClientRect().bottom+scrollY)):null;
-  officialTop=await page.locator('[data-official-detail]').evaluate(n=>Math.floor(n.getBoundingClientRect().top+scrollY));
-  bannerTop=await page.locator('[data-store-banner]').evaluate(n=>Math.floor(n.getBoundingClientRect().top+scrollY));
-  footerTop=await page.locator('[data-store-footer]').evaluate(n=>Math.floor(n.getBoundingClientRect().top+scrollY));
+  const measureTop=async(selector,fallback)=>{
+   const loc=page.locator(selector).first();
+   if(!await loc.count())return fallback;
+   return loc.evaluate(n=>Math.floor(n.getBoundingClientRect().top+scrollY));
+  };
+  officialTop=await measureTop('[data-official-detail]',0);
+  bannerTop=await measureTop('[data-store-banner]',Math.max(officialTop,height-1));
+  footerTop=await measureTop('[data-store-footer]',Math.max(bannerTop,height));
   if(height>150000)throw Error('상세페이지가 너무 깁니다. 사진 개수와 원본 길이를 확인해 주세요.');
   if(height<=12000){await page.screenshot({type:'png',fullPage:true,path:partial});check();}
   else{
