@@ -788,7 +788,7 @@ const server = http.createServer(async (req, res) => {
           backgroundWorkflow.invalidate('품번 또는 사진을 변경하는 작업이 시작되어 이전 합성을 취소했습니다.');
         }
       }
-      const b = await body(req);
+      const b = await body(req, url.pathname === '/api/smartstore-inline-photo' ? 12 * 1024 * 1024 : 1600000);
 
       if (await backgroundRoutes.handleWorkflowPost(req, res, url, b)) return;
 

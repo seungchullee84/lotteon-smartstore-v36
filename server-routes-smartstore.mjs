@@ -1,7 +1,8 @@
 // 스마트스토어 전용 GET/POST 라우터 및 업로드 파이프라인
 import path from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, createHash } from 'node:crypto';
 import { readFile, writeFile, mkdir, mkdtemp, unlink, rmdir, rm } from 'node:fs/promises';
+import sharp from 'sharp';
 import { pointPicker, savePointSelection } from './smartstore-point-picker.mjs';
 import { photoReview, savePhotoReview, photoReviewThumbnail, savePhotoReviewDraft, fastUpdatePhotoReviewColors } from './smartstore-photo-review.mjs';
 import { listTwoChoicePackages, readTwoChoicePackage, saveTwoChoicePackage, twoChoiceUploadParts } from './smartstore-two-choice-store.mjs';
@@ -492,6 +493,36 @@ export function createSmartstoreRoutes({
     }
     if (req.method !== 'GET') return false;
 
+    if (url.pathname === '/api/smartstore-inline-data') {
+      const current = state.product;
+      if (!current || !state.folder) {
+        json(res, 400, { error: '먼저 스마트스토어 상품을 불러와 주세요.' });
+        return true;
+      }
+      const merged = await enrichCurrentProductForSeo(current);
+      const autoTop = buildSmartstoreSeoTopText(merged);
+      const autoBottom = buildSmartstoreSeoBottomText(merged, [], { includePoints: false });
+      const detail = current.smartstoreDetail || {};
+      const colorImages = detail.colorImages || current.colorImages || {};
+      const colors = Array.isArray(detail.displayColors) && detail.displayColors.length
+        ? detail.displayColors
+        : (Array.isArray(current.colors) ? current.colors : Object.keys(colorImages));
+      json(res, 200, {
+        ok: true,
+        style: current.style,
+        sourceUrl: current.sourceUrl || '',
+        headline: current.templateHeadline3 || current.templateHeadline || '',
+        defaultHeadline: current.smartstoreName || current.name || current.rawName || '',
+        seoTopText: current.seoTopText || autoTop || '',
+        seoBottomText: current.seoBottomText || autoBottom || '',
+        sellingPoints: Array.isArray(detail.sellingPoints) ? detail.sellingPoints : [],
+        colors,
+        heroImage: detail.heroImage || null,
+        colorImages,
+      });
+      return true;
+    }
+
     if (url.pathname === '/api/smartstore-point-picker') {
       if (url.searchParams.get('channel') !== 'smartstore' || !state.product || url.searchParams.get('style') !== state.product.style) {
         throw Error('현재 스마트스토어 상품을 확인해 주세요.');
@@ -930,6 +961,186 @@ export function createSmartstoreRoutes({
         warmSmartstoreUpload(current, folder, { delayMs: 2500 });
       }
       json(res, 200, { ok: true, guide });
+      return true;
+    }
+
+    if (url.pathname === '/api/smartstore-inline-edit') {
+      if (state.busy || b.channel !== 'smartstore' || !state.product || !state.folder || b.style !== state.product.style) {
+        throw Error('현재 스마트스토어 상품과 작업 상태를 확인해 주세요.');
+      }
+      const current = state.product, folder = state.folder;
+      const kind = String(b.kind || '');
+      if (kind === 'headline') {
+        const title = validateTemplateHeadline(typeof b.value === 'string' ? b.value : '');
+        const fields = templateHeadlineEdits(current, title, 3);
+        await productEdits.save({ style: current.style, fields }, current.style);
+        if (state.product !== current || state.folder !== folder) throw Error('상품이 변경되었습니다.');
+        Object.assign(current, fields);
+        current.userEditedFields = { ...current.userEditedFields, ...fields };
+      } else if (kind === 'seoTop') {
+        const cleanTop = sanitizeCustomSeoTopText(typeof b.value === 'string' ? b.value : '');
+        if (cleanTop) {
+          await productEdits.save({ style: current.style, fields: { seoTopText: cleanTop } }, current.style);
+          if (state.product !== current || state.folder !== folder) throw Error('상품이 변경되었습니다.');
+          current.seoTopText = cleanTop;
+          current.userEditedFields = { ...current.userEditedFields, seoTopText: cleanTop };
+        } else {
+          await productEdits.clearFields(current.style, ['seoTopText']);
+          if (state.product !== current || state.folder !== folder) throw Error('상품이 변경되었습니다.');
+          delete current.seoTopText;
+          if (current.userEditedFields) delete current.userEditedFields.seoTopText;
+        }
+      } else if (kind === 'seoBottom') {
+        const cleanBottom = sanitizeCustomSeoBottomText(typeof b.value === 'string' ? b.value : '');
+        if (cleanBottom) {
+          await productEdits.save({ style: current.style, fields: { seoBottomText: cleanBottom } }, current.style);
+          if (state.product !== current || state.folder !== folder) throw Error('상품이 변경되었습니다.');
+          current.seoBottomText = cleanBottom;
+          current.userEditedFields = { ...current.userEditedFields, seoBottomText: cleanBottom };
+        } else {
+          await productEdits.clearFields(current.style, ['seoBottomText']);
+          if (state.product !== current || state.folder !== folder) throw Error('상품이 변경되었습니다.');
+          delete current.seoBottomText;
+          if (current.userEditedFields) delete current.userEditedFields.seoBottomText;
+        }
+      } else if (kind === 'sellingPoints') {
+        if (!Array.isArray(b.points)) throw Error('소구점 목록 형식이 올바르지 않습니다.');
+        const cleaned = b.points
+          .map(pt => ({
+            title: String(pt?.title || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 60),
+            description: String(pt?.description || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 180),
+            evidence: String(pt?.evidence || pt?.description || pt?.title || '').trim(),
+            manual: true,
+          }))
+          .filter(pt => pt.title)
+          .slice(0, 6);
+        current.smartstoreDetail = current.smartstoreDetail || { style: current.style, colorImages: {}, photoFiles: {} };
+        current.smartstoreDetail.sellingPoints = cleaned;
+        current.smartstoreDetail.omitSellingPoints = cleaned.length === 0;
+        current.smartstoreDetail.sellingPointReview = { status: 'ready', message: '미리보기에서 직접 수정됨' };
+        const draftPath = path.join(dataRoot, 'smartstore-details', current.style, 'draft.json');
+        try {
+          const draft = JSON.parse(await readFile(draftPath, 'utf8'));
+          if (draft && String(draft.style) === String(current.style)) {
+            draft.sellingPoints = cleaned;
+            await writeFile(draftPath, JSON.stringify(draft, null, 2));
+          }
+        } catch {}
+      } else {
+        throw Error('지원하지 않는 직접 수정 항목입니다.');
+      }
+      state.revision++;
+      await writeFile(path.join(folder, 'product.json'), JSON.stringify(current, null, 2));
+      warmSmartstoreUpload(current, folder, { delayMs: 1800 });
+      json(res, 200, { ok: true, kind, revision: state.revision });
+      return true;
+    }
+
+    if (url.pathname === '/api/smartstore-inline-photo') {
+      if (state.busy || b.channel !== 'smartstore' || !state.product || !state.folder || b.style !== state.product.style) {
+        throw Error('현재 스마트스토어 상품과 작업 상태를 확인해 주세요.');
+      }
+      const current = state.product, folder = state.folder;
+      const action = String(b.action || '');
+      current.smartstoreDetail = current.smartstoreDetail || {
+        style: current.style,
+        sourceUrl: current.sourceUrl,
+        colorImages: {},
+        photoFiles: {},
+        displayColors: [...(current.colors || [])],
+      };
+      const detail = current.smartstoreDetail;
+      detail.colorImages = detail.colorImages || {};
+      detail.photoFiles = detail.photoFiles || {};
+
+      const saveUploadedImage = async (dataUrl) => {
+        if (typeof dataUrl !== 'string' || !/^data:image\/(jpeg|jpg|png|webp);base64,/.test(dataUrl)) {
+          throw Error('JPG, PNG, WebP 이미지 파일만 추가할 수 있습니다.');
+        }
+        const raw = Buffer.from(dataUrl.split(',')[1], 'base64');
+        if (!raw.length || raw.length > 10 * 1024 * 1024) {
+          throw Error('이미지 용량은 10MB 이하만 지원합니다.');
+        }
+        const processed = await sharp(raw, { limitInputPixels: 80000000 })
+          .rotate()
+          .resize({ width: 1400, height: 2200, fit: 'inside', withoutEnlargement: true })
+          .jpeg({ quality: 92 })
+          .toBuffer();
+        const hash = createHash('sha256').update(processed).digest('hex').slice(0, 24);
+        const fileName = `smartstore-photo-${hash}.jpg`;
+        await writeFile(path.join(folder, fileName), processed);
+        const src = `/smartstore-photo/${hash}`;
+        detail.photoFiles[src] = fileName;
+        return src;
+      };
+
+      if (action === 'replace-hero') {
+        const src = await saveUploadedImage(b.dataUrl);
+        detail.heroImage = src;
+        log('미리보기에서 대표 히어로 사진 교체');
+      } else if (action === 'add-color-photo') {
+        const color = String(b.color || '').trim();
+        if (!color) throw Error('사진을 추가할 색상을 확인해 주세요.');
+        const list = Array.isArray(detail.colorImages[color]) ? [...detail.colorImages[color]] : [];
+        const incoming = Array.isArray(b.dataUrls) ? b.dataUrls : (b.dataUrl ? [b.dataUrl] : []);
+        if (!incoming.length) throw Error('추가할 사진을 선택해 주세요.');
+        if (list.length >= 4) throw Error(`"${color}" 색상은 이미 최대 4장이 등록되어 있습니다. 기존 사진을 삭제하거나 교체해 주세요.`);
+        const room = 4 - list.length;
+        for (const item of incoming.slice(0, room)) {
+          const src = await saveUploadedImage(item);
+          if (!list.includes(src)) list.push(src);
+        }
+        detail.colorImages[color] = list;
+        if (!detail.heroImage && list[0]) detail.heroImage = list[0];
+        log(`미리보기에서 "${color}" 색상 사진 추가 (현재 ${list.length}장)`);
+      } else if (action === 'replace-color-photo') {
+        const color = String(b.color || '').trim();
+        const index = Number(b.index);
+        const list = Array.isArray(detail.colorImages[color]) ? [...detail.colorImages[color]] : [];
+        if (!color || !Number.isInteger(index) || index < 0 || index >= list.length) {
+          throw Error('교체할 사진 위치를 확인해 주세요.');
+        }
+        const prevSrc = list[index];
+        const src = await saveUploadedImage(b.dataUrl);
+        list[index] = src;
+        detail.colorImages[color] = list;
+        if (detail.heroImage === prevSrc) detail.heroImage = src;
+        log(`미리보기에서 "${color}" ${index + 1}번 사진 교체`);
+      } else if (action === 'delete-color-photo') {
+        const color = String(b.color || '').trim();
+        const index = Number(b.index);
+        const list = Array.isArray(detail.colorImages[color]) ? [...detail.colorImages[color]] : [];
+        if (!color || !Number.isInteger(index) || index < 0 || index >= list.length) {
+          throw Error('삭제할 사진 위치를 확인해 주세요.');
+        }
+        const [removed] = list.splice(index, 1);
+        detail.colorImages[color] = list;
+        if (detail.heroImage === removed) {
+          const firstAvailable = Object.values(detail.colorImages).flat().find(Boolean) || null;
+          detail.heroImage = firstAvailable;
+        }
+        log(`미리보기에서 "${color}" ${index + 1}번 사진 삭제 (남은 ${list.length}장)`);
+      } else if (action === 'move-color-photo') {
+        const color = String(b.color || '').trim();
+        const index = Number(b.index);
+        const delta = Number(b.delta) < 0 ? -1 : 1;
+        const list = Array.isArray(detail.colorImages[color]) ? [...detail.colorImages[color]] : [];
+        const target = index + delta;
+        if (!color || !Number.isInteger(index) || index < 0 || index >= list.length || target < 0 || target >= list.length) {
+          throw Error('이동할 수 없는 사진 위치입니다.');
+        }
+        [list[index], list[target]] = [list[target], list[index]];
+        detail.colorImages[color] = list;
+        log(`미리보기에서 "${color}" 사진 순서 이동`);
+      } else {
+        throw Error('지원하지 않는 사진 편집 동작입니다.');
+      }
+
+      detail.photoCount = Object.values(detail.colorImages).reduce((sum, arr) => sum + (Array.isArray(arr) ? arr.length : 0), 0);
+      state.revision++;
+      await writeFile(path.join(folder, 'product.json'), JSON.stringify(current, null, 2));
+      warmSmartstoreUpload(current, folder, { delayMs: 1800 });
+      json(res, 200, { ok: true, action, revision: state.revision, heroImage: detail.heroImage || null, colorImages: detail.colorImages });
       return true;
     }
 
