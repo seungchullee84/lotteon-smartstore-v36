@@ -819,7 +819,7 @@ export function buildSmartstoreSeoBottomText(product,keywords=[],opts={}){
   const sizeRows=(Array.isArray(guide.rows)?guide.rows:[])
    .filter(r=>cleanInline(r?.size)&&cleanInline(r?.usual))
    .slice(0,5)
-   .map(r=>`${cleanInline(r.size)}(${cleanInline(r.usual)})`);
+   .map(r=>`${cleanInline(r.size)}: ${cleanInline(r.usual).replace(/\s+\(/g,'(')}`);
   const answerParts=[];
   if(tipText){
    const normalizedFit=fitText.replace(/\s*·\s*/g,'').slice(0,2);

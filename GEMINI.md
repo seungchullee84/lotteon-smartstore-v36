@@ -218,15 +218,15 @@
   - **실행 시 자동 최신화 (`launch.ps1`)**: 바탕화면 아이콘 실행 시 4초 타임아웃 비대화형 `git fetch` → 로컬 추적 파일 수정이 없고 원격이 앞설 때만 `git pull --ff-only origin main` 수행 → 새 커밋이 반영됐고 서버가 대기 중(`!busy`)이면 자동 재기동 후 브라우저 오픈(오프라인·충돌·작업 중에는 무손상 건너뜀).
   - **원격 선행 감지 & 실행 중 원클릭 업데이트 (`github-sync.mjs`, `server.mjs`, `server-routes-ops.mjs`, `public/app.js`, `public/mybox-deploy.js`, `public/mollie-editorial.css`, `public/style.css`)**: 로컬이 깨끗하고 다른 PC만 커밋을 올린 경우 오류 대신 `update-available` 상태로 감지해 헤더에 `🔄 최신 버전 적용` 버튼 자동 표시, 클릭 시 `POST /api/github-update`로 `pull` → 서버 재시작 → 화면 자동 새로고침까지 원스톱 처리.
   - **스태프 이미지 4장 동기화 포함 (`github-sync.mjs`)**: `public/smartstore-template/staff-(female-1|female-2|male-manager|male-staff).jpg` 4장을 `publishable()`에 등록해 GitHub 및 Google Drive `최신업데이트.zip` 누락 방지. 단위 테스트 16/16 전부 통과.
-- **2026-12-25 (`0.2084.0` · 템플릿 3 네이티브 단독화 안정화 · 수동 저장/영상/로고/Ente Auth 보완 · 자동 테스트 정비 완료)**:
-  - **스마트스토어 템플릿 3 네이티브 블록형 단독화 & ONE 업로드 보강 (`smartstore-template-three-native.mjs`, `smartstore-template-choice.mjs`, `smartstore-detail.mjs`, `smartstore-detail-upload.mjs`)**:
-    - 스마트스토어 상세를 네이티브 블록형(템플릿 3) 단독으로 통합하고, SmartEditor ONE 구분선 긴 선(`line1`) 자동 삽입 및 모바일 반응형 카드 보강.
-    - **수동 저장(`[스마트스토어 상세페이지 만들기·저장]`) 3중 오류 해결**: 기본 `assetBase`를 `TEMPLATE_ASSET_BASE`로 통일, `data-store-banner`·`data-store-footer`·폴백 `data-official-detail` 마커 추가, `includeNavigation: false` 저장 렌더 시 상단 미리보기 바(`.native-meta-bar`) 숨김 및 `Pretendard`/`Poppins` `@font-face` 반영, `smartstore-detail-files.mjs` 좌표 측정 안전 폴백 추가.
-    - **최상단 롯데백화점 공식 로고 업로드 일치 (`renderTopLogoJpeg`)**: 투명 PNG(`800×160`)를 흰 배경 `860×76px` 중앙 로고 JPEG(`giordano-<품번>-00-롯데백화점로고.jpg`)로 합성해 업로드 번들 1번(`blocks[0]`, `layout: 'fit'`)으로 최상단 헤더 위에 자동 삽입.
-    - **공통 브랜드 영상(MP4) 예외 및 성별 분기 복구**: 기본 제외(12/21 정책) 및 `includeBrandVideo: false` 상품(`243801` 등) 예외를 준수하고, 명시적 포함 시 `productVideoOptions(p)`(`women.mp4`/`common.mp4`) 연동.
-    - **안전 검문 보강**: 다른 품번 `smartstoreDetail` 차단, 직접 입력 제목 `data-template-main-title="1"` 및 줄바꿈(`<br>`) 유지.
-  - **Ente Auth OTP 분할 실행 다중 드라이브 자동 탐색 (`ente-auth-split.mjs`, `browser-login.mjs`)**: 롯데 전용 크롬(왼쪽 75%) + Ente Auth(오른쪽 25%) 분할 배치에 `G:` 고정 대신 `D:`~`Z:` Google Drive(`내 드라이브`/`My Drive`) 및 `portable-auth-path.txt` 자동 탐색 적용.
-  - **자동 테스트 전면 정비 (`test/smartstore-detail.test.mjs`, `test/smartstore-template-headline.test.mjs`, `test/smartstore-template-three-native.test.mjs`)**: 템플릿 3 단독화 이후 깨졌던 12건을 템플릿 3 기준 핵심 회귀 검증으로 갱신하고 신규 수동저장·로고·영상·Ente Auth 테스트 추가. 핵심·배포 11개 스위트 **130/130 전부 통과** 및 실물 수동 저장 PNG·최상단 로고 JPEG 육안 검수 완료.
+- **2026-12-25 (`0.2096.0` · 템플릿 3 네이티브 단독화 전면 고도화 · 좌우 공식 로고 · 2안 다크 스토어 배너 · 주 7일 배송 차별화 · SEO/GEO/AEO·모바일 360px 최적화 · 속도 3.2배 단축 완료)**:
+  - **스마트스토어 템플릿 3 네이티브 블록형 단독화 & 안정화 (`smartstore-template-three-native.mjs`, `smartstore-detail-files.mjs`, `smartstore-template-choice.mjs`, `smartstore-detail.mjs`, `smartstore-detail-upload.mjs`)**:
+    - 수동 저장(`[스마트스토어 상세페이지 만들기·저장]`) 3중 오류 해결(`TEMPLATE_ASSET_BASE` 통일, `data-store-banner`·`data-store-footer`·폴백 `data-official-detail` 마커 추가, 저장 렌더 시 `.native-meta-bar` 숨김 및 `Pretendard`/`Poppins` `@font-face` 적용, 좌표 안전 폴백).
+    - **최상단 공식 로고 헤더(좌 롯데백화점 · 우 지오다노)**: 미리보기·저장·실제 ONE 업로드(`860×104px` JPEG + `spacer 1줄`) 100% 통일, 로고↔텍스트 및 헤더 줄 간격 확대, 보조줄 `text-wrap: balance` 적용.
+    - **디자인·소구점 리뉴얼**: 컬러 번호·컬러명 `19px → 24px` 확대, 체형별 사이즈 추천 카드 아래 중복 요약 텍스트 삭제, 구식 진녹색 배너 → **2안 딥 차콜 풀폭 사계절 공용 스토어 배너**(버건디 CTA · 링크 자동 연결) 전환, 주 7일 배송 차별화 **① 상단 1초 각인 바(대표사진 직하단 `26px`) + ②-A안 웜 스톤 7일 캘린더·타 매장 비교 카드(모바일 360px 확대 가독성)** 적용.
+    - **SEO · GEO · AEO 3종 보강 (`smartstore-template-three-native.mjs`, `smartstore-seo-text.mjs`, `public/seo-text-extractor.js`)**: 최상단 유의어 교차 보완(`목폴라↔터틀넥`, `여성↔여자`, 계절어) 복구, 사용자 수동 저장 `seoTopText`/`seoBottomText` 우선 반영 + 등록기 위/아래 중복 SEO 박스 기본 접기 및 저장 시 미리보기 iframe 자동 갱신, 하단 Q&A에 사이즈 호수 기준(`S: 55(90)`)·타 매장 주말 휴무 대비 주 7일 당일 직출고 문구 보강.
+    - **고속화 & 안전 격리**: 고정 카드 3장(`주7일 출고 띠`·`A안 비교 카드`·`2안 배너`) 공용 캐시(`data/smartstore-card-cache/`) + 번들 생성 병렬화로 준비 속도 **`3.61초 → 1.11초`(3.2배 단축)**, `bundleHash`에 `heroImage`·`sizeGuide`·`sellingPoints`·`templateHeadline`·`seoTopText`/`seoBottomText` 포함, 공통 브랜드 MP4 기본 제외 및 성별(`women.mp4`/`common.mp4`) 분기 복구, 다른 품번 `smartstoreDetail` 차단.
+  - **Ente Auth OTP 분할 실행 다중 드라이브 자동 탐색 (`ente-auth-split.mjs`, `browser-login.mjs`)**: `G:` 고정 → `D:`~`Z:` Google Drive(`내 드라이브`/`My Drive`) 및 `portable-auth-path.txt` 자동 탐색 적용.
+  - **검증**: 깨졌던 템플릿 1·2 테스트 12건 전면 정비 + 신규 회귀 테스트 추가(핵심·배포 스위트 **전부 통과**), `326921` 기준 모바일 `360px` 가로 넘침 `0건` 및 실물 컷 육안 검수 완료.
 
 
 

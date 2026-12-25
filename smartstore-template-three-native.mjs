@@ -170,7 +170,7 @@ function buildHeaderRichHtml(p, keywords = []) {
     `<p style="margin:0 0 12px;text-align:center;font-size:13px;line-height:1.55;color:#9b1c24;font-weight:700;"><span style="color:#9b1c24;font-size:13px;"><strong>롯데백화점 동탄점 · 지오다노 공식 매장</strong></span></p>`,
     `<p data-template-main-title="1" style="margin:0 0 14px;text-align:center;font-size:24px;line-height:1.45;color:#111111;font-weight:800;letter-spacing:-0.4px;"><span style="color:#111111;font-size:24px;"><strong>${displayTitleHtml}</strong></span></p>`,
     ...(subLines.length
-      ? [`<p style="margin:0 0 14px;text-align:center;font-size:14px;line-height:1.65;color:#555555;"><span style="color:#555555;font-size:14px;">${subLines.map(esc).join('<br>')}</span></p>`]
+      ? [`<p style="margin:0 0 14px;text-align:center;font-size:14px;line-height:1.65;color:#555555;text-wrap:balance;"><span style="color:#555555;font-size:14px;">${subLines.map(esc).join('<br>')}</span></p>`]
       : []),
   ].join('');
 
@@ -404,9 +404,9 @@ function buildStoreTrustInfoRichHtml() {
 }
 
 function buildTopShippingStripHtml() {
-  return `<div data-top-shipping-strip="1" style="width:100%;background:#141414;border-left:6px solid #9b1c24;padding:24px 36px;display:flex;align-items:center;justify-content:flex-start;gap:16px;box-sizing:border-box;">`
-    + `<span data-strip-badge="1" style="display:inline-block;padding:8px 16px;background:#9b1c24;color:#ffffff;font-size:21px;font-weight:800;letter-spacing:-0.3px;white-space:nowrap;flex-shrink:0;">동탄점 단독 · 주 7일 출고</span>`
-    + `<span data-strip-copy="1" style="font-size:23px;font-weight:700;color:#ffffff;letter-spacing:-0.4px;line-height:1.35;">토·일·공휴일도 오전 11:30 이전 결제 시 매장 직출고</span>`
+  return `<div data-top-shipping-strip="1" style="width:100%;background:#141414;border-left:6px solid #9b1c24;padding:24px 28px;display:flex;align-items:center;justify-content:center;gap:16px;box-sizing:border-box;">`
+    + `<span data-strip-badge="1" style="display:inline-block;padding:8px 16px;background:#9b1c24;color:#ffffff;font-size:22px;font-weight:800;letter-spacing:-0.3px;white-space:nowrap;flex-shrink:0;">동탄점 단독 · 주 7일 출고</span>`
+    + `<span data-strip-copy="1" style="font-size:26px;font-weight:700;color:#ffffff;letter-spacing:-0.5px;line-height:1.3;white-space:nowrap;">토·일·공휴일도 11:30 전 결제 당일 직출고</span>`
     + `</div>`;
 }
 
