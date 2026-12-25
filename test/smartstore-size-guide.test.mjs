@@ -14,6 +14,7 @@ import {
   isApparelSizeGuideEligible,
   STAFF_FIT_NOTES_BY_FIT,
   STAFF_FIT_NOTES_BY_KIND,
+  STAFF_SEASON_NOTES_BY_KIND,
 } from '../smartstore-size-guide.mjs';
 import { buildSmartstoreDetail } from '../smartstore-detail.mjs';
 
@@ -204,16 +205,35 @@ test('바지 상품은 스트레이트·와이드·슬림 핏 스타일을 구�
     });
     assert.deepEqual(menSaved.staffReviews.map((s) => s.label), ['남매니저'], '남성 상의에는 여자 스태프가 자동 제외되어야 합니다');
 
-    const widePants = {
-      style: '416999',
-      sourceUrl: 'https://www.giordano.co.kr/shop/detail.php?pno=416999',
-      gender: '여성',
-      name: '여성 세미와이드 코튼 팬츠 416999',
-      sizes: ['25', '26', '27', '28'],
-    };
-    const wideGuide = defaultSizeGuide(widePants);
-    assert.equal(wideGuide.kind, 'bottom');
-    assert.equal(wideGuide.bottomStyle, 'wide');
+  const widePants = {
+    style: '416999',
+    sourceUrl: 'https://www.giordano.co.kr/shop/detail.php?pno=416999',
+    gender: '여성',
+    name: '여성 세미와이드 코튼 팬츠 416999',
+    sizes: ['25', '26', '27', '28'],
+  };
+  const wideGuide = defaultSizeGuide(widePants);
+  assert.equal(wideGuide.kind, 'bottom');
+  assert.equal(wideGuide.bottomStyle, 'wide');
+  assert.equal(wideGuide.season, 'spring_fall');
+
+  const summerLinen = defaultSizeGuide({ style: '041111', gender: '남성', name: '남성 린넨 반팔 셔츠 041111', sizes: ['S', 'M', 'L'] });
+  assert.equal(summerLinen.season, 'summer');
+  const winterPuffer = defaultSizeGuide({ style: '375908', gender: '여성', name: '여성 경량 패딩 점퍼 375908', sizes: ['S', 'M', 'L'] });
+  assert.equal(winterPuffer.season, 'winter');
+
+  for (const season of ['spring_fall', 'summer', 'winter']) {
+    for (const kind of ['top', 'outer', 'bottom_straight', 'bottom_wide', 'bottom_slim']) {
+      for (const fit of ['slim', 'regular', 'loose']) {
+        const list = STAFF_SEASON_NOTES_BY_KIND[season][kind][fit];
+        assert.ok(list.length >= 3, `${season}/${kind}/${fit} 계절 멘트는 3종 이상이어야 합니다`);
+        if (kind.startsWith('bottom_')) {
+          const joined = list.map(x => x.text).join('\n');
+          assert.equal(/어깨|소매|암홀/.test(joined), false, `${season}/${kind}/${fit} 바지 멘트에 상의 표현이 없어야 합니다`);
+        }
+      }
+    }
+  }
   } finally {
     await rm(dataRoot, { recursive: true, force: true });
   }
