@@ -123,7 +123,7 @@
   const wrapper = document.createElement('details');
   wrapper.id = 'smartstoreCtrPreview';
   wrapper.className = 'ss-ctr-panel';
-  wrapper.open = true;
+  wrapper.open = false;
   wrapper.innerHTML = `
     <summary class="ss-ctr-summary">
       <span class="ss-ctr-title">📱 네이버 모바일 검색카드 1초 미리보기 (CTR 검수)</span>
