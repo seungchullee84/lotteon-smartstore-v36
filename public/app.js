@@ -204,7 +204,7 @@ function smartstoreRetry(){
  const input=$('style').value.trim()||product.style;
  return input===retry.style||input===retry.sourceUrl?retry:null;
 }
-function syncButtons(){if($('smartstoreDetailOnly')){const active=smartstoreDetailStarting||serverBusy&&serverPhase==='smartstore-detail-only';setText($('smartstoreDetailOnly'),active?'상세설명 교체 진행 중…':'상세설명만 교체 · 조회/수정');$('smartstoreDetailOnly').setAttribute('aria-busy',String(active));}if($('smartstoreStart')){const button=$('smartstoreStart'),active=smartstoreStarting||serverBusy&&serverPhase==='smartstore-auto';setText(button,smartstoreStarting?'작업 중 · 시작 준비…':active?'작업 중 · 입력·업로드…':smartstoreRetry()?'실패한 곳부터 이어서':'입력·업로드 시작');button.classList.toggle('working',active);button.setAttribute('aria-busy',String(active));}for(const id of ['open','collect','run']){const el=$(id);const active=el.dataset.pending==='true'||serverBusy&&((id==='open'&&serverPhase==='lotte-open')||(id==='collect'&&serverPhase==='collect')||(id==='run'&&serverPhase==='register'));el.disabled=requestLock||serverBusy;el.classList.toggle('working',active);el.setAttribute('aria-busy',String(active));setText(el,active&&id==='collect'&&activeChannel()==='lotte'?'수집 중…':active?busyLabels[id]:buttonLabels[id]);}for(const id of ['smartstoreTemplate1','smartstoreTemplate2','smartstoreOpen','smartstoreOptimizeTitle','smartstoreOptimizeTags','naverSettings','browserLoginSettings','smartstoreStart','smartstoreDetailOnly','smartstoreImportPhotos','smartstoreCombinePhotos','photoImportApply','smartstoreAutoTags'])if($(id))$(id).disabled=requestLock||serverBusy||['smartstoreAutoTags'].includes(id)&&!tagResearchReady||['smartstoreDetailOnly','smartstoreTemplate1','smartstoreTemplate2','smartstoreOptimizeTags'].includes(id)&&!product;syncBackgroundControls();}
+function syncButtons(){if($('smartstoreDetailOnly')){const active=smartstoreDetailStarting||serverBusy&&serverPhase==='smartstore-detail-only';setText($('smartstoreDetailOnly'),active?'상세설명 교체 진행 중…':'상세설명만 교체 · 조회/수정');$('smartstoreDetailOnly').setAttribute('aria-busy',String(active));}if($('smartstoreStart')){const button=$('smartstoreStart'),active=smartstoreStarting||serverBusy&&serverPhase==='smartstore-auto';setText(button,smartstoreStarting?'작업 중 · 시작 준비…':active?'작업 중 · 입력·업로드…':smartstoreRetry()?'실패한 곳부터 이어서':'입력·업로드 시작');button.classList.toggle('working',active);button.setAttribute('aria-busy',String(active));}for(const id of ['open','collect','run']){const el=$(id);const active=el.dataset.pending==='true'||serverBusy&&((id==='open'&&serverPhase==='lotte-open')||(id==='collect'&&serverPhase==='collect')||(id==='run'&&serverPhase==='register'));el.disabled=requestLock||serverBusy;el.classList.toggle('working',active);el.setAttribute('aria-busy',String(active));setText(el,active&&id==='collect'&&activeChannel()==='lotte'?'수집 중…':active?busyLabels[id]:buttonLabels[id]);}for(const id of ['smartstoreOpen','smartstoreOptimizeTitle','smartstoreOptimizeTags','naverSettings','browserLoginSettings','smartstoreStart','smartstoreDetailOnly','smartstoreImportPhotos','smartstoreCombinePhotos','photoImportApply','smartstoreAutoTags'])if($(id))$(id).disabled=requestLock||serverBusy||['smartstoreAutoTags'].includes(id)&&!tagResearchReady||['smartstoreDetailOnly','smartstoreOptimizeTags'].includes(id)&&!product;syncBackgroundControls();}
 function action(id,fn){$(id).onclick=async()=>{
  const primary=id in buttonLabels;if(primary&&(requestLock||serverBusy))return;
  const lotteCollect=id==='collect'&&activeChannel()==='lotte';
@@ -514,9 +514,8 @@ $('shutdownApp').onclick=async()=>{
  }catch(e){button.disabled=false;announce(e.message,'failed');}
 };
 
-function selectedDetailTemplate(p){
- const n=Number(p?.detailTemplate);
- return n===2||n===3?n:1;
+function selectedDetailTemplate(){
+ return 3;
 }
 function smartstoreDetailFields(){
  const f=$('form').elements;return {style:product.style,templateHeadline:$('templateHeadline').value,detailTemplate:selectedDetailTemplate(product),name:f.name.value,gender:f.gender.value,material:f.material.value,colors:f.colors.value.split(',').map(v=>v.trim()).filter(Boolean),sizes:f.sizes.value.split(',').map(v=>v.trim()).filter(Boolean)};
@@ -526,7 +525,6 @@ function renderDetailPreview(p){
  const signature=JSON.stringify([activeChannel(),p.style,smartstoreListingState?.revision,smartstoreListingState?.release?.version,smartstoreListingState?.smartstoreListing?.detailRevision,smartstoreDetailFields()]);
  if($('detailPreview').dataset.renderSignature===signature)return;
  $('detailPreview').dataset.renderSignature=signature;
- for(const n of [1,2,3]){const button=$('smartstoreTemplate'+n);if(button)button.setAttribute('aria-pressed',String(selectedDetailTemplate(p)===n));}
  detailPreviewResizeObserver?.disconnect();
  const box=$('detailPreview');box.replaceChildren();box.scrollTop=0;
  if(document.body.dataset.channel==='smartstore'){
@@ -1470,7 +1468,7 @@ $('smartstoreAutoTags').onclick=async()=>{
 
 
 // Preserve deliberate edits per style; newly collected source images stay server-owned.
-const manualProductFields=new Set(['name','gender','consumerPrice','colors','sizes','material','country','manufactured','washing','keywords','commonMiddle','commonSmall','channelMiddle','channelSmall','lotteCategorySelection','smartstoreName','templateHeadline','templateHeadline1','templateHeadline2']);
+const manualProductFields=new Set(['name','gender','consumerPrice','colors','sizes','material','country','manufactured','washing','keywords','commonMiddle','commonSmall','channelMiddle','channelSmall','lotteCategorySelection','smartstoreName','templateHeadline','templateHeadline3']);
 const localProductEdits=new Map();
 let productInputComposition=null;
 for(const control of [$('form'),$('smartstoreName')]){
@@ -1673,14 +1671,7 @@ $('photoImportApply').onclick=async()=>{
  try{await post('smartstore-import-photos-apply',{style:product.style,photos});serverBusy=true;serverPhase='smartstore-import-photos';announce('선택한 착용사진을 등록기·상세 템플릿에 연결합니다.');}catch(e){$('error').textContent=e.message;announce('처리하지 못했습니다: '+e.message,'failed');}finally{requestLock=false;syncButtons();}
 };
 
-// Template choice updates the preview and the same selection is sent to every execution path.
-for(const detailTemplate of [1,2,3])if($('smartstoreTemplate'+detailTemplate))$('smartstoreTemplate'+detailTemplate).onclick=async()=>{
- if(requestLock||serverBusy||!product||document.body.dataset.channel!=='smartstore')return;
- const style=product.style;requestLock=true;syncButtons();
- try{await post('smartstore-template',{style,detailTemplate,edits:currentProductEdits()});if(product?.style!==style)return;product.detailTemplate=detailTemplate;if(typeof syncTemplateHeadlineInput==='function')syncTemplateHeadlineInput();renderDetailPreview(product);announce(detailTemplate===3?'템플릿 3 (네이티브 SEO·GEO·AEO) 선택됨':'템플릿 '+detailTemplate+' 선택됨','success');}
- catch(error){$('error').textContent=error.message;}
- finally{requestLock=false;syncButtons();}
-};
+// 스마트스토어 상세는 네이티브 블록형(템플릿 3) 단독 구성을 사용한다.
 
 
 if($('smartstoreCombinePhotos'))$('smartstoreCombinePhotos').onclick=async()=>{

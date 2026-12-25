@@ -97,7 +97,7 @@ export async function exportSmartstoreManualPackage({
   if (!Array.isArray(parts?.files) || !parts.files.length) {
     throw Error('분할된 상세이미지 파일이 없습니다.');
   }
-  const template = product.detailTemplate === 2 ? 2 : 1;
+  const template = 3;
   const packageDir = path.join(saveFolder, `${product.style}_템플릿${template}_수동업로드`);
   await mkdir(packageDir, { recursive: true });
 

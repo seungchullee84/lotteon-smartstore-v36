@@ -1,8 +1,7 @@
-export const DEFAULT_SMARTSTORE_TEMPLATE=1;
+export const DEFAULT_SMARTSTORE_TEMPLATE=3;
 export function resolveDetailTemplate(value){
- if(value===undefined||value===null)return DEFAULT_SMARTSTORE_TEMPLATE;
- if(value===1||value==='1')return 1;
- if(value===2||value==='2')return 2;
- if(value===3||value==='3')return 3;
- throw Error('상세 템플릿 1, 2 또는 3을 선택해 주세요.');
+ if(value===undefined||value===null||value===1||value==='1'||value===2||value==='2'||value===3||value==='3'){
+  return DEFAULT_SMARTSTORE_TEMPLATE;
+ }
+ throw Error('스마트스토어 상세는 네이티브 단독 구성(템플릿 3)만 지원합니다.');
 }
