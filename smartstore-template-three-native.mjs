@@ -422,8 +422,11 @@ export function buildSmartstoreDetail(p, options = {}) {
 
   body += `<div data-smartstore-template="3" class="se-native-root">`;
 
-  // 1. 로고 + 최상단 SEO/GEO 헤더
-  body += `<div class="se-logo"><img src="${esc(imageUrl(assetBase + 'lotte-department-official.png'))}" alt="롯데백화점 공식 로고" /></div>`;
+  // 1. 로고(좌 롯데백화점 · 우 지오다노) + 최상단 SEO/GEO 헤더
+  body += `<div class="se-logo">`
+    + `<img class="se-logo-lotte" src="${esc(imageUrl(assetBase + 'lotte-department-official.png'))}" alt="롯데백화점 공식 로고" />`
+    + `<img class="se-logo-giordano" src="${esc(imageUrl(assetBase + 'giordano-official.png'))}" alt="지오다노 공식 로고" />`
+    + `</div>`;
   body += `<section class="se-block se-pad" data-crawl="readable"><span class="crawl-tag">SEO · GEO 최상단 헤더 (네이티브 텍스트)</span>${header.richHtml}</section>`;
 
   // 2. 대표 히어로 사진 1장
@@ -535,8 +538,9 @@ export function buildSmartstoreDetail(p, options = {}) {
     .native-crawler-btn { cursor: pointer; background: #374151; color: #f9fafb; padding: 5px 11px; border-radius: 6px; font-weight: 700; white-space: nowrap; }
     .native-crawler-chk:checked + .native-meta-bar .native-crawler-btn { background: #10b981; color: #052e16; }
     .se-native-root { max-width: 860px; margin: 0 auto; background: #ffffff; padding-bottom: 40px; }
-    .se-logo { padding: 20px 20px 6px; text-align: center; }
-    .se-logo img { height: 34px; width: auto; display: inline-block; }
+    .se-logo { padding: 22px 36px 10px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .se-logo img { height: 36px; width: auto; display: block; }
+    .se-logo img.se-logo-giordano { height: 20px; }
     .se-pad { padding: 12px 36px; }
     .se-block { position: relative; }
     .se-kicker { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: #9b1c24; letter-spacing: 0.4px; }
@@ -555,6 +559,9 @@ export function buildSmartstoreDetail(p, options = {}) {
     .native-crawler-chk:checked ~ .se-native-root .crawl-tag { display: inline-block; }
     @media (max-width: 520px) {
       .se-native-root { overflow-x: hidden; }
+      .se-logo { padding: 16px 18px 8px; }
+      .se-logo img { height: 28px; }
+      .se-logo img.se-logo-giordano { height: 15px; }
       .se-pad { padding: 10px 18px; }
       .se-media.se-fit { padding: 8px 18px; }
       .se-size-guide-card section[data-size-guide],
@@ -714,19 +721,43 @@ async function renderSinglePhotoJpeg(filePath, outPath, { width = 860, quality =
   return outPath;
 }
 
-async function renderTopLogoJpeg(logoPath, outPath, { canvasWidth = 860, canvasHeight = 76, logoHeight = 36, quality = 94 } = {}) {
-  const raw = await readFileWithRetry(logoPath);
-  const resized = await sharp(raw, { limitInputPixels: false })
-    .resize({ height: logoHeight, withoutEnlargement: true })
-    .png()
-    .toBuffer();
-  const meta = await sharp(resized).metadata();
-  const left = Math.max(0, Math.round((canvasWidth - (meta.width || 0)) / 2));
-  const top = Math.max(0, Math.round((canvasHeight - (meta.height || 0)) / 2));
+async function renderTopLogoJpeg(lotteLogoPath, giordanoLogoPath, outPath, { canvasWidth = 860, canvasHeight = 84, padX = 36, lotteHeight = 38, giordanoHeight = 20, quality = 94 } = {}) {
+  const composites = [];
+  if (lotteLogoPath) {
+    try {
+      const lotteRaw = await readFileWithRetry(lotteLogoPath);
+      const lotteBuf = await sharp(lotteRaw, { limitInputPixels: false })
+        .resize({ height: lotteHeight, withoutEnlargement: true })
+        .png()
+        .toBuffer();
+      const lm = await sharp(lotteBuf).metadata();
+      composites.push({
+        input: lotteBuf,
+        left: padX,
+        top: Math.max(0, Math.round((canvasHeight - (lm.height || 0)) / 2)),
+      });
+    } catch {}
+  }
+  if (giordanoLogoPath) {
+    try {
+      const gioRaw = await readFileWithRetry(giordanoLogoPath);
+      const gioBuf = await sharp(gioRaw, { limitInputPixels: false })
+        .resize({ height: giordanoHeight, withoutEnlargement: true })
+        .png()
+        .toBuffer();
+      const gm = await sharp(gioBuf).metadata();
+      composites.push({
+        input: gioBuf,
+        left: Math.max(padX, canvasWidth - padX - (gm.width || 0)),
+        top: Math.max(0, Math.round((canvasHeight - (gm.height || 0)) / 2)),
+      });
+    } catch {}
+  }
+  if (!composites.length) return null;
   const out = await sharp({
     create: { width: canvasWidth, height: canvasHeight, channels: 3, background: { r: 255, g: 255, b: 255 } },
   })
-    .composite([{ input: resized, left, top }])
+    .composite(composites)
     .jpeg({ quality, mozjpeg: true })
     .toBuffer();
   await writeFile(outPath, out);
@@ -866,13 +897,15 @@ export async function prepareSmartstoreNativeUploadBundle(p, folder, workRoot, {
     }
   }
 
-  // 1. 최상단 롯데백화점 정품 로고 + SEO/GEO 헤더
-  const topLogoSrc = path.join(templateDir, 'lotte-department-official.png');
+  // 1. 최상단 공식 로고 헤더(좌 롯데백화점 · 우 지오다노) + SEO/GEO 헤더
+  const lotteLogoSrc = path.join(templateDir, 'lotte-department-official.png');
+  const giordanoLogoSrc = path.join(templateDir, 'giordano-official.png');
   try {
-    await access(topLogoSrc);
-    const logoOut = path.join(destDir, `${slug}-00-롯데백화점로고.jpg`);
-    await renderTopLogoJpeg(topLogoSrc, logoOut);
-    pushImageBlock(logoOut, { layout: 'fit' });
+    const logoOut = path.join(destDir, `${slug}-00-롯데지오다노로고.jpg`);
+    const renderedLogo = await renderTopLogoJpeg(lotteLogoSrc, giordanoLogoSrc, logoOut);
+    if (renderedLogo) {
+      pushImageBlock(renderedLogo, { layout: 'extend' });
+    }
   } catch {}
   const header = buildHeaderRichHtml(p, keywords);
   blocks.push({ type: 'richText', label: '최상단 SEO·GEO 헤더', plainText: header.plainText, richHtml: header.richHtml });

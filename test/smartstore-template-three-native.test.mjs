@@ -76,6 +76,7 @@ test('템플릿 3 HTML은 수동 저장 마커 3종을 포함하고 includeNavig
   const p = sampleProduct();
   const preview = buildSmartstoreDetail(p);
   assert.match(preview.html, /class="native-meta-bar"/);
+  assert.match(preview.html, /lotte-department-official\.png[\s\S]*giordano-official\.png/);
   assert.match(preview.html, /font-size:24px[^>]*><strong>09 블랙<\/strong>/);
   assert.match(preview.html, /data-official-detail="1"/);
   assert.match(preview.html, /data-store-banner="1"/);
@@ -179,13 +180,13 @@ test('템플릿 3 네이티브 업로드 번들은 기본/includeBrandVideo:fals
     assert.equal(bDefault.video, null);
     assert.equal(bDefault.blocks.some(b => b.type === 'video'), false);
 
-    // 최상단 롯데백화점 공식 로고가 첫 번째 이미지 블록(index 0, 860×76 JPEG)으로 포함되고 배너 링크 인덱스가 일치하는지 검증
+    // 최상단 공식 로고(좌 롯데백화점·우 지오다노)가 첫 번째 이미지 블록(index 0, 860×84 JPEG)으로 포함되고 배너 링크 인덱스가 일치하는지 검증
     assert.equal(bDefault.blocks[0].type, 'image');
     assert.equal(bDefault.blocks[0].index, 0);
-    assert.match(path.basename(bDefault.files[0]), /롯데백화점로고\.jpg$/);
+    assert.match(path.basename(bDefault.files[0]), /롯데지오다노로고\.jpg$/);
     const logoMeta = await sharp(bDefault.files[0]).metadata();
     assert.equal(logoMeta.width, 860);
-    assert.equal(logoMeta.height, 76);
+    assert.equal(logoMeta.height, 84);
     assert.equal(bDefault.blocks[1].type, 'richText');
     assert.ok(bDefault.bannerLink && bDefault.files[bDefault.bannerLink.index] === bDefault.bannerLink.file);
 
