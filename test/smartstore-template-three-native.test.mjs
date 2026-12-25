@@ -10,7 +10,7 @@ import {
   prepareSmartstoreNativeUploadBundle,
 } from '../smartstore-template-three-native.mjs';
 import { renderPreparedSmartstoreDetail } from '../smartstore-detail-files.mjs';
-import { prepareSmartstoreParts } from '../smartstore-detail-upload.mjs';
+import { smartstoreUploadParts } from '../smartstore-detail-upload.mjs';
 import { exportSmartstoreManualPackage } from '../smartstore-manual-package.mjs';
 import { BRAND_VIDEO_HASH, WOMEN_VIDEO_HASH } from '../smartstore-brand-video.mjs';
 
@@ -123,7 +123,12 @@ test('템플릿 3 수동 저장(renderPreparedSmartstoreDetail + exportSmartstor
     assert.ok(rendered.footerTop > rendered.bannerTop, 'footerTop > bannerTop');
     assert.ok(rendered.height > rendered.footerTop, 'height > footerTop');
 
-    const parts = await prepareSmartstoreParts(output, folder, rendered, workRoot, { style: p.style });
+    const parts = await smartstoreUploadParts(output, folder, path.join(appRoot, 'public/smartstore-template/brand-intro.jpg'), {
+      ...rendered,
+      dataRoot,
+      maxPartHeight: 5500,
+      partsCacheRoot: path.join(workRoot, 'parts'),
+    });
     assert.ok(parts.files.length >= 3, '분할 PNG가 3장 이상 생성되어야 함');
 
     const pkg = await exportSmartstoreManualPackage({
