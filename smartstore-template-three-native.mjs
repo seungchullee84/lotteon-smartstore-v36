@@ -86,7 +86,7 @@ function resolveSellingPointsList(p) {
 
 function resolveColorGroups(p) {
   const detail = p?.smartstoreDetail || {};
-  const colorImages = detail.colorImages || {};
+  const colorImages = detail.colorImages || p?.colorImages || {};
   const ordered = [];
   const seen = new Set();
   const displayColors = Array.isArray(detail.displayColors) && detail.displayColors.length
@@ -95,7 +95,7 @@ function resolveColorGroups(p) {
 
   for (const color of [...displayColors, ...Object.keys(colorImages)]) {
     if (!color || seen.has(color)) continue;
-    const files = Array.isArray(colorImages[color]) ? colorImages[color].filter(Boolean) : [];
+    const files = [...new Set((Array.isArray(colorImages[color]) ? colorImages[color] : []).filter(Boolean))];
     if (!files.length) continue;
     seen.add(color);
     ordered.push({
@@ -127,9 +127,13 @@ function resolveOfficialKeys(p) {
 
 function buildHeaderRichHtml(p, keywords = []) {
   const style = cleanInline(p?.style);
+  const customHeadline = templateMainHeadline(p, '', 3).trim();
   const fallbackTitle = cleanInline(p?.smartstoreName || p?.name || p?.rawName || '');
-  const mainTitle = cleanInline(templateMainHeadline(p, fallbackTitle, 3)) || fallbackTitle;
-  const displayTitle = style && !mainTitle.includes(style) ? `${mainTitle} (${style})` : mainTitle;
+  const mainTitle = customHeadline || fallbackTitle;
+  const displayTitle = customHeadline
+    ? customHeadline
+    : (style && !mainTitle.includes(style) ? `${mainTitle} (${style})` : mainTitle);
+  const displayTitleHtml = displayTitle.split('\n').map(esc).join('<br>');
   const compLine = buildComplementaryDetailTitle(p).replace(/\s*\(\d{5,8}\)\s*$/, '').trim();
   const styleLine = buildSmartstoreStyleLine(p, keywords, { maxKeywords: 4 });
 
@@ -149,7 +153,7 @@ function buildHeaderRichHtml(p, keywords = []) {
 
   const html = [
     `<p style="margin:0 0 6px;text-align:center;font-size:13px;line-height:1.45;color:#9b1c24;font-weight:700;"><span style="color:#9b1c24;font-size:13px;"><strong>롯데백화점 동탄점 · 지오다노 공식 매장</strong></span></p>`,
-    `<p style="margin:0 0 8px;text-align:center;font-size:24px;line-height:1.38;color:#111111;font-weight:800;letter-spacing:-0.4px;"><span style="color:#111111;font-size:24px;"><strong>${esc(displayTitle)}</strong></span></p>`,
+    `<p data-template-main-title="1" style="margin:0 0 8px;text-align:center;font-size:24px;line-height:1.38;color:#111111;font-weight:800;letter-spacing:-0.4px;"><span style="color:#111111;font-size:24px;"><strong>${displayTitleHtml}</strong></span></p>`,
     ...(subLines.length
       ? [`<p style="margin:0 0 8px;text-align:center;font-size:14px;line-height:1.55;color:#555555;"><span style="color:#555555;font-size:14px;">${subLines.map(esc).join('<br>')}</span></p>`]
       : []),
@@ -383,6 +387,9 @@ function buildStoreTrustInfoRichHtml() {
 }
 
 export function buildSmartstoreDetail(p, options = {}) {
+  if (p?.smartstoreDetail?.style && String(p.smartstoreDetail.style) !== String(p?.style || '')) {
+    throw Error('다른 품번의 스마트스토어 상세 자료는 사용할 수 없습니다.');
+  }
   const assetBase = options.assetBase || TEMPLATE_ASSET_BASE;
   const imageUrl = options.imageUrl || (src => src);
   const points = resolveSellingPointsList(p);
@@ -483,11 +490,12 @@ export function buildSmartstoreDetail(p, options = {}) {
   // 6. 본사 공식 상세 원본
   if (officialKeys.length) {
     const offHead = buildOfficialHeadingRichHtml();
-    body += `<section data-official-detail="1" class="se-block se-pad" data-crawl="readable"><span class="crawl-tag">본사 공식 원본 (업로드 시 6500px 기준 2등분 JPEG)</span>${offHead.richHtml}</section>`;
+    body += `<section data-official-detail="1" class="se-block" data-crawl="readable">`
+      + `<div class="se-pad"><span class="crawl-tag">본사 공식 원본 (업로드 시 6500px 기준 2등분 JPEG)</span>${offHead.richHtml}</div>`;
     for (const key of officialKeys) {
       body += `<figure class="se-media"><img src="${esc(imageUrl(p.images[key]))}" alt="공식 상세 ${esc(key)}" /></figure>`;
     }
-    body += `<hr class="se-hr" />`;
+    body += `</section><hr class="se-hr" />`;
   } else {
     body += `<div data-official-detail="1"></div>`;
   }
@@ -564,6 +572,8 @@ export function buildSmartstoreDetail(p, options = {}) {
   return {
     html: body,
     style: styleCss,
+    points,
+    template: SMARTSTORE_NATIVE_TEMPLATE_VERSION,
     templateVariant: 3,
     templateLabel: '템플릿 3 (네이티브)',
   };
@@ -709,6 +719,25 @@ async function renderSinglePhotoJpeg(filePath, outPath, { width = 860, quality =
   return outPath;
 }
 
+async function renderTopLogoJpeg(logoPath, outPath, { canvasWidth = 860, canvasHeight = 76, logoHeight = 36, quality = 94 } = {}) {
+  const raw = await readFileWithRetry(logoPath);
+  const resized = await sharp(raw, { limitInputPixels: false })
+    .resize({ height: logoHeight, withoutEnlargement: true })
+    .png()
+    .toBuffer();
+  const meta = await sharp(resized).metadata();
+  const left = Math.max(0, Math.round((canvasWidth - (meta.width || 0)) / 2));
+  const top = Math.max(0, Math.round((canvasHeight - (meta.height || 0)) / 2));
+  const out = await sharp({
+    create: { width: canvasWidth, height: canvasHeight, channels: 3, background: { r: 255, g: 255, b: 255 } },
+  })
+    .composite([{ input: resized, left, top }])
+    .jpeg({ quality, mozjpeg: true })
+    .toBuffer();
+  await writeFile(outPath, out);
+  return outPath;
+}
+
 async function renderCardSectionJpeg(sectionHtml, selector, outPath, { signal } = {}) {
   signal?.throwIfAborted();
   if (!sectionHtml) return null;
@@ -843,6 +872,13 @@ export async function prepareSmartstoreNativeUploadBundle(p, folder, workRoot, {
   }
 
   // 1. 최상단 롯데백화점 정품 로고 + SEO/GEO 헤더
+  const topLogoSrc = path.join(templateDir, 'lotte-department-official.png');
+  try {
+    await access(topLogoSrc);
+    const logoOut = path.join(destDir, `${slug}-00-롯데백화점로고.jpg`);
+    await renderTopLogoJpeg(topLogoSrc, logoOut);
+    pushImageBlock(logoOut, { layout: 'fit' });
+  } catch {}
   const header = buildHeaderRichHtml(p, keywords);
   blocks.push({ type: 'richText', label: '최상단 SEO·GEO 헤더', plainText: header.plainText, richHtml: header.richHtml });
 
