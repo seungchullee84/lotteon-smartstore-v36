@@ -77,6 +77,8 @@ test('템플릿 3 HTML은 수동 저장 마커 3종을 포함하고 includeNavig
   const preview = buildSmartstoreDetail(p);
   assert.match(preview.html, /class="native-meta-bar"/);
   assert.match(preview.html, /lotte-department-official\.png[\s\S]*giordano-official\.png/);
+  assert.match(preview.html, /data-top-shipping-strip="1"/);
+  assert.match(preview.html, /data-shipping-compare-card="1"/);
   assert.match(preview.html, /font-size:24px[^>]*><strong>09 블랙<\/strong>/);
   assert.match(preview.html, /data-official-detail="1"/);
   assert.match(preview.html, /data-store-banner="1"/);

@@ -386,6 +386,56 @@ function buildStoreTrustInfoRichHtml() {
   return { plainText: plainLines.join('\n'), richHtml };
 }
 
+function buildTopShippingStripHtml() {
+  return `<div data-top-shipping-strip="1" style="width:100%;background:#141414;border-left:6px solid #9b1c24;padding:24px 36px;display:flex;align-items:center;justify-content:flex-start;gap:16px;box-sizing:border-box;">`
+    + `<span data-strip-badge="1" style="display:inline-block;padding:8px 16px;background:#9b1c24;color:#ffffff;font-size:21px;font-weight:800;letter-spacing:-0.3px;white-space:nowrap;flex-shrink:0;">동탄점 단독 · 주 7일 출고</span>`
+    + `<span data-strip-copy="1" style="font-size:23px;font-weight:700;color:#ffffff;letter-spacing:-0.4px;line-height:1.35;">토·일·공휴일도 오전 11:30 이전 결제 시 매장 직출고</span>`
+    + `</div>`;
+}
+
+function buildShippingCompareCardHtml() {
+  const weekdays = ['월', '화', '수', '목', '금']
+    .map(d => `<div data-cal-day="weekday" style="background:#ffffff;border:1px solid #d8d2c6;padding:16px 4px;text-align:center;">`
+      + `<div style="font-size:24px;font-weight:800;color:#222222;margin-bottom:4px;">${d}</div>`
+      + `<div style="font-size:17px;font-weight:600;color:#666666;">당일출고</div>`
+      + `</div>`)
+    .join('');
+  const weekend = ['토', '일']
+    .map(d => `<div data-cal-day="weekend" style="background:#9b1c24;border:1px solid #9b1c24;padding:16px 4px;text-align:center;">`
+      + `<div style="font-size:24px;font-weight:800;color:#ffffff;margin-bottom:4px;">${d}</div>`
+      + `<div style="font-size:17px;font-weight:800;color:#fde8e9;">주말출고</div>`
+      + `</div>`)
+    .join('');
+  return `<section data-shipping-compare-card="1" style="width:100%;background:#f7f5f0;border-top:3px solid #141414;border-bottom:1px solid #dcd6ca;padding:54px 46px 46px;color:#141414;box-sizing:border-box;">`
+    + `<div data-ship-head="1" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;">`
+    + `<span class="ss1-en" style="font-size:20px;font-weight:700;letter-spacing:1.4px;color:#9b1c24;">WHY DONGTAN LOTTE · 7 DAYS SHIPPING</span>`
+    + `<span style="font-size:20px;font-weight:700;color:#666666;">타 매장과의 가장 큰 차이</span>`
+    + `</div>`
+    + `<h2 style="margin:0 0 14px;font-size:44px;font-weight:800;line-height:1.28;letter-spacing:-1px;color:#111111;">같은 지오다노,<br>주말·공휴일에도 쉬지 않고 보냅니다.</h2>`
+    + `<p data-ship-sub="1" style="margin:0 0 34px;font-size:24px;font-weight:500;color:#4a4742;line-height:1.5;">평일·주말·공휴일 구분 없이 <strong style="color:#9b1c24;font-weight:800;">오전 11:30 이전 결제 시 당일 백화점 매장 직출고</strong></p>`
+    + `<div style="margin-bottom:32px;">`
+    + `<div data-cal-head="1" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;">`
+    + `<span style="font-size:21px;font-weight:700;color:#333333;">동탄롯데 지오다노 출고 요일</span>`
+    + `<span style="font-size:20px;font-weight:700;color:#9b1c24;">토 · 일 · 공휴일 모두 출고</span>`
+    + `</div>`
+    + `<div data-cal-grid="1" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;">${weekdays}${weekend}</div>`
+    + `</div>`
+    + `<div data-ship-compare="1" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:28px;">`
+    + `<div style="background:#ece9e2;border:1px solid #dad4c8;padding:26px;">`
+    + `<div style="font-size:19px;font-weight:700;color:#777777;margin-bottom:8px;">일반 쇼핑몰 · 타 매장</div>`
+    + `<div data-compare-title="1" style="font-size:27px;font-weight:800;color:#555555;margin-bottom:14px;line-height:1.3;">금 오후 ~ 주말 주문 시<br>월요일에 출고 시작</div>`
+    + `<div data-compare-desc="1" style="font-size:21px;font-weight:500;color:#666666;line-height:1.5;border-top:1px solid #d5cfc3;padding-top:14px;">주말·공휴일 택배 마감 휴무<br>보통 <strong>화~수요일</strong> 수령</div>`
+    + `</div>`
+    + `<div style="background:#141414;border:1px solid #141414;padding:26px;color:#ffffff;">`
+    + `<div style="font-size:19px;font-weight:700;color:#e5a9ac;margin-bottom:8px;">롯데백화점 동탄점 지오다노</div>`
+    + `<div data-compare-title="1" style="font-size:27px;font-weight:800;color:#ffffff;margin-bottom:14px;line-height:1.3;">토·일·공휴일 11:30 전 결제<br><span style="color:#ff8a90;">주말에도 당일 직출고</span></div>`
+    + `<div data-compare-desc="1" style="font-size:21px;font-weight:500;color:#d6d2cb;line-height:1.5;border-top:1px solid rgba(255,255,255,0.16);padding-top:14px;">주말에 기다리지 않고 바로 출발<br>빠르면 <strong style="color:#ffffff;">다음 날 ~ 월요일</strong> 수령</div>`
+    + `</div>`
+    + `</div>`
+    + `<p data-ship-note="1" style="margin:0;font-size:20px;font-weight:500;color:#6b6760;line-height:1.55;">※ 백화점 정기휴무일 제외 · 매장 재고 소진 시 타 점포 수급으로 2~3일 소요 · 주말 출고 건은 택배사 일정에 따라 월요일 수령 가능</p>`
+    + `</section>`;
+}
+
 function buildStoreBannerCardHtml() {
   return `<section data-store-banner-card="1" style="width:100%;background:#141414;border-top:4px solid #9b1c24;padding:52px 52px 50px;position:relative;overflow:hidden;box-sizing:border-box;">`
     + `<div data-banner-head="1" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding-bottom:22px;border-bottom:1px solid rgba(255,255,255,0.14);margin-bottom:32px;">`
@@ -448,12 +498,16 @@ export function buildSmartstoreDetail(p, options = {}) {
     + `</div>`;
   body += `<section class="se-block se-pad" data-crawl="readable"><span class="crawl-tag">SEO · GEO 최상단 헤더 (네이티브 텍스트)</span>${header.richHtml}</section>`;
 
-  // 2. 대표 히어로 사진 1장
+  // 2. 대표 히어로 사진 1장 + ① 상단 1초 각인 주 7일 출고 바
   if (heroSrc) {
     const heroCap = wearing ? `동탄롯데 매장 실물 촬영 · ${wearing}` : '동탄롯데 매장 실물 촬영';
     body += `<figure class="se-media" data-crawl="readable"><img src="${esc(imageUrl(heroSrc))}" alt="${esc(heroCap)}" />`
       + `<figcaption class="se-cap">${esc(heroCap)}</figcaption></figure>`;
   }
+  body += `<div class="se-top-shipping-strip" data-crawl="readable">`
+    + `<span class="crawl-tag" style="margin:8px 36px 4px;">동탄점 단독 주 7일 출고 · 상단 1초 각인 바</span>`
+    + buildTopShippingStripHtml()
+    + `</div>`;
 
   // 3. 핵심 소구점 (네이티브 텍스트/인용구)
   if (points.length) {
@@ -517,10 +571,10 @@ export function buildSmartstoreDetail(p, options = {}) {
     body += `<div data-official-detail="1"></div>`;
   }
 
-  // 6-2. 주 7일 당일 출고 안내 (독립 스톤 톤 카드 JPEG 1장)
+  // 6-2. 주 7일 당일 출고 차별점 비교 카드 (②-A안 웜 스톤 7일 캘린더 + 좌우 비교)
   body += `<div class="se-shipping-card" data-crawl="readable">`
-    + `<span class="crawl-tag" style="margin:12px 36px 0;">동탄점 주 7일 당일 출고 안내 (독립 카드 JPEG 1장)</span>`
-    + darkShippingPromoSection()
+    + `<span class="crawl-tag" style="margin:12px 36px 0;">동탄점 주 7일 당일 출고 차별점 비교 카드 (독립 JPEG 1장)</span>`
+    + buildShippingCompareCardHtml()
     + `</div><hr class="se-hr" />`;
 
   // 7. 스토어 링크 배너 1장(2안 딥 차콜 풀폭 백화점 배너) + 동탄롯데백화점 매장 실사 신뢰 섹션
@@ -584,7 +638,24 @@ export function buildSmartstoreDetail(p, options = {}) {
       .se-pad { padding: 10px 18px; }
       .se-media.se-fit { padding: 8px 18px; }
       .se-size-guide-card section[data-size-guide],
-      .se-shipping-card section[data-shipping-promo] { padding: 24px 16px !important; }
+      .se-shipping-card section[data-shipping-promo],
+      .se-shipping-card section[data-shipping-compare-card] { padding: 24px 16px !important; }
+      .se-top-shipping-strip [data-top-shipping-strip] { padding: 14px 16px !important; flex-direction: column !important; align-items: flex-start !important; gap: 8px !important; }
+      .se-top-shipping-strip [data-strip-badge] { font-size: 13px !important; padding: 5px 10px !important; }
+      .se-top-shipping-strip [data-strip-copy] { font-size: 14px !important; }
+      .se-shipping-card section[data-shipping-compare-card] h2 { font-size: 24px !important; }
+      .se-shipping-card [data-ship-head] span,
+      .se-shipping-card [data-cal-head] span { font-size: 12px !important; }
+      .se-shipping-card [data-ship-sub] { font-size: 14px !important; margin-bottom: 18px !important; }
+      .se-shipping-card [data-cal-grid] { gap: 4px !important; }
+      .se-shipping-card [data-cal-day] { padding: 8px 2px !important; }
+      .se-shipping-card [data-cal-day] > div:first-child { font-size: 14px !important; }
+      .se-shipping-card [data-cal-day] > div:last-child { font-size: 10px !important; }
+      .se-shipping-card [data-ship-compare] { grid-template-columns: 1fr !important; gap: 10px !important; margin-bottom: 16px !important; }
+      .se-shipping-card [data-ship-compare] > div { padding: 16px !important; }
+      .se-shipping-card [data-compare-title] { font-size: 17px !important; }
+      .se-shipping-card [data-compare-desc],
+      .se-shipping-card [data-ship-note] { font-size: 13px !important; }
       .se-store-banner-card section[data-store-banner-card] { padding: 28px 20px !important; }
       .se-store-banner-card [data-banner-head] span { font-size: 13px !important; letter-spacing: 0.8px !important; }
       .se-store-banner-card [data-banner-body] { flex-direction: column !important; align-items: flex-start !important; gap: 18px !important; }
@@ -895,8 +966,12 @@ async function renderSizeGuideCardJpeg(p, outPath, { rootDir, wearing = '', sign
   return renderCardSectionJpeg(sectionHtml, 'section[data-size-guide]', outPath, { rootDir, signal });
 }
 
+async function renderTopShippingStripJpeg(outPath, { rootDir, signal } = {}) {
+  return renderCardSectionJpeg(buildTopShippingStripHtml(), 'div[data-top-shipping-strip]', outPath, { rootDir, signal });
+}
+
 async function renderShippingPromoCardJpeg(outPath, { rootDir, signal } = {}) {
-  return renderCardSectionJpeg(darkShippingPromoSection(), 'section[data-shipping-promo]', outPath, { rootDir, signal });
+  return renderCardSectionJpeg(buildShippingCompareCardHtml(), 'section[data-shipping-compare-card]', outPath, { rootDir, signal });
 }
 
 async function renderStoreBannerCardJpeg(outPath, { rootDir, signal } = {}) {
@@ -981,7 +1056,7 @@ export async function prepareSmartstoreNativeUploadBundle(p, folder, workRoot, {
   const header = buildHeaderRichHtml(p, keywords);
   blocks.push({ type: 'richText', label: '최상단 SEO·GEO 헤더', plainText: header.plainText, richHtml: header.richHtml });
 
-  // 2. 히어로 대표 사진 1장 + (선택) 공통 MP4 영상
+  // 2. 히어로 대표 사진 1장 + ① 상단 1초 각인 주 7일 출고 바 + (선택) 공통 MP4 영상
   const colorGroups = resolveColorGroups(p);
   const wearing = cleanInline(mannequinWearingNote(p));
   const heroSrc = detail.heroImage || colorGroups[0]?.files?.[0] || p?.images?.main || null;
@@ -1001,6 +1076,14 @@ export async function prepareSmartstoreNativeUploadBundle(p, folder, workRoot, {
   } else if (video) {
     blocks.push({ type: 'video', label: '공통 브랜드 영상' });
   }
+  try {
+    signal?.throwIfAborted();
+    const stripOut = path.join(destDir, `${slug}-00-주7일출고띠.jpg`);
+    const renderedStrip = await renderTopShippingStripJpeg(stripOut, { rootDir, signal });
+    if (renderedStrip) {
+      pushImageBlock(renderedStrip, { layout: 'extend' });
+    }
+  } catch {}
 
   // 3. 핵심 소구점 (네이티브 텍스트)
   const points = resolveSellingPointsList(p);
