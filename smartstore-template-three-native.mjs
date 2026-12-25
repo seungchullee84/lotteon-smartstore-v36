@@ -535,6 +535,10 @@ export function buildSmartstoreDetail(p, options = {}) {
     .crawl-tag { display: none; font-size: 12px; font-weight: 700; color: #047857; background: #ecfdf5; border: 1px solid #6ee7b7; border-radius: 4px; padding: 2px 8px; margin-bottom: 8px; }
     .native-crawler-chk:checked ~ .se-native-root [data-crawl="readable"] { outline: 2px dashed #10b981; outline-offset: -2px; background-color: rgba(16, 185, 129, 0.04); }
     .native-crawler-chk:checked ~ .se-native-root .crawl-tag { display: inline-block; }
+    @media (max-width: 520px) {
+      .se-pad { padding: 10px 18px; }
+      .se-media.se-fit { padding: 8px 18px; }
+    }
   `;
 
   return {
