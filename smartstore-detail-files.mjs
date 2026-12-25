@@ -76,7 +76,7 @@ function loadStaticTemplateAssets(){
    const entries=await Promise.all(
     TEMPLATE_ASSET_NAMES.filter(n=>!n.endsWith('.ttf')).map(async name=>{
      const b64=(await readFile(path.join(assetsRoot,name))).toString('base64');
-     return [TEMPLATE_ASSET_BASE+name,'data:image/'+(name.endsWith('.png')?'png':'jpeg')+';base64,'+b64];
+     return [TEMPLATE_ASSET_BASE+name,'data:image/'+(name.endsWith('.png')?'png':name.endsWith('.gif')?'gif':'jpeg')+';base64,'+b64];
     })
    );
    const fontUrl='data:font/ttf;base64,'+(await readFile(path.join(assetsRoot,'GowunDodum-Regular.ttf'))).toString('base64');

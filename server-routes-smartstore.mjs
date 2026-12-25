@@ -570,7 +570,7 @@ export function createSmartstoreRoutes({
         return true;
       }
       res.writeHead(200, {
-        'Content-Type': name.endsWith('.ttf') ? 'font/ttf' : name.endsWith('.png') ? 'image/png' : 'image/jpeg',
+        'Content-Type': name.endsWith('.ttf') ? 'font/ttf' : name.endsWith('.png') ? 'image/png' : name.endsWith('.gif') ? 'image/gif' : 'image/jpeg',
         'Cache-Control': 'no-store',
       });
       res.end(await readFile(path.join(root, 'public', 'smartstore-template', name)));
