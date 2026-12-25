@@ -180,14 +180,15 @@ test('템플릿 3 네이티브 업로드 번들은 기본/includeBrandVideo:fals
     assert.equal(bDefault.video, null);
     assert.equal(bDefault.blocks.some(b => b.type === 'video'), false);
 
-    // 최상단 공식 로고(좌 롯데백화점·우 지오다노)가 첫 번째 이미지 블록(index 0, 860×84 JPEG)으로 포함되고 배너 링크 인덱스가 일치하는지 검증
+    // 최상단 공식 로고(좌 롯데백화점·우 지오다노)가 첫 번째 이미지 블록(index 0, 860×104 JPEG)으로 포함되고 여백 spacer 뒤 헤더가 오는지 검증
     assert.equal(bDefault.blocks[0].type, 'image');
     assert.equal(bDefault.blocks[0].index, 0);
     assert.match(path.basename(bDefault.files[0]), /롯데지오다노로고\.jpg$/);
     const logoMeta = await sharp(bDefault.files[0]).metadata();
     assert.equal(logoMeta.width, 860);
-    assert.equal(logoMeta.height, 84);
-    assert.equal(bDefault.blocks[1].type, 'richText');
+    assert.equal(logoMeta.height, 104);
+    assert.equal(bDefault.blocks[1].type, 'spacer');
+    assert.equal(bDefault.blocks[2].type, 'richText');
     assert.ok(bDefault.bannerLink && bDefault.files[bDefault.bannerLink.index] === bDefault.bannerLink.file);
 
     // 여성 상품 + 명시적 includeVideo:true 일 때 videoOptions가 women.mp4로 설정되는지 검증
