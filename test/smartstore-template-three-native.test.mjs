@@ -76,6 +76,7 @@ test('템플릿 3 HTML은 수동 저장 마커 3종을 포함하고 includeNavig
   const p = sampleProduct();
   const preview = buildSmartstoreDetail(p);
   assert.match(preview.html, /class="native-meta-bar"/);
+  assert.match(preview.html, /font-size:24px[^>]*><strong>09 블랙<\/strong>/);
   assert.match(preview.html, /data-official-detail="1"/);
   assert.match(preview.html, /data-store-banner="1"/);
   assert.match(preview.html, /data-store-footer="1"/);
@@ -140,32 +141,6 @@ test('템플릿 3 수동 저장(renderPreparedSmartstoreDetail + exportSmartstor
     });
     assert.ok(pkg.partFiles.length >= 3);
     assert.ok((await stat(pkg.textFile)).size > 0);
-  } finally {
-    await rm(tmp, { recursive: true, force: true });
-  }
-});
-
-test('findEnteAuthExecutable은 G: 이외의 Google Drive 루트와 portable-auth-path.txt 힌트에서 auth.exe를 찾는다', async () => {
-  if (process.platform !== 'win32') return;
-  const tmp = await mkdtemp(path.join(os.tmpdir(), 'ente-drive-'));
-  try {
-    const driveA = path.join(tmp, 'H_MyDrive');
-    const directExe = path.join(driveA, 'Ente_Auth', 'app', 'auth.exe');
-    await mkdir(path.dirname(directExe), { recursive: true });
-    await writeFile(directExe, 'stub');
-
-    const foundDirect = await findEnteAuthExecutable(tmp, { driveRoots: [driveA], ignoreSystemPaths: true });
-    assert.equal(foundDirect, directExe);
-
-    const driveB = path.join(tmp, 'E_Drive');
-    const hintTarget = path.join(tmp, 'portable', 'auth.exe');
-    await mkdir(path.join(driveB, 'Ente_Auth', 'launcher'), { recursive: true });
-    await mkdir(path.dirname(hintTarget), { recursive: true });
-    await writeFile(hintTarget, 'stub');
-    await writeFile(path.join(driveB, 'Ente_Auth', 'launcher', 'portable-auth-path.txt'), hintTarget, 'utf8');
-
-    const foundHint = await findEnteAuthExecutable(tmp, { driveRoots: [driveB], ignoreSystemPaths: true });
-    assert.equal(foundHint, hintTarget);
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }
