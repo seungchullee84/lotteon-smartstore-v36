@@ -230,7 +230,7 @@ function buildColorSectionHeaderRichHtml(p, groups) {
 }
 
 function buildColorTitleRichHtml(group) {
-  const html = `<p style="margin:20px 0 8px;font-size:24px;line-height:1.4;color:#141414;font-weight:800;letter-spacing:-0.2px;"><span style="color:#9b1c24;font-size:20px;">▪</span> <span style="color:#141414;font-size:24px;"><strong>${esc(group.label)}</strong></span></p>`;
+  const html = `<p style="margin:14px 0 6px;font-size:24px;line-height:1.4;color:#141414;font-weight:800;letter-spacing:-0.2px;"><span style="color:#9b1c24;font-size:20px;">▪</span> <span style="color:#141414;font-size:24px;"><strong>${esc(group.label)}</strong></span></p>`;
   return { plainText: group.label, richHtml: html };
 }
 
@@ -637,7 +637,7 @@ export function buildSmartstoreDetail(p, options = {}) {
     .se-h2 { margin: 0 0 12px; font-size: 20px; font-weight: 800; color: #111111; line-height: 1.4; }
     .se-quote { margin: 10px 0; padding: 6px 0 6px 16px; border-left: 3px solid #9b1c24; color: #555555; }
     .se-quote strong { color: #111111; }
-    .se-hr { margin: 28px 0; border: 0; border-top: 1px solid #d4d4d8; width: 100%; }
+    .se-hr { margin: 18px 0; border: 0; border-top: 1px solid #d4d4d8; width: 100%; }
     .se-media { margin: 0 0 8px; }
     .se-media img { display: block; width: 100%; height: auto; }
     .se-media.se-fit { padding: 8px 36px; }
@@ -1192,7 +1192,7 @@ export async function prepareSmartstoreNativeUploadBundle(p, folder, workRoot, {
     blocks.push({ type: 'richText', label: '색상별 실착 안내', plainText: secHead.plainText, richHtml: secHead.richHtml });
 
     for (const g of colorGroups) {
-      blocks.push({ type: 'spacer', lines: 2 });
+      blocks.push({ type: 'spacer', lines: 1 });
       const titleBlock = buildColorTitleRichHtml(g);
       blocks.push({ type: 'richText', label: `${g.label} 소제목`, plainText: titleBlock.plainText, richHtml: titleBlock.richHtml });
       const rowFiles = renderedColorRowsMap.get(g.color) || [];
@@ -1267,7 +1267,7 @@ export async function prepareSmartstoreNativeUploadBundle(p, folder, workRoot, {
     fallbackTextHtml: specFaq.specFallbackHtml,
   });
   if (specFaq.faqText) {
-    blocks.push({ type: 'spacer', lines: 2 });
+    blocks.push({ type: 'spacer', lines: 1 });
     blocks.push({
       type: 'richText',
       label: '자주 묻는 질문 · 구매혜택 · 출고/교환 안내',

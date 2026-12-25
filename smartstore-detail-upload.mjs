@@ -744,7 +744,6 @@ export async function uploadSmartstoreNativeBlocks(page,parts,{check:checkForm=(
   await ensureTrailingEditorTextComponent(editor,{check});
   await focusSmartstoreEditorInput(editor,{check});
   await editor.keyboard.press('End').catch(()=>{});
-  await editor.keyboard.press('Enter').catch(()=>{});
   const beforeHr=await editor.locator('.se-component.se-horizontalLine').count().catch(()=>0);
   let insertedLong=false;
   // 1순위: ONE 툴바 구분선 드롭다운을 열어 긴 선(line1 = 전체 폭 얇은 실선, 폴백 line2) 직접 삽입
@@ -797,7 +796,6 @@ export async function uploadSmartstoreNativeBlocks(page,parts,{check:checkForm=(
   await ensureTrailingEditorTextComponent(editor,{check});
   await focusSmartstoreEditorInput(editor,{check});
   await editor.keyboard.press('End').catch(()=>{});
-  await editor.keyboard.press('Enter').catch(()=>{});
   await editor.evaluate(()=>new Promise(requestAnimationFrame)).catch(()=>{});
  };
 
@@ -847,11 +845,6 @@ export async function uploadSmartstoreNativeBlocks(page,parts,{check:checkForm=(
     await ensureTrailingEditorTextComponent(editor,{check});
     const empty=editor.locator('.se-component.se-text .se-text-paragraph').filter({visible:true}).last();
     if(await empty.count())await focusSmartstoreEditorInput(editor,{check});
-    if(block.isBanner&&imgIndex>0){
-     await editor.keyboard.press('End').catch(()=>{});
-     await editor.keyboard.press('Enter').catch(()=>{});
-     await editor.evaluate(()=>new Promise(requestAnimationFrame)).catch(()=>{});
-    }
     await attachSmartstorePhoto(editor,block.file,{check});
     await waitDetailImage(editor,imgIndex,block.file);
     await applySmartstoreImageLayout(editor,editor.locator('.se-component.se-image img').nth(imgIndex),{
