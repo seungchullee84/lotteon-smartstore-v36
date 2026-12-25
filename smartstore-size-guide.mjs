@@ -30,6 +30,12 @@ export const BOTTOM_FIT_STYLES=Object.freeze([
  {key:'slim',label:'슬림 · 테이퍼드'},
 ]);
 
+export const SIZE_GUIDE_SEASONS=Object.freeze([
+ {key:'spring_fall',label:'봄·가을'},
+ {key:'summer',label:'여름'},
+ {key:'winter',label:'겨울'},
+]);
+
 const STAFF_BOTTOM_NOTES=Object.freeze({
  straight:Object.freeze({
   slim:Object.freeze([
@@ -145,7 +151,7 @@ export const STAFF_FIT_NOTES_BY_KIND=Object.freeze({
    {id:'top-regular-1',label:'평소 호수 그대로',text:'어깨랑 품이 딱 정사이즈로 떨어지네요. 고민 없이 평소 입으시던 호수 그대로 가시면 무난합니다.'},
    {id:'top-regular-2',label:'호불호 없는 기본핏',text:'너무 붙지도 않고 크지도 않은 딱 기본 핏이에요. 입어보면 제일 손이 자주 가는 그런 스타일이더라고요.'},
    {id:'top-regular-3',label:'팔·어깨 움직임 편함',text:'팔 들어 올리거나 움직일 때 어깨가 당기지 않고 기장도 적당해서 데일리로 입기 정말 편했어요.'},
-   {id:'top-regular-4',label:'단품·이너 다 무난',text:'단독으로 입어도 허전하지 않고, 추울 때 아우터 안에 입어도 끼지 않는 딱 좋은 정사이즈예요.'},
+   {id:'top-regular-4',label:'단품·이너 다 무난',text:'단독으로 입어도 허전하지 않고, 겉옷 안에 받쳐 입어도 끼지 않는 딱 좋은 정사이즈예요.'},
    {id:'top-regular-5',label:'넉넉하게 입으려면 업',text:'평소 호수로 깔끔하게 맞는데, 요즘처럼 살짝 여유 있게 입고 싶으시면 한 치수 업하셔도 예뻐요.'},
    {id:'top-regular-6',label:'기장감 딱 적당함',text:'기장이 너무 길지도 짧지도 않아서 바지 밖으로 꺼내 입어도 넣어 입어도 둘 다 자연스럽더라고요.'},
    {id:'top-regular-7',label:'깔끔한 출근·데일리',text:'단정하게 떨어지는 핏이라 슬랙스에 입으면 출근룩, 청바지에 입으면 주말룩으로 두루 쓰기 좋아요.'},
@@ -166,7 +172,7 @@ export const STAFF_FIT_NOTES_BY_KIND=Object.freeze({
   slim:Object.freeze([
    {id:'outer-slim-1',label:'두꺼운 이너엔 업',text:'슬림하게 딱 떨어지는 아우터예요. 안에 두꺼운 맨투맨이나 니트 입으실 거면 한 치수 올리시는 게 편해요.'},
    {id:'outer-slim-2',label:'얇은 이너에 딱 깔끔',text:'얇은 긴팔티나 가벼운 니트 위에 걸치니까 어깨랑 품이 군더더기 없이 깔끔하게 잡히더라고요.'},
-   {id:'outer-slim-3',label:'코트 안 이너 아우터',text:'부피가 크지 않고 단정하게 붙는 편이라 한겨울엔 코트 안에 이너 아우터로 겹쳐 입기도 좋아요.'},
+   {id:'outer-slim-3',label:'겹쳐입기 이너 아우터',text:'부피가 크지 않고 단정하게 붙는 편이라 겉옷 안에 이너 아우터로 겹쳐 입기도 좋아요.'},
    {id:'outer-slim-4',label:'정핏 vs 여유 선택',text:'평소 호수 입으면 딱 맞게 감기는 느낌이고, 넉넉하게 툭 걸치고 싶으시면 한 사이즈 업 추천해요.'},
    {id:'outer-slim-5',label:'부해 보이지 않아 굿',text:'아우터 입으면 덩치 커 보이는 게 싫은 분들께 딱이에요. 라인이 단정해서 출근용으로도 좋았어요.'},
    {id:'outer-slim-6',label:'잠갔을 때 단정함',text:'앞을 다 잠갔을 때 핏이 딱 잡히는 스타일이라 안에 얇게 입으면 정사이즈, 두껍게 입으면 업하세요.'},
@@ -176,7 +182,7 @@ export const STAFF_FIT_NOTES_BY_KIND=Object.freeze({
   regular:Object.freeze([
    {id:'outer-regular-1',label:'기본 니트 위 정사이즈',text:'기본 니트나 맨투맨 위에 평소 호수 걸쳐봤는데 딱 깔끔하게 맞았어요. 정사이즈로 가시면 무난해요.'},
    {id:'outer-regular-2',label:'어깨·소매 딱 떨어짐',text:'어깨선이랑 소매 길이가 과하지 않고 정석대로 떨어져서 평소 입던 사이즈 그대로 추천합니다.'},
-   {id:'outer-regular-3',label:'두꺼운 후드엔 업',text:'기본 이너엔 정사이즈가 제일 예쁘고, 두툼한 기모 후드 자주 껴입으시면 한 치수 업하시면 여유로워요.'},
+   {id:'outer-regular-3',label:'두꺼운 이너엔 업',text:'기본 이너엔 정사이즈가 제일 예쁘고, 두툼한 후드나 니트 자주 껴입으시면 한 치수 업하시면 여유로워요.'},
    {id:'outer-regular-4',label:'암홀 편해서 손 자주 감',text:'입고 팔 움직여보니 어깨랑 암홀이 끼지 않고 편해서 매일 출근길에 툭 걸치기 좋겠더라고요.'},
    {id:'outer-regular-5',label:'부하지 않은 깔끔 핏',text:'평소 호수로 입었을 때 부해 보이지 않고 전체 비율이 가장 단정하게 떨어지는 아우터예요.'},
    {id:'outer-regular-6',label:'잠가도 열어도 예쁨',text:'지퍼나 단추를 다 잠가도 답답하지 않고, 풀어서 걸쳐도 핏이 깔끔해서 코디하기 편했어요.'},
@@ -186,12 +192,12 @@ export const STAFF_FIT_NOTES_BY_KIND=Object.freeze({
   loose:Object.freeze([
    {id:'outer-loose-1',label:'두꺼운 후드도 넉넉',text:'품이랑 암홀이 넉넉하게 나와서 안에 두꺼운 후드나 두툼한 니트 껴입어도 전혀 안 끼더라고요.'},
    {id:'outer-loose-2',label:'평소 호수로 오버핏',text:'여유 있는 오버핏 아우터라 평소 사이즈 그대로 입으시면 자연스럽게 멋스러운 핏이 나와요.'},
-   {id:'outer-loose-3',label:'겨울 겹쳐입기 최고',text:'어깨랑 품 공간이 넉넉해서 한겨울에 여러 겹 껴입고 걸쳐도 팔 움직임이 참 편했어요.'},
+   {id:'outer-loose-3',label:'겹쳐입기 팔 편함',text:'어깨랑 품 공간이 넉넉해서 안에 여러 겹 껴입고 걸쳐도 팔 움직임이 참 편했어요.'},
    {id:'outer-loose-4',label:'체형 안 타는 여유핏',text:'넉넉하게 툭 걸치는 스타일이라 체형에 크게 구애받지 않고 누구나 편하게 입기 좋을 것 같아요.'},
    {id:'outer-loose-5',label:'딱 맞게는 다운',text:'품이 꽤 여유롭게 나온 아우터라서 정핏으로 단정하게 입고 싶으시면 한 치수 다운도 괜찮아요.'},
    {id:'outer-loose-6',label:'툭 걸쳐도 멋스러움',text:'일부러 사이즈 업 안 하셔도 적당히 넉넉해서 편한 바지나 트레이닝복 위에 툭 걸치기 좋아요.'},
    {id:'outer-loose-7',label:'소매·품 넉넉한 착용감',text:'안에 두꺼운 옷 입었을 때 겨드랑이가 꽉 끼는 게 싫으신 분들께 이 여유 핏 정말 추천해요.'},
-   {id:'outer-loose-8',label:'편안한 데일리 아우터',text:'전체적으로 여유가 있어서 활동하기 편하고, 겨울 내내 제일 자주 손이 갈 스타일이네요.'},
+   {id:'outer-loose-8',label:'편안한 데일리 아우터',text:'전체적으로 여유가 있어서 활동하기 편하고, 손이 제일 자주 갈 데일리 아우터네요.'},
   ]),
  }),
  bottom:STAFF_BOTTOM_NOTES.straight,
@@ -281,6 +287,291 @@ const LEGACY_PRESET_TEXTS=new Set([
 export const STAFF_FIT_NOTES_BY_FIT=STAFF_FIT_NOTES_BY_KIND.top;
 
 export const STAFF_FIT_NOTE_PRESETS=STAFF_FIT_NOTES_BY_KIND.top.regular;
+
+const SEASON_BOTTOM_NOTES=Object.freeze({
+ spring_fall:Object.freeze({
+  straight:Object.freeze({
+   slim:Object.freeze([
+    {id:'sf-bs-s1',label:'봄·가을 출근 정핏',text:'두껍지 않은 깔끔한 일자 바지라 봄·가을 셔츠랑 입으면 딱 단정해요. 여유 원하시면 한 치수 업하세요.'},
+    {id:'sf-bs-s2',label:'환절기 산뜻한 핏',text:'간절기에 가볍게 입기 좋은 슬림 일자핏이에요. 허리·골반이 살짝 잡히는 편이라 편하게 입으려면 업 추천해요.'},
+    {id:'sf-bs-s3',label:'로퍼·스니커즈 깔끔',text:'봄철 로퍼나 캔버스화에 맞춰 입어보니 밑단이 반듯하게 떨어지더라고요. 정핏 좋아하시면 그대로 가세요.'},
+   ]),
+   regular:Object.freeze([
+    {id:'sf-bs-r1',label:'봄·가을 매일 입기 굿',text:'적당한 두께감의 정석 일자핏이라 봄부터 초여름 전, 가을까지 쭉 돌려 입기 편하더라고요.'},
+    {id:'sf-bs-r2',label:'가디건·셔츠 찰떡',text:'봄·가을 셔츠나 얇은 가디건에 입어보니 허리부터 밑단까지 깔끔하게 떨어져요. 평소 사이즈 추천해요.'},
+    {id:'sf-bs-r3',label:'환절기 만능 기본바지',text:'간절기에 아침저녁으로 입기 딱 좋은 착용감이에요. 허리·허벅지 다 편해서 정사이즈로 무난합니다.'},
+   ]),
+   loose:Object.freeze([
+    {id:'sf-bs-l1',label:'봄 나들이 여유 일자',text:'가볍게 툭 떨어지는 여유 일자핏이라 봄철 나들이나 주말룩으로 입기 참 편하더라고요.'},
+    {id:'sf-bs-l2',label:'환절기 데일리 릴렉스',text:'허리랑 허벅지가 넉넉해서 간절기 맨투맨이나 바람막이랑 편하게 맞춰 입기 좋아요.'},
+    {id:'sf-bs-l3',label:'답답함 없는 봄 일자',text:'달라붙지 않고 산뜻하게 떨어지는 릴렉스 일자핏이라 평소 사이즈 입어도 아주 여유로워요.'},
+   ]),
+  }),
+  wide:Object.freeze({
+   slim:Object.freeze([
+    {id:'sf-bw-s1',label:'봄 크롭·가디건 찰떡',text:'허리는 딱 잡아주고 통은 시원하게 떨어지는 와이드라 봄철 짧은 가디건이나 자켓이랑 비율이 확 살아요.'},
+    {id:'sf-bw-s2',label:'간절기 단정 와이드',text:'허리선이 깔끔하게 맞는 와이드 핏이라 셔츠 넣어 입으실 거면 한 치수 여유 있게 고르시면 편해요.'},
+    {id:'sf-bw-s3',label:'산뜻한 하이웨이스트',text:'봄·가을 데일리로 입기 좋은 가벼운 와이드예요. 허리가 살짝 타이트한 편이라 애매하면 업 추천해요.'},
+   ]),
+   regular:Object.freeze([
+    {id:'sf-bw-r1',label:'봄·가을 멋스러운 와이드',text:'과하지 않게 툭 떨어지는 와이드 핏이라 봄·가을 셔츠나 얇은 니트만 입어도 코디가 금방 살아나요.'},
+    {id:'sf-bw-r2',label:'환절기 데일리 와이드',text:'허리는 딱 맞고 허벅지부터 밑단까지 시원하게 흐르는 와이드예요. 평소 허리 사이즈로 추천합니다.'},
+    {id:'sf-bw-r3',label:'스니커즈랑 산뜻하게',text:'간절기에 가벼운 스니커즈랑 신어보니 밑단 주름이 자연스럽게 잡히는 와이드라 실물이 더 예쁘더라고요.'},
+   ]),
+   loose:Object.freeze([
+    {id:'sf-bw-l1',label:'봄 꾸안꾸 루즈와이드',text:'허리랑 통 모두 넉넉한 와이드라서 봄철 얇은 티셔츠나 셔츠에 툭 걸쳐 입기 딱 좋더라고요.'},
+    {id:'sf-bw-l2',label:'나들이·외출 편한 와이드',text:'조이는 데 없이 넉넉하게 떨어지는 와이드 핏이라 봄·가을 장시간 외출할 때 정말 편해요.'},
+    {id:'sf-bw-l3',label:'여유 있는 간절기 핏',text:'전체적으로 여유가 큰 와이드라 평소 사이즈로 힙하게 입거나, 허리 남으면 한 치수 다운도 괜찮아요.'},
+   ]),
+  }),
+  slim:Object.freeze({
+   slim:Object.freeze([
+    {id:'sf-bt-s1',label:'봄 출근 슬림핏',text:'봄·가을 셔츠나 블레이저에 입기 딱 단정한 슬림 테이퍼드예요. 허벅지 있으시면 한 치수 업하세요.'},
+    {id:'sf-bt-s2',label:'발목 깔끔 테이퍼드',text:'밑단이 얄쌍하게 정리돼서 봄철 로퍼나 단화 신었을 때 발목 라인이 정말 깔끔하게 떨어져요.'},
+    {id:'sf-bt-s3',label:'산뜻한 정핏 슬림',text:'가볍게 감기는 슬림 핏이라 간절기 단정한 코디에 딱이에요. 여유 원하시면 한 사이즈 크게 추천해요.'},
+   ]),
+   regular:Object.freeze([
+    {id:'sf-bt-r1',label:'봄·가을 오피스 기본템',text:'두껍지 않고 매끄럽게 떨어지는 테이퍼드라 봄·가을 출근 바지로 제일 손이 자주 갈 것 같아요.'},
+    {id:'sf-bt-r2',label:'허벅지 편한 간절기핏',text:'허리랑 허벅지는 편하고 밑단만 깔끔하게 좁아져서 환절기 셔츠·가디건 어디에나 잘 어울리더라고요.'},
+    {id:'sf-bt-r3',label:'평소 사이즈 딱 깔끔',text:'봄철 운동화에도 구두에도 무난하게 떨어지는 테이퍼드 핏이에요. 평소 허리 치수 그대로 추천해요.'},
+   ]),
+   loose:Object.freeze([
+    {id:'sf-bt-l1',label:'여유로운 봄 테이퍼드',text:'허벅지에 여유가 잘 들어가 있어서 봄·가을 내내 답답함 없이 편하게 입기 좋은 테이퍼드예요.'},
+    {id:'sf-bt-l2',label:'단정한 주말 바지',text:'겉보기에 깔끔한 테이퍼드인데 안쪽 공간이 넉넉해서 간절기 주말 외출용으로 참 편하더라고요.'},
+    {id:'sf-bt-l3',label:'편안한 간절기 출근룩',text:'정장 바지처럼 끼지 않으면서 밑단은 정돈돼 있어서 봄·가을 출근룩으로 입기 딱 좋습니다.'},
+   ]),
+  }),
+ }),
+ summer:Object.freeze({
+  straight:Object.freeze({
+   slim:Object.freeze([
+    {id:'su-bs-s1',label:'여름엔 한 치수 업 편함',text:'슬림한 일자핏이라 땀 나는 한여름엔 한 치수 크게 입으시는 쪽이 허벅지에 덜 붙고 시원해요.'},
+    {id:'su-bs-s2',label:'여름 출근 깔끔 일자',text:'가볍고 단정하게 떨어지는 일자핏이라 여름철 반팔 셔츠나 카라티에 출근룩으로 깔끔하게 맞아요.'},
+    {id:'su-bs-s3',label:'덜 달라붙는 정핏',text:'평소 허리 그대로 입으면 딱 잡히고, 여름에 바람 잘 통하게 입으시려면 한 치수 업 추천해요.'},
+   ]),
+   regular:Object.freeze([
+    {id:'su-bs-r1',label:'여름에도 덜 답답한 핏',text:'허벅지에 꽉 끼지 않는 기본 일자핏이라 한여름에도 덜 답답하고 가볍게 입기 좋더라고요.'},
+    {id:'su-bs-r2',label:'반팔·샌들 다 잘 어울림',text:'밑단이 깔끔하게 떨어져서 여름에 반팔 티셔츠에 운동화나 샌들만 신어도 무난하게 어울려요.'},
+    {id:'su-bs-r3',label:'시원한 여름 데일리',text:'가볍고 편한 정사이즈 일자핏이에요. 땀 나는 날에도 허리·허벅지가 편해서 자주 손이 갈 것 같아요.'},
+   ]),
+   loose:Object.freeze([
+    {id:'su-bs-l1',label:'통풍 좋은 여름 일자핏',text:'허벅지부터 밑단까지 여유가 있어서 바람이 잘 통해요. 한여름에도 다리에 들러붙지 않고 시원하더라고요.'},
+    {id:'su-bs-l2',label:'장마·한여름 편한 바지',text:'습한 날에도 다리에 감기지 않고 툭 떨어지는 여유 일자핏이라 평소 사이즈로 아주 편합니다.'},
+    {id:'su-bs-l3',label:'휴가룩·데일리 만능',text:'가볍고 넉넉해서 여름 휴가 갈 때나 평소 반팔에 툭 걸쳐 입기 정말 편한 바지예요.'},
+   ]),
+  }),
+  wide:Object.freeze({
+   slim:Object.freeze([
+    {id:'su-bw-s1',label:'시원한 통·허리는 핏',text:'다리 통은 바람 잘 통하는 와이드인데 허리는 딱 잡아줘요. 여름엔 한 치수 업하시면 더 시원해요.'},
+    {id:'su-bw-s2',label:'여름 반팔 넣어 입기',text:'허리가 깔끔하게 잡히는 와이드라 여름 반팔 티셔츠 넣어 입으면 다리가 길어 보이고 시원해 보여요.'},
+    {id:'su-bw-s3',label:'들러붙지 않는 와이드',text:'골반 아래로 시원하게 퍼지는 와이드 핏이라 허벅지에 땀 차도 달라붙지 않아 편하더라고요.'},
+   ]),
+   regular:Object.freeze([
+    {id:'su-bw-r1',label:'한여름 통풍 최고 와이드',text:'허벅지랑 종아리 통이 넉넉한 와이드라서 한여름에도 바람이 슝슝 통하고 정말 시원하게 입기 좋아요.'},
+    {id:'su-bw-r2',label:'여름 반팔 하나면 끝',text:'시원하게 툭 떨어지는 와이드 핏이라 여름엔 무지 반팔티 하나만 걸쳐도 꾸민 듯 깔끔하더라고요.'},
+    {id:'su-bw-r3',label:'장마철에도 편한 와이드',text:'다리에 들러붙지 않고 가볍게 흐르는 와이드예요. 평소 허리 사이즈로 고르시면 딱 예뻐요.'},
+   ]),
+   loose:Object.freeze([
+    {id:'su-bw-l1',label:'초시원 루즈 와이드',text:'허리부터 밑단까지 넉넉한 와이드 핏이라 한여름 폭염에도 다리에 안 붙고 정말 시원해요.'},
+    {id:'su-bw-l2',label:'여름 휴가·여행 강추',text:'조이는 데 없이 바람 잘 통하는 넉넉한 와이드라서 여름 여행이나 장거리 이동할 때 최고예요.'},
+    {id:'su-bw-l3',label:'가볍게 툭 떨어지는 핏',text:'습하고 더운 날에도 편하게 입을 수 있는 여유 와이드예요. 허리가 남으면 한 치수 다운도 괜찮아요.'},
+   ]),
+  }),
+  slim:Object.freeze({
+   slim:Object.freeze([
+    {id:'su-bt-s1',label:'여름엔 한 치수 업 추천',text:'다리에 밀착되는 슬림핏이라 더운 여름철엔 한 치수 올려서 입으시는 게 덜 덥고 편해요.'},
+    {id:'su-bt-s2',label:'여름 오피스 단정핏',text:'가볍고 날렵하게 떨어지는 테이퍼드라 여름철 반팔 셔츠에 출근룩으로 깔끔하게 맞더라고요.'},
+    {id:'su-bt-s3',label:'발목 시원한 테이퍼드',text:'밑단이 깔끔하게 정리돼서 여름 로퍼나 슬립온 신었을 때 발목이 가볍고 시원해 보여요.'},
+   ]),
+   regular:Object.freeze([
+    {id:'su-bt-r1',label:'더운 날 출근 바지 굿',text:'너무 달라붙지 않는 깔끔한 테이퍼드라 한여름 출근 바지로 입기 부담 없고 편하더라고요.'},
+    {id:'su-bt-r2',label:'가벼운 여름 테이퍼드',text:'허리랑 허벅지가 편하게 맞고 밑단만 정리돼서 여름 반팔 카라티나 셔츠랑 잘 어울려요.'},
+    {id:'su-bt-r3',label:'평소 사이즈 무난함',text:'땀 나도 과하게 감기지 않는 적당한 테이퍼드 핏이에요. 평소 허리 사이즈 추천합니다.'},
+   ]),
+   loose:Object.freeze([
+    {id:'su-bt-l1',label:'허벅지 시원한 테이퍼드',text:'허벅지 공간이 여유로워서 여름에도 덜 덥고, 밑단은 깔끔하게 잡혀서 단정해 보여요.'},
+    {id:'su-bt-l2',label:'여름 출근·외출 편함',text:'와이드는 부담스럽고 시원한 출근 바지 찾으실 때 이 여유 테이퍼드 핏이 딱 편하더라고요.'},
+    {id:'su-bt-l3',label:'들러붙지 않는 단정핏',text:'허벅지에 여유가 잘 들어가 있어서 더운 날 오래 앉아 있어도 답답하지 않아요.'},
+   ]),
+  }),
+ }),
+ winter:Object.freeze({
+  straight:Object.freeze({
+   slim:Object.freeze([
+    {id:'wi-bs-s1',label:'내의 입으시면 업',text:'겨울에 안에 내의나 타이즈 챙겨 입으실 거면 한 치수 크게 입으시는 게 허벅지가 훨씬 편해요.'},
+    {id:'wi-bs-s2',label:'겨울 코트·부츠 깔끔',text:'단정하게 떨어지는 일자핏이라 겨울 코트나 앵클부츠랑 맞춰 입으면 다리선이 깔끔해요.'},
+    {id:'wi-bs-s3',label:'보온감 좋은 정핏',text:'허리랑 허벅지를 탄탄하게 감싸주는 일자핏이라 찬바람이 덜 들어오고 깔끔하게 맞더라고요.'},
+   ]),
+   regular:Object.freeze([
+    {id:'wi-bs-r1',label:'겨울 데일리 정석 일자',text:'패딩이나 두꺼운 니트랑 입었을 때 균형이 딱 맞는 기본 일자핏이에요. 평소 사이즈 추천해요.'},
+    {id:'wi-bs-r2',label:'얇은 내의 OK',text:'정사이즈로 허벅지에 적당한 여유가 있어서 얇은 발열내의 정도는 평소 사이즈로도 무난했어요.'},
+    {id:'wi-bs-r3',label:'부츠·운동화 다 편함',text:'밑단 폭이 적당해서 겨울철 방한화나 부츠, 운동화 어디에 신어도 자연스럽게 떨어지더라고요.'},
+   ]),
+   loose:Object.freeze([
+    {id:'wi-bs-l1',label:'내의 껴입어도 넉넉',text:'허벅지 공간이 넉넉한 일자핏이라 한겨울에 두꺼운 발열내의 껴입어도 전혀 당기지 않아요.'},
+    {id:'wi-bs-l2',label:'겨울 패딩이랑 찰떡',text:'여유 있게 떨어지는 일자 라인이라 볼륨 있는 겨울 패딩이나 숏점퍼랑 비율이 잘 맞더라고요.'},
+    {id:'wi-bs-l3',label:'포근하고 편한 겨울 바지',text:'허리랑 허벅지가 편해서 추운 날 하루 종일 입고 있어도 답답함 없이 따뜻하게 입기 좋아요.'},
+   ]),
+  }),
+  wide:Object.freeze({
+   slim:Object.freeze([
+    {id:'wi-bw-s1',label:'겨울 니트 넣어 입기 업',text:'통은 넉넉한 와이드인데 허리가 딱 맞는 편이라 겨울 두툼한 니트 넣어 입으시려면 한 치수 업하세요.'},
+    {id:'wi-bw-s2',label:'내의 입어도 티 안 남',text:'골반 아래로 넉넉한 와이드 핏이라 안에 내의나 레깅스 껴입어도 다리 라인이 전혀 안 드러나요.'},
+    {id:'wi-bw-s3',label:'숏패딩과 비율 최고',text:'허리는 깔끔하게 잡아주고 아래로 퍼지는 와이드라 겨울 숏패딩이랑 입으면 다리가 길어 보여요.'},
+   ]),
+   regular:Object.freeze([
+    {id:'wi-bw-r1',label:'겨울 내의 껴입기 편함',text:'허벅지랑 종아리 통이 넉넉한 와이드라서 한겨울에 내의 챙겨 입어도 전혀 끼지 않고 편해요.'},
+    {id:'wi-bw-r2',label:'코트·패딩 어디나 굿',text:'자연스럽게 떨어지는 와이드 핏이라 겨울 롱코트에도 숏패딩에도 두루 멋스럽게 어울리더라고요.'},
+    {id:'wi-bw-r3',label:'포근한 겨울 데일리',text:'허리는 평소 사이즈로 안정감 있게 맞고 통은 넉넉해서 추운 날 손이 제일 자주 가는 와이드예요.'},
+   ]),
+   loose:Object.freeze([
+    {id:'wi-bw-l1',label:'한겨울 레이어드 끝판왕',text:'허리부터 밑단까지 넉넉한 와이드 핏이라 안에 두꺼운 타이즈나 내의 껴입어도 여유가 남아요.'},
+    {id:'wi-bw-l2',label:'부한 패딩이랑 찰떡',text:'풍성하게 떨어지는 루즈 와이드라 볼륨 큰 겨울 패딩이랑 입었을 때 밸런스가 딱 예쁘더라고요.'},
+    {id:'wi-bw-l3',label:'따뜻하고 편한 겨울 핏',text:'조이는 곳 없이 넉넉한 와이드라서 추운 날 외출할 때 하루 종일 편하게 입기 좋아요.'},
+   ]),
+  }),
+  slim:Object.freeze({
+   slim:Object.freeze([
+    {id:'wi-bt-s1',label:'내의 입으시면 한 치수 업',text:'슬림하게 붙는 테이퍼드라 겨울에 내의 껴입으실 분들은 한 치수 크게 고르시는 게 훨씬 편해요.'},
+    {id:'wi-bt-s2',label:'롱코트·부츠 단정함',text:'밑단이 좁아지는 슬림 핏이라 겨울 롱코트나 부츠랑 입었을 때 다리가 길고 단정해 보여요.'},
+    {id:'wi-bt-s3',label:'찬바람 덜 드는 정핏',text:'발목 쪽으로 깔끔하게 감기는 핏이라 찬바람이 덜 들어오고 깔끔하게 떨어지더라고요.'},
+   ]),
+   regular:Object.freeze([
+    {id:'wi-bt-r1',label:'겨울 출근 바지 추천',text:'두툼한 겨울 니트나 코트 아래 깔끔하게 받쳐주는 테이퍼드라 출근룩으로 무난하게 입기 좋아요.'},
+    {id:'wi-bt-r2',label:'부츠 위 깔끔 정리',text:'밑단이 정돈되는 테이퍼드 핏이라 겨울철 첼시부츠나 로퍼랑 신었을 때 깔끔하더라고요.'},
+    {id:'wi-bt-r3',label:'내의 여유 원하면 업',text:'그냥 입으면 평소 사이즈 딱 좋고, 두꺼운 내의 같이 입으시려면 한 치수 업하시면 편해요.'},
+   ]),
+   loose:Object.freeze([
+    {id:'wi-bt-l1',label:'내의 입어도 편한 테이퍼드',text:'허벅지가 여유로운 테이퍼드라 겨울에 발열내의 챙겨 입어도 전혀 답답하지 않고 편하더라고요.'},
+    {id:'wi-bt-l2',label:'겨울 아우터와 단정 매치',text:'두꺼운 겨울 아우터 입었을 때 하체가 부해 보이지 않게 밑단을 깔끔하게 잡아주는 핏이에요.'},
+    {id:'wi-bt-l3',label:'따뜻·편안한 출근룩',text:'허벅지는 넉넉하고 밑단은 단정해서 추운 날 출근 바지로 오래 입기 정말 편합니다.'},
+   ]),
+  }),
+ }),
+});
+
+export const STAFF_SEASON_NOTES_BY_KIND=Object.freeze({
+ spring_fall:Object.freeze({
+  top:Object.freeze({
+   slim:Object.freeze([
+    {id:'sf-t-s1',label:'봄·가을 가디건 안 이너',text:'봄·가을에 가디건이나 자켓 안에 받쳐 입기 딱 좋은 슬림핏이에요. 단품 여유 원하면 한 치수 업하세요.'},
+    {id:'sf-t-s2',label:'간절기 단정 이너',text:'부피감 없이 깔끔하게 잡혀서 환절기 셔츠나 트렌치 안에 입었을 때 라인이 예쁘게 떨어지더라고요.'},
+    {id:'sf-t-s3',label:'산뜻한 봄 정핏',text:'두껍지 않고 몸에 깔끔하게 감기는 핏이라 봄·가을 출근룩 이너로 손이 자주 갈 것 같아요.'},
+   ]),
+   regular:Object.freeze([
+    {id:'sf-t-r1',label:'봄·가을 단품으로 딱',text:'아침저녁 쌀쌀할 때 단품으로 입기 딱 좋은 정사이즈예요. 낮에 소매 살짝 걷어 입어도 깔끔하더라고요.'},
+    {id:'sf-t-r2',label:'환절기 레이어드 만능',text:'봄·가을에 혼자 입어도 단정하고, 밤에 바람막이나 자켓 걸쳐도 어깨가 안 끼고 편했어요.'},
+    {id:'sf-t-r3',label:'간절기 매일 손 가는 핏',text:'두껍지도 얇지도 않은 착용감에 기본 정사이즈라 봄부터 가을까지 제일 자주 입게 될 것 같아요.'},
+   ]),
+   loose:Object.freeze([
+    {id:'sf-t-l1',label:'봄 나들이 여유핏',text:'어깨랑 품이 넉넉해서 봄철에 안에 얇은 반팔티 하나 받쳐 입고 툭 걸치기 참 편하더라고요.'},
+    {id:'sf-t-l2',label:'환절기 꾸안꾸 루즈',text:'간절기에 아우터 없이 이거 하나만 입어도 핏이 자연스럽게 살아나는 여유 핏이에요.'},
+    {id:'sf-t-l3',label:'가을까지 쭉 활용',text:'품이 여유로워서 봄엔 가볍게, 가을엔 안에 셔츠 겹쳐 입어도 답답함 없이 잘 맞아요.'},
+   ]),
+  }),
+  outer:Object.freeze({
+   slim:Object.freeze([
+    {id:'sf-o-s1',label:'봄 셔츠 위 깔끔 자켓',text:'봄·가을 얇은 티나 셔츠 위에 걸치기 딱 단정한 슬림 아우터예요. 니트 입으시려면 한 치수 업하세요.'},
+    {id:'sf-o-s2',label:'간절기 출근룩 찰떡',text:'부해 보이지 않고 라인이 반듯하게 잡혀서 환절기 출근길에 가볍게 걸치기 정말 깔끔하더라고요.'},
+    {id:'sf-o-s3',label:'가볍게 감기는 정핏',text:'일교차 큰 봄·가을에 얇은 이너 위로 딱 맞게 떨어지는 핏이에요. 여유 원하면 업 추천해요.'},
+   ]),
+   regular:Object.freeze([
+    {id:'sf-o-r1',label:'봄·가을 일교차 필수템',text:'아침저녁 쌀쌀한 봄·가을에 티셔츠나 얇은 니트 위에 툭 걸치기 딱 좋은 정사이즈 아우터예요.'},
+    {id:'sf-o-r2',label:'환절기 가벼운 착용감',text:'어깨랑 암홀이 편하고 무게감이 덜해서 간절기에 매일 출근·외출용으로 손이 자주 가더라고요.'},
+    {id:'sf-o-r3',label:'셔츠·맨투맨 다 무난',text:'봄 셔츠에도 가을 맨투맨에도 평소 호수로 깔끔하게 떨어져서 호불호 없이 입기 좋아요.'},
+   ]),
+   loose:Object.freeze([
+    {id:'sf-o-l1',label:'봄·가을 툭 걸치기 굿',text:'여유 있는 간절기 아우터라 반팔 위에도 후드 위에도 툭 걸치면 자연스럽게 핏이 살아나요.'},
+    {id:'sf-o-l2',label:'환절기 겹쳐입기 편함',text:'품이랑 소매가 넉넉해서 일교차 클 때 안에 셔츠나 가디건 겹쳐 입어도 전혀 안 끼더라고요.'},
+    {id:'sf-o-l3',label:'나들이·캠핑 강추',text:'활동하기 편한 여유 아우터라 봄 나들이나 가을 야외 활동할 때 편하게 챙겨 입기 딱 좋아요.'},
+   ]),
+  }),
+  bottom:SEASON_BOTTOM_NOTES.spring_fall.straight,
+  bottom_straight:SEASON_BOTTOM_NOTES.spring_fall.straight,
+  bottom_wide:SEASON_BOTTOM_NOTES.spring_fall.wide,
+  bottom_slim:SEASON_BOTTOM_NOTES.spring_fall.slim,
+ }),
+ summer:Object.freeze({
+  top:Object.freeze({
+   slim:Object.freeze([
+    {id:'su-t-s1',label:'여름엔 한 치수 업 시원',text:'몸에 살짝 붙는 슬림핏이라 한여름에 덜 덥게 입으시려면 한 치수 올려서 입는 게 훨씬 시원해요.'},
+    {id:'su-t-s2',label:'여름 단정 오피스핏',text:'어깨랑 품이 깔끔하게 잡혀서 여름철 출근룩이나 셔츠 안 이너로 입기 단정하더라고요.'},
+    {id:'su-t-s3',label:'가볍게 딱 맞는 핏',text:'원단이 얇고 핏이 깔끔해서 단정하게 입으면 예쁘고, 바람 잘 통하게 입으려면 업 추천해요.'},
+   ]),
+   regular:Object.freeze([
+    {id:'su-t-r1',label:'여름 단독으로 깔끔',text:'몸에 쫙 달라붙지 않는 적당한 정사이즈라 한여름에 단독으로 입어도 부담 없고 시원하더라고요.'},
+    {id:'su-t-r2',label:'땀 나도 덜 붙는 핏',text:'품에 기본 여유가 있어서 더운 날 땀 좀 나도 원단이 들러붙는 느낌이 덜해서 편했어요.'},
+    {id:'su-t-r3',label:'여름 매일 입는 기본템',text:'어깨선이 반듯하고 기장도 적당해서 여름철 반바지나 슬랙스 어디에나 매일 꺼내 입기 좋아요.'},
+   ]),
+   loose:Object.freeze([
+    {id:'su-t-l1',label:'바람 잘 통하는 여름핏',text:'품이랑 소매가 넉넉해서 바람이 슝슝 통해요. 한여름 폭염에도 안 답답하고 정말 시원하더라고요.'},
+    {id:'su-t-l2',label:'들러붙지 않아 편함',text:'여유 있는 루즈핏이라 습하고 더운 날 몸에 감기지 않아서 여름 데일리로 최고예요.'},
+    {id:'su-t-l3',label:'휴가·주말 꾸안꾸 굿',text:'평소 호수로 입어도 멋스럽게 툭 떨어져서 여름 휴가룩이나 주말 외출용으로 편하게 입기 좋아요.'},
+   ]),
+  }),
+  outer:Object.freeze({
+   slim:Object.freeze([
+    {id:'su-o-s1',label:'실내 에어컨 바람막이',text:'얇고 단정하게 떨어져서 여름철 실내 에어컨 바람 막아줄 가벼운 겉옷으로 챙기기 딱 좋아요.'},
+    {id:'su-o-s2',label:'반팔 위 깔끔 정핏',text:'반팔 티셔츠 위에 가볍게 걸치기 좋은 슬림 핏이에요. 여유 있게 걸치려면 한 치수 업하세요.'},
+    {id:'su-o-s3',label:'장마철·저녁 가볍게',text:'부피가 작고 깔끔해서 여름 저녁이나 비 오는 날 가방에 챙겨 다니다 걸치기 편하더라고요.'},
+   ]),
+   regular:Object.freeze([
+    {id:'su-o-r1',label:'여름 냉방 대비 딱 좋음',text:'반팔 위에 평소 호수로 툭 걸치기 좋은 가벼운 아우터예요. 사무실이나 카페 냉방 대비용으로 딱이에요.'},
+    {id:'su-o-r2',label:'햇볕 가리기 편한 핏',text:'암홀이랑 소매가 답답하지 않아서 여름철 자외선 가리개나 여행용 겉옷으로 입기 편하더라고요.'},
+    {id:'su-o-r3',label:'가볍고 통풍 좋은 핏',text:'정사이즈로 가볍게 감기는 핏이라 여름 저녁 산책이나 장마철에 부담 없이 걸치기 좋아요.'},
+   ]),
+   loose:Object.freeze([
+    {id:'su-o-l1',label:'여름에 안 붙는 넉넉 겉옷',text:'품이 넉넉해서 반팔 위에 걸쳐도 땀 차거나 들러붙지 않고 시원하게 입기 좋더라고요.'},
+    {id:'su-o-l2',label:'여름 여행·캠핑 추천',text:'여유 있는 핏이라 바람막이나 냉방용 겉옷으로 아무 옷 위에나 툭 걸치기 정말 편해요.'},
+    {id:'su-o-l3',label:'소매 걷어 입어도 예쁨',text:'품이랑 소매가 넉넉해서 소매 살짝 걷어 입으면 여름철 꾸안꾸 느낌 제대로 나더라고요.'},
+   ]),
+  }),
+  bottom:SEASON_BOTTOM_NOTES.summer.straight,
+  bottom_straight:SEASON_BOTTOM_NOTES.summer.straight,
+  bottom_wide:SEASON_BOTTOM_NOTES.summer.wide,
+  bottom_slim:SEASON_BOTTOM_NOTES.summer.slim,
+ }),
+ winter:Object.freeze({
+  top:Object.freeze({
+   slim:Object.freeze([
+    {id:'wi-t-s1',label:'코트·패딩 안 이너 찰떡',text:'부피가 크지 않고 슬림하게 감겨서 겨울 코트나 패딩 안에 이너로 받쳐 입기 딱 좋아요.'},
+    {id:'wi-t-s2',label:'발열내의 입으시면 업',text:'몸에 붙는 슬림핏이라 안에 발열내의 껴입으실 분들은 한 치수 크게 입으시는 게 편해요.'},
+    {id:'wi-t-s3',label:'보온감 좋은 정핏',text:'찬바람이 덜 들어오게 깔끔하게 감기는 핏이에요. 여유 있게 입으시려면 한 사이즈 업하세요.'},
+   ]),
+   regular:Object.freeze([
+    {id:'wi-t-r1',label:'발열내의 위 정사이즈',text:'안에 얇은 발열내의 하나 받쳐 입어도 어깨랑 품이 답답하지 않아서 겨울에 입기 편했어요.'},
+    {id:'wi-t-r2',label:'겨울 아우터 안 무난함',text:'너무 부하지 않은 정사이즈라 패딩이나 코트 안에 입었을 때 팔이 끼지 않아 좋더라고요.'},
+    {id:'wi-t-r3',label:'따뜻한 겨울 데일리',text:'기장이랑 품이 적당해서 겨울철 실내에서 아우터 벗고 있을 때도 단정하게 입기 좋아요.'},
+   ]),
+   loose:Object.freeze([
+    {id:'wi-t-l1',label:'겨울 겹쳐입기 여유',text:'품이랑 어깨가 넉넉해서 한겨울에 안에 기모 티나 셔츠 껴입어도 전혀 답답하지 않더라고요.'},
+    {id:'wi-t-l2',label:'포근하게 감기는 루즈핏',text:'여유 있게 툭 떨어지는 핏이라 겨울에 따뜻하고 편하게 입기 딱 좋아요. 평소 호수 추천해요.'},
+    {id:'wi-t-l3',label:'두툼한 이너도 OK',text:'팔통이랑 품 공간이 넉넉해서 추운 날 여러 겹 레이어드해서 입기 아주 편합니다.'},
+   ]),
+  }),
+  outer:Object.freeze({
+   slim:Object.freeze([
+    {id:'wi-o-s1',label:'코트 안 경량 이너',text:'부피감이 적고 단정해서 한겨울에 롱코트 안에 이너 아우터로 받쳐 입기 정말 좋더라고요.'},
+    {id:'wi-o-s2',label:'두꺼운 기모 이너엔 업',text:'슬림하게 잡히는 아우터라 겨울철 두꺼운 기모 후드나 니트 입으실 거면 한 치수 업 추천해요.'},
+    {id:'wi-o-s3',label:'부하지 않은 겨울 핏',text:'겨울 아우터 특유의 부해 보임 없이 깔끔하게 떨어져서 출근룩으로 입기 단정해요.'},
+   ]),
+   regular:Object.freeze([
+    {id:'wi-o-r1',label:'겨울 니트 위 정사이즈',text:'겨울 기본 니트나 기모 맨투맨 위에 평소 호수로 입어봤는데 어깨랑 품이 딱 편하게 맞았어요.'},
+    {id:'wi-o-r2',label:'두꺼운 후드엔 한 치수 업',text:'기본 니트엔 정사이즈가 깔끔하고, 두툼한 기모 후드 자주 껴입으시면 한 치수 업하시면 여유로워요.'},
+    {id:'wi-o-r3',label:'한겨울 데일리 아우터',text:'잠갔을 때 찬바람 막아주면서 팔 움직임도 편해서 겨울 내내 출근·외출용으로 손이 자주 가요.'},
+   ]),
+   loose:Object.freeze([
+    {id:'wi-o-l1',label:'두꺼운 기모 후드도 넉넉',text:'품이랑 암홀이 넉넉해서 한겨울에 두꺼운 기모 후드나 두툼한 니트 껴입어도 전혀 안 끼더라고요.'},
+    {id:'wi-o-l2',label:'한겨울 여러 겹 OK',text:'어깨랑 품 공간이 여유로워서 추운 날 여러 겹 껴입고 걸쳐도 활동하기 참 편했어요.'},
+    {id:'wi-o-l3',label:'포근한 겨울 오버핏',text:'평소 호수로도 넉넉하게 감싸주는 겨울 아우터라 포근하고 멋스럽게 입기 좋습니다.'},
+   ]),
+  }),
+  bottom:SEASON_BOTTOM_NOTES.winter.straight,
+  bottom_straight:SEASON_BOTTOM_NOTES.winter.straight,
+  bottom_wide:SEASON_BOTTOM_NOTES.winter.wide,
+  bottom_slim:SEASON_BOTTOM_NOTES.winter.slim,
+ }),
+});
 
 export const STAFF_AVATAR_ASSETS=Object.freeze({
  'male-manager':'staff-male-manager.jpg',
@@ -412,6 +703,13 @@ function detectBottomStyle(product){
  return check(title)||check(desc)||'straight';
 }
 
+function detectSeason(product){
+ const pool=clean(`${product?.rawName||''} ${product?.name||''} ${product?.material||''} ${product?.officialDescription||''} ${(product?.sourceCategory||[]).join(' ')}`);
+ if(/반팔|반바지|쇼츠|린넨|리넨|시어서커|냉감|쿨링|쿨\s*터치|나시|민소매|슬리브리스|메쉬|썸머|여름|카프리|5부|7부|\bSUMMER\b|\bCOOL\b|\bLINEN\b/i.test(pool))return 'summer';
+ if(/기모|융기모|패딩|구스|덕다운|오리털|다운|푸퍼|후리스|플리스|캐시미어|울\s*\d|울\s*블렌드|코듀로이|골덴|발열|히트텍|보아|퍼\s*자켓|겨울|\bWINTER\b|\bFW\b/i.test(pool))return 'winter';
+ return 'spring_fall';
+}
+
 function noteBucketKey(kind,bottomStyle){
  if(kind==='bottom'){
   const bs=BOTTOM_FIT_STYLES.some(s=>s.key===bottomStyle)?bottomStyle:'straight';
@@ -474,6 +772,7 @@ function defaultTip(kind,fitFeel){
 export function defaultSizeGuide(product){
  const kind=detectGarmentKind(product);
  const bottomStyle=kind==='bottom'?detectBottomStyle(product):'';
+ const season=detectSeason(product);
  const gender=detectGender(product);
  const fitFeel=detectFitFeel(product);
  const sizes=(Array.isArray(product?.sizes)?product.sizes:[]).map(clean).filter(Boolean);
@@ -501,6 +800,7 @@ export function defaultSizeGuide(product){
   customized:false,
   gender,
   kind,
+  season,
   ...(bottomStyle?{bottomStyle}:{}),
   fitFeel,
   usualHeader:kind==='bottom'?'평소 허리':'평소 호수',
@@ -553,12 +853,22 @@ export async function saveStaffProfiles(dataRoot,profiles){
 }
 
 function buildPresetTextSet(kind){
- const bucket=STAFF_FIT_NOTES_BY_KIND[kind];
  const set=new Set();
- if(!bucket)return set;
- for(const arr of Object.values(bucket)){
-  for(const item of arr||[]){
-   if(item?.text)set.add(item.text);
+ const bucket=STAFF_FIT_NOTES_BY_KIND[kind];
+ if(bucket){
+  for(const arr of Object.values(bucket)){
+   for(const item of arr||[]){
+    if(item?.text)set.add(item.text);
+   }
+  }
+ }
+ for(const seasonBucket of Object.values(STAFF_SEASON_NOTES_BY_KIND)){
+  const sb=seasonBucket?.[kind];
+  if(!sb)continue;
+  for(const arr of Object.values(sb)){
+   for(const item of arr||[]){
+    if(item?.text)set.add(item.text);
+   }
   }
  }
  return set;
@@ -648,11 +958,13 @@ export async function resolveSizeGuide(product,dataRoot){
  const saved=await readSizeGuideConfig(product,dataRoot);
  if(!saved)return base;
  const fitFeel=SIZE_GUIDE_FITS.some(f=>f.key===saved.fitFeel)?saved.fitFeel:base.fitFeel;
+ const season=SIZE_GUIDE_SEASONS.some(s=>s.key===saved.season)?saved.season:base.season;
  const bottomStyle=base.kind==='bottom'?(BOTTOM_FIT_STYLES.some(s=>s.key===saved.bottomStyle)?saved.bottomStyle:base.bottomStyle):'';
  return {
   ...base,
   enabled:saved.enabled===true,
   customized:true,
+  season,
   ...(bottomStyle?{bottomStyle}:{}),
   fitFeel,
   usualHeader:typeof saved.usualHeader==='string'&&clean(saved.usualHeader)?clean(saved.usualHeader).slice(0,24):base.usualHeader,
@@ -673,6 +985,7 @@ export async function saveSizeGuideConfig(product,dataRoot,payload={}){
  }
  const base=defaultSizeGuide(product);
  const fitFeel=SIZE_GUIDE_FITS.some(f=>f.key===payload.fitFeel)?payload.fitFeel:base.fitFeel;
+ const season=SIZE_GUIDE_SEASONS.some(s=>s.key===payload.season)?payload.season:base.season;
  const bottomStyle=base.kind==='bottom'?(BOTTOM_FIT_STYLES.some(s=>s.key===payload.bottomStyle)?payload.bottomStyle:base.bottomStyle):'';
  const rows=sanitizeRows(payload.rows,base.rows);
  const staffReviews=sanitizeStaffReviews(payload.staffReviews,{kind:base.kind,bottomStyle,fitFeel,gender:base.gender,style});
@@ -684,6 +997,7 @@ export async function saveSizeGuideConfig(product,dataRoot,payload={}){
   style,
   sourceUrl:String(product?.sourceUrl||''),
   enabled:payload.enabled===true,
+  season,
   ...(bottomStyle?{bottomStyle}:{}),
   fitFeel,
   usualHeader,
