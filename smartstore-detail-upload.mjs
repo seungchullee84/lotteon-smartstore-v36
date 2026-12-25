@@ -745,11 +745,54 @@ export async function uploadSmartstoreNativeBlocks(page,parts,{check:checkForm=(
   await focusSmartstoreEditorInput(editor,{check});
   await editor.keyboard.press('End').catch(()=>{});
   await editor.keyboard.press('Enter').catch(()=>{});
-  const hrBtn=editor.locator('button[data-group="documentToolbar"][data-name="horizontal-line"]').filter({visible:true}).first();
-  if(await hrBtn.count()){
-   const beforeHr=await editor.locator('.se-component.se-horizontalLine').count().catch(()=>0);
-   await hrBtn.click({timeout:3000}).catch(()=>{});
-   await editor.waitForFunction(prev=>document.querySelectorAll('.se-component.se-horizontalLine').length>prev,beforeHr,{timeout:2500}).catch(()=>{});
+  const beforeHr=await editor.locator('.se-component.se-horizontalLine').count().catch(()=>0);
+  let insertedLong=false;
+  // 1순위: ONE 툴바 구분선 드롭다운을 열어 긴 선(line1 = 전체 폭 얇은 실선, 폴백 line2) 직접 삽입
+  const hrDropdown=editor.locator([
+   '.se-toolbar-item-horizontal-line button.se-toolbar-option-icon-button',
+   'li[class*="horizontal-line"] button[class*="option"]',
+   'button[data-group="documentToolbar"][data-name="horizontal-line"] + button',
+  ].join(', ')).filter({visible:true}).first();
+  if(await hrDropdown.count()){
+   await hrDropdown.click({timeout:2500}).catch(()=>{});
+   await editor.waitForTimeout(180).catch(()=>{});
+   const longOpt=editor.locator([
+    'button[data-name="horizontal-line"][data-value="line1"]',
+    'button[data-name="horizontal-line"][data-value="line2"]',
+    '.se-toolbar-option-horizontal-line-line1-button',
+    'button[data-log="dot.line1"]',
+   ].join(', ')).filter({visible:true}).first();
+   if(await longOpt.count()){
+    await longOpt.click({timeout:2500}).catch(()=>{});
+    await editor.waitForFunction(prev=>document.querySelectorAll('.se-component.se-horizontalLine').length>prev,beforeHr,{timeout:2500}).catch(()=>{});
+    insertedLong=await editor.locator('.se-component.se-horizontalLine').count().catch(()=>0)>beforeHr;
+   }else{
+    await editor.keyboard.press('Escape').catch(()=>{});
+   }
+  }
+  // 2순위: 드롭다운 미노출 시 기본 구분선을 넣은 뒤 컴포넌트 툴바에서 긴 선(line1)으로 즉시 전환
+  if(!insertedLong){
+   const hrBtn=editor.locator('button[data-group="documentToolbar"][data-name="horizontal-line"]').filter({visible:true}).first();
+   if(await hrBtn.count()){
+    await hrBtn.click({timeout:3000}).catch(()=>{});
+    await editor.waitForFunction(prev=>document.querySelectorAll('.se-component.se-horizontalLine').length>prev,beforeHr,{timeout:2500}).catch(()=>{});
+    const lastHr=editor.locator('.se-component.se-horizontalLine').last();
+    if(await lastHr.count()){
+     await lastHr.scrollIntoViewIfNeeded().catch(()=>{});
+     await lastHr.click({force:true,timeout:2500}).catch(()=>{});
+     await editor.waitForTimeout(180).catch(()=>{});
+     const switchLong=editor.locator([
+      'button[data-name="horizontal-line"][data-value="line1"]',
+      'button[data-name="horizontal-line"][data-value="line2"]',
+      '.se-toolbar-option-horizontal-line-line1-button',
+      'button[data-log="dot.line1"]',
+     ].join(', ')).filter({visible:true}).first();
+     if(await switchLong.count()){
+      await switchLong.click({timeout:2500}).catch(()=>{});
+      await editor.waitForTimeout(120).catch(()=>{});
+     }
+    }
+   }
   }
   await ensureTrailingEditorTextComponent(editor,{check});
   await focusSmartstoreEditorInput(editor,{check});
