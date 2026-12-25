@@ -227,6 +227,18 @@
     - **고속화 & 안전 격리**: 고정 카드 3장(`주7일 출고 띠`·`A안 비교 카드`·`2안 배너`) 공용 캐시(`data/smartstore-card-cache/`) + 번들 생성 병렬화로 준비 속도 **`3.61초 → 1.11초`(3.2배 단축)**, `bundleHash`에 `heroImage`·`sizeGuide`·`sellingPoints`·`templateHeadline`·`seoTopText`/`seoBottomText` 포함, 공통 브랜드 MP4 기본 제외 및 성별(`women.mp4`/`common.mp4`) 분기 복구, 다른 품번 `smartstoreDetail` 차단.
   - **Ente Auth OTP 분할 실행 다중 드라이브 자동 탐색 (`ente-auth-split.mjs`, `browser-login.mjs`)**: `G:` 고정 → `D:`~`Z:` Google Drive(`내 드라이브`/`My Drive`) 및 `portable-auth-path.txt` 자동 탐색 적용.
   - **검증**: 깨졌던 템플릿 1·2 테스트 12건 전면 정비 + 신규 회귀 테스트 추가(핵심·배포 스위트 **전부 통과**), `326921` 기준 모바일 `360px` 가로 넘침 `0건` 및 실물 컷 육안 검수 완료.
+- **2026-12-26 새벽 (`0.2114.0` · 템플릿 3 클릭 직접 편집 · 스마트스토어 화면 경량화 · 동탄점 스태프 4계절 구어체 255종 멘트 및 계절 고정 완료)**:
+  - **완성된 템플릿 미리보기 클릭 직접 편집 (`public/detail-preview.js`, `public/style.css`, `smartstore-template-three-native.mjs`, `server-routes-smartstore.mjs`, `server.mjs`, `channel-routing.mjs`, `test/smartstore-inline-edit.test.mjs`)**:
+    - GIF는 건드리지 않고, 미리보기(작은 미리보기 원클릭 및 `상세이미지 크게 보기 · 직접 수정 ↗`)에서 **상품명/메인 제목 · 상단 소개 문구 · 핵심 소구점(수정/추가/삭제, `manual: true` 원문 보존) · 대표 히어로 사진 교체 · 색상별 착용사진(추가/교체/순서 이동/삭제, 최대 4장 자동 배치) · 하단 FAQ/안내 문구**를 클릭 즉시 수정·저장·미리보기 갱신 및 실제 업로드 번들(`bundleHash`에 `colorImages`/`displayColors` 포함)까지 100% 연동.
+  - **스마트스토어 등록 화면 정리(중복·저빈도 영역 최소화) (`public/smartstore-size-guide.js`, `public/smartstore-ctr-preview.js`, `public/style.css`, `public/index.html`)**:
+    - 사이즈 가이드 내 `마네킹 착용 기준 · 중간 열 제목 · 사이즈별 추천 표`를 `<details id="sizeGuideTableDetails">` 한 줄로 기본 접힘 처리(자동 계산·저장 유지).
+    - 미리보기 클릭 편집과 중복되는 `📝 최상단 SEO 문구 직접 수정`, `📝 최하단 AEO Q&A 직접 수정`, `메인 제목 직접 입력` 박스 화면 숨김(내부 동기화·업로드 유지).
+    - `📱 네이버 모바일 검색카드 1초 미리보기 (CTR 검수)` 기본 접힘(`open = false`)으로 변경.
+  - **동탄점 스태프 한마디 4계절 구어체 255종 확장 및 계절 고정 (`smartstore-size-guide.mjs`, `public/smartstore-size-guide.js`, `server-routes-smartstore.mjs`, `test/smartstore-size-guide.test.mjs`)**:
+    - 안내문/AI 투를 걷어낸 자연 구어체로 전면 개편: 사계절 공통 120종(5카테고리 × 3핏 × 8종) + 계절 특화 135종(`봄·가을` / `여름` / `겨울` × 5카테고리 × 3핏 × 3종) = **총 255종** 구축 (`detectSeason` 자동 판별, 바지 멘트 상의 표현 0건 검증, 구버전 `LEGACY_PRESET_TEXTS` 자동 교정 호환).
+    - 품번별 시작 조합 자동 분산 + `🪄 다른 멘트로 바꾸기` 순환 셔플, `POST /api/smartstore-size-guide`에 `season` 저장 누락 수정으로 선택한 계절이 멘트 변경 시에도 영구 고정되도록 해결, 연속 등록용 **`📌 다음 상품도 고정`** 체크박스(`localStorage`) 추가.
+  - **검증**: 신규 `smartstore-inline-edit.test.mjs` 포함 관련 테스트 전부 통과, 실제 서버(`http://127.0.0.1:58080/`) 재기동 및 Playwright 육안 검수·라이브 API 확인 완료.
+  - **다음 할 일**: 다음 주 봄 신상 업로드 시 `🌸 봄·가을` + `📌 다음 상품도 고정` 및 미리보기 클릭 직접 편집 실전 사용 후, 추가로 덜어낼 UI 구역이나 원하는 계절 멘트 톤 미세 조정.
 
 
 
