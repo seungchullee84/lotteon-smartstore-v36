@@ -17,6 +17,19 @@
   let currentStaffSeasonNotesByKind = {};
   let showAllStaff = false;
   let noteShuffleOffset = 0;
+  const SEASON_LOCK_KEY = 'smartstore_size_guide_season_lock';
+  function readLockedSeason() {
+    try {
+      const v = localStorage.getItem(SEASON_LOCK_KEY) || '';
+      return ['spring_fall', 'summer', 'winter'].includes(v) ? v : '';
+    } catch { return ''; }
+  }
+  function writeLockedSeason(val) {
+    try {
+      if (['spring_fall', 'summer', 'winter'].includes(val)) localStorage.setItem(SEASON_LOCK_KEY, val);
+      else localStorage.removeItem(SEASON_LOCK_KEY);
+    } catch {}
+  }
   let loading = false;
   let autoSaveTimer = null;
   let saveInFlight = false;
@@ -215,7 +228,13 @@
           </div>
         </div>
         <div class="size-guide-row">
-          <span class="size-guide-label">상품 계절감 <small>(상품명·소재로 자동 판별 · 클릭 시 계절 맞춤 멘트 즉시 전환)</small></span>
+          <div class="size-guide-row-head">
+            <span class="size-guide-label">상품 계절감 <small>(선택 시 이 상품에 고정 저장 · 멘트 변경해도 유지)</small></span>
+            <label class="size-guide-inline-check" title="켜두면 다음 상품을 불러와도 선택한 계절을 계속 유지합니다">
+              <input type="checkbox" id="sizeGuideSeasonLock">
+              <span>📌 다음 상품도 고정</span>
+            </label>
+          </div>
           <div id="sizeGuideSeasonGroup" class="size-guide-fit-group" role="group" aria-label="상품 계절감 선택">
             <button type="button" class="secondary size-guide-season-btn" data-season="spring_fall">🌸 봄·가을</button>
             <button type="button" class="secondary size-guide-season-btn" data-season="summer">☀️ 여름</button>
@@ -320,15 +339,31 @@
         if (!currentGuide) return;
         const nextSeason = btn.dataset.season;
         currentGuide.season = nextSeason;
+        if (details.querySelector('#sizeGuideSeasonLock')?.checked) {
+          writeLockedSeason(nextSeason);
+        }
         noteShuffleOffset = 0;
         syncFitButtons();
         currentGuide.staffReviews = collectStaffReviews();
         renderStaffReviews();
         autoMapStaffNotesForFit(currentGuide.fitFeel || 'regular', { forceAll: true });
         const status = details.querySelector('#sizeGuideStatus');
-        if (status) status.textContent = `[${SEASON_LABELS[nextSeason] || '봄·가을'} · ${currentKindTag()}] 맞춤 멘트 전환 · 반영 중...`;
-        scheduleAutoSave(250);
+        if (status) status.textContent = `[${SEASON_LABELS[nextSeason] || '봄·가을'} · ${currentKindTag()}] 계절 고정 저장 중...`;
+        scheduleAutoSave(150);
       });
+    });
+
+    details.querySelector('#sizeGuideSeasonLock')?.addEventListener('change', (e) => {
+      if (e.target.checked) {
+        const s = currentGuide?.season || 'spring_fall';
+        writeLockedSeason(s);
+        const status = details.querySelector('#sizeGuideStatus');
+        if (status) status.textContent = `📌 다음 상품도 [${SEASON_LABELS[s] || '봄·가을'}] 계절로 고정됩니다.`;
+      } else {
+        writeLockedSeason('');
+        const status = details.querySelector('#sizeGuideStatus');
+        if (status) status.textContent = '계절 전체 고정을 해제했습니다 (상품별 자동 판별).';
+      }
     });
 
     details.querySelectorAll('.size-guide-bottom-style-btn').forEach((btn) => {
@@ -409,6 +444,8 @@
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
+    const lockChk = panel.querySelector('#sizeGuideSeasonLock');
+    if (lockChk) lockChk.checked = Boolean(readLockedSeason());
     const bottomRow = panel.querySelector('#sizeGuideBottomStyleRow');
     if (bottomRow) {
       const isBottom = currentGuide.kind === 'bottom';
@@ -861,6 +898,7 @@
       currentGuide = data.guide;
       if (silent) {
         updateBadge();
+        syncFitButtons();
       } else {
         renderPanel();
       }
@@ -921,7 +959,14 @@
         currentProductSizes = Array.isArray(data.productSizes) ? data.productSizes : [];
         defaultMannequinNote = data.defaultMannequinNote || '';
         currentGuide = data.guide || null;
+        const locked = readLockedSeason();
+        if (currentGuide && locked && !currentGuide.customized && currentGuide.season !== locked) {
+          currentGuide.season = locked;
+        }
         renderPanel();
+        if (currentGuide && locked && !currentGuide.customized) {
+          autoMapStaffNotesForFit(currentGuide.fitFeel || 'regular', { forceAll: false });
+        }
       }
     } catch {
     } finally {

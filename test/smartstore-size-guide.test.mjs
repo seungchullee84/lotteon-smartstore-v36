@@ -80,6 +80,7 @@ test('품번별 사이즈 가이드 수정·OFF·초기화가 저장되고 다�
     };
     const saved = await saveSizeGuideConfig(product, dataRoot, {
       enabled: true,
+      season: 'summer',
       fitFeel: 'loose',
       usualHeader: '추천 호수',
       mannequinNote: '남성 상의 · XL 사이즈 착용',
@@ -87,12 +88,14 @@ test('품번별 사이즈 가이드 수정·OFF·초기화가 저장되고 다�
       managerTip: '여유 있게 입기 좋은 핏입니다.',
     });
     assert.equal(saved.customized, true);
+    assert.equal(saved.season, 'summer');
     assert.equal(saved.fitFeel, 'loose');
     assert.equal(saved.usualHeader, '추천 호수');
     assert.equal(saved.mannequinNote, '남성 상의 · XL 사이즈 착용');
 
     const loaded = await resolveSizeGuide(product, dataRoot);
     assert.equal(loaded.customized, true);
+    assert.equal(loaded.season, 'summer');
     assert.equal(loaded.fitFeel, 'loose');
     assert.equal(loaded.usualHeader, '추천 호수');
     assert.equal(loaded.mannequinNote, '남성 상의 · XL 사이즈 착용');
