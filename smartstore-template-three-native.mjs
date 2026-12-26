@@ -442,31 +442,37 @@ function buildTopShippingStripHtml() {
 
 function buildShippingCompareCardHtml() {
   const weekdays = ['월', '화', '수', '목', '금']
-    .map(d => `<span style="width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid #ddd7cc;background:#ffffff;font-size:21px;font-weight:800;color:#3d3a35;">${d}</span>`)
+    .map(d => `<span style="width:42px;height:42px;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid #ddd7cc;background:#ffffff;font-size:20px;font-weight:800;color:#3d3a35;">${d}</span>`)
     .join('');
   const weekend = ['토', '일']
-    .map(d => `<span style="width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid #9b1c24;background:#9b1c24;font-size:21px;font-weight:800;color:#ffffff;">${d}</span>`)
+    .map(d => `<span style="width:42px;height:42px;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid #9b1c24;background:#9b1c24;font-size:20px;font-weight:800;color:#ffffff;">${d}</span>`)
     .join('');
-  return `<section data-shipping-promo="1" data-shipping-compare-card="1" style="width:100%;background:#ffffff;border-top:4px solid #141414;border-bottom:1px solid #ddd7cc;padding:50px 44px 42px;color:#141414;box-sizing:border-box;">`
-    + `<div data-ship-head="1" style="display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:32px;">`
-    + `<h2 style="margin:0;font-size:46px;font-weight:800;line-height:1.22;letter-spacing:-1.3px;color:#141414;">주말에도 쉬지 않고 출고합니다</h2>`
+  return `<section data-shipping-promo="1" data-shipping-compare-card="1" style="width:100%;background:#ffffff;border-top:4px solid #141414;border-bottom:1px solid #ddd7cc;padding:48px 44px 40px;color:#141414;box-sizing:border-box;">`
+    + `<div data-ship-head="1" style="display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:28px;">`
+    + `<h2 style="margin:0;font-size:45px;font-weight:800;line-height:1.2;letter-spacing:-1.3px;color:#141414;">주말에도 쉬지 않고 출고합니다</h2>`
     + `<span style="flex-shrink:0;font-size:22px;font-weight:800;color:#9b1c24;white-space:nowrap;">오전 11:30 마감</span>`
     + `</div>`
-    + `<div data-ship-compare="1" style="border-top:2px solid #141414;border-bottom:1.5px solid #ddd7cc;margin-bottom:26px;">`
-    + `<div data-compare-row="other" style="display:grid;grid-template-columns:170px minmax(0,1fr) auto;align-items:center;gap:16px;padding:24px 20px;background:#f7f5f0;color:#6e6961;">`
-    + `<div style="font-size:22px;font-weight:700;">일반 매장</div>`
-    + `<div data-compare-title="1" style="font-size:26px;font-weight:800;letter-spacing:-0.6px;white-space:nowrap;">주말 주문 → 월요일 출고</div>`
-    + `<span style="padding:9px 17px;background:#e2dcd1;color:#6e6961;font-size:20px;font-weight:800;white-space:nowrap;">주말 휴무</span>`
+    + `<div data-ship-compare="1" style="border-top:2px solid #141414;border-bottom:1.5px solid #ddd7cc;margin-bottom:24px;">`
+    + `<div data-compare-row="other" style="display:grid;grid-template-columns:166px minmax(0,1fr) auto;align-items:center;gap:14px;padding:23px 20px;background:#f7f5f0;color:#6e6961;">`
+    + `<div style="font-size:21px;font-weight:700;white-space:nowrap;">일반 매장</div>`
+    + `<div>`
+    + `<div data-compare-title="1" style="font-size:25px;font-weight:800;letter-spacing:-0.6px;line-height:1.3;white-space:nowrap;">주말 주문 → 월요일 출고</div>`
+    + `<div data-compare-desc="1" style="margin-top:6px;font-size:20px;font-weight:600;color:#6e6961;line-height:1.3;">평균 화~수요일 수령</div>`
     + `</div>`
-    + `<div data-compare-row="ours" style="display:grid;grid-template-columns:170px minmax(0,1fr) auto;align-items:center;gap:16px;padding:24px 20px 24px 15px;background:#141414;color:#ffffff;border-top:1px solid #ddd7cc;border-left:5px solid #9b1c24;">`
-    + `<div style="font-size:22px;font-weight:800;color:#ff9fa4;">동탄롯데 지오다노</div>`
-    + `<div data-compare-title="1" style="font-size:26px;font-weight:800;letter-spacing:-0.6px;white-space:nowrap;color:#ffffff;">토·일·공휴일 11:30 전 → <strong style="color:#ff9fa4;">당일 출고</strong></div>`
-    + `<span style="padding:9px 17px;background:#9b1c24;color:#ffffff;font-size:20px;font-weight:800;white-space:nowrap;">주 7일 출고</span>`
+    + `<span style="padding:9px 16px;background:#e2dcd1;color:#6e6961;font-size:19px;font-weight:800;white-space:nowrap;">주말 휴무</span>`
+    + `</div>`
+    + `<div data-compare-row="ours" style="display:grid;grid-template-columns:166px minmax(0,1fr) auto;align-items:center;gap:14px;padding:23px 20px 23px 15px;background:#141414;color:#ffffff;border-top:1px solid #ddd7cc;border-left:5px solid #9b1c24;">`
+    + `<div style="font-size:21px;font-weight:800;color:#ff9fa4;white-space:nowrap;">동탄롯데 지오다노</div>`
+    + `<div>`
+    + `<div data-compare-title="1" style="font-size:25px;font-weight:800;letter-spacing:-0.6px;line-height:1.3;white-space:nowrap;color:#ffffff;">토·일·공휴일 11:30 전 → <strong style="color:#ff9fa4;">당일 출고</strong></div>`
+    + `<div data-compare-desc="1" style="margin-top:6px;font-size:20px;font-weight:600;color:#c9c4bc;line-height:1.3;">빠르면 <strong style="color:#ffffff;font-weight:800;">익일 또는 월요일 수령 가능</strong></div>`
+    + `</div>`
+    + `<span style="padding:9px 16px;background:#9b1c24;color:#ffffff;font-size:19px;font-weight:800;white-space:nowrap;">주 7일 출고</span>`
     + `</div>`
     + `</div>`
-    + `<div data-cal-foot="1" style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;">`
-    + `<div data-cal-grid="1" style="display:flex;gap:6px;">${weekdays}${weekend}</div>`
-    + `<p data-ship-note="1" style="margin:0;font-size:19px;font-weight:600;color:#6e6961;text-align:right;">정기휴무일 제외 / 재고 소진 시 2~3일 소요</p>`
+    + `<div data-cal-foot="1" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;">`
+    + `<div data-cal-grid="1" style="display:flex;gap:5px;flex-shrink:0;">${weekdays}${weekend}</div>`
+    + `<p data-ship-note="1" style="margin:0;font-size:17px;font-weight:600;color:#6e6961;text-align:right;line-height:1.4;white-space:nowrap;">정기휴무일 제외 · 재고 소진 시 2~3일 · 택배사별 상이</p>`
     + `</div>`
     + `</section>`;
 }
@@ -616,7 +622,7 @@ export function buildSmartstoreDetail(p, options = {}) {
   body += `<div class="se-shipping-card" data-crawl="readable">`
     + `<span class="crawl-tag" style="margin:12px 36px 0;">동탄점 주 7일 당일 출고 차별점 비교 카드 (모션 GIF 1장)</span>`
     + (showPreviewBar
-      ? `<section data-shipping-promo="1" data-shipping-compare-card="1"><img src="${esc(imageUrl(assetBase + SHIPPING_COMPARE_MOTION_ASSET))}" alt="주말에도 쉬지 않고 출고합니다 · 토·일·공휴일 11:30 전 당일 출고" style="display:block;width:100%;height:auto;" /></section>`
+      ? `<section data-shipping-promo="1" data-shipping-compare-card="1"><img src="${esc(imageUrl(assetBase + SHIPPING_COMPARE_MOTION_ASSET))}" alt="주말에도 쉬지 않고 출고합니다 · 토·일·공휴일 11:30 전 당일 출고 · 빠르면 익일 또는 월요일 수령 가능" style="display:block;width:100%;height:auto;" /></section>`
       : buildShippingCompareCardHtml())
     + `</div><hr class="se-hr" />`;
 
@@ -1092,7 +1098,7 @@ export async function prepareSmartstoreNativeUploadBundle(p, folder, workRoot, {
       templateHeadline3: p?.templateHeadline3 || '',
       seoTopText: p?.seoTopText || '',
       seoBottomText: p?.seoBottomText || '',
-      shippingCompareAsset: 'proposal-b-gif-v1',
+      shippingCompareAsset: 'proposal-b2-gif-v2',
     }))
     .digest('hex')
     .slice(0, 12);
