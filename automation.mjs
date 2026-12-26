@@ -3,9 +3,9 @@ import {sameCategoryLabel} from './lotte-category-validation.mjs';
 import {requireLotteCategoryBridge} from './lotte-category-bridge.mjs';
 import {categoryKey,saveCategoryMatch} from './category-cache.mjs';
 import {BrowserAutomation} from './browser-connection.mjs';
-import {openEnteAuthSplitLayout} from './ente-auth-split.mjs';
+import {openEnteAuthSplitLayout,findEnteAuthExecutable} from './ente-auth-split.mjs';
 import {createBrowserLoginStore} from './browser-login-store.mjs';
-import {tryLotteLogin,selectLottePage,lotteSessionExpired,LOTTE_SESSION_EXPIRED,installLotteOtpEnterSupport} from './browser-login.mjs';
+import {tryLotteLogin,selectLottePage,lotteSessionExpired,LOTTE_SESSION_EXPIRED} from './browser-login.mjs';
 import {openLotteRegistration,closeLoginNotices} from './lotte-registration.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -49,14 +49,17 @@ export class LotteAutomation extends BrowserAutomation {
       const closed=await closeLoginNotices(this.page,()=>this.check(),{waitInitialMs:login.status==='authenticated'?1200:0}).catch(()=>0);
       if(closed>0)this.log(`롯데 로그인 공지 팝업 ${closed}개를 자동으로 닫았습니다.`);
     }else if(login.status!=='expired'&&login.status!=='unrelated'){
-      // 로그인·OTP 인증이 필요한 경우에만 Ente Auth 분할 배치를 비동기/단발로 띄워 이미 로그인된 포탈 열기 지연을 제거
-      const splitPromise=openEnteAuthSplitLayout({appRoot:path.dirname(this.root),log:this.log}).catch(()=>({opened:false}));
-      if(login.otpRequired){
-        const split=await splitPromise;
-        splitOpened=!!split?.opened;
-      }else{
-        void splitPromise;
-        splitOpened=true;
+      // 로그인·OTP 인증이 필요한 경우에만 Ente Auth 분할 배치를 실행해 이미 로그인된 포탈 열기 지연을 제거
+      const hasEnte=!!await findEnteAuthExecutable(path.dirname(this.root)).catch(()=>null);
+      if(hasEnte){
+        const splitPromise=openEnteAuthSplitLayout({appRoot:path.dirname(this.root),log:this.log}).catch(()=>({opened:false}));
+        if(login.otpRequired){
+          const split=await splitPromise;
+          splitOpened=!!split?.opened;
+        }else{
+          void splitPromise;
+          splitOpened=true;
+        }
       }
     }
     this.log(login.status==='expired'?LOTTE_SESSION_EXPIRED:'롯데 전용 크롬에 연결했습니다.');

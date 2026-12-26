@@ -93,3 +93,32 @@ test('롯데·스마트스토어 계정과 로그인 방식을 분리하고 한�
   assert.throws(()=>createBrowserLoginStore(root,{channel:'../other'}),/판매채널/);
  }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test('OTP 팝업이 뜨면 12초를 기다리지 않고 즉시 반환하고, 로그인 완료 시 OTP 감시를 자동 해제한다',async()=>{
+ const browser=await chromium.launch({headless:true});
+ const form=`<input id="app_LoginFrame_form_div_Login_edt_LoginId_input"><input type="password" id="app_LoginFrame_form_div_Login_edt_LoginPassword_input"><button id="app_LoginFrame_form_div_Login_btn_Login">로그인</button>`;
+ const store={load:async()=>({username:'fixture-user',password:'fixture-pass',revision:'otp-one'})};
+ try{
+  const page=await browser.newPage();
+  await page.route('**/*',route=>route.fulfill({contentType:'text/html; charset=utf-8',body:form}));
+  await page.goto('https://together.lotteshopping.com/EMDV3/index.html');
+  await page.evaluate(()=>{
+   document.querySelector('button').onclick=()=>{
+    const wrap=document.createElement('div');
+    wrap.id='mainframe_BSCFUROtpInpM';
+    wrap.innerHTML='<input id="mainframe_BSCFUROtpInpM_form_info_edt_athnNo_input" style="width:120px;height:28px"><button id="mainframe_BSCFUROtpInpM_form_info_btn_confirm" style="width:60px;height:28px">확인</button>';
+    document.body.appendChild(wrap);
+   };
+  });
+  const started=Date.now();
+  const res=await tryLotteLogin(page,{store,timeout:8000});
+  const elapsed=Date.now()-started;
+  assert.equal(res.status,'manual');
+  assert.equal(res.otpRequired,true);
+  assert.ok(elapsed<2500,`OTP 감지 대기 시간이 너무 깁니다: ${elapsed}ms`);
+  assert.equal(await page.evaluate(()=>window.__lotteOtpEnterVersion),3);
+  await page.setContent('<button>로그아웃</button><div id="portal_TopFrame_form_men_TopMenu_6001268" style="width:80px;height:20px">온라인</div>');
+  assert.equal((await tryLotteLogin(page,{store})).status,'session');
+  assert.equal(await page.evaluate(()=>window.__lotteOtpEnterInstalled),false);
+ }finally{await browser.close();}
+});
