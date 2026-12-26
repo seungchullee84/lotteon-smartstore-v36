@@ -33,21 +33,34 @@ export class LotteAutomation extends BrowserAutomation {
     this.page=await selectLottePage(pages,this.page)||await this.context.newPage();
     this.page.setDefaultTimeout(8000);
     if(!this.page.url().startsWith('https://together.lotteshopping.com/'))await this.page.goto(PORTAL,{waitUntil:'domcontentloaded'});
-    const split=await openEnteAuthSplitLayout({appRoot:path.dirname(this.root),log:this.log}).catch(()=>({opened:false}));
-    if(!split?.opened){
+    try{
       const cdp=await this.context.newCDPSession(this.page);
-      try{const {windowId,bounds}=await cdp.send('Browser.getWindowForTarget');if(bounds?.windowState==='minimized')await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'normal'}});if(bounds?.windowState!=='maximized')await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'maximized'}});}finally{await cdp.detach();}
-      await this.page.bringToFront();
-    }
+      try{
+        const {windowId,bounds}=await cdp.send('Browser.getWindowForTarget');
+        if(bounds?.windowState==='minimized')await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'normal'}});
+        if(bounds?.windowState!=='maximized')await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'maximized'}});
+      }finally{await cdp.detach().catch(()=>{});}
+    }catch{}
+    await this.page.bringToFront().catch(()=>{});
     this.check();
-    await installLotteOtpEnterSupport(this.page);
     const login=await this.ensureLogin(true);
+    let splitOpened=false;
     if(login.status==='authenticated'||login.status==='session'){
-      const closed=await closeLoginNotices(this.page,()=>this.check(),{waitInitialMs:login.status==='authenticated'?2500:350}).catch(()=>0);
+      const closed=await closeLoginNotices(this.page,()=>this.check(),{waitInitialMs:login.status==='authenticated'?1200:0}).catch(()=>0);
       if(closed>0)this.log(`롯데 로그인 공지 팝업 ${closed}개를 자동으로 닫았습니다.`);
+    }else if(login.status!=='expired'&&login.status!=='unrelated'){
+      // 로그인·OTP 인증이 필요한 경우에만 Ente Auth 분할 배치를 비동기/단발로 띄워 이미 로그인된 포탈 열기 지연을 제거
+      const splitPromise=openEnteAuthSplitLayout({appRoot:path.dirname(this.root),log:this.log}).catch(()=>({opened:false}));
+      if(login.otpRequired){
+        const split=await splitPromise;
+        splitOpened=!!split?.opened;
+      }else{
+        void splitPromise;
+        splitOpened=true;
+      }
     }
     this.log(login.status==='expired'?LOTTE_SESSION_EXPIRED:'롯데 전용 크롬에 연결했습니다.');
-    return login;
+    return {...login,splitOpened};
   }
   async openRegistration(){
     const login=await this.open();

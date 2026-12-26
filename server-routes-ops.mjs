@@ -118,13 +118,16 @@ export function createOpsRoutes({
         json(res, 409, { error: '현재 다른 작업이 진행 중입니다.' });
         return true;
       }
+      let openResult = null;
       if (ch === 'smartstore') {
-        await smartBot.open();
+        openResult = await smartBot.open();
       } else {
-        await bot.open();
+        openResult = await bot.open();
       }
-      if (b.bringToFront) await remoteBrowser.focusWindow({ preferredChannel: ch }).catch(() => {});
-      const status = await remoteBrowser.getStatus({ preferredChannel: ch });
+      if (b.bringToFront && !openResult?.splitOpened) {
+        await remoteBrowser.focusWindow({ preferredChannel: ch }).catch(() => {});
+      }
+      const status = b.bringToFront ? { connected: true, activeIndex: 0, tabs: [] } : await remoteBrowser.getStatus({ preferredChannel: ch });
       // PC 창 열기 후에는 CDP 제어 연결을 즉시 해제해 전용 크롬이 일반 크롬처럼 자유롭게 동작하도록 유지
       await Promise.all([
         bot.releaseConnection?.(),

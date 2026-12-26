@@ -13,6 +13,13 @@ async function fileExists(filePath) {
 }
 
 const DRIVE_ROOT_NAMES = ['내 드라이브', 'My Drive'];
+let cachedEnteExe = undefined;
+let cachedEnteCheckedAt = 0;
+let inFlightSplitPromise = null;
+let lastSplitCompletedAt = 0;
+let lastSplitResult = null;
+const ENTE_EXE_CACHE_TTL_MS = 60000;
+const SPLIT_COOLDOWN_MS = 2500;
 
 async function detectGoogleDriveRoots(overrideRoots) {
   if (Array.isArray(overrideRoots)) return overrideRoots.filter(Boolean);
@@ -37,8 +44,13 @@ async function detectGoogleDriveRoots(overrideRoots) {
   return (await Promise.all(checks)).filter(Boolean);
 }
 
-export async function findEnteAuthExecutable(appRoot, { driveRoots, ignoreSystemPaths = false } = {}) {
+export async function findEnteAuthExecutable(appRoot, { driveRoots, ignoreSystemPaths = false, bypassCache = false } = {}) {
   if (process.platform !== 'win32') return null;
+
+  const canUseCache = !bypassCache && !Array.isArray(driveRoots) && !ignoreSystemPaths;
+  if (canUseCache && cachedEnteExe !== undefined && Date.now() - cachedEnteCheckedAt < ENTE_EXE_CACHE_TTL_MS) {
+    return cachedEnteExe;
+  }
 
   const gdriveRoots = await detectGoogleDriveRoots(driveRoots);
   const gdriveAppCandidates = [];
@@ -66,7 +78,17 @@ export async function findEnteAuthExecutable(appRoot, { driveRoots, ignoreSystem
   ].filter(Boolean);
 
   for (const candidate of candidates) {
-    if (await fileExists(candidate)) return candidate;
+    if (await fileExists(candidate)) {
+      if (canUseCache) {
+        cachedEnteExe = candidate;
+        cachedEnteCheckedAt = Date.now();
+      }
+      return candidate;
+    }
+  }
+  if (canUseCache) {
+    cachedEnteExe = null;
+    cachedEnteCheckedAt = Date.now();
   }
   return null;
 }
@@ -77,12 +99,17 @@ export async function findEnteAuthExecutable(appRoot, { driveRoots, ignoreSystem
  */
 export async function openEnteAuthSplitLayout({ appRoot, log } = {}) {
   if (process.platform !== 'win32') return { opened: false, reason: 'non-windows' };
+  if (inFlightSplitPromise) return await inFlightSplitPromise;
+  if (lastSplitResult && Date.now() - lastSplitCompletedAt < SPLIT_COOLDOWN_MS) {
+    return lastSplitResult;
+  }
 
-  const enteExe = await findEnteAuthExecutable(appRoot);
-  if (!enteExe) return { opened: false, reason: 'not-found' };
+  const run = (async () => {
+    const enteExe = await findEnteAuthExecutable(appRoot);
+    if (!enteExe) return { opened: false, reason: 'not-found' };
 
-  const escapedEnteExe = enteExe.replace(/'/g, "''");
-  const psScript = `
+    const escapedEnteExe = enteExe.replace(/'/g, "''");
+    const psScript = `
 $ErrorActionPreference = 'SilentlyContinue'
 $enteExe = '${escapedEnteExe}'
 
@@ -142,15 +169,15 @@ function Find-EnteHwnd {
 
 # 1) 전용 크롬 창을 화면 왼쪽(75%, 겹침 없음)에 배치
 $chromeHwnd = [IntPtr]::Zero
-for ($i = 0; $i -lt 12; $i++) {
+for ($i = 0; $i -lt 10; $i++) {
   $chromeHwnd = Find-DedicatedChromeHwnd
   if ($chromeHwnd -ne [IntPtr]::Zero) { break }
-  Start-Sleep -Milliseconds 150
+  Start-Sleep -Milliseconds 80
 }
 $chromePositioned = $false
 if ($chromeHwnd -ne [IntPtr]::Zero) {
   $null = [LotteOtpSplit]::ShowWindow($chromeHwnd, 9) # SW_RESTORE
-  Start-Sleep -Milliseconds 100
+  Start-Sleep -Milliseconds 40
   $chromePositioned = [LotteOtpSplit]::SetWindowPos($chromeHwnd, [IntPtr](-1), $wa.Left, $wa.Top, $chromeWidth, $wa.Height, 0x0040)
   $null = [LotteOtpSplit]::SetWindowPos($chromeHwnd, [IntPtr](-2), $wa.Left, $wa.Top, $chromeWidth, $wa.Height, 0x0040)
 }
@@ -159,8 +186,8 @@ if ($chromeHwnd -ne [IntPtr]::Zero) {
 $enteHwnd = Find-EnteHwnd
 if ($enteHwnd -eq [IntPtr]::Zero) {
   Start-Process -FilePath $enteExe -WorkingDirectory (Split-Path $enteExe)
-  for ($i = 0; $i -lt 32; $i++) {
-    Start-Sleep -Milliseconds 250
+  for ($i = 0; $i -lt 24; $i++) {
+    Start-Sleep -Milliseconds 200
     $enteHwnd = Find-EnteHwnd
     if ($enteHwnd -ne [IntPtr]::Zero) { break }
   }
@@ -168,7 +195,7 @@ if ($enteHwnd -eq [IntPtr]::Zero) {
 $entePositioned = $false
 if ($enteHwnd -ne [IntPtr]::Zero) {
   $null = [LotteOtpSplit]::ShowWindow($enteHwnd, 9) # SW_RESTORE
-  Start-Sleep -Milliseconds 100
+  Start-Sleep -Milliseconds 40
   $entePositioned = [LotteOtpSplit]::SetWindowPos($enteHwnd, [IntPtr](-1), $wa.Left + $chromeWidth, $wa.Top, $enteWidth, $wa.Height, 0x0040)
   $null = [LotteOtpSplit]::SetWindowPos($enteHwnd, [IntPtr](-2), $wa.Left + $chromeWidth, $wa.Top, $enteWidth, $wa.Height, 0x0040)
   $null = [LotteOtpSplit]::SetForegroundWindow($enteHwnd)
@@ -176,39 +203,50 @@ if ($enteHwnd -ne [IntPtr]::Zero) {
 
 # 3) 왼쪽 전용 크롬 포커스 (오른쪽 OTP 창은 겹치지 않게 그대로 유지)
 if ($chromeHwnd -ne [IntPtr]::Zero) {
-  Start-Sleep -Milliseconds 80
+  Start-Sleep -Milliseconds 40
   $null = [LotteOtpSplit]::SetForegroundWindow($chromeHwnd)
 }
 
 Write-Output ("SPLIT_RESULT=" + $chromePositioned + "," + $entePositioned + "," + $chromeWidth + "," + $enteWidth)
 `;
 
-  return await new Promise(resolve => {
-    execFile(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psScript],
-      { windowsHide: true, timeout: 15000 },
-      (err, stdout) => {
-        if (err) {
-          resolve({ opened: false, reason: 'exec-error', error: err.message });
-          return;
+    return await new Promise(resolve => {
+      execFile(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psScript],
+        { windowsHide: true, timeout: 12000 },
+        (err, stdout) => {
+          if (err) {
+            resolve({ opened: false, reason: 'exec-error', error: err.message });
+            return;
+          }
+          const m = String(stdout || '').match(/SPLIT_RESULT=(True|False),(True|False),(\d+),(\d+)/i);
+          const chromePositioned = m ? m[1].toLowerCase() === 'true' : false;
+          const entePositioned = m ? m[2].toLowerCase() === 'true' : false;
+          const opened = entePositioned;
+          if (opened && typeof log === 'function') {
+            log('전용 크롬(왼쪽)과 Ente Auth OTP 창(오른쪽)을 겹치지 않게 나란히 띄웠습니다.');
+          }
+          const result = {
+            opened,
+            chromePositioned,
+            entePositioned,
+            chromeWidth: m ? Number(m[3]) : null,
+            enteWidth: m ? Number(m[4]) : null,
+            enteExe,
+          };
+          lastSplitResult = result;
+          lastSplitCompletedAt = Date.now();
+          resolve(result);
         }
-        const m = String(stdout || '').match(/SPLIT_RESULT=(True|False),(True|False),(\d+),(\d+)/i);
-        const chromePositioned = m ? m[1].toLowerCase() === 'true' : false;
-        const entePositioned = m ? m[2].toLowerCase() === 'true' : false;
-        const opened = entePositioned;
-        if (opened && typeof log === 'function') {
-          log('전용 크롬(왼쪽)과 Ente Auth OTP 창(오른쪽)을 겹치지 않게 나란히 띄웠습니다.');
-        }
-        resolve({
-          opened,
-          chromePositioned,
-          entePositioned,
-          chromeWidth: m ? Number(m[3]) : null,
-          enteWidth: m ? Number(m[4]) : null,
-          enteExe,
-        });
-      }
-    );
-  });
+      );
+    });
+  })();
+
+  inFlightSplitPromise = run;
+  try {
+    return await run;
+  } finally {
+    if (inFlightSplitPromise === run) inFlightSplitPromise = null;
+  }
 }

@@ -1,6 +1,7 @@
 const attempts=new WeakMap();
 export const isLottePortalPage=page=>{try{const u=new URL(page.url());return u.origin==='https://together.lotteshopping.com'&&u.pathname.startsWith('/EMDV3/');}catch{return false;}};
 const idSelector='[id$="div_Login_edt_LoginId_input"]',passwordSelector='[id$="div_Login_edt_LoginPassword_input"]',buttonSelector='[id$="div_Login_btn_Login"]';
+const otpInputSelector='[id$="BSCFUROtpInpM_form_info_edt_athnNo_input"]';
 const expiryMessage=/(?:세션\s*(?:정보\s*)?|로그인\s*시간\s*)(?:이|가)?\s*만료\s*(?:되|됐|된)/;
 export const LOTTE_SESSION_EXPIRED='롯데 EDI 세션이 만료됐습니다. 전용 크롬에서 안내창을 닫고 다시 로그인해 주세요.';
 export async function lotteSessionExpired(page){
@@ -12,22 +13,39 @@ export async function selectLottePage(pages,previous){
  for(const page of [...eligible].reverse())if(await page.getByText('로그아웃',{exact:true}).first().isVisible().catch(()=>false))return page;
  return eligible.at(-1)||null;
 }
-export async function installLotteOtpEnterSupport(page){
+export async function cleanupLotteOtpEnterSupport(page){
  if(!page||page.isClosed()||!isLottePortalPage(page))return false;
  return await page.evaluate(()=>{
-  if(window.__lotteOtpEnterVersion===2)return true;
   if(typeof window.__lotteOtpEnterCleanup==='function'){
    try{window.__lotteOtpEnterCleanup();}catch{}
   }
-  window.__lotteOtpEnterInstalled=true;
-  window.__lotteOtpEnterVersion=2;
+  window.__lotteOtpEnterCleanup=null;
+  window.__lotteOtpEnterInstalled=false;
+  window.__lotteOtpEnterVersion=0;
+  return true;
+ }).catch(()=>false);
+}
+export async function installLotteOtpEnterSupport(page){
+ if(!page||page.isClosed()||!isLottePortalPage(page))return false;
+ return await page.evaluate(()=>{
+  if(window.__lotteOtpEnterVersion===3)return true;
+  if(typeof window.__lotteOtpEnterCleanup==='function'){
+   try{window.__lotteOtpEnterCleanup();}catch{}
+  }
   const OTP_INPUT_SEL='[id$="BSCFUROtpInpM_form_info_edt_athnNo_input"]';
   const OTP_BTN_SEL='[id$="BSCFUROtpInpM_form_info_btn_confirm"]';
+  const LOGIN_ID_SEL='[id$="div_Login_edt_LoginId_input"]';
+  const TOP_MENU_SEL='[id$="_form_men_TopMenu_6001268"]';
   const isVisible=el=>{
-   if(!el)return false;
-   const r=el.getBoundingClientRect();
+   if(!el||!el.isConnected)return false;
+   if(el.offsetWidth<=0||el.offsetHeight<=0)return false;
    const cs=getComputedStyle(el);
-   return r.width>0&&r.height>0&&cs.visibility!=='hidden'&&cs.display!=='none';
+   return cs.visibility!=='hidden'&&cs.display!=='none';
+  };
+  const isPortalLoggedIn=()=>{
+   const topMenu=document.querySelector(TOP_MENU_SEL);
+   if(isVisible(topMenu))return true;
+   return false;
   };
   const getNexacroParts=()=>{
    const inp=document.querySelector(OTP_INPUT_SEL);
@@ -42,8 +60,18 @@ export async function installLotteOtpEnterSupport(page){
    const compVal=edtComp?String(edtComp.value||edtComp.text||''):'';
    return compVal.trim();
   };
+  if(!isVisible(document.querySelector(LOGIN_ID_SEL))&&!isVisible(document.querySelector(OTP_INPUT_SEL))&&isPortalLoggedIn()){
+   window.__lotteOtpEnterInstalled=false;
+   window.__lotteOtpEnterVersion=0;
+   return false;
+  }
+  window.__lotteOtpEnterInstalled=true;
+  window.__lotteOtpEnterVersion=3;
   let lastTriggerAt=0;
   let lastAutoFocusedEl=null;
+  let checkTimer=null;
+  let pollTimer=null;
+  let disposed=false;
   const focusOtpInput=(force=false)=>{
    const inp=document.querySelector(OTP_INPUT_SEL);
    if(!isVisible(inp))return false;
@@ -93,6 +121,35 @@ export async function installLotteOtpEnterSupport(page){
    },30);
    return true;
   };
+  const cleanup=()=>{
+   if(disposed)return;
+   disposed=true;
+   if(checkTimer){clearTimeout(checkTimer);checkTimer=null;}
+   if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
+   window.removeEventListener('keydown',onKeyDown,true);
+   window.removeEventListener('focus',onFocus);
+   observer.disconnect();
+   window.__lotteOtpEnterInstalled=false;
+   window.__lotteOtpEnterVersion=0;
+   window.__lotteOtpEnterCleanup=null;
+  };
+  const checkOtpState=()=>{
+   if(disposed)return;
+   checkTimer=null;
+   const inp=document.querySelector(OTP_INPUT_SEL);
+   if(isVisible(inp)){
+    if(inp!==lastAutoFocusedEl)focusOtpInput(false);
+    return;
+   }
+   lastAutoFocusedEl=null;
+   if(!isVisible(document.querySelector(LOGIN_ID_SEL))&&isPortalLoggedIn()){
+    cleanup();
+   }
+  };
+  const scheduleCheck=()=>{
+   if(disposed||checkTimer)return;
+   checkTimer=setTimeout(checkOtpState,250);
+  };
   const onKeyDown=e=>{
    if(e.key!=='Enter'&&e.keyCode!==13)return;
    const {inp,btn,edtComp}=getNexacroParts();
@@ -115,38 +172,54 @@ export async function installLotteOtpEnterSupport(page){
   };
   window.addEventListener('keydown',onKeyDown,true);
   window.addEventListener('focus',onFocus);
-  const observer=new MutationObserver(()=>{
-   const inp=document.querySelector(OTP_INPUT_SEL);
-   if(isVisible(inp)){
-    if(inp!==lastAutoFocusedEl){
-     setTimeout(()=>focusOtpInput(false),80);
+  // Nexacro의 style/class 빈번한 변경으로 인한 강제 리플로우를 막기 위해 childList만 쓰로틀 감시하고 로그인 완료 시 자동 해제
+  const observer=new MutationObserver(mutations=>{
+   if(disposed)return;
+   for(const m of mutations){
+    for(const node of m.addedNodes){
+     if(node&&node.nodeType===1){
+      const id=String(node.id||'');
+      if(id.includes('BSCFUROtpInpM')||id.includes('TopMenu_')){
+       scheduleCheck();
+       return;
+      }
+     }
     }
-   }else{
-    lastAutoFocusedEl=null;
    }
   });
-  observer.observe(document.documentElement||document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class']});
-  window.__lotteOtpEnterCleanup=()=>{
-   window.removeEventListener('keydown',onKeyDown,true);
-   window.removeEventListener('focus',onFocus);
-   observer.disconnect();
-  };
+  observer.observe(document.documentElement||document.body,{childList:true,subtree:true});
+  pollTimer=setInterval(checkOtpState,600);
+  window.__lotteOtpEnterCleanup=cleanup;
   focusOtpInput(true);
   return true;
  }).catch(()=>false);
 }
 export async function tryLotteLogin(page,{store,log=()=>{},check=()=>{},timeout=12000,waitForForm=false}={}){
  if(!isLottePortalPage(page))return {status:'unrelated'};
- await installLotteOtpEnterSupport(page);
  const id=page.locator(idSelector),password=page.locator(passwordSelector),button=page.locator(buttonSelector);
+ const otpInput=page.locator(otpInputSelector).first();
  if(await lotteSessionExpired(page))return {status:'expired'};
- if(waitForForm&&!await id.isVisible().catch(()=>false)&&!await page.getByText('로그아웃',{exact:true}).first().isVisible().catch(()=>false)){
-  await id.waitFor({state:'visible',timeout:6000}).catch(()=>{});
+ if(await page.getByText('로그아웃',{exact:true}).first().isVisible().catch(()=>false)&&!await id.isVisible().catch(()=>false)){
+  attempts.delete(page);
+  await cleanupLotteOtpEnterSupport(page);
+  return {status:'session'};
+ }
+ await installLotteOtpEnterSupport(page);
+ if(waitForForm&&!await id.isVisible().catch(()=>false)&&!await otpInput.isVisible().catch(()=>false)&&!await page.getByText('로그아웃',{exact:true}).first().isVisible().catch(()=>false)){
+  await id.or(otpInput).or(page.getByText('로그아웃',{exact:true}).first()).first().waitFor({state:'visible',timeout:6000}).catch(()=>{});
  }
  if(await lotteSessionExpired(page))return {status:'expired'};
+ if(await otpInput.isVisible().catch(()=>false)){
+  await otpInput.focus().catch(()=>{});
+  return {status:'manual',otpRequired:true};
+ }
  // Only the known visible official login form is eligible. Never inspect cookies.
  if(!await id.isVisible().catch(()=>false)){
-  if(await page.getByText('로그아웃',{exact:true}).first().isVisible().catch(()=>false)){attempts.delete(page);return {status:'session'};}
+  if(await page.getByText('로그아웃',{exact:true}).first().isVisible().catch(()=>false)){
+   attempts.delete(page);
+   await cleanupLotteOtpEnterSupport(page);
+   return {status:'session'};
+  }
   return {status:'unknown'};
  }
  if(!await password.isVisible().catch(()=>false)||!await button.isVisible().catch(()=>false))return {status:'manual'};
@@ -176,13 +249,21 @@ export async function tryLotteLogin(page,{store,log=()=>{},check=()=>{},timeout=
   while(Date.now()<until&&!dialog){
    check();if(!isLottePortalPage(page))break;
    if(await lotteSessionExpired(page))return {status:'expired'};
+   if(await otpInput.isVisible().catch(()=>false)){
+    await otpInput.focus().catch(()=>{});
+    log('롯데 2차 인증(OTP) 창을 확인했습니다. OTP 번호 입력 후 Enter를 눌러 주세요.');
+    return {status:'manual',otpRequired:true};
+   }
    if(!await id.isVisible()){
     const logout=page.getByText('로그아웃',{exact:true});
     if(await logout.first().isVisible().catch(()=>false)){
-     attempts.delete(page);log('롯데 로그인 상태를 확인했습니다.');return {status:'authenticated'};
+     attempts.delete(page);
+     await cleanupLotteOtpEnterSupport(page);
+     log('롯데 로그인 상태를 확인했습니다.');
+     return {status:'authenticated'};
     }
    }
-   await page.waitForTimeout(250);
+   await page.waitForTimeout(200);
   }
  }catch{check();}
  finally{page.off('dialog',onDialog);credentials=null;}

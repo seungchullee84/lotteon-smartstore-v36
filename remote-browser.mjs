@@ -5,7 +5,6 @@ import path from 'node:path';
 import {tryLotteLogin,isLottePortalPage} from './browser-login.mjs';
 import {closeLoginNotices} from './lotte-registration.mjs';
 import {trySmartstoreLogin} from './smartstore-login.mjs';
-import {openEnteAuthSplitLayout} from './ente-auth-split.mjs';
 
 const ALLOWED_KEYS=new Set([
   'Enter','Backspace','Delete','Tab','Escape',
@@ -210,11 +209,7 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
     });
   }
 
-  async function raiseWindow(page,{preferredChannel}={}){
-    if(preferredChannel!=='smartstore'){
-      const split=await openEnteAuthSplitLayout({appRoot:path.dirname(dataRoot)}).catch(()=>({opened:false}));
-      if(split?.opened)return;
-    }
+  async function raiseWindow(page){
     try{
       const cdp=await page.context().newCDPSession(page);
       try{
@@ -239,7 +234,7 @@ export function createRemoteBrowserController({dataRoot,getAutomations=()=>[]}={
     const {page}=pickPage(pages,null,preferredChannel);
     if(!page)return false;
     try{
-      await raiseWindow(page,{preferredChannel});
+      await raiseWindow(page);
       return true;
     }finally{
       await close().catch(()=>{});
