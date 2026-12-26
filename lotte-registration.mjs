@@ -105,8 +105,15 @@ export async function openLotteRegistration(page,{check=()=>{}}={}){
     });
    }
    if(!await lookup.isVisible()){
+    await lookup.waitFor({state:'visible',timeout:150}).catch(()=>{});
+   }
+   if(!await lookup.isVisible()){
     await checkPortal();
-    await visible(frame+'[id$="_div_Pumbun_btn_CommPopup"]').click({timeout:4000});
+    try{
+     await visible(frame+'[id$="_div_Pumbun_btn_CommPopup"]').click({timeout:4000});
+    }catch(error){
+     if(!await lookup.isVisible())throw error;
+    }
    }
   }
   await lookup.waitFor({state:'visible',timeout:4000});
