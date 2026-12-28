@@ -1311,17 +1311,29 @@ body[data-channel="lotte"] #run:hover:not(:disabled) {
 body[data-channel="smartstore"] #smartstoreStart,
 body[data-channel="smartstore"] #smartstoreOptimizeTitle,
 body[data-channel="smartstore"] #smartstoreAutoTags,
-body[data-channel="smartstore"] #photoImportApply {
+body[data-channel="smartstore"] #photoImportApply,
+body[data-channel="smartstore"] #manualPhotoReviewOpen {
   background: var(--me-naver) !important;
   border-color: var(--me-naver) !important;
-  box-shadow: 0 8px 20px rgba(3, 169, 77, 0.22) !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 20px rgba(3, 169, 77, 0.24) !important;
+}
+
+body[data-channel="smartstore"] #manualPhotoReviewOpen {
+  border-radius: 12px !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em;
 }
 
 body[data-channel="smartstore"] #smartstoreStart:hover:not(:disabled),
 body[data-channel="smartstore"] #smartstoreOptimizeTitle:hover:not(:disabled),
 body[data-channel="smartstore"] #smartstoreAutoTags:hover:not(:disabled),
-body[data-channel="smartstore"] #photoImportApply:hover:not(:disabled) {
+body[data-channel="smartstore"] #photoImportApply:hover:not(:disabled),
+body[data-channel="smartstore"] #manualPhotoReviewOpen:hover:not(:disabled) {
   background: var(--me-naver-deep) !important;
+  border-color: var(--me-naver-deep) !important;
+  color: #ffffff !important;
 }
 
 /* ── Step 3: Progress & Logs Card ────────────────────────────────────────── */
