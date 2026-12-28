@@ -66,6 +66,11 @@
       clearTimeout(autoSaveTimer);
       autoSaveTimer = null;
     }
+    if (noteRefreshRaf) {
+      cancelAnimationFrame(noteRefreshRaf);
+      noteRefreshRaf = 0;
+    }
+    pendingNoteRefresh = null;
     saveQueued = false;
   }
 
