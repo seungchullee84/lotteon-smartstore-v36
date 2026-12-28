@@ -4638,6 +4638,165 @@ body[data-channel="smartstore"] #review aside > .detail-preview-column > h3 {
 }
 
 body[data-channel="smartstore"] #review aside > .detail-preview-column #saveDetailImages {
+  box-sizing: border-box !important;
   width: 100% !important;
+  min-height: 40px !important;
   margin-top: 8px !important;
+}
+
+/* ── 스마트스토어 전체 UI 밀도·좌우 균형 최적화 (롯데ON 무영향) ── */
+body[data-channel="smartstore"] #review {
+  gap: 12px !important;
+}
+
+body[data-channel="smartstore"] #review > .card {
+  padding: 16px 20px !important;
+}
+
+/* 02 사진 확인: 추가이미지 5열 2줄 컴팩트 배치 */
+body[data-channel="smartstore"] #review > #smartstorePhotoStep {
+  padding: 16px 20px !important;
+}
+
+body[data-channel="smartstore"] .workflow-photo-heading {
+  gap: 2px 16px !important;
+  margin-bottom: 12px !important;
+}
+
+body[data-channel="smartstore"] .workflow-photo-heading #manualPhotoReviewOpen {
+  min-height: 44px !important;
+  height: 44px !important;
+}
+
+body[data-channel="smartstore"] .workflow-photo-content {
+  --workflow-photo-height: clamp(136px, 12.8vw, 192px);
+  grid-template-columns: minmax(0, 220fr) minmax(0, 1180fr) !important;
+  gap: 14px !important;
+}
+
+@media (min-width: 1100px) {
+  body[data-channel="smartstore"] #smartstoreListingExtras {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+}
+
+body[data-channel="smartstore"] #smartstorePhotoStep .workflow-main-photo-card,
+body[data-channel="smartstore"] #smartstorePhotoStep #smartstoreListingExtras .extra-image-card {
+  padding: 7px !important;
+  gap: 6px !important;
+}
+
+body[data-channel="smartstore"] #smartstorePhotoStep :is(#mainSourceNote, #smartstoreListingExtras .extra-image-card > p) {
+  font-size: 11.5px !important;
+  line-height: 1.3 !important;
+}
+
+body[data-channel="smartstore"] #smartstorePhotoStep :is(#downloadMain1500, #smartstoreListingExtras button) {
+  min-height: 28px !important;
+  height: 28px !important;
+  padding: 0 8px !important;
+  font-size: 11.5px !important;
+}
+
+/* 03 상품명 · 연관 태그 상단 박스 컴팩트화 */
+body[data-channel="smartstore"] .smartstore-title-panel {
+  margin: 8px 0 10px !important;
+  padding: 12px 14px !important;
+}
+
+body[data-channel="smartstore"] .smartstore-title-panel h3 {
+  margin: 0 0 6px !important;
+  font-size: 14px !important;
+}
+
+body[data-channel="smartstore"] .smartstore-title-panel label {
+  margin: 0 0 6px !important;
+}
+
+body[data-channel="smartstore"] .smartstore-title-panel input#smartstoreName {
+  min-height: 36px !important;
+  padding: 6px 10px !important;
+  font-size: 13.5px !important;
+}
+
+body[data-channel="smartstore"] .smartstore-title-panel .bar {
+  margin: 6px 0 !important;
+  gap: 6px !important;
+}
+
+body[data-channel="smartstore"] .smartstore-title-panel #smartstoreOptimizeTitle,
+body[data-channel="smartstore"] .smartstore-title-panel #smartstoreOptimizeTags,
+body[data-channel="smartstore"] .smartstore-title-panel #smartstoreAutoTags {
+  min-height: 34px !important;
+  padding: 5px 12px !important;
+  font-size: 12.5px !important;
+}
+
+body[data-channel="smartstore"] .research-tag-panel {
+  margin-top: 10px !important;
+  padding-top: 10px !important;
+}
+
+body[data-channel="smartstore"] .research-tag-candidates {
+  gap: 5px !important;
+  margin: 6px 0 8px !important;
+}
+
+body[data-channel="smartstore"] .research-tag-candidates span {
+  padding: 3px 8px !important;
+  font-size: 11.5px !important;
+}
+
+body[data-channel="smartstore"] .manual-tag-tools input {
+  min-height: 34px !important;
+  padding: 5px 10px !important;
+  font-size: 12.5px !important;
+}
+
+body[data-channel="smartstore"] .manual-tag-tools button {
+  min-height: 34px !important;
+  padding: 0 12px !important;
+  font-size: 12.5px !important;
+}
+
+body[data-channel="smartstore"] .manual-tag-picker {
+  margin-top: 8px !important;
+  padding: 10px 12px !important;
+}
+
+body[data-channel="smartstore"] .manual-tag-choices {
+  gap: 5px !important;
+  margin: 4px 0 8px !important;
+}
+
+body[data-channel="smartstore"] .manual-tag-choices button {
+  min-height: 28px !important;
+  padding: 3px 9px !important;
+  font-size: 11.5px !important;
+}
+
+/* 오른쪽 상세이미지 미리보기 높이를 왼쪽 폼+사이즈 가이드와 1:1 균형 맞춤 */
+body[data-channel="smartstore"] #review aside > .detail-preview-column .detail-preview-scroll {
+  height: 660px !important;
+}
+
+/* 04~05 하단 스텝 컴팩트 정돈 */
+body[data-channel="smartstore"] #smartstoreSellerStep,
+body[data-channel="smartstore"] .registration-footer {
+  padding: 14px 20px !important;
+}
+
+body[data-channel="smartstore"] #smartstoreSellerStep h2,
+body[data-channel="smartstore"] #smartstoreUploadStep {
+  margin-bottom: 8px !important;
+}
+
+body[data-channel="smartstore"] #progressCard {
+  padding: 14px 20px !important;
+}
+
+body[data-channel="smartstore"] #progressCard #logs {
+  max-height: 210px !important;
+  margin-top: 10px !important;
 }

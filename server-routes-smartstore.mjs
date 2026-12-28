@@ -720,6 +720,12 @@ export function createSmartstoreRoutes({
           });
         } catch {}
       }
+      let imgIdx = 0;
+      preview = preview.replace(/<img\b([^>]*)>/gi, (m, attrs) => {
+        imgIdx += 1;
+        if (imgIdx <= 3 || /\bloading\s*=/i.test(attrs)) return m;
+        return `<img loading="lazy" decoding="async"${attrs}>`;
+      });
       res.end(comparison ? preview.replace('<body>', () => '<body>' + linkedComparisonPreview(comparison)) : preview);
       return true;
     }

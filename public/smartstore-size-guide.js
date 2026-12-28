@@ -31,6 +31,7 @@
     } catch {}
   }
   let loading = false;
+  let lastLoadedAt = 0;
   let autoSaveTimer = null;
   let saveInFlight = false;
   let saveQueued = false;
@@ -999,10 +1000,12 @@
 
   async function loadGuide(force = false) {
     if (loading) return;
+    if (!force && currentGuide && Date.now() - lastLoadedAt < 1500) return;
     loading = true;
     try {
       const res = await fetch('/api/smartstore-size-guide');
       if (!res.ok) return;
+      lastLoadedAt = Date.now();
       const data = await res.json();
       currentPresets = Array.isArray(data.presets) ? data.presets : currentPresets;
       currentStaffProfiles = Array.isArray(data.staffProfiles) ? data.staffProfiles : currentStaffProfiles;
@@ -1056,6 +1059,7 @@
     loadGuide(true);
 
     document.addEventListener('register-state', (e) => {
+      if (document.body?.dataset?.channel !== 'smartstore') return;
       const nextStyle = e.detail?.productStyle || '';
       if (nextStyle && nextStyle !== currentStyle) loadGuide(true);
       else if (!nextStyle && currentStyle) loadGuide(true);
@@ -1063,15 +1067,24 @@
 
     const previewEl = document.getElementById('detailPreview');
     if (previewEl) {
-      new MutationObserver(() => { loadGuide(false); }).observe(previewEl, { childList: true });
+      new MutationObserver(() => {
+        if (document.body?.dataset?.channel === 'smartstore') loadGuide(false);
+      }).observe(previewEl, { childList: true });
     }
     const styleEl = document.getElementById('style');
     if (styleEl) {
-      styleEl.addEventListener('change', () => setTimeout(() => loadGuide(true), 400));
+      styleEl.addEventListener('change', () => {
+        if (document.body?.dataset?.channel === 'smartstore') setTimeout(() => loadGuide(true), 400);
+      });
     }
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) loadGuide(false);
+      if (!document.hidden && document.body?.dataset?.channel === 'smartstore') loadGuide(false);
     });
+    if (document.body) {
+      new MutationObserver(() => {
+        if (document.body.dataset.channel === 'smartstore') loadGuide(false);
+      }).observe(document.body, { attributes: true, attributeFilter: ['data-channel'] });
+    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
