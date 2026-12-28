@@ -6,11 +6,11 @@ const genericTitle=/^(?:원단|소재|핏과 실루엣|여밈 디테일|디자�
 function cleanSource(text){
  const value=String(text||'');
  const fits=value.match(/(?:슬림|레귤러|레글러|루즈|와이드|오버)\s*핏/g)||[];
- const unknownAcronym=(value.match(/\b[A-Z]{2,5}\b/g)||[]).some(word=>!['FIT','REGULAR','RELAXED','SLIM','WIDE','OVER','SPAN','POLY','GG','GSM','SQM','YD','RIB','NECK','CREW','FRENCH','TERRY','PTT','YKK','CVC','HEAT','COOL','WARM','DRY','WOOL','MODAL','NYLON','RAYON','DENIM','LINEN','SILK','LYCRA','NYC','UPF','SPF','UV'].includes(word));
+ const unknownAcronym=(value.match(/\b[A-Z]{2,5}\b/g)||[]).some(word=>!['FIT','REGULAR','RELAXED','SLIM','WIDE','OVER','SPAN','POLY','GG','GSM','SQM','YD','RIB','NECK','CREW','FRENCH','TERRY','PTT','YKK','CVC','HEAT','COOL','WARM','DRY','WOOL','MODAL','NYLON','RAYON','DENIM','LINEN','SILK','LYCRA','NYC','UPF','SPF','UV','MHG','MER','WR','PD','CIRE','DUCK','DOWN'].includes(word));
  const brokenNumber=/[가-힣]\s+\d+(?:\s+\d+)+\s+[가-힣]|[가-힣]\s+\d{2,}\s+[가-힣]/.test(value);
  return !brokenNumber&&!/^\s*(?:유지하며|더하며|살리며|제공하며|높이며)\s*[,，]/.test(value)&&!unknownAcronym&&!/[\uFFFD\[\]{}=|\\]/.test(value)&&!/[A-Za-z][A-Za-z0-9]*\]/.test(value)&&new Set(fits.map(s=>s.replace(/\s/g,''))).size<2;
 }
-function completeCopy(text){const value=String(text).replace(/[.!?]+$/,'').trim();return !/[,，;:]$/.test(value)&&!/(?:부터|으로|위한|통해|이며|으며|하며|하고|하지만|(?:어|아|해|여)도|더해진|경량|로|며|좋|했|였|렸|췄|줬|뒀|웠|었|았|있|없|한|된|되는|있는|없는|하는|좋은|위해|살린|높인|높은|낮은|깊은|넓은|좁은|짧은|긴|큰|작은|빠른|느린|강한|약한|특징인|높이고|줄이고|더하고|살리고|원단에|소재에|디자인에|할|될|을|를|수|및|거나)$/.test(value);}
+function completeCopy(text){const value=String(text).replace(/[.!?]+$/,'').trim();return !/[,，;:]$/.test(value)&&!/(?:부터|으로|위한|통해|이며|으며|하며|하고|하지만|(?:어|아|해|여)도|더해진|경량|로|며|좋|했|였|렸|췄|줬|뒀|웠|었|았|있|없|한|된|되는|있는|없는|하는|좋은|위해|살린|높인|높은|낮은|깊은|넓은|좁은|짧은|긴|큰|작은|빠른|느린|강한|약한|두툼|도톰|특징인|높이고|줄이고|더하고|살리고|원단에|소재에|디자인에|할|될|을|를|수|및|거나)$/.test(value);}
 function finishSourceClause(text){
  // Splitting "강화했으며" leaves "강화했". Finish only the past-tense
  // ending; the claim and its full original evidence remain unchanged.
@@ -22,11 +22,13 @@ export function officialBenefitSentences(source){
   .split(/\s*[•●]\s*/)
   .map(section=>section
    .split(/(?:^|\n)\s*(?:DETAIL\s*SIZE|CHECK\s*UP|INFORMATION|착용\s*시기|두께\s*감|상의\s*핏|하의\s*핏|제품\s*소재|품질\s*보증)(?=\s|$|[:：])/i)[0]
-   // 줄바꿈 없이 이어 붙은 POINT 01 (...) / 1) ... 2) ... / 명사 종결('제공/연출/유지/완성/확보/가능') 경계 분리
-   .replace(/(?<=[^\n])\s+(?=POINT\s*0?[1-9]\b)/gi,'\n')
-   .replace(/(?<=^|\n)\s*POINT\s*0?[1-9]\s*(?:[（(][^）)]+[）)])?\s*/gi,'\n')
-   .replace(/(?<=^|\s)[1-9]\)\s+/g,'\n')
-   .replace(/(?<=(?:제공|연출|유지|완성|확보|가능|착용감|실루엣|아이템))\s+(?=(?:[가-힣0-9]))/g,'\n')
+   // 문단 맨 앞 정상 상품명 태그([후드 덕다운 푸퍼] 등)만 벗겨내고 깨진 대괄호는 유지
+   .replace(/(?:^|\n)\s*\[[가-힣0-9A-Za-z\s·/&-]{2,30}\]\s*/g,'\n\n')
+   // 줄바꿈 없이 이어 붙은 POINT 01 (...) / 1) ... 2) ... / 명사 종결 경계를 독립 문단(\n\n)으로 분리
+   .replace(/(?<=[^\n])\s+(?=POINT\s*0?[1-9]\b)/gi,'\n\n')
+   .replace(/(?<=^|\n)\s*POINT\s*0?[1-9]\s*(?:[（(][^）)]+[）)])?\s*/gi,'\n\n')
+   .replace(/(?<=^|\s)[1-9]\)\s*/g,'\n\n')
+   .replace(/(?<=(?:제공|연출|유지|완성|확보|가능|높임|줄임|더함|살림|형성|마감|개선))\s+(?=(?:[가-힣0-9])(?!(?:여부|성\b)))/g,'\n\n')
   );
  const paragraphs=sections.flatMap(section=>section.split(/\n\s*\n/));
  // Join wrapped image prose before splitting sentences. Individual caption lines
@@ -82,6 +84,8 @@ export function officialProsePoints(source,existing=[],limit=4){
    // Keep the source phrase intact rather than appending an inferred performance claim.
    description=description.trim()+'.';
    if(existing.some(p=>(norm(p.evidence).includes(norm(clause))||norm(clause).includes(norm(p.evidence)))||norm(p.description)===norm(description))||points.some(p=>norm(p.description)===norm(description)))continue;
+   const isGimoWarmth=t=>/(?:기모|브러[시쉬]드)/.test(t)&&/(?:보온|따뜻|포근)/.test(t);
+   if(isGimoWarmth(clause)&&[...existing,...points].some(p=>isGimoWarmth(p.title+' '+p.description+' '+(p.evidence||''))))continue;
    const point={title:benefitTitle(clause),description,evidence:sentence};
    if(existing.some(p=>p.title===point.title)||points.some(p=>p.title===point.title))continue;
    if(compactSellingPoint(point)){points.push(point);used.add(rule.kind);}
@@ -136,10 +140,13 @@ function extractOfficialSellingPoints(description,limit=4){
   [/하이넥\s*디자인[^.]*찬바람[^.]*차단/,'찬바람을 막아주는 하이넥','하이넥 디자인으로 찬바람을 막아 보온성을 높였어요.','네크라인'],
   [/밑단\s*스모킹\s*디테일[^.]*볼륨감[^.]*조절/,'볼륨감 조절 밑단','밑단 스모킹 디테일로 실루엣 볼륨감을 조절할 수 있어요.','핏 조절'],
   [/(?:가볍고\s*따뜻한|부담스러운\s*볼륨감을\s*줄)[^.]*덕다운\s*푸퍼/,'가볍고 따뜻한 덕다운','적당한 볼륨감으로 가볍고 따뜻한 덕다운 푸퍼예요.','충전재'],
+  [/워싱\s*가공[^.\n]*뻣뻣함을?\s*줄이고[^.\n]*부드럽게/,'워싱으로 부드러운 촉감','워싱 가공으로 뻣뻣함을 줄이고 촉감을 부드럽게 했어요.','가공'],
+  [/가벼우면서도\s*(?:뛰어난|우수한)\s*보온성/,'가볍고 뛰어난 보온성','가벼우면서도 뛰어난 보온성을 갖췄어요.','보온'],
+  [/일상부터\s*격식\s*있는\s*자리까지\s*폭넓게\s*활용/,'일상부터 격식 자리까지','일상부터 격식 있는 자리까지 폭넓게 활용하기 좋아요.','스타일링'],
   [/(?:가먼트\s*워(?:싱|시))[^.]*?(?:수축[^.]*?최소)/,'워싱으로, 안정감 있게','가먼트 워싱으로 수축을 최소화.','가공'],
   [/캥거루\s*(?:포켓|주머니)/,'가볍게 챙기는 실용성','편리하게 사용하는 캥거루 포켓.','디테일'],
   [/(?:메리노\s*울)[^.]*?(?:부드러|소프트|포근)|(?:부드러|소프트|고급스러)[^.]*?(?:메리노\s*울)/,'부드러운 메리노울','메리노울의 부드러운 촉감.','원단'],
-  [/단독\s*착용(?:은\s*물론|부터)[^.\n]*(?:레이어드|레이어링|이너로\s*매치)/,'단독·레이어드 모두 활용','단독은 물론 아우터 안 이너로 두루 입기 좋아요.','스타일링'],
+  [/단독\s*착용(?:은\s*물론|부터)[^.\n]*아우터\s*안\s*이너/,'단독·레이어드 모두 활용','단독은 물론 아우터 안 이너로 두루 입기 좋아요.','스타일링'],
   [/(?:가벼운|가볍고)[^.]*경량|경량[^.]*가벼/,'가볍게, 부담 없이','가벼운 원단의 경량 디자인.','원단'],
  ]){
   if(covered.has(label))continue;
@@ -253,13 +260,14 @@ export function friendlyBenefitDescription(value){
   if(/(?:편안하게|따뜻하게|포근하게|가볍게|부드럽게|탄탄하게|유연하게)$/.test(text))return text+' 입어요.';
   if(/(?:깔끔하게|자연스럽게|멋스럽게|감각적으로|고급스럽게|스포티하게)$/.test(text))return text+' 연출할 수 있어요.';
   if(/가능$/.test(text))return text+'해요.';
+  if(/적합$/.test(text))return text+'해요.';
   if(/(?:에|가)\s*용이$/.test(text))return text.replace(/(?:에|가)\s*용이$/,'하기 좋아요.');
   if(/밴드.*스트링.*허리.*조절\s*용이$/.test(text))return '허리 밴드와 스트링으로 둘레를 조절할 수 있어요.';
-  const action=text.match(/^(.+?)\s+(제공|유지|조절|연출|구현|확보|완성|강화|최소화|지지|활용|수납|커버|사용|선사)$/);
-  if(action){const [,subject,verb]=action,object=/(?:으로|로|을|를|게|에|에서|에도|없이)$/.test(subject)?subject:subject+(hasFinalConsonant(subject)?'을':'를');return object+' '+({제공:'제공해요',유지:'유지해요',조절:'조절할 수 있어요',연출:'연출할 수 있어요',구현:'구현했어요',확보:'확보했어요',완성:'완성해요',강화:'강화했어요',최소화:'최소화했어요',지지:'받쳐줘요',활용:'활용할 수 있어요',수납:'수납할 수 있어요',커버:'커버해줘요',사용:'사용했어요',선사:'선사해요'}[verb])+'.';}
+  const action=text.match(/^(.+?)\s+(제공|유지|조절|연출|구현|확보|완성|강화|최소화|지지|활용|수납|커버|사용|선사|높임|줄임|더함|살림|갖춤|형성|개선)$/);
+  if(action){const [,subject,verb]=action,object=/(?:으로|로|을|를|게|에|에서|에도|없이)$/.test(subject)?subject:subject+(hasFinalConsonant(subject)?'을':'를');return object+' '+({제공:'제공해요',유지:'유지해요',조절:'조절할 수 있어요',연출:'연출할 수 있어요',구현:'구현했어요',확보:'확보했어요',완성:'완성해요',강화:'강화했어요',최소화:'최소화했어요',지지:'받쳐줘요',활용:'활용할 수 있어요',수납:'수납할 수 있어요',커버:'커버해줘요',사용:'사용했어요',선사:'선사해요',높임:'높였어요',줄임:'줄였어요',더함:'더했어요',살림:'살렸어요',갖춤:'갖췄어요',형성:'형성해요',개선:'개선했어요'}[verb])+'.';}
   if(/(?:습니다|니다)$/.test(text))return '';
   // Only known noun phrases take 이에요/예요; unknown fragments stay out of copy.
-  if(/(?:착용감|촉감|터치감|감촉|보온성|복원력|신축성|내구성|활동성|두께감|조직감|입체감|볼륨감|안정감|실용성|편안함|부드러움|가벼움|실루엣|디자인|원단|소재|스판|충전재|외피|겉감|안감|텍스처|짜임|패턴|기장|핏|라인|포켓|주머니|비조|특징|아이템|웨어|제품|자켓|재킷|코트|패딩|푸퍼|점퍼|조끼|베스트|팬츠|바지|슬랙스|셔츠|티셔츠|스웨터|가디건|니트|머플러|디테일|포인트|컬러|색감|구조)$/.test(text))return text+(hasFinalConsonant(text)?'이에요.':'예요.');
+  if(/(?:착용감|촉감|터치감|감촉|보온성|복원력|신축성|내구성|활동성|두께감|조직감|입체감|볼륨감|안정감|실용성|편안함|부드러움|가벼움|실루엣|디자인|원단|소재|스판|충전재|외피|겉감|안감|텍스처|짜임|패턴|기장|핏|라인|포켓|주머니|비조|특징|아이템|웨어|제품|자켓|재킷|코트|패딩|푸퍼|점퍼|조끼|베스트|팬츠|바지|슬랙스|셔츠|티셔츠|스웨터|가디건|니트|머플러|디테일|포인트|컬러|색감|구조|스타일|마감|구성|효과|무드|감성)$/.test(text))return text+(hasFinalConsonant(text)?'이에요.':'예요.');
   return '';
  };
  return String(value||'').split(/(?<=[.!?])\s+/).map(sentence).filter(Boolean).join(' ');
