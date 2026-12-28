@@ -252,5 +252,6 @@
 - **2026-12-27 ~ 12-28 (`0.2135.0` · 디스크 누적 용량 2차 최적화 · 브라우저 유휴 타이머 절감 · 전체 사항 GitHub·Drive 동기화 저장 완료)**:
   - **`data/` 자동 정리 확장 (`data-cleanup.mjs`, `test/data-cleanup.test.mjs`)**: `data/mybox-deploy/`의 구 40자리 SHA 배포 ZIP 정리(최신 2개·`status.json` 보호본·`최신업데이트.zip` 보존) 및 24시간 초과 비활성 `data/smartstore-auto-*` 임시 폴더 자동 정리 규칙 추가. 실측 정리 실행으로 **195개 삭제 · 227.7MB 확보**(`data/` 1,866.1MB → 1,638.4MB, 보호 영역 100% 무손상).
   - **프론트 유휴 타이머 최적화 (`public/smartstore-ctr-preview.js`, `public/lotte-seo.js`)**: CTR 미리보기 0.7초 상시 타이머를 스마트스토어 활성 탭 1초 + `document.hidden` 중단으로 개선하고, `lotte-seo.js` 1.2초 타이머에도 탭 숨김 중단 적용.
-  - **검증 및 배포 확인**: 구문 검사 및 핵심 8개 스위트 **76/76 통과**, 커밋 `1aae377` ~ `4903b65`(`v0.2135.0`) `origin/main` 반영 및 Google Drive `최신업데이트.zip` 동기화 완료.
+  - **상품 계절감 버튼 검정색 활성 표시 보완 (`public/mollie-editorial.css`)**: `🌸 봄·가을`·`☀️ 여름`·`❄️ 겨울`(`.size-guide-season-btn`) 선택 시 착용 핏 버튼과 동일하게 검정 배경(`#171717`)·흰 글씨로 강조되도록 누락된 CSS 선택자 및 호버 유지 규칙 추가.
+  - **검증 및 배포 확인**: 구문 검사 및 핵심 스위트 통과, 커밋 `1aae377` ~ `4903b65`(`v0.2135.0`) 및 최신 수정 `origin/main` 반영 완료.
 
