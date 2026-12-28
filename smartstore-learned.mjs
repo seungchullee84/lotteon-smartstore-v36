@@ -1,5 +1,6 @@
 import {setAttributeCheckboxes} from './smartstore-attribute-checkboxes.mjs';
 import {sanitizeNaverWashingText} from './notice.mjs';
+import {stripOfficialChartBlocks} from './lotte-seo.mjs';
 // Verified copy-form workflow. No save, publish, category, delivery or age actions.
 export const copyStartUrl='https://sell.smartstore.naver.com/#/products/copy/13755624427';
 export function sellerProductCode(p){
@@ -46,7 +47,8 @@ export function learnedFields(p){
  const checked=reviewed&&reviewed.style===p.style&&reviewed.sourceUrl===p.sourceUrl?reviewed:{};
  const known={...(verified[p.style]||{}),...(checked.sleeve?{sleeve:checked.sleeve}:{}),...(checked.neckline?{neckline:checked.neckline}:{})},title=p.name||'';
  const titleAndRaw=[p.rawName,title].filter(Boolean).join(' ');
- const factText=[p.rawName,title,p.officialDescription].filter(Boolean).join(' ');
+ const cleanDesc=stripOfficialChartBlocks(p.officialDescription||'');
+ const factText=[p.rawName,title,cleanDesc].filter(Boolean).join(' ');
  const isBottomOrAccessory=/바지|팬츠|쇼츠|반바지|슬랙스|청바지|스커트|치마|레깅스|벨트|우산|머플러|목도리|모자|볼캡|비니|버킷햇|장갑|양말|가방|토트백|에코백|백팩/.test(titleAndRaw);
  const material=p.material||known.material||'';
  const isFauxLeather=/인조가죽|합성피혁|합성가죽/.test(material);
@@ -71,7 +73,7 @@ export function learnedFields(p){
   return re.test(material);
  }).map(([name])=>name);
  // Major-material selectors can also expose processing choices such as brushed fleece (official evidence only).
- const officialFinishSource=[p.rawName,p.officialDescription,material].filter(Boolean).join(' ');
+ const officialFinishSource=[p.rawName,cleanDesc,material].filter(Boolean).join(' ');
  const materialFinishes=/기모|브러시드|브러쉬드/.test(officialFinishSource)&&!/비기모/.test(officialFinishSource)?['기모']:[];
  const sleeve=known.sleeve||(isBottomOrAccessory?null:(/민소매|슬리브리스|나시/.test(titleAndRaw)?'민소매':/7부|칠부/.test(titleAndRaw)?'7부':/긴팔/.test(factText)?'긴팔':/반팔/.test(factText)?'반팔':null));
  const neckline=known.neckline||(isBottomOrAccessory?null:(

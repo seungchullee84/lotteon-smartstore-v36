@@ -5,6 +5,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {explicitDetailFacts,explicitSeasonFacts} from './apparel-product-facts.mjs';
 import {loadLearnedNaverTagsSync,clearLearnedTagCache} from './smartstore-tag-harvester.mjs';
+import {stripOfficialChartBlocks} from './lotte-seo.mjs';
 
 export const RESEARCH_INDEX=path.join(path.dirname(fileURLToPath(import.meta.url)),'research/apparel-tags/index.json');
 const legacyResearchIndex=path.join(path.dirname(fileURLToPath(import.meta.url)),'data/apparel-tag-research/index.json');
@@ -107,7 +108,7 @@ export function loadTagResearch(file=RESEARCH_INDEX,{includeLearned=true}={}){
 }
 
 function productDescription(text){
- return String(text||'')
+ return stripOfficialChartBlocks(text)
   .replace(/착용\s*시기[^가-힣]*봄\s+여름\s+가을\s+겨울[\s\S]*?(?=스타일\s*코드|제품\s*소재|제조\s*국|$)/g,' ')
   .split(/소비자\s*분쟁\s*해결\s*기준|품질\s*보증\s*기준|봉제\s*불량\s*[,，]\s*원단\s*불량/)[0];
 }

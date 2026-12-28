@@ -409,11 +409,30 @@ export function packDistinctKeywords(ranked,max=SEARCH_KEYWORDS_MAX_LENGTH,maxBy
   return picked.join(',');
 }
 
-// 공식 설명에서 부정 문구('~없는', '~아닌')와 코디 추천 문구('~안에 레이어드', '~와 매치')를 제거한 순수 상품 팩트 텍스트
+// 지오다노 상세 이미지 OCR에 섞이는 체크포인트 표(착용시기/두께감/신축성/촉감/안감/비침/상의핏/하의핏)와
+// 고시/품질보증기준 구간만 섹션별로 정밀 제거하고, 뒤에 이어 붙은 깨끗한 공식 본문은 보존한다.
+const CHART_SECTION_CUT_RE=/(?:^|\n)\s*(?:DETAIL\s*SIZE|CHECK\s*UP|INFORMATION|착용\s*시기|두께\s*감|신축\s*성(?=\s|$|[:：\[\(°])|촉\s*감(?=\s|$|[:：\[\(°])|안\s*감(?=\s|$|[:：\[\(°])|비\s*침(?=\s|$|[:：\[\(°])|상\s*의\s*핏|하\s*의\s*핏|스타일\s*코드|제품\s*소재|품질\s*보증\s*기준|소비자\s*분쟁\s*해결\s*기준|A\s*\/\s*S\s*책임자)(?=\s|$|[:：\[\(°])/i;
+
+export function stripOfficialChartBlocks(text){
+  const raw=String(text||'').replace(/\r\n?/g,'\n');
+  if(!raw)return '';
+  return raw
+    .split(/\n?\s*[•●]\s*\n?/)
+    .map(section=>section
+      .split(CHART_SECTION_CUT_RE)[0]
+      .replace(/착용\s*시기[\s\S]*?(?:하의\s*핏[^\n]*\n[^\n]*|스타일\s*코드|제품\s*소재|$)/g,' ')
+      .replace(/안\s*감[^\n]*\n[^\n]*없음[^\n]*기모[^\n]*/g,' ')
+      .trim()
+    )
+    .filter(Boolean)
+    .join('\n');
+}
+
+// 공식 설명에서 체크포인트 표·부정 문구('~없는', '~아닌')와 코디 추천 문구('~안에 레이어드', '~와 매치')를 제거한 순수 상품 팩트 텍스트
 function extractSafeDetailText(product){
-  const desc=String(product?.officialDescription||'');
+  const desc=stripOfficialChartBlocks(product?.officialDescription||'');
   const researchText=product?.researchFacts?.style===product?.style
-    ?[product.researchFacts.text,...(product.researchFacts.features||[]),...(product.researchFacts.visualFeatures||[])].filter(Boolean).join(' ')
+    ?[stripOfficialChartBlocks(product.researchFacts.text||''),...(product.researchFacts.features||[]),...(product.researchFacts.visualFeatures||[])].filter(Boolean).join(' ')
     :'';
   const raw=[desc,researchText].filter(Boolean).join('\n');
   return raw

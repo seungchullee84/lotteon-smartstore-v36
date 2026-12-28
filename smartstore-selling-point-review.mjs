@@ -42,7 +42,7 @@ export async function saveOfficialImagePointReview(product,folder,{text,points,d
 }
 export async function reviewSellingPoints(product,source,{dataRoot,detailHash=null,signal,existing,supplement=false,persist=true,log}={}){
  signal?.throwIfAborted();
- const identity={version:15,method:'local-official-text',style:product.style,sourceUrl:product.sourceUrl,textHash:digest(source),detailHash};
+ const identity={version:16,method:'local-official-text',style:product.style,sourceUrl:product.sourceUrl,textHash:digest(source),detailHash};
  const root=path.join(dataRoot,'smartstore-details',product.style),file=path.join(root,'selling-point-review.json');
  const finish=async(record,text=source,{preserveSelection=false}={})=>{
   let points=preserveSelection?record.points.slice(0,4):completeSellingPoints(record.points,text);

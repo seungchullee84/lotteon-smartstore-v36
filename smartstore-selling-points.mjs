@@ -1,7 +1,7 @@
 import {sourceBenefitRecipes} from './smartstore-benefit-recipes.mjs';
 export function officialImageBenefitText(text){return String(text||'').split(/(?:^|\n)\s*(?:DETAIL\s*SIZE|CHECK\s*UP|INFORMATION)\b/i)[0];}
 // Only purchase benefits belong on these cards. Tables and feature names are not benefits.
-const benefitPattern=/(?:보풀\s*(?:방지|을\s*줄)|깃털.{0,35}빠짐.{0,15}최소|고급스러|차가운\s*공기.{0,20}차단|내구|볼륨감.{0,15}유지|실루엣.{0,20}무너지지\s*않|형태감.{0,12}살려|찬바람|부드|소프트|탄탄|보온|따뜻|포근|가벼|가볍|경량|쾌적|유연|신축|사방\s*스판|가로\s*\/\s*세로\s*양방향|통기|흡습|속건|시원|편안|편하|여유|넉넉|부담.{0,8}(?:적|덜|줄|않)|활동성|움직임|조절|수납|실용|활용|매치|코디|레이어드|연출|어우러|어울|포인트|감각적|세련|입체감|(?:수축|변형).{0,12}(?:최소|방지|줄)|환경.{0,15}줄)/;
+const benefitPattern=/(?:보풀\s*(?:방지|을\s*줄)|깃털.{0,35}빠짐.{0,15}최소|고급스러|차가운\s*공기.{0,20}차단|내구|볼륨감.{0,15}유지|실루엣.{0,20}(?:무너지지\s*않|안정적으로\s*받쳐)|형태감.{0,12}살려|안정적|균형\s*잡힌|찬바람|부드|소프트|탄탄|보온|따뜻|포근|가벼|가볍|경량|쾌적|유연|신축|사방\s*스판|가로\s*\/\s*세로\s*양방향|통기|흡습|속건|시원|편안|편하|여유|넉넉|부담.{0,8}(?:적|덜|줄|않)|활동성|움직임|조절|수납|실용|활용|매치|코디|레이어드|연출|어우러|어울|포인트|감각적|세련|입체감|(?:수축|변형).{0,12}(?:최소|방지|줄)|환경.{0,15}줄)/;
 const genericTitle=/^(?:원단|소재|핏과 실루엣|여밈 디테일|디자인 포인트|가공 포인트|스타일링|상품정보|제품정보)$/;
 function cleanSource(text){
  const value=String(text||'');
@@ -36,6 +36,8 @@ function benefitTitle(text){
   [/(?:보온|따뜻|포근)/,'쌀쌀할 때도 따뜻하게'],
   [/(?:부드|소프트)/,'부드러운 착용감'],
   [/(?:탄탄)/,'탄탄한 착용감'],
+  [/(?:안정적|받쳐)/,'안정적인 실루엣'],
+  [/(?:균형\s*잡힌)/,'균형 잡힌 실루엣'],
   [/(?:통기|쾌적|흡습|속건|시원)/,'쾌적한 착용감'],
   [/(?:유연|신축)/,'움직임에 맞춰 유연하게'],
   [/(?:가벼|가볍|경량)/,'가벼운 착용감'],
@@ -47,12 +49,12 @@ function benefitTitle(text){
 // Extract short, complete source clauses locally; never invent a benefit from a noun.
 export function officialProsePoints(source,existing=[],limit=4){
  const rules=[
-  {kind:'원단',feature:/(?:원단|소재|조직|짜임|니트|저지|코튼|면|울|캐시미어|린넨|리넨|모달|레이온|나일론|폴리에스터|충전재)/,claim:/(?:부드|탄탄|촉감|보온|신축|통기|흡습|흡한|속건|가벼|경량|쾌적|유연|소프트|시원|따뜻|포근|입체|텍스처)/},
-  {kind:'핏과 실루엣',feature:/(?:핏|실루엣|라인|기장|길이|어깨선|허리선)/,claim:/(?:여유|슬림|와이드|레귤러|오버|넉넉|좁아|넓어|떨어|덮|밀착|편안|조절|크롭|롱|숏|스트레이트|테이퍼드|플레어|A라인)/},
+  {kind:'원단',feature:/(?:원단|소재|조직|짜임|니트|저지|코튼|면|울|캐시미어|린넨|리넨|모달|레이온|나일론|폴리에스터|충전재)/,claim:/(?:부드|탄탄|촉감|보온|신축|통기|흡습|흡한|속건|가벼|경량|쾌적|유연|소프트|시원|따뜻|포근|입체|텍스처|안정적|받쳐|조직감)/},
+  {kind:'핏과 실루엣',feature:/(?:핏|실루엣|라인|기장|길이|어깨선|허리선)/,claim:/(?:여유|슬림|와이드|레귤러|오버|넉넉|좁아|넓어|떨어|덮|밀착|편안|조절|크롭|롱|숏|스트레이트|테이퍼드|플레어|A라인|균형|어울|자연스럽|안정적|받쳐)/},
   {kind:'여밈 디테일',feature:/(?:단추|버튼|여밈|지퍼|스트링|비조|벨트|밴딩|밴드)/,claim:/(?:조절|탈부착|분리|오픈|투웨이|양방향|편안|적용|더했|더해|갖추|구성|디테일)/},
   {kind:'디자인 포인트',feature:/(?:포켓|주머니|슬릿|트임|턱|플리츠|셔링|자수|프린트|패턴|스티치|절개|배색|카라|칼라|넥|후드|소매|커프스|케이블|립)/,claim:/(?:디자인|디테일|적용|더했|더해|갖추|구성|연출|조절|활동|수납|포인트|짜임|탈부착|분리)/},
   {kind:'가공 포인트',feature:/(?:가공|워싱|워시|브러시|브러쉬|기모|코팅)/,claim:/(?:수축|최소|방지|촉감|부드|보온|따뜻|입체|자연|적용)/},
-  {kind:'스타일링',feature:/(?:레이어드|스타일링|매치|코디)/,claim:/(?:활용|연출|어울|좋|편안|가능|쉽|자연)/},
+  {kind:'스타일링',feature:/(?:레이어드|스타일링|스타일|매치|코디)/,claim:/(?:활용|연출|어울|좋|편안|가능|쉽|자연)/},
  ];
  const norm=x=>String(x).replace(/[\s.!?]+/g,'');
  const used=new Set(),points=[];
@@ -60,11 +62,11 @@ export function officialProsePoints(source,existing=[],limit=4){
  for(const sentence of sentences){
   if(/(?:없(?:는|습니다|음)|아닌|아닙니다|미확인|확인\s*필요|추정|검토가?\s*필요)/.test(sentence)||/^POINT\s*\d|^STYLE[.:]|^SIZE|^COLOR|^소재[ :]|^혼용률[ :]/i.test(sentence))continue;
   // A long sentence may contain multiple independent clauses, but never cut at a character limit.
-  const clauses=sentence.split(/[,，]|(?:으며|으며서|으며도|으며,|하고|하며|되며|이며|으로서)\s+/).map(c=>c.trim()).filter(Boolean);
+  const clauses=sentence.split(/[,，]|(?:으며|으며서|으며도|으며,|하고|하며|되며|이며|으로서|사용해)\s+/).map(c=>c.trim()).filter(Boolean);
   for(const rule of rules){
    if(used.has(rule.kind)||(rule.kind==='핏과 실루엣'&&existing.some(p=>rule.feature.test(p.title+' '+p.description)))||!rule.feature.test(sentence)||!rule.claim.test(sentence))continue;
    const candidates=[sentence,...clauses].map(finishSourceClause);
-   const clause=candidates.find(c=>c.length>=8&&c.length<=40&&rule.feature.test(c)&&rule.claim.test(c)&&benefitPattern.test(c)&&completeCopy(c)&&!/(?:및|와|과|으로|하고|하며|위한|통해|보다|또는|또한|\d)$/.test(c));
+   const clause=candidates.find(c=>c.length>=8&&c.length<=41&&rule.feature.test(c)&&rule.claim.test(c)&&benefitPattern.test(c)&&completeCopy(c)&&!/(?:및|와|과|으로|하고|하며|위한|통해|보다|또는|또한|\d)$/.test(c));
    if(!clause)continue;
    let description=clause.replace(/[.!?]+$/,'');
    // Keep the source phrase intact rather than appending an inferred performance claim.
