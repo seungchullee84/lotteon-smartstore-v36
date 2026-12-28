@@ -354,7 +354,7 @@ $('style').addEventListener('input',()=>scheduleLotteCategoryCheck());
 function populate(p){p.country=['대한민국','한국','중국','베트남','방글라데시','미얀마','인도네시아','캄보디아','인도','태국','필리핀','파키스탄','스리랑카','말레이시아','일본','이탈리아','포르투갈','튀르키예','터키','미국','프랑스','대만','네팔','라오스'].includes(p.country)?p.country:'';product=p;const form=$('form');for(const key of ['name','gender','consumerPrice','material','country','washing','manufactured','keywords','templateHeadline'])setProductInput(form.elements[key],p[key]||'',p);setProductInput(form.elements.colors,p.colors.join(','),p);setProductInput(form.elements.sizes,p.sizes.join(','),p);for(const key of ['commonMiddle','commonSmall','channelMiddle','channelSmall'])setProductInput(form.elements[key],p.category[key]||'',p);$('source').textContent='품번 '+p.style+' · '+p.rawName.replace(/\[[^\]]*\]/g,'').replace(/변우석|문가영|박현지/g,'').trim();$('warnings').textContent=(p.fieldStatus?Object.entries(p.fieldStatus).map(([k,v])=>({material:'소재',country:'제조국',washing:'세탁방법',category:'상품분류'}[k]||k)+': '+v).join(' / ')+' — ':'')+p.warnings.join(' ');for(const k of ['material','washing'])form.elements[k].placeholder='확인 필요 — 공식 고시 원본과 대조';$('ocr').textContent=p.ocrText;if(activeChannel()==='lotte'){$('main').src='/image/main?t='+Date.now();renderExtraImages(p,true);}$('review').hidden=false;syncNoticeCopy();}
 const renderProduct=populate;
 function renderWashingIcons(p){
- const list=$('washingIconList');list.replaceChildren();
+ const list=$('washingIconList');if(!list)return;list.replaceChildren();
  const icons=p.noticeAnalysis?.washingIcons||[];
  if(!icons.length){list.textContent='아이콘 분리 자료가 없습니다. 다음 정보 수집부터 분석합니다.';return;}
  for(const icon of icons){
