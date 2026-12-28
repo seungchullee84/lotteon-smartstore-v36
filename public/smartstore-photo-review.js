@@ -3,18 +3,18 @@
  const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent='사진 색상·구도 수정';button.id='manualPhotoReviewOpen';button.dataset.channelOnly='smartstore';
  const anchor=document.getElementById('photoPreparationStatus');if(!anchor)return;anchor.after(button);
  const dialog=document.createElement('dialog');dialog.id='manualPhotoReviewDialog';dialog.setAttribute('aria-labelledby','manualPhotoReviewTitle');
- dialog.innerHTML=`<div class="photo-selection-toolbar">
+ dialog.innerHTML=`<div class="photo-selection-toolbar" data-has-selection="false">
   <div class="photo-review-heading"><h2 id="manualPhotoReviewTitle">사진 색상·구도 확인</h2><span id="manualPhotoReviewSummary"></span><div id="manualPhotoMainBar" class="photo-main-bar" role="status"></div></div>
-  <div class="photo-review-actions"><button type="button" id="manualPhotoReviewApply">사진 반영</button><button type="button" class="secondary" id="manualPhotoReviewClose">닫기</button></div>
+  <div class="photo-review-actions"><button type="button" class="secondary" id="manualCustomColorToggle" aria-expanded="false" title="공홈 품절·매장 보유 색상을 직접 추가합니다">+ 색상 추가</button><button type="button" id="manualPhotoReviewApply">사진 반영</button><button type="button" class="secondary" id="manualPhotoReviewClose">닫기</button></div>
   <p id="manualPhotoSelectionStatus" role="status"></p>
   <div class="photo-brush-bar" id="manualPhotoBrushBar" aria-label="빠른 색상 붓 연속 찍기"></div>
-  <div class="photo-custom-color-bar" id="manualCustomColorBar" aria-label="공홈 품절·매장 보유 색상 추가">
-   <span class="photo-custom-color-label">➕ 품절·매장 색상 추가</span>
+  <div class="photo-custom-color-bar" id="manualCustomColorBar" aria-label="공홈 품절·매장 보유 색상 추가" hidden>
+   <span class="photo-custom-color-label">➕ 품절·매장 색상</span>
    <input type="text" id="manualCustomColorInput" maxlength="30" placeholder="예: 04옐로우 (상세·판매 옵션 함께 반영)" autocomplete="off">
-   <button type="button" class="secondary" id="manualCustomColorAddBtn">+ 색상 추가</button>
+   <button type="button" class="secondary" id="manualCustomColorAddBtn">추가</button>
    <div id="manualCustomColorTags" class="photo-custom-color-tags"></div>
   </div>
-  <div class="photo-bulk-tools"><strong id="manualPhotoSelectedCount">일괄 색상 · 0장</strong><span>사진을 체크한 뒤 아래 색상을 누르거나, 위 색상 붓(숫자키 1~9)으로 사진을 바로 클릭하세요.</span><button type="button" class="secondary" id="manualPhotoSelectionClear">체크 해제</button></div>
+  <div class="photo-bulk-tools"><strong id="manualPhotoSelectedCount">일괄 색상 · 0장</strong><span>아래 색상을 누르면 선택한 사진에 한 번에 적용됩니다.</span><button type="button" class="secondary" id="manualPhotoSelectionClear">체크 해제</button></div>
   <div id="manualPhotoReviewLegend" aria-label="선택한 사진에 적용할 상품 색상"></div>
  </div><div class="photo-review-body">
   <section id="photoPointPicker" aria-labelledby="photoPointHeading" hidden>
@@ -22,15 +22,30 @@
    <div id="photoPointCandidates"></div><p id="photoPointMessage" role="status"></p>
   </section>
   <div class="photo-review-order">
-   <p class="photo-order-guide">사진을 끌어 순서를 바꿀 수 있어요. 직접 고른 구도는 유지돼요.</p>
+   <p class="photo-order-guide">드래그 순서 변경 · 숫자키(1~9) 색상 붓 · Shift 일괄 선택</p>
    <button type="button" class="secondary" id="manualPhotoReviewSort" title="수정한 색상에 맞춰 사진을 다시 모아요">색상별 정렬</button>
   </div>
   <div id="manualPhotoReviewGrid"></div>
   <p id="manualPhotoReviewMessage" role="status"></p>
  </div><div id="manualPhotoQuickPopover" class="photo-quick-popover" hidden></div>`;
- document.body.append(dialog);let current=null,loading=false,stale=false,openSequence=0,selectionAnchor=null,manualLayout=false,observedStyle=null,activeBrush=null;const grid=dialog.querySelector('#manualPhotoReviewGrid'),message=dialog.querySelector('#manualPhotoReviewMessage'),apply=dialog.querySelector('#manualPhotoReviewApply'),brushBar=dialog.querySelector('#manualPhotoBrushBar'),mainBar=dialog.querySelector('#manualPhotoMainBar'),quickPopover=dialog.querySelector('#manualPhotoQuickPopover');
+ document.body.append(dialog);let current=null,loading=false,stale=false,openSequence=0,selectionAnchor=null,manualLayout=false,observedStyle=null,activeBrush=null;const toolbar=dialog.querySelector('.photo-selection-toolbar'),grid=dialog.querySelector('#manualPhotoReviewGrid'),message=dialog.querySelector('#manualPhotoReviewMessage'),apply=dialog.querySelector('#manualPhotoReviewApply'),brushBar=dialog.querySelector('#manualPhotoBrushBar'),mainBar=dialog.querySelector('#manualPhotoMainBar'),quickPopover=dialog.querySelector('#manualPhotoQuickPopover');
  const sortButton=dialog.querySelector('#manualPhotoReviewSort'),pointPanel=dialog.querySelector('#photoPointPicker');
- const customColorInput=dialog.querySelector('#manualCustomColorInput'),customColorAddBtn=dialog.querySelector('#manualCustomColorAddBtn'),customColorTags=dialog.querySelector('#manualCustomColorTags');
+ const customColorBar=dialog.querySelector('#manualCustomColorBar'),customColorToggle=dialog.querySelector('#manualCustomColorToggle'),customColorInput=dialog.querySelector('#manualCustomColorInput'),customColorAddBtn=dialog.querySelector('#manualCustomColorAddBtn'),customColorTags=dialog.querySelector('#manualCustomColorTags');
+ let customColorOpen=false;
+ function syncCustomColorBar(){
+  const hasTags=Array.isArray(current?.customColors)&&current.customColors.length>0;
+  const show=customColorOpen||hasTags;
+  if(customColorBar)customColorBar.hidden=!show;
+  if(customColorToggle){
+   customColorToggle.setAttribute('aria-expanded',String(show));
+   customColorToggle.textContent=hasTags?`+ 색상 추가 (${current.customColors.length})`:'+ 색상 추가';
+  }
+ }
+ customColorToggle?.addEventListener('click',()=>{
+  customColorOpen=!customColorOpen;
+  syncCustomColorBar();
+  if(customColorOpen)customColorInput?.focus();
+ });
  function renderLegend(){
   const legend=dialog.querySelector('#manualPhotoReviewLegend');
   legend.replaceChildren();
@@ -57,6 +72,7 @@
    chip.append(txt,del);
    customColorTags.append(chip);
   }
+  syncCustomColorBar();
  }
  function syncCardColorOptions(removedColor=''){
   if(!current?.colors)return;
@@ -228,7 +244,7 @@
    quickPopover.style.left=left+'px';quickPopover.style.top=top+'px';
   }
  }
- function updateBulkSelection(){const cards=photoCards(),selected=checkedCards();for(const card of cards)card.dataset.selected=String(selected.includes(card));dialog.querySelector('#manualPhotoSelectedCount').textContent='일괄 색상 · '+selected.length+'장';dialog.querySelector('#manualPhotoSelectionClear').disabled=loading||stale||!selected.length;for(const badge of dialog.querySelectorAll('#manualPhotoReviewLegend button'))badge.disabled=loading||stale||!!photoDrag||!selected.length;sortButton.disabled=loading||stale||!!photoDrag;if(!selected.length)hideQuickPopover();}
+ function updateBulkSelection(){const cards=photoCards(),selected=checkedCards();for(const card of cards)card.dataset.selected=String(selected.includes(card));if(toolbar)toolbar.dataset.hasSelection=String(selected.length>0);dialog.querySelector('#manualPhotoSelectedCount').textContent='일괄 색상 · '+selected.length+'장';dialog.querySelector('#manualPhotoSelectionClear').disabled=loading||stale||!selected.length;for(const badge of dialog.querySelectorAll('#manualPhotoReviewLegend button'))badge.disabled=loading||stale||!!photoDrag||!selected.length;sortButton.disabled=loading||stale||!!photoDrag;if(!selected.length)hideQuickPopover();}
  function markUnsorted(){manualLayout=true;for(const heading of grid.querySelectorAll('.photo-group-heading')){heading.replaceChildren(document.createTextNode('색상 정리 전 · 각 사진의 색상 확인'));heading.classList.add('photo-group-pending');}}
  function groupAfterColorChange(movedCards){
   const top=dialog.scrollTop,focused=document.activeElement;
