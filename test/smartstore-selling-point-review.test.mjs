@@ -67,7 +67,7 @@ test('구매 장점 기준 이전의 준비 완료 캐시도 모든 품번에서
  for(const style of ['123456','654321','456789']){
   const p={...product,style},dir=path.join(root,'smartstore-details',style);await mkdir(dir,{recursive:true});
   await writeFile(path.join(dir,'selling-point-review.json'),JSON.stringify({version:5,method:'local-official-text',style,sourceUrl:p.sourceUrl,textHash:createHash('sha256').update(source).digest('hex'),detailHash:null,status:'ready',points:[{title:'핏과 실루엣',description:'슬림핏 레글러핏 루즈핏.',evidence:'슬림핏 레글러핏 루즈핏.'}]}));
-  const result=await reviewSellingPoints(p,source,{dataRoot:root});assert.equal(result.version,16);assert.equal(result.points.length,1);assert.equal(result.points[0].title,'부드러운 착용감');
+  const result=await reviewSellingPoints(p,source,{dataRoot:root});assert.equal(result.version,17);assert.equal(result.points.length,1);assert.equal(result.points[0].title,'부드러운 착용감');
  }
  }finally{await rm(root,{recursive:true,force:true});}
 });
@@ -82,7 +82,7 @@ test('자동 검토는 표시할 수 없는 후보를 제외하고 직접 선택
   const source=points.map(p=>p.evidence).join('\n'),root=path.join(dataRoot,'smartstore-details',product.style);
   const identity={style:product.style,sourceUrl:product.sourceUrl,detailHash:null,textHash:createHash('sha256').update(source).digest('hex')};
   await mkdir(root,{recursive:true});
-  await writeFile(path.join(root,'selling-point-review.json'),JSON.stringify({...identity,version:16,method:'local-official-text',points}));
+  await writeFile(path.join(root,'selling-point-review.json'),JSON.stringify({...identity,version:17,method:'local-official-text',points}));
   const automatic=await reviewSellingPoints(product,source,{dataRoot,persist:false});
   assert.equal(automatic.status,'ready');assert.deepEqual(automatic.points,points.slice(0,2));
   await writeFile(path.join(root,'selling-point-selection.json'),JSON.stringify({...identity,method:'user-selected-official-points',points}));
