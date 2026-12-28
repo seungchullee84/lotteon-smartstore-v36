@@ -239,6 +239,16 @@
     - 품번별 시작 조합 자동 분산 + `🪄 다른 멘트로 바꾸기` 순환 셔플, `POST /api/smartstore-size-guide`에 `season` 저장 누락 수정으로 선택한 계절이 멘트 변경 시에도 영구 고정되도록 해결, 연속 등록용 **`📌 다음 상품도 고정`** 체크박스(`localStorage`) 추가.
   - **검증**: 신규 `smartstore-inline-edit.test.mjs` 포함 관련 테스트 전부 통과, 실제 서버(`http://127.0.0.1:58080/`) 재기동 및 Playwright 육안 검수·라이브 API 확인 완료.
   - **다음 할 일**: 다음 주 봄 신상 업로드 시 `🌸 봄·가을` + `📌 다음 상품도 고정` 및 미리보기 클릭 직접 편집 실전 사용 후, 추가로 덜어낼 UI 구역이나 원하는 계절 멘트 톤 미세 조정.
+- **2026-12-28 (100가지 스타일 전체 안정점검·성능 2.9배 최적화 · SEO/AEO/GEO 가이드라인 검증 · 공홈 신상 6종 실수집 버그 수정 · 네이버 `질건조` 5중 차단 · 전체 테스트 1,171건 100% 통과 완료)**:
+  - **성능 2.9배 최적화 (`apparel-tag-research.mjs`, `smartstore-seo.mjs`, `lotte-seo.mjs`, `category-catalog.mjs`, `lotte-category-bridge.mjs`)**: 100가지 스타일(실수집 65종 + 4계절·잡화·극한 엣지 35종) 전체 처리 시간 **`1,658.9ms → 574.3ms`**. 5,969개 공식 태그 사전 `WeakMap(index.tags)` 전처리 캐시 + 부정 정규식 캐싱 + 첫 글자 버킷 인덱싱(`ssTagsSeo` 6배 가속), `SEARCHAD_KIND_ANCHORS` 1차 선필터, `ALLOWED_APPAREL_DICT` 첫 글자 버킷화, 카테고리 JSON `mtime+size` 캐시 적용.
+  - **100스타일·공홈 신상 6종 읽기 전용 실수집 적발 실전 버그 일괄 수정**:
+    - **맨투맨→후드 오매핑 수정** (`category-catalog.mjs`, `lotte-category-bridge.mjs`): 공홈 메뉴 `맨투맨/후드` 때문에 실수집 맨투맨 3종(`026958`, `026980`, `326930`)이 후드로 분류되던 문제 해결 + `product.mjs` 자켓·모자·양말·장갑·가방 1차 분류 보강.
+    - **상품명·치수·브러시드 정제** (`product.mjs`, `smartstore-template-three-native.mjs`): `koreanTitle`의 `G-MOTION`→`-`·`(2-WAY)`→`(2-)` 고아 잔해 제거 및 `19mm`/`cm` 단위 보존, 템플릿 3 메인 제목 `브러시드`→`기모` 치환.
+    - **SEO · AEO · GEO 전면 보강** (`smartstore-seo-text.mjs`, `smartstore-template-three-native.mjs`, `detail-html.mjs`, `smartstore-seo.mjs`, `lotte-seo.mjs`): `버튼다운`→겨울 패딩/`긴팔티` 오판 및 `비기모`→기모/겨울 오판 차단, `자켓+재킷`·`가디건+카디건` 동의어 중복 차단, 상단 2줄 어근 절단 괴어(`면반`·`일자 면`·`상의`·`코튼`) 차단, 구버전 `■` `seoBottomText` 템플릿 3 자동 업그레이드(`026982`), 콘텐츠 이미지 `alt` 한국어 상품명화, AEO 세탁 Q&A 및 사이즈 8개 표기 확대, 스마트스토어·롯데ON 동탄점 NAP(`동탄역로 160 · 031-8036-3539 · 주 7일 오전 11시 30분`) 통일.
+    - **공홈 실수집 P0 버그 수정**: `notice.mjs` 단독 `세탁불가`·`햇빛건조` 인식(`436503` 차단 해결), `smartstore-learned.mjs` 코디 문구로 인한 셔츠→`데님`·반바지→`소매기장: 민소매` 오매핑 차단 + `천연가죽` 추가, `lotte-seo.mjs` 핀버클 벨트→`자동`·볼캡→`비니`/`레귤러핏`·단품→`세트`·접이식→`장우산`·여름 반팔→`가을` 차단, `server-routes-seo.mjs` `pickDistinctTopKeywords` 인자 순서 수정, `smartstore-template-three-native.mjs` `resolveOfficialKeys` detail 부재 시 고시 누락 수정, `public/detail-preview.js` 인라인 제목 수정 시 `rememberProductField` 동기화.
+  - **네이버 금칙어 오탐(`질건조`) 5중 원천 차단 (`notice.mjs`, `washing-icons.mjs`, `smartstore-learned.mjs`, `smartstore-seo-text.mjs`, `smartstore-template-three-native.mjs`, `detail-html.mjs`)**: `천 대고 다림질(80~120℃), 건조기 금지`·`다림질 건조금지` 등 실수집 19종(30%)에서 발생하던 `질건조` 오탐을 `기계건조 금지`로 자동 정화해 260개 출력 경로 전수 0건 달성.
+  - **레거시 테스트 71건(34개 파일) 전면 정비 + 신규 회귀 테스트 추가 (`test/stability-100-styles.test.mjs`, `test/washing.test.mjs`)**: 전체 `npm test` **205개 파일 · 1,171 / 1,171 전부 통과(실패 0건)** 달성.
+  - **다음 할 일**: 실제 판매처(스마트스토어·롯데ON) 봄 신상 업로드 시 첫 1건 화면 확인, 필요 시 `4계절 네이버 공식 태그 사전 확장 학습`에서 잡화 씨앗어 추가 수집 및 지오다노 표준 세탁 아이콘(`washing-icon-library.json`) OCR 보강.
 
 
 

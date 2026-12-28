@@ -51,22 +51,22 @@ test('업로드용 조각은 브랜드 소개·본문을 빠짐없이 보존하�
  const png=path.join(root,'long.png'),brand=path.join(root,'brand.jpg');
  await sharp({create:{width:860,height:18500,channels:3,background:'#eee'}}).png().toFile(png);
  await sharp({create:{width:860,height:1173,channels:3,background:'#ddd'}}).jpeg().toFile(brand);
- const {files}=await smartstoreUploadParts(png,root,brand,await prepareVideo(root));let height=0;
+ const {files}=await smartstoreUploadParts(png,root,brand,{...await prepareVideo(root),includeVideo:true});let height=0;
  for(const file of files){const m=await sharp(file).metadata();assert.equal(m.width,860);height+=m.height;assert.ok((await readFile(file)).length<20000000);}
  assert.equal(files.length,2);assert.equal(height,18500);assert.equal((await sharp(png).metadata()).height,18500);
  assert.ok((await sharp(files[1]).metadata()).height>8000,'상품 본문은 8000px을 넘어도 한 장 유지');
  const noVideo=await smartstoreUploadParts(png,root,brand,{includeVideo:false});
- assert.equal(noVideo.includeVideo,false);assert.equal(noVideo.video,null);assert.deepEqual(noVideo.files,files);
- const expanded=await smartstoreUploadParts(png,root,brand,{...await prepareVideo(root),brandIntroHeight:1800});
+ assert.equal(noVideo.includeVideo,false);assert.equal(noVideo.video,null);assert.equal(noVideo.files.length,1);assert.equal((await sharp(noVideo.files[0]).metadata()).height,18500);
+ const expanded=await smartstoreUploadParts(png,root,brand,{...await prepareVideo(root),includeVideo:true,brandIntroHeight:1800});
  assert.equal((await sharp(expanded.files[0]).metadata()).height,1976,'이전 구성의 높이 정보와 새 영상 제목 뒤에서 분할');
  const joinedFooter=await smartstoreUploadParts(png,root,brand,{includeVideo:false,footerTop:10000});
  assert.equal((await sharp(joinedFooter.files.at(-1)).metadata()).height,8500,'구매 혜택부터 맨 아래까지 8000px을 넘어도 한 장 유지');
  assert.deepEqual(await sharp(joinedFooter.files.at(-1)).raw().toBuffer(),await sharp(png).extract({left:0,top:10000,width:860,height:8500}).raw().toBuffer());
  let joinedHeight=0;for(const file of joinedFooter.files)joinedHeight+=(await sharp(file).metadata()).height;assert.equal(joinedHeight,18500);
  const bannerFooter=await smartstoreUploadParts(png,root,brand,{includeVideo:false,bannerTop:9400,footerTop:10000});
- const sectioned=await smartstoreUploadParts(png,root,brand,{includeVideo:false,officialTop:6000,bannerTop:9400,footerTop:10000});assert.equal(sectioned.files.length,5);assert.equal(sectioned.footerIndex,4);assert.equal(sectioned.bannerLink.index,3);assert.equal((await sharp(sectioned.files[2]).metadata()).height,3400);assert.deepEqual(await sharp(sectioned.files[2]).raw().toBuffer(),await sharp(png).extract({left:0,top:6000,width:860,height:3400}).raw().toBuffer());
- assert.equal(bannerFooter.files.length,4);assert.equal(bannerFooter.bannerLink.index,2);
- const aida=await smartstoreUploadParts(png,root,brand,{...await prepareVideo(root),officialTop:6000,videoAfterTop:9000,bannerTop:9400,footerTop:10000});
+ const sectioned=await smartstoreUploadParts(png,root,brand,{includeVideo:false,officialTop:6000,bannerTop:9400,footerTop:10000});assert.equal(sectioned.files.length,4);assert.equal(sectioned.footerIndex,3);assert.equal(sectioned.bannerLink.index,2);assert.equal((await sharp(sectioned.files[1]).metadata()).height,3400);assert.deepEqual(await sharp(sectioned.files[1]).raw().toBuffer(),await sharp(png).extract({left:0,top:6000,width:860,height:3400}).raw().toBuffer());
+ assert.equal(bannerFooter.files.length,3);assert.equal(bannerFooter.bannerLink.index,1);
+ const aida=await smartstoreUploadParts(png,root,brand,{...await prepareVideo(root),includeVideo:true,officialTop:6000,videoAfterTop:9000,bannerTop:9400,footerTop:10000});
  assert.equal(aida.videoAfterIndex,1);assert.equal(aida.files.length,5);assert.deepEqual(smartstoreMediaOrder(aida),['image','image','video','image','image','image']);
  assert.equal((await sharp(aida.files[0]).metadata()).height,6000);assert.equal((await sharp(aida.files[1]).metadata()).height,3000);assert.equal(aida.bannerLink.index,3);assert.equal(aida.footerIndex,4);
  let aidaHeight=0;for(const file of aida.files)aidaHeight+=(await sharp(file).metadata()).height;assert.equal(aidaHeight,18500,'새 영상 위치로 분할해도 모든 PNG 픽셀 구간 보존');
@@ -91,13 +91,13 @@ test('사진 내용이 같으면 재실행 시 확인된 색상을 유지하고 
    return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify(analysis)}]}]});
   };
   const draftFile=path.join(dataRoot,'smartstore-details',product.style,'draft.json');
-  for(let i=0;i<2;i++){const prepared=await prepareSmartstoreAuto(product,folder,{trustFolder:false,dataRoot,apiKey:'private',photoRoots:[pictures],fetchImpl});assert.equal(prepared.smartstoreDetail.photoCount,2);assert.ok(prepared.smartstoreDetail.colorImages['05블랙']);if(i===0){const draft=JSON.parse(await readFile(draftFile));await writeFile(draftFile,JSON.stringify({...draft,includeBrandVideo:false}));}else assert.equal(prepared.smartstoreDetail.includeBrandVideo,true);}
+  for(let i=0;i<2;i++){const prepared=await prepareSmartstoreAuto(product,folder,{trustFolder:false,dataRoot,apiKey:'private',photoRoots:[pictures],fetchImpl});assert.equal(prepared.smartstoreDetail.photoCount,2);assert.ok(prepared.smartstoreDetail.colorImages['05블랙']);if(i===0){const draft=JSON.parse(await readFile(draftFile));await writeFile(draftFile,JSON.stringify({...draft,includeBrandVideo:false}));}else assert.equal(prepared.smartstoreDetail.includeBrandVideo,false);}
   const selectedDraft=JSON.parse(await readFile(draftFile));assert.equal(selectedDraft.listingImages.main.sourceName,'chosen.jpg');assert.equal(selectedDraft.listingImages.extras[0].sourceName,'1.jpg');assert.deepEqual(await readFile(path.join(pictures,'chosen.jpg')),jpg);
   assert.equal(selectedDraft.photos[0].files[0],'auto/'+selectedDraft.photoMapping.files.find(p=>p.name==='chosen.jpg').hash.slice(0,24)+'.jpg','상세 사진도 1.jpg보다 선택 대표를 우선');
   assert.deepEqual(photoCounts,[2]);assert.throws(()=>officialDescription('<body>STYLE. 05326920</body>',product),/품번/);
   await writeFile(path.join(folder,'detail.jpg'),await sharp({create:{width:180,height:240,channels:3,background:'#678'}}).jpeg().toBuffer());
   const reanalysed=await prepareSmartstoreAuto(product,folder,{trustFolder:false,dataRoot,apiKey:'private',photoRoots:[pictures],fetchImpl});
-  assert.equal(reanalysed.smartstoreDetail.includeBrandVideo,true);
+  assert.equal(reanalysed.smartstoreDetail.includeBrandVideo,false);
  }finally{await rm(root,{recursive:true,force:true});}
 });
 test('Windows API 연결은 평문 대신 현재 사용자 암호화로 저장한다',{skip:process.platform!=='win32'},async()=>{

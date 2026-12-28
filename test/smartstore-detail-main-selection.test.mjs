@@ -30,18 +30,18 @@ test('상세 상단 사진은 파일명이나 색상 순서 대신 명시한 대
   const unselected=await prepareSmartstoreDetail(product,folder,options);
   assert.equal(unselected.smartstoreDetail.heroImage,null);
   assert.equal(unselected.smartstoreDetail.photoCount,2);
-  for(const detailTemplate of [1,2]){
-   const $=load(buildSmartstoreDetail({...unselected,detailTemplate}).html);
-   assert.equal($('[data-product-intro] img[src^="/smartstore-photo/"]').length,0);
-  }
   await saveMainSelection(product,{name:'chosen.jpg',bytes:chosen},dataRoot);
   const selected=await prepareSmartstoreDetail(product,folder,options);
   const hero=selected.smartstoreDetail.heroImage;
   assert.equal(hero,'/smartstore-photo/'+hash(chosen).slice(0,24));
+  assert.notEqual(hero,'/smartstore-photo/'+hash(numbered).slice(0,24));
   assert.deepEqual(await readFile(path.join(folder,selected.smartstoreDetail.photoFiles[hero])),chosen);
-  for(const detailTemplate of [1,2]){
-   const $=load(buildSmartstoreDetail({...selected,detailTemplate}).html);
-   assert.equal($('[data-product-intro] img[src="'+hero+'"]').length,1);
+  for(const detailTemplate of [1,2,3]){
+   const built=buildSmartstoreDetail({...selected,detailTemplate});
+   const $=load(built.html);
+   assert.equal(built.templateVariant,3);
+   assert.equal($('[data-inline-edit="heroPhoto"] img[src="'+hero+'"]').length,1);
+   assert.equal($('[data-inline-edit="heroPhoto"]').attr('data-photo-src'),hero);
   }
   await writeFile(path.join(photos,'chosen.jpg'),numbered);
   await assert.rejects(prepareSmartstoreDetail(product,folder,options),/변경|삭제/);

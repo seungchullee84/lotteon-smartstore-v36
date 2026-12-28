@@ -7,43 +7,69 @@ test('공식 성별 필드로 여성 로즈·남성 네이비를 고르고 이�
  for(const gender of ['남성','남자','MEN','male'])assert.equal(templateTwoTheme({gender}).key,'men');
  for(const gender of ['','미확인','공용'])assert.equal(templateTwoTheme({gender,name:'여성 남성 의류'}).key,'neutral');
  assert(templateTwoTheme({}).needsGenderReview);assert(!templateTwoTheme({gender:'공용'}).needsGenderReview);
- const female=load(buildSmartstoreDetail({...product,detailTemplate:2}).html),male=load(buildSmartstoreDetail({...product,gender:'남성',detailTemplate:2}).html);
- assert.equal(female('[data-template-theme]').attr('data-template-theme'),'women');assert.equal(male('[data-template-theme]').attr('data-template-theme'),'men');assert.match(female('.ss2').attr('style'),/--button:#8c6a43/);assert.match(male('.ss2').attr('style'),/--button:#364654/);assert.match(female('.ss2').attr('style'),/--opening:#181715/);
- assert.deepEqual(female('img').not('[data-shipping-promo] img').toArray().map(n=>female(n).attr('src')),male('img').not('[data-shipping-promo] img').toArray().map(n=>male(n).attr('src')),'성별 배색은 원본 사진을 바꾸지 않는다');
+ const femaleBuilt=buildSmartstoreDetail({...product,detailTemplate:2}),maleBuilt=buildSmartstoreDetail({...product,gender:'남성',detailTemplate:2});
+ assert.equal(femaleBuilt.templateVariant,3);assert.equal(maleBuilt.templateVariant,3);
+ const female=load(femaleBuilt.html),male=load(maleBuilt.html);
+ assert.deepEqual(female('img').not('[data-shipping-promo] img').toArray().map(n=>female(n).attr('src')),male('img').not('[data-shipping-promo] img').toArray().map(n=>male(n).attr('src')),'성별 변경은 원본 사진을 바꾸지 않는다');
 });
-test('새 템플릿2는 상품명·공식 근거 장점·원본 전체·정면 팔레트·영상 제외·하단 링크를 보존한다',()=>{
- const {html}=buildSmartstoreDetail({...product,detailTemplate:2}),$=load(html);
- assert.equal($('[data-benefit-headline]').text(),product.rawName);assert.equal($('[data-brand-intro]').length,0);assert.equal($('video').length,0);assert.equal($('[data-brand-video-heading]').length,0);
- assert.equal($('[data-product-point-heading]').text(),'이 옷을 고르는 이유');assert.equal($('[data-color-palette] img').length,1);assert.equal($('[data-palette-photo-pending]').length,2);
- assert.equal($('section[id^="smartstore-color-"] img').length,3);for(const src of product.smartstoreDetail.colorImages['01화이트'])assert.equal($('section[id^="smartstore-color-"] img').filter((i,n)=>$(n).attr('src')===src).length,1);
- assert.equal($('[data-store-banner]').prev().is('[data-official-detail]'),true);const order=['data-product-intro','<section class="ss2-points"','data-color-palette','<section data-shipping-promo','data-official-detail','data-store-banner','data-store-footer'].map(x=>html.indexOf(x));assert(order.every((v,i)=>v>=0&&(!i||v>order[i-1])));assert.equal($('[data-store-banner] a').attr('href'),'https://shopping.naver.com/window/department/store/101731950');assert($('[data-store-banner]').text().includes('누르면 스토어로 이동'));assert($('[data-store-footer]').text().includes('왕복 6,000원'));assert.equal($('[data-store-footer] img').length,1);assert.equal($('img').filter((i,n)=>$(n).attr('src').endsWith('giordano-official.png')).length,1);
- assert(!html.includes('127.0.0.1'));assert(!html.includes('object-fit:cover'));assert.equal(product.colors.length,3);
- assert.match(html,/Pretendard/);assert.match(html,/오전 11:30 마감/);
+test('템플릿 2 요청도 템플릿 3 네이티브로 상품명·공식 근거 장점·원본 전체·색상 사진·영상 제외·배너/매장 안내를 보존한다',()=>{
+ const built=buildSmartstoreDetail({...product,detailTemplate:2},{includeNavigation:false});
+ const {html}=built,$=load(html);
+ assert.equal(built.templateVariant,3);
+ assert.match($('[data-template-main-title="1"]').text(),/여성 웜 립 터틀넥/);
+ assert.equal($('[data-brand-intro]').length,0);assert.equal($('video').length,0);assert.equal($('[data-brand-video-heading]').length,0);
+ assert.equal($('[data-inline-section="sellingPoints"] .se-kicker').text(),'WHY THIS ITEM');
+ assert.equal($('[data-inline-section="sellingPoints"] [data-inline-edit="sellingPoint"]').length,2);
+ const colorImgSrcs=$('[data-inline-edit="colorPhoto"]').toArray().map(n=>$(n).is('img')?$(n).attr('src'):$(n).find('img').attr('src'));
+ assert.equal(colorImgSrcs.length,3);
+ for(const src of product.smartstoreDetail.colorImages['01화이트'])assert.equal(colorImgSrcs.filter(s=>s===src).length,1);
+ const order=['data-template-main-title="1"','data-inline-section="sellingPoints"','data-inline-edit="colorGroup"','data-official-detail="1"','data-shipping-promo="1"','data-store-banner="1"','data-store-footer="1"'].map(x=>html.indexOf(x));
+ assert(order.every((v,i)=>v>=0&&(!i||v>order[i-1])));
+ assert.match($('[data-store-banner="1"]').text(),/스토어 바로가기/);
+ assert.equal($('[data-store-footer="1"] img').length,1);
+ assert.equal($('img').filter((i,n)=>$(n).attr('src').endsWith('giordano-official.png')).length,1);
+ assert(!html.includes('127.0.0.1'));assert.equal(product.colors.length,3);
+ assert.match(built.style,/Pretendard/);assert.match(html,/오전 11:30 마감/);
 });
 test('전체 공식 상세가 있으면 대표·추가 사진을 상세 앞뒤에 다시 붙이지 않는다',()=>{
  const p={...product,detailTemplate:2,images:{...product.images,extra1:'https://x.test/extra1.jpg',extra2:'https://x.test/extra2.jpg',info:'https://x.test/info.jpg'},smartstoreDetail:{...product.smartstoreDetail,embeddedOfficialSections:['info']}};
  const $=load(buildSmartstoreDetail(p).html),srcs=$('[data-official-detail] img').toArray().map(n=>$(n).attr('src'));
  assert.deepEqual(srcs,[p.images.detail,p.images.size]);
  const fallback=load(buildSmartstoreDetail({...p,images:{main:p.images.main,extra1:p.images.extra1,info:p.images.info},smartstoreDetail:{style:p.style}}).html);
- assert.equal(fallback('[data-official-detail] img').length,3);
+ assert.deepEqual(fallback('[data-official-detail] img').toArray().map(n=>fallback(n).attr('src')),[p.images.info]);
 });
 test('과거 생략 설정은 현재 검증된 장점을 숨기지 않으며 다른 상품 제목을 재사용하지 않는다',()=>{
  assert.deepEqual(templateTwoHeadline({...product,rawName:'남성 울 코트'},[]),['남성 울 코트']);
- const $=load(buildSmartstoreDetail({...product,detailTemplate:2,smartstoreDetail:{...product.smartstoreDetail,omitSellingPoints:true}}).html);assert.equal($('[data-benefit-headline]').text(),'여성 웜 립 터틀넥');assert.equal($('[data-product-points] h3').length,2);assert.equal($('[data-intro-lead]').text(),'단독으로도, 겹쳐 입기에도 좋아요');
+ const $=load(buildSmartstoreDetail({...product,detailTemplate:2,smartstoreDetail:{...product.smartstoreDetail,omitSellingPoints:true}}).html);
+ assert.match($('[data-template-main-title="1"]').text(),/여성 웜 립 터틀넥/);
+ assert.equal($('[data-inline-section="sellingPoints"] [data-inline-edit="sellingPoint"]').length,2);
  assert.throws(()=>buildSmartstoreDetail({...product,detailTemplate:2,smartstoreDetail:{...product.smartstoreDetail,style:'654321'}}),/다른 품번/);
  const a=smartstoreDetailDocument({...product,detailTemplate:2},{includeVideo:false});assert(!a.html.includes('<video '));assert(!a.html.includes('data-brand-video-heading'));
 });
 
-test('템플릿2 상단은 공식 로고 두 개와 성별만 유지하고 품번은 별도 STYLE NO에 표시한다',()=>{for(const [gender,label] of [['여성','WOMEN'],['남성','MEN']]){const $=load(buildSmartstoreDetail({...product,gender,detailTemplate:2}).html);assert.equal($('.ss2-header [data-giordano-logo] img').length,1);assert.equal($('.ss2-header [data-lotte-logo] img').length,1);assert.equal($('.ss2-meta').text(),label);assert(!$('.ss2-header').text().includes(product.style));assert($('[data-style-number]').text().includes(product.style));}});
+test('템플릿 3 네이티브 상단은 공식 로고 두 개와 품번이 포함된 메인 제목을 표시한다',()=>{
+ for(const gender of ['여성','남성']){
+  const $=load(buildSmartstoreDetail({...product,gender,detailTemplate:2}).html);
+  assert.equal($('.se-logo img.se-logo-giordano').length,1);
+  assert.equal($('.se-logo img.se-logo-lotte').length,1);
+  assert($('[data-template-main-title="1"]').text().includes(product.style));
+ }
+});
 
-test('큰 강조 번호를 유지하고 옆 색상명의 중복 번호만 제외하며 사진 매칭용 원래 색상은 보존한다',()=>{const $=load(buildSmartstoreDetail({...product,detailTemplate:2}).html);const first=$('section[id^="smartstore-color-"]').first();assert.equal(first.find('.ss2-color-number').text(),'01');assert.equal(first.find('h2').text(),'화이트');assert.equal(first.attr('data-color-name'),'01화이트');assert.deepEqual(product.colors,['01화이트','02블랙','03그린']);});
+test('색상별 제목은 정렬된 표시 라벨을 쓰고 사진 매칭용 원래 색상과 원본 배열은 보존한다',()=>{
+ const $=load(buildSmartstoreDetail({...product,detailTemplate:2}).html);
+ const first=$('[data-inline-edit="colorGroup"]').first();
+ assert.equal(first.attr('data-color'),'01화이트');
+ assert.equal(first.attr('data-color-label'),'01 화이트');
+ assert.equal(first.find('strong').text(),'01 화이트');
+ assert.deepEqual(product.colors,['01화이트','02블랙','03그린']);
+});
 
-test('상단 특징은 근거가 있는 한 줄로 요약하고 자세한 설명을 보존한다',()=>{
- const points=[{...product.smartstoreDetail.sellingPoints[0],shortTitle:'단독·레이어드'},{...product.smartstoreDetail.sellingPoints[1],shortTitle:'브러시드 <소재>'},{...product.smartstoreDetail.sellingPoints[0],title:'세 번째 장점'},{...product.smartstoreDetail.sellingPoints[1],title:'네 번째 장점'}];
- const p={...product,detailTemplate:2,smartstoreDetail:{...product.smartstoreDetail,sellingPoints:points}},$=load(buildSmartstoreDetail(p).html);
- assert.equal($('[data-intro-lead]').text(),'단독으로도, 겹쳐 입기에도 좋아요');
- assert.equal($('[data-template-main-title]').next().attr('data-intro-lead'),'');
- assert.ok(!points.some(point=>point.title===$('[data-intro-lead]').text()));
- assert.deepEqual($('[data-product-points] h3').toArray().map(n=>$(n).text()),points.map(p=>p.title));
- assert.equal($('[data-product-points] p').first().text(),'단독 착용과 레이어드에 활용해요.');
+test('모든 소구점 제목과 자세한 설명을 빠짐없이 보존하고 HTML 특수문자를 이스케이프한다',()=>{
+ const points=[{...product.smartstoreDetail.sellingPoints[0],shortTitle:'단독·레이어드'},{...product.smartstoreDetail.sellingPoints[1],shortTitle:'브러시드 <소재>'},{...product.smartstoreDetail.sellingPoints[0],title:'세 번째 장점 <강조>'},{...product.smartstoreDetail.sellingPoints[1],title:'네 번째 장점'}];
+ const p={...product,detailTemplate:2,smartstoreDetail:{...product.smartstoreDetail,sellingPoints:points}},{html}=buildSmartstoreDetail(p),$=load(html);
+ const items=$('[data-inline-section="sellingPoints"] [data-inline-edit="sellingPoint"]');
+ assert.deepEqual(items.toArray().map(n=>$(n).find('strong').text().replace(/^\d+\.\s*/,'')),points.map(pt=>pt.title));
+ assert.equal(items.first().find('span').text(),'단독 착용과 레이어드에 활용해요.');
+ assert.doesNotMatch(html,/<강조>/);assert.match(html,/&lt;강조&gt;/);
 });

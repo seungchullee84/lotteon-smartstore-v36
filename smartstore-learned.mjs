@@ -1,4 +1,5 @@
 import {setAttributeCheckboxes} from './smartstore-attribute-checkboxes.mjs';
+import {sanitizeNaverWashingText} from './notice.mjs';
 // Verified copy-form workflow. No save, publish, category, delivery or age actions.
 export const copyStartUrl='https://sell.smartstore.naver.com/#/products/copy/13755624427';
 export function sellerProductCode(p){
@@ -44,10 +45,14 @@ export function learnedFields(p){
  const reviewed=p.reviewedGarmentAttributes;
  const checked=reviewed&&reviewed.style===p.style&&reviewed.sourceUrl===p.sourceUrl?reviewed:{};
  const known={...(verified[p.style]||{}),...(checked.sleeve?{sleeve:checked.sleeve}:{}),...(checked.neckline?{neckline:checked.neckline}:{})},title=p.name||'';
+ const titleAndRaw=[p.rawName,title].filter(Boolean).join(' ');
  const factText=[p.rawName,title,p.officialDescription].filter(Boolean).join(' ');
+ const isBottomOrAccessory=/바지|팬츠|쇼츠|반바지|슬랙스|청바지|스커트|치마|레깅스|벨트|우산|머플러|목도리|모자|볼캡|비니|버킷햇|장갑|양말|가방|토트백|에코백|백팩/.test(titleAndRaw);
  const material=p.material||known.material||'';
+ const isFauxLeather=/인조가죽|합성피혁|합성가죽/.test(material);
  const materials=[
   ['인조가죽(합성피혁)',/인조가죽|합성피혁|합성가죽/],
+  ['천연가죽',/천연가죽|소가죽|양가죽|우피|돈피/],
   ['아크릴',/아크릴/],
   ['폴리에스테르',/폴리에[스]?터|폴리에스테르|플리에스터/],
   ['나일론',/나일론/],
@@ -60,12 +65,16 @@ export function learnedFields(p){
   ['모달',/모달/],
   ['텐셀/리오셀',/텐셀|리오셀/],
   ['데님',/데님|청바지/],
- ].filter(([,re])=>re.test(material)||(/데님/.test(re.source)&&/데님|청바지/.test(factText))).map(([name])=>name);
+ ].filter(([name,re])=>{
+  if(name==='천연가죽')return !isFauxLeather&&re.test(material);
+  if(name==='데님')return re.test(material)||/데님|청바지/.test(titleAndRaw);
+  return re.test(material);
+ }).map(([name])=>name);
  // Major-material selectors can also expose processing choices such as brushed fleece (official evidence only).
  const officialFinishSource=[p.rawName,p.officialDescription,material].filter(Boolean).join(' ');
  const materialFinishes=/기모|브러시드|브러쉬드/.test(officialFinishSource)&&!/비기모/.test(officialFinishSource)?['기모']:[];
- const sleeve=known.sleeve||(/민소매|슬리브리스|나시/.test(factText)?'민소매':/7부|칠부/.test(factText)?'7부':/긴팔/.test(factText)?'긴팔':/반팔/.test(factText)?'반팔':null);
- const neckline=known.neckline||(
+ const sleeve=known.sleeve||(isBottomOrAccessory?null:(/민소매|슬리브리스|나시/.test(titleAndRaw)?'민소매':/7부|칠부/.test(titleAndRaw)?'7부':/긴팔/.test(factText)?'긴팔':/반팔/.test(factText)?'반팔':null));
+ const neckline=known.neckline||(isBottomOrAccessory?null:(
   /스탠드|스텐드|차이나|하이넥|모크넥|목넥|반목/.test(factText)?'스텐드/차이나칼라':
   /오픈카라|오픈칼라/.test(factText)?'오픈카라':
   /보트넥/.test(factText)?'보트넥':
@@ -75,7 +84,7 @@ export function learnedFields(p){
   /브이넥|V넥/i.test(factText)?'V넥':
   /터틀넥|목폴라/.test(factText)?'터틀넥':
   /후드/.test(factText)?'후드넥':null
- );
+ ));
  // 공식 팩트로 100% 확인된 추가 속성만 자동 매핑 (미확인 속성은 추측 체크 금지, 기존 verified가 최우선)
  const autoAttributes={};
  if(/오버핏|루즈핏|릴렉스핏/.test(factText))autoAttributes['핏']='루즈핏/오버핏';
@@ -115,7 +124,7 @@ export function learnedFields(p){
   },
   manufactureDate:p.manufactured+'-01',
   material:material||known.material,
-  washing:p.washing||known.washing,
+  washing:(p.washing||known.washing)?sanitizeNaverWashingText(p.washing||known.washing):undefined,
  };
 }
 export function assertLearnedFields(fields,attributeRows){

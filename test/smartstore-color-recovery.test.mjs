@@ -8,6 +8,8 @@ import {createHash} from 'node:crypto';
 import {prepareSmartstoreAuto} from '../smartstore-auto-prepare.mjs';
 import {buildSmartstoreDetail} from '../smartstore-detail.mjs';
 import {savePhotoMappings,readPhotoMappings} from '../smartstore-photo-mapping-cache.mjs';
+import {saveMainSelection} from '../smartstore-main-selection.mjs';
+import {load} from 'cheerio';
 
 async function fixture(run){
  const root=await mkdtemp(path.join(os.tmpdir(),'color-recovery-'));
@@ -23,13 +25,20 @@ async function fixture(run){
  }finally{await rm(root,{recursive:true,force:true});}
 }
 
-test('색상 폴더의 5장 이상 사진을 두 템플릿에 모두 유지하고 삭제한 사진은 되살리지 않는다',()=>fixture(async({dataRoot,folder,photos,product,bytes,options})=>{
+test('색상 폴더의 5장 이상 사진을 모두 유지하고 템플릿 3에 연결하며 삭제한 사진은 되살리지 않는다',()=>fixture(async({dataRoot,folder,photos,product,bytes,options})=>{
  const colorRoot=path.join(photos,'01그레이');await mkdir(colorRoot);
  for(let i=0;i<bytes.length;i++)await writeFile(path.join(colorRoot,i===0?'1.jpg':'photo-'+i+'.jpg'),bytes[i]);
+ await saveMainSelection(product,{name:'1.jpg',bytes:bytes[0]},dataRoot);
  const prepared=await prepareSmartstoreAuto(product,folder,options);
  assert.equal(prepared.smartstoreDetail.pendingPhotoCount,0);
  assert.equal(prepared.smartstoreDetail.colorImages['01그레이'].length,6);
- for(const detailTemplate of [1,2]){const html=buildSmartstoreDetail({...prepared,detailTemplate}).html;for(const src of prepared.smartstoreDetail.colorImages['01그레이'])assert(html.includes(src));}
+ for(const detailTemplate of [1,2,3]){
+  const built=buildSmartstoreDetail({...prepared,detailTemplate});
+  const $=load(built.html);
+  assert.equal(built.templateVariant,3);
+  const rendered=$('[data-inline-edit="colorPhoto"][data-color="01그레이"]').map((_,n)=>$(n).attr('data-photo-src')).get();
+  assert.deepEqual(rendered,prepared.smartstoreDetail.colorImages['01그레이'].slice(0,4));
+ }
  // Lose the editable draft's mapping. The separate source/hash ledger restores it.
  const f=path.join(dataRoot,'smartstore-details',product.style,'draft.json'),d=JSON.parse(await readFile(f));
  d.photos=[];for(const r of d.photoMapping.files){r.color='';r.role='provided';}await writeFile(f,JSON.stringify(d));
@@ -40,6 +49,7 @@ test('색상 폴더의 5장 이상 사진을 두 템플릿에 모두 유지하�
 
 test('가져오기 색상과 해시로 빈 매핑을 복구하며 파일명이나 각도를 추정하지 않는다',()=>fixture(async({dataRoot,folder,photos,product,bytes,hashes,options})=>{
  for(let i=0;i<2;i++)await writeFile(path.join(photos,i===0?'1.jpg':'20261028.jpg'),bytes[i]);
+ await saveMainSelection(product,{name:'1.jpg',bytes:bytes[0]},dataRoot);
  const root=path.join(dataRoot,'smartstore-details',product.style);await mkdir(root,{recursive:true});
  await writeFile(path.join(root,'draft.json'),JSON.stringify({style:product.style,sourceUrl:product.sourceUrl,photos:[],importedColorPhotos:[{color:'02브라운',hashes:hashes.slice(0,2)}],photoMapping:{files:hashes.slice(0,2).map(hash=>({hash,color:'',role:'provided'}))}}));
  const p=await prepareSmartstoreAuto(product,folder,options);

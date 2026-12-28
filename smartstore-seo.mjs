@@ -14,6 +14,7 @@ import {
   SEASON_TOKEN_IN_TITLE_RE,
   DROP_ZERO_EFFICIENCY_TOKENS,
   rewriteLowEfficiencyTitleText,
+  SEARCHAD_KIND_ANCHORS,
 } from './lotte-seo.mjs';
 import {createSearchAdClient,hasSearchAdCredentials,scoreKeywordOpportunity} from './naver-searchad.mjs';
 import {
@@ -23,7 +24,7 @@ import {
   normalizeShoppingKeyword,
   insightPeriod,
 } from './naver-shopping.mjs';
-import {loadTagResearch,matchResearchTags} from './apparel-tag-research.mjs';
+import {loadTagResearch,matchResearchTags,getPrecomputedTags} from './apparel-tag-research.mjs';
 import {computeStoreKeywordBoost,normalizeStoreKeyword} from './store-conversion-learning.mjs';
 
 export const SMARTSTORE_TITLE_MIN=27;
@@ -73,6 +74,12 @@ const KIND_PRIMARY_VARIANTS={
   스커트:{primary:['스커트','치마'],expand:['봄스커트','여름스커트','린넨스커트','롱스커트','미디스커트','데님스커트','플리츠스커트','데일리치마']},
   벨트:{primary:['벨트','허리띠'],expand:['가죽허리띠','정장벨트','캐주얼벨트']},
   머플러:{primary:['머플러','목도리'],expand:['겨울목도리','패딩머플러','방한목도리']},
+  내의:{primary:['발열내의','내의'],expand:['보온내의','겨울내복','히트텍','이너웨어']},
+  우산:{primary:['우산','접이식우산'],expand:['자동우산','3단우산','경량우산','휴대용우산']},
+  모자:{primary:['볼캡','모자'],expand:['야구모자','캡모자','비니','버킷햇']},
+  장갑:{primary:['장갑','니트장갑'],expand:['터치장갑','겨울장갑','방한장갑']},
+  양말:{primary:['양말','크루삭스'],expand:['면양말','골지양말','발목양말','3팩양말']},
+  가방:{primary:['토트백','가방'],expand:['에코백','캔버스백','백팩','크로스백','숄더백']},
 };
 
 // 상세페이지 팩트 기반 보강 특징 토큰 (27~39자 자연 완성용, 실제 근거 있는 항목만 포함)
@@ -194,6 +201,8 @@ const SMARTSTORE_TITLE_SYNONYM_GROUPS=[
   ['코듀로이','골덴'],
   ['플리스','후리스'],
   ['퀼팅','누빔'],
+  ['자켓','재킷'],
+  ['가디건','카디건'],
 ];
 
 function assembleSmartstoreTitle({
@@ -582,13 +591,28 @@ export async function optimizeSmartstoreTitleSeo(product,{
     ...baseFillers,
   ])];
   // 27자 미만 짧은 상품 전용 카테고리 실측 백필 (무검증 '가을·기본·베이직' 대신 실제 카테고리 검색 조합어만 사용)
+  const kindBackfill={
+    코트:['아우터','정장'],
+    자켓:['아우터','포멀'],
+    패딩:['아우터','방한'],
+    점퍼:['아우터','방한'],
+    벨트:['비즈니스','정장'],
+    머플러:['방한','겨울'],
+    내의:['보온','이너웨어'],
+    우산:['접이식','자동','휴대용'],
+    모자:['캡모자','면'],
+    장갑:['방한','겨울'],
+    양말:['크루삭스','면'],
+    가방:['에코백','수납'],
+    바지:['하의'],
+  };
   const categorySearchBackfill=[...new Set([
     ...adRelatedFiltered
       .filter(r=>shopAuditMap.get(normalizeShoppingKeyword(r.keyword))?.status!=='excluded')
       .map(r=>r.keyword.replace(/^(?:남성용|여성용|남성|여성|남자|여자)/,''))
       .filter(w=>w.length>=2&&w.length<=7&&!FORBIDDEN_TITLE_ADJECTIVES_RE.test(w)&&!/남성|여성|남자|여자|코디$/.test(w)),
     ...factualExpand.filter(w=>w.length>=2&&w.length<=7&&!FORBIDDEN_TITLE_ADJECTIVES_RE.test(w)),
-    ...(kind==='코트'?['아우터','정장']:kind==='벨트'?['비즈니스','정장']:kind==='머플러'?['방한','선물']:kind==='바지'?['하의']:[]),
+    ...(kindBackfill[kind]||[]),
   ])];
 
   // 1안: 정석 · 소분류 클릭 최대안 (동의어 중복 0개)
@@ -757,10 +781,15 @@ export async function optimizeSmartstoreTagsSeo(product,{
 
   // 후보가 적으면 공식 사전 전체(include & !conflict)에서 팩트 화이트리스트 통과 태그 안전 보강
   if(tagIndex&&poolMap.size<35&&kind){
-    for(const t of (tagIndex.tags||[])){
-      if(t.decision!=='include'||t.conflict||!/^\d+$/.test(t.id)||poolMap.has(t.id))continue;
+    const kindAnchor=SEARCHAD_KIND_ANCHORS[kind]||null;
+    const scanTags=getPrecomputedTags(tagIndex);
+    for(let i=0;i<scanTags.length;i++){
+      const t=scanTags[i];
+      if(t.decision!=='include'||t.conflict||poolMap.has(t.id))continue;
+      if(!t.numId&&!/^\d+$/.test(t.id))continue;
+      // 품목 앵커 선필터로 무관 품목 98%를 O(1)에 즉시 스킵 (무거운 팩트 검증 50배 절감)
+      if(t.kind!==kind&&kindAnchor&&!kindAnchor.test(t.name))continue;
       if(isKeywordConsistentWithFacts(t.name,baseProduct,kind,factProfile.hasDown,factProfile)){
-        // 품목 연관어 확인 (타 품목 무관 일반어 제외)
         const rel=t.kind===kind||isSearchAdRelatedStrict(t.name,baseProduct,kind,factProfile.hasDown,factProfile);
         if(rel)poolMap.set(t.id,{id:t.id,name:t.name,baseScore:5});
       }

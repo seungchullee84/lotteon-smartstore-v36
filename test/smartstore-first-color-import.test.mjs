@@ -9,6 +9,7 @@ import {createHash} from 'node:crypto';
 import {prepareSmartstoreWithColorRecovery,importSmartstoreColorPhotos} from '../smartstore-color-recovery.mjs';
 import {prepareSmartstoreAuto} from '../smartstore-auto-prepare.mjs';
 import {readIsolatedPhotoSource} from '../smartstore-photo-import.mjs';
+import {saveMainSelection} from '../smartstore-main-selection.mjs';
 
 async function fixture(style){
  const root=await mkdtemp(path.join(os.tmpdir(),'color-recovery-'));
@@ -18,6 +19,7 @@ async function fixture(style){
  await writeFile(path.join(folder,'smartstore-official.html'),'<body>STYLE. 05'+style+'<div class="prd_detail_content_gio">가볍고 편안하게 입는 상의입니다.</div></body>');
  const bytes=await Promise.all(['#bcbcbc','#dfdfdf','#191919','#242424'].map(background=>sharp({create:{width:360,height:480,channels:3,background}}).jpeg().toBuffer()));
  for(const [i,b]of bytes.entries())await writeFile(path.join(photos,i===0?'1.jpg':'20261028_00'+i+'.jpg'),b);
+ await saveMainSelection(product,{name:'1.jpg',bytes:bytes[0]},dataRoot);
  const source={...product,sellerCode:style+' 상의',candidates:bytes.map((_,i)=>({url:'https://shop-phinf.pstatic.net/'+i+'.jpg',colorHint:product.colors[Math.floor(i/2)]}))};
  const options={dataRoot,desktop,apiKey:'',recognizePhoto:async()=>'',fetchImpl:async url=>{assert.equal(new URL(url).hostname,'shop-phinf.pstatic.net');return new Response(bytes[Number(new URL(url).pathname.slice(1,-4))],{headers:{'Content-Type':'image/jpeg'}});}};
  return {root,folder,product,source,options,bytes,photos};
@@ -95,7 +97,8 @@ test('품번 폴더는 동일 원본·과거 제외·미분류 여부와 관계�
   await mkdir(f.options.dataRoot,{recursive:true});await writeFile(path.join(f.options.dataRoot,'smartstore-photo-exclusions.json'),JSON.stringify([{sha256:hash,reason:'과거 다른 작업의 제외 기록'}]));
   const prepare=()=>prepareSmartstoreWithColorRecovery(f.product,f.folder,{...f.options,readSource:()=>assert.fail('신뢰 폴더의 사진을 다시 찾으러 판매자센터에 접근하면 안 됨')});
   const p=await prepare();assert.equal(p.smartstoreDetail.photoCount,5);assert.equal(p.smartstoreDetail.pendingPhotoCount,0);assert.equal(p.smartstoreDetail.providedImages.length,5);
-  for(const detailTemplate of [1,2]){const html=buildSmartstoreDetail({...p,detailTemplate}).html;for(const src of p.smartstoreDetail.providedImages)assert(html.includes(src));}
+  assert.ok(p.smartstoreDetail.providedImages.every(src=>Boolean(p.smartstoreDetail.photoFiles[src])));
+  for(const detailTemplate of [1,2,3]){const built=buildSmartstoreDetail({...p,detailTemplate});assert.equal(built.templateVariant,3);assert(built.html.includes(p.smartstoreDetail.heroImage));}
   const file=path.join(f.options.dataRoot,'smartstore-details',f.product.style,'draft.json'),draft=JSON.parse(await readFile(file,'utf8'));draft.photoMapping.ignoredPhotos=[{hash,reason:'이전 제외'}];await writeFile(file,JSON.stringify(draft));
   const again=await prepare();assert.equal(again.smartstoreDetail.photoCount,5);assert.deepEqual(await readFile(path.join(f.photos,'1.jpg')),f.bytes[0]);
  }finally{await rm(f.root,{recursive:true,force:true});}

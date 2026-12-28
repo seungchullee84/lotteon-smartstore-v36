@@ -12,7 +12,7 @@ for(const style of ['115928','056930','134600'])test(style+' 수정·복사등�
   for(const mode of ['edit','copy']){
    const page=await context.newPage();await page.goto('https://sell.smartstore.naver.com/#/products/'+mode+'/12345');
    const bot=new SmartstoreAutomation('unused-fixture-root',()=>{});bot.context=context;bot.connectChrome=async()=>{};
-   await bot.preflight({style});assert.equal(bot.formMode,mode);assert.equal(bot.page,page);
+   await bot.preflight({style});assert.equal(bot.formMode,mode);assert.equal(bot.page.__isSmartstoreScope,true);assert.equal(bot.page.__rawPage,page);
    const before=await page.locator('#seller-code1').inputValue();const result=await fillSmartstoreSellerCode(page,{style,name:'상품',gender:'남성'});
    if(mode==='edit'){
     assert.equal(result,before);assert.equal(await page.locator('#seller-code1').inputValue(),before);

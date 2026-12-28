@@ -10,11 +10,13 @@ test('실제 시작 핸들러는 응답 대기 중에도 즉시 움직이며 중
  const start=source.slice(source.indexOf('function paintSmartstoreStart()'),source.indexOf("$('smartstoreDetailOnly').onclick="));
  const browser=await chromium.launch({headless:true});try{
   const page=await browser.newPage({viewport:{width:780,height:640}});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.setContent(`<body data-channel="smartstore"><main style="display:block;padding-top:175px;max-width:700px"><section class="card"><p>동작 확인용 화면 · 판매자 화면에 전송하지 않음</p><h2>5. 입력·업로드 시작</h2><input id="style" value="026952"><p>확인한 상품정보와 사진으로 업로드를 준비합니다.</p><div class="register-actions"><button id="smartstoreStart">입력·업로드 시작</button></div><p id="error"></p></section></main><div id="clickFeedback" role="status"></div><div hidden><button id="open"></button><button id="collect"></button><button id="run"></button></div></body>`);
   await page.addStyleTag({content:await readFile(new URL('../public/style.css',import.meta.url),'utf8')});
-  await page.addScriptTag({content:`const $=id=>document.getElementById(id),feedback=$('clickFeedback');
-   let requestLock=false,serverBusy=false,serverPhase='idle',smartstoreStarting=false,smartstoreRequestAt=0,product=null,smartstoreListingState=null;
+  await page.addScriptTag({content:`const $=id=>document.getElementById(id),feedback=$('clickFeedback'),activeChannel=()=>'smartstore';
+   let requestLock=false,serverBusy=false,serverPhase='idle',smartstoreStarting=false,smartstoreDetailStarting=false,smartstoreRequestAt=0,product=null,smartstoreListingState=null,tagResearchReady=false;
    const buttonLabels={},busyLabels={};window.requests=0;
+   const syncBackgroundControls=()=>{},selectedDetailTemplate=()=>3,setText=(el,v)=>{const t=String(v??'');if(el.textContent!==t)el.textContent=t;};
    const flushManualTagSelection=async()=>{},currentProductEdits=()=>({}),currentManualTags=()=>[],refresh=()=>{};
    const post=async()=>{window.requests++;await new Promise((resolve,reject)=>{window.rejectRequest=reject;});};
    ${feedback}\n${buttons}\n${start}`});
@@ -48,5 +50,6 @@ test('실제 시작 핸들러는 응답 대기 중에도 즉시 움직이며 중
   assert.match(await page.locator('#clickFeedback').innerText(),/연결 응답 실패/);
   assert.match(await page.locator('#smartstoreUploadProgress').innerText(),/확인 필요/);
   assert.equal(await page.locator('.upload-progress-activity').isVisible(),false);
+  assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });

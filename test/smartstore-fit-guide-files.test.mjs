@@ -14,8 +14,8 @@ async function fixture(t){
  t.after(async()=>{const resolved=path.resolve(root),temporary=path.resolve(os.tmpdir());assert(resolved.startsWith(temporary+path.sep)&&path.basename(resolved).startsWith('smartstore-fit-guide-'));await rm(resolved,{recursive:true,force:true});});
  const dataRoot=path.join(root,'data'),folder=path.join(root,'collection'),pack=path.join(dataRoot,'smartstore-details','116955','fit-guide');
  await mkdir(folder,{recursive:true});await mkdir(pack,{recursive:true});
- const product={style:'116955',sourceUrl:'https://www.giordano.co.kr/shop/detail.php?pno=current',detailTemplate:1,smartstoreDetail:{photoCount:4,heroImage:'/unchanged',colorImages:{gray:['/selected']}}};
- const manifest={version:1,style:product.style,sourceUrl:product.sourceUrl,detailTemplate:1,anchor:{},products:[],manager:{storeName:'동탄 롯데 지오다노',source:'user',rows:[{waist:'28',size:'S'},{waist:'29~31',size:'M'},{waist:'32~33',size:'L'},{waist:'34~36',size:'XL'}]}};
+ const product={style:'116955',sourceUrl:'https://www.giordano.co.kr/shop/detail.php?pno=current',detailTemplate:3,smartstoreDetail:{photoCount:4,heroImage:'/unchanged',colorImages:{gray:['/selected']}}};
+ const manifest={version:1,style:product.style,sourceUrl:product.sourceUrl,detailTemplate:3,anchor:{},products:[],manager:{storeName:'동탄 롯데 지오다노',source:'user',rows:[{waist:'28',size:'S'},{waist:'29~31',size:'M'},{waist:'32~33',size:'L'},{waist:'34~36',size:'XL'}]}};
  for(const [index,style] of ['116955','116956','116958'].entries()){
   const item={style,fit:['스트레이트','조거','와이드'][index],color:'미드헤더그레이',description:'공식 자료로 확인한 핏이에요.',measurements:[74.9,111.8,66.4,47,34,74.3,105.4],official:{url:index===0?product.sourceUrl:'https://www.giordano.co.kr/shop/detail.php?pno='+style}};
   await mkdir(path.join(pack,style));
@@ -32,21 +32,26 @@ test('자료가 없는 상품과 다른 템플릿은 기존 사진 선택을 바
  const f=await fixture(t),before=structuredClone(f.product);
  for(const style of ['12345','123456','12345678'])assert.equal(await prepareFitGuide({...f.product,style},f.folder,{dataRoot:f.dataRoot}),null);
  await assert.rejects(prepareFitGuide({...f.product,style:'../116955'},f.folder,{dataRoot:f.dataRoot}),failure);
- assert.equal(await prepareFitGuide({...f.product,detailTemplate:2},f.folder,{dataRoot:f.dataRoot}),null);
- f.manifest.detailTemplate=2;await f.save();
- assert.equal(await prepareFitGuide(f.product,f.folder,{dataRoot:f.dataRoot}),null);
+ for(const legacyTemplate of [1,2]){
+  f.manifest.detailTemplate=legacyTemplate;await f.save();
+  assert.equal(await prepareFitGuide(f.product,f.folder,{dataRoot:f.dataRoot}),null);
+ }
  assert.deepEqual(f.product,before);await noServingCopies(f);
 });
 
-test('사용자가 선택한 템플릿2와 자료의 템플릿이 같으면 그 선택을 유지한다',async t=>{
- const f=await fixture(t);f.product.detailTemplate=2;f.manifest.detailTemplate=2;await f.save();const before=structuredClone(f.product);
- const result=await prepareFitGuide(f.product,f.folder,{dataRoot:f.dataRoot});assert.equal(result.detailTemplate,2);assert.equal(result.products.length,3);assert.deepEqual(f.product,before);
+test('템플릿 3 단독화 규칙에 따라 1·2·3 요청 모두 템플릿 3 자료와 매칭되고 기존 상품을 변경하지 않는다',async t=>{
+ const f=await fixture(t),before=structuredClone(f.product);
+ for(const requested of [1,2,3]){
+  const result=await prepareFitGuide({...f.product,detailTemplate:requested},f.folder,{dataRoot:f.dataRoot});
+  assert.equal(result.detailTemplate,3);assert.equal(result.products.length,3);
+ }
+ assert.deepEqual(f.product,before);
 });
 
 test('세 상품 사진을 원바이트로 연결하고 대표·추가 사진 수는 유지한다',async t=>{
  const f=await fixture(t),before=structuredClone(f.product);f.manifest.products[1].purchaseUrl='https://example.com/not-allowed';await f.save();
  const result=await prepareFitGuide(f.product,f.folder,{dataRoot:f.dataRoot});
- assert.deepEqual(result.manager,f.manifest.manager);assert.deepEqual(result.products.map(p=>p.style),['116955','116956','116958']);assert.equal(result.detailTemplate,1);assert.equal(Object.keys(result.photoFiles).length,6);
+ assert.deepEqual(result.manager,f.manifest.manager);assert.deepEqual(result.products.map(p=>p.style),['116955','116956','116958']);assert.equal(result.detailTemplate,3);assert.equal(Object.keys(result.photoFiles).length,6);
  for(let index=0;index<3;index++)for(const role of ['front','side']){const src=result.products[index][role],name=result.photoFiles[src];assert.equal(src,'/smartstore-photo/'+f.manifest.products[index][role].sha256.slice(0,24));assert.deepEqual(await readFile(path.join(f.folder,name)),await readFile(path.join(f.pack,f.manifest.products[index][role].file)));}
  assert.equal('photoCount' in result,false);assert.equal('heroImage' in result,false);assert.equal('purchaseUrl' in result.products[1],false);assert.deepEqual(f.product,before);
 });

@@ -1,8 +1,22 @@
 import {isMensUnderwear,MENS_UNDERWEAR_CATEGORY,channelCategoryPath,mensTrainingCategory,isMensFleeceZipJacket} from './category.mjs';
-import {readFileSync} from 'node:fs';
+import {readFileSync,statSync} from 'node:fs';
 const strip=s=>String(s||'').replace(/^[^:：]*[:：]\s*/,'').replace(/\s/g,'');
+const jsonCache=new Map();
+function readCachedJson(relPath){
+ try{
+  const url=new URL(relPath,import.meta.url);
+  const st=statSync(url);
+  const stamp=`${st.mtimeMs}:${st.size}`;
+  const prev=jsonCache.get(relPath);
+  if(prev&&prev.stamp===stamp)return prev.value;
+  const value=JSON.parse(readFileSync(url,'utf8'));
+  jsonCache.set(relPath,{stamp,value});
+  return value;
+ }catch{return null;}
+}
 export function loadCatalog(){
- try{const c=JSON.parse(readFileSync(new URL('./data/category-catalog-standard.json',import.meta.url),'utf8'));return c.complete?c:null;}catch{return null;}
+ const c=readCachedJson('./data/category-catalog-standard.json');
+ return c?.complete?c:null;
 }
 export function standardPaths(catalog,gender){
  const major=catalog?.majors.find(g=>g.name==='브랜드'+gender+'의류');
@@ -63,7 +77,8 @@ export function commonFor(path,gender,common){
 // silently substitute another garment or invent material, sleeve or length.
 function explicitGarmentLeaves(p){
  const title=String(p.rawName||p.name||'').replace(/버튼\s*다운|button[-\s]*down/gi,'버튼셔츠').replace(/트리코트/g,'');
- const text=[title,...(p.sourceCategory||[])].join(' '),women=p.gender==='여성';
+ const srcCat=Array.isArray(p.sourceCategory)?p.sourceCategory:(p.sourceCategory?[p.sourceCategory]:[]);
+ const text=[title,...srcCat].join(' '),women=p.gender==='여성';
  if(/원피스|\bdress\b/i.test(title))return /니트/.test(title)?['니트원피스']:/트렌치/.test(title)?['트렌치원피스']:/레이스/.test(title)?['레이스원피스']:/프릴/.test(title)?['프릴원피스']:/플라워|프린트/.test(title)?['플라워/프린트원피스']:/나시|민소매/.test(title)?['나시원피스']:/롱|맥시/.test(title)?['롱/맥시원피스']:/미니/.test(title)?['미니원피스']:[];
  if(/스커트|치마/.test(title)&&!/치마바지/.test(title))return /롱|맥시/.test(title)?['롱스커트']:/미디/.test(title)?['미디스커트']:/미니/.test(title)?['미니스커트']:[];
  if(/점프수트|점프슈트|\bjumpsuit\b/i.test(title))return ['점프슈트'];
@@ -88,6 +103,7 @@ function explicitGarmentLeaves(p){
   return names.length===1?names:[];
  }
  if(women&&/플리스|후리스/.test(title)&&/집업|풀\s*집/.test(title)&&!/후드|후디|하프|반\s*집|팬츠|바지|니트|가디건/.test(title))return ['집업/야구/항공점퍼'];
+ if(/맨투맨|스웨트셔츠|스웻셔츠/.test(title)&&!/후드|후디|패딩|다운|코트|니트|스웨터|가디건|카디건|재킷|자켓|점퍼|바람막이/.test(title))return [women?'맨투맨':'맨투맨티셔츠'];
  if(/후드|후디/.test(title)&&!/패딩|다운|코트|니트|스웨터|가디건|카디건|재킷|자켓|점퍼|바람막이/.test(title))return women?['후드티/후드집업']:/집업|지퍼/.test(title)?['후드집업']:['후드티셔츠'];
  if(/티셔츠|긴팔티|반팔티|카라티|민소매|나시|탱크탑|머슬티/.test(title)&&!/니트|스웨터|후드|맨투맨|스웨트셔츠/.test(title)){
   const short=/반팔/.test(text)&&!women;
@@ -111,8 +127,10 @@ export function resolveCatalogCategory(p,catalog=loadCatalog(),common=null){
  if(['잡화','브랜드잡화/넥타이','브랜드가방'].includes(p.category?.channelMajor))return {category:{...p.category},status:'개별 확인 잡화 경로 · 의류 목록 대조 제외'};
  if(/양말|장갑|벨트|머플러|볼캡|버킷햇|비니|백팩|숄더백|토트백|(?:^|\s)브라(?:렛|탑)?(?:$|\s)|드로즈|팬티/.test(p.rawName||p.name||''))return {category:{...p.category},status:'확인 필요 · 잡화·속옷은 의류 소재 분류로 대체하지 않음'};
  if(!catalog)return {category:{...p.category},status:'목록 미수집'};
- if(!common)try{common=JSON.parse(readFileSync(new URL('./data/category-catalog-common.json',import.meta.url),'utf8'));}catch{}
- const text=[p.rawName||p.name,...(p.sourceCategory||[])].join(' ').replace(/버튼\s*다운|button[-\s]*down/gi,'버튼셔츠').replace(/트리코트/g,'');
+ if(!common)common=readCachedJson('./data/category-catalog-common.json');
+ const srcCat=Array.isArray(p.sourceCategory)?p.sourceCategory:(p.sourceCategory?[p.sourceCategory]:[]);
+ const titleOnly=String(p.rawName||p.name||'').replace(/버튼\s*다운|button[-\s]*down/gi,'버튼셔츠').replace(/트리코트/g,'');
+ const text=[titleOnly,...srcCat].join(' ');
  const denim=/데님|청바지|\bDENIM\b/i.test(text)&&!/셔츠|재킷|자켓|셔켓|원피스|스커트|치마|조끼|베스트/.test(text);
  const training=!denim&&/바지|팬츠|PANTS/i.test(text)&&/트레이닝|스웻|스웨트|조거/.test(text);
  const denimFit=/와이드|부츠컷|배럴|벌룬/.test(text)?'부츠컷/와이드핏':/스키니|슬림/.test(text)?'스키니/슬림핏':'스트레이트핏';
@@ -130,8 +148,8 @@ export function resolveCatalogCategory(p,catalog=loadCatalog(),common=null){
   prefer(/데님|청바지/.test(text)&&/바지|팬츠|PANTS|청바지/.test(text),/와이드|부츠컷/.test(text)?'부츠컷/와이드핏':/스키니|슬림/.test(text)?'스키니/슬림핏':/스트레이트|일자/.test(text)?'스트레이트핏':'청바지');
   prefer(/셔츠|남방/.test(text)&&!/티셔츠|스웨트셔츠/.test(text),/데님|\bDENIM\b/i.test(text)?'데님셔츠':/체크/.test(text)?'체크셔츠':/스트라이프/.test(text)?'스트라이프셔츠':/솔리드/.test(text)?'솔리드셔츠':'셔츠');
   prefer(/재킷|자켓/.test(text)&&!/무스탕|가죽|패딩|다운/.test(text),'캐주얼자켓');
-  prefer(/후드/.test(text)&&!/패딩|다운|코트|니트|스웨터/.test(text),...(/집업|지퍼/.test(text)?['후드집업','후드티/후드집업']:['후드티셔츠','후드티/후드집업']));
-  prefer(/맨투맨|스웨트셔츠/.test(text)&&!/후드/.test(text),'맨투맨티셔츠','맨투맨');
+  prefer(/후드/.test(titleOnly)&&!/패딩|다운|코트|니트|스웨터/.test(titleOnly),...(/집업|지퍼/.test(titleOnly)?['후드집업','후드티/후드집업']:['후드티셔츠','후드티/후드집업']));
+  prefer(/맨투맨|스웨트셔츠|스웻셔츠/.test(titleOnly)&&!/후드/.test(titleOnly),'맨투맨티셔츠','맨투맨');
   prefer(/니트|스웨터/.test(text)&&!/가디건|카디건|조끼|베스트/.test(text),...(/터틀|폴라/.test(text)?['터틀넥/폴라니트']:/집업/.test(text)?['집업니트']:/브이|V넥/i.test(text)?['브이넥니트']:/라운드|크루/.test(text)?['라운드넥니트']:[]));
   prefer(/티셔츠|긴팔티|반팔티/.test(text)&&!/후드|맨투맨|스웨트셔츠/.test(text),...(/폴라|터틀/.test(text)?['폴라티셔츠']:/브이|V넥/i.test(text)?['브이넥티셔츠','브이넥반팔티']:/라운드|크루/.test(text)?(/반팔/.test(text)?['라운드넥반팔티','라운드넥티셔츠']:['라운드넥티셔츠']):[]));
   for(const name of candidates){const matches=paths.filter(x=>x.small.name===name);if(matches.length===1){found=matches;break;}}

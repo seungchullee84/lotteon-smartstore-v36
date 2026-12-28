@@ -1,12 +1,22 @@
 // The first/common category is the source of truth. A missing fine-grained
 // garment description must not prevent a second/channel category being filled.
-import {readFileSync} from 'node:fs';
+import {readFileSync,statSync} from 'node:fs';
 import {commonFor,loadCatalog,standardPaths} from './category-catalog.mjs';
 import {categoryAlternatives,MENS_UNDERWEAR_CATEGORY} from './category.mjs';
 import {sameCategoryLabel,validateLotteCategory,allLotteStandardPaths} from './lotte-category-validation.mjs';
 import {readManualLotteCategory} from './lotte-category-choice.mjs';
 
-const read=name=>JSON.parse(readFileSync(new URL('./data/'+name,import.meta.url),'utf8'));
+const jsonCache=new Map();
+const read=name=>{
+ const url=new URL('./data/'+name,import.meta.url);
+ const st=statSync(url);
+ const stamp=`${st.mtimeMs}:${st.size}`;
+ const prev=jsonCache.get(name);
+ if(prev&&prev.stamp===stamp)return prev.value;
+ const value=JSON.parse(readFileSync(url,'utf8'));
+ jsonCache.set(name,{stamp,value});
+ return value;
+};
 const label=s=>String(s||'').replace(/^[A-Z0-9]+\s*[:：]\s*/i,'').replace(/\s/g,'');
 const aliases=s=>new Set([...categoryAlternatives(String(s||'')),...(label(s)==='남성셔츠'?['남성남방셔츠']:[])].map(label));
 function commonPath(product,common){
@@ -22,13 +32,28 @@ function withPath(category,path){
  return {...category,channelMajor:path.major.name,channelMiddle:path.middle.name,channelSmall:path.small.name,channelDetail:path.detail?.name||'',channelCodes:Object.fromEntries(['major','middle','small','detail'].map(k=>[k,path[k]?.code||'']))};
 }
 function rank(path,product){
- const text=[product.rawName||product.name,...(product.sourceCategory||[])].join(' '),c=product.category||{},leaf=path.small.name;
+ const title=String(product.rawName||product.name||'');
+ const srcCat=Array.isArray(product.sourceCategory)?product.sourceCategory:(product.sourceCategory?[product.sourceCategory]:[]);
+ const text=[title,...srcCat].join(' '),c=product.category||{},leaf=path.small.name;
  let score=0;
  // Prefer the existing valid leaf, while explicit sleeve/type evidence wins.
  if(label(c.channelSmall)===label(leaf))score+=8;
  if(label(c.channelMiddle)===label(path.middle.name))score+=2;
+ const titleIsSweatshirtOnly=/맨투맨|스웨트셔츠|스웻셔츠/.test(title)&&!/후드|후디/.test(title);
+ const titleIsHood=/후드|후디/.test(title);
  const cues=[[/반팔/,/반팔/],[/긴팔/,/긴팔/],[/민소매|나시|캐미솔/,/민소매/],[/카라|폴로|피케/,/카라/],[/브이|V\s*넥/i,/브이넥/],[/라운드|크루/,/라운드/],[/터틀|폴라/,/터틀|폴라/],[/프린트|프린팅/,/프린트/],[/후드|후디/,/후드/],[/집업|지퍼/,/집업/],[/맨투맨|스웨트셔츠/,/맨투맨/],[/패딩|푸퍼/,/패딩/],[/데님|청바지/,/데님|청바지|청반바지/],[/반바지|쇼츠/,/반바지/],[/체크/,/체크/],[/스트라이프/,/스트라이프/],[/솔리드|무지/,/솔리드/],[/롱|맥시/,/롱/],[/하프|숏|쇼트/,/하프/],[/트렌치/,/트렌치/],[/와이드|부츠컷|배럴/,/와이드/],[/슬림|스키니/,/슬림/],[/일자|스트레이트/,/스트레이트/],[/니트/,/니트/]];
- for(const [input,target] of cues)if(input.test(text)&&target.test(leaf+' '+path.middle.name))score+=30;
+ for(const [input,target] of cues){
+  if(titleIsSweatshirtOnly&&input.source==='후드|후디')continue;
+  if(input.test(text)&&target.test(leaf+' '+path.middle.name))score+=30;
+ }
+ if(titleIsSweatshirtOnly){
+  if(/맨투맨/.test(leaf))score+=45;
+  if(/후드/.test(leaf))score-=60;
+ }else if(titleIsHood){
+  if(/후드/.test(leaf))score+=45;
+  if(/집업|지퍼/.test(title)&&/집업/.test(leaf))score+=30;
+  else if(!/집업|지퍼/.test(title)&&leaf==='후드집업')score-=25;
+ }
  for(const [input,target] of [[/지워머|발열/,/발열내의/],[/타이즈|레깅스/,/타이즈/],[/드로즈/,/드로즈/],[/브라탑/,/브라탑/],[/브라렛/,/브라렛/],[/세트/,/세트/],[/백팩|배낭/,/백팩/],[/볼캡|야구/,/야구모자/],[/비니/,/비니/],[/버킷|벙거지/,/버킷/]])if(input.test(text)&&target.test(leaf))score+=40;
  if(/^(내의|드로즈|민소매|런닝\/나시|노와이어|삼각팬티|상하세트잠옷|홈웨어세트)$/.test(leaf))score+=4;
  if(/타이즈|레깅스/.test(text)&&leaf==='타이즈')score+=15;

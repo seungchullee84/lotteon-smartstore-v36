@@ -11,7 +11,7 @@ test('숨겨진 사진 캡션과 숨겨진 본문 앞에서도 실제 표시된 
   assert.equal(await editor.locator('.se-text-paragraph').first().isVisible(),false);
   let checks=0;
   await waitForSmartstoreEditorInput(editor,{check:()=>checks++});
-  assert.equal(checks,2);
+  assert.equal(checks,3);
   assert.equal(await editor.locator('.se-component.se-image').count(),1,'준비 확인은 기존 사진을 변경하지 않는다');
   assert.equal(await editor.locator('.se-component.se-text').last().innerText(),'현재 본문');
  }finally{await browser.close();}

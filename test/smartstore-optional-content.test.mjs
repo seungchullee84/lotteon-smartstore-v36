@@ -10,7 +10,7 @@ test('공식 구매 이유가 없는 상품은 생략 완료 대신 미완성으
   const prepared=await prepareSmartstoreDetail(p,dataRoot,{dataRoot,photoRoots:[]});
   assert.equal(prepared.smartstoreDetail.omitSellingPoints,false);assert.deepEqual(prepared.smartstoreDetail.sellingPoints,[]);
   assert.equal(smartstorePreparationStatus(prepared,{extras:[],manifest:{}}).templateReady,false);
-  for(const detailTemplate of [1,2]){const html=buildSmartstoreDetail({...prepared,detailTemplate}).html;assert(!html.includes('data-product-points'));assert(!html.includes('data-product-point-heading'));assert(html.includes('data-official-detail'));}
+  for(const detailTemplate of [1,2,3]){const html=buildSmartstoreDetail({...prepared,detailTemplate}).html;assert(!html.includes('data-inline-section="sellingPoints"'));assert(!html.includes('WHY THIS ITEM'));assert(html.includes('data-official-detail'));}
  }finally{await rm(dataRoot,{recursive:true,force:true});}
 });
 test('과거 생략 설정을 무시하고 공식 원문에서 구매 이유를 다시 구성한다',async()=>{
@@ -21,7 +21,7 @@ test('과거 생략 설정을 무시하고 공식 원문에서 구매 이유를 
  const source='부드러운 원단으로 편안한 착용감을 제공합니다. 밑단 스트링으로 핏 조절이 가능합니다. 옆면 포켓으로 수납성을 높였습니다.';
  const review=await reviewSellingPoints(p,source,{dataRoot});assert.equal(review.status,'ready');assert.equal(review.omitted,false);assert(review.points.length>=2&&review.points.length<=4);
  p.smartstoreDetail={style:p.style,omitSellingPoints:true,sellingPoints:review.points,photoCount:1,colorImages:{}};
- for(const detailTemplate of [1,2]){const html=buildSmartstoreDetail({...p,detailTemplate}).html;assert(html.includes('data-product-points'));assert(html.includes('data-product-point-heading'));}
+ for(const detailTemplate of [1,2,3]){const html=buildSmartstoreDetail({...p,detailTemplate}).html;assert(html.includes('data-inline-section="sellingPoints"'));assert(html.includes('WHY THIS ITEM'));assert(html.includes('data-inline-edit="sellingPoint"'));}
  }finally{await rm(dataRoot,{recursive:true,force:true});}
 });
 

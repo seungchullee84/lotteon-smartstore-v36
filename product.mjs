@@ -101,11 +101,21 @@ export function productClassification(html) {
     else if(/티셔츠|반팔티|긴팔티/.test(title))upper(gender==='여성'?'티셔츠/탑':'티셔츠','티셔츠/맨투맨','라운드넥티셔츠');
     else if(/블라우스/.test(title))upper('블라우스','셔츠/블라우스','블라우스');
     else if(/셔츠|남방/.test(title))upper('셔츠','셔츠/남방','셔츠');
+    else if(/바람막이|윈드브레이커/.test(title))Object.assign(category,{commonMiddle:gender+'의류아우터',commonSmall:gender+'점퍼',channelMiddle:'점퍼/패딩/야상',channelSmall:'바람막이점퍼'});
+    else if(/패딩|푸퍼/.test(title))Object.assign(category,{commonMiddle:gender+'의류아우터',commonSmall:gender+'패딩',channelMiddle:'점퍼/패딩/야상',channelSmall:'패딩/다운점퍼'});
+    else if(/자켓|재킷|블레이저|셔켓/.test(title))Object.assign(category,{commonMiddle:gender+'의류아우터',commonSmall:gender+(gender==='남성'?'캐주얼재킷':'재킷'),channelMiddle:'자켓/코트',channelSmall:'캐주얼자켓'});
+    else if(/점퍼|블루종/.test(title))Object.assign(category,{commonMiddle:gender+'의류아우터',commonSmall:gender+'점퍼',channelMiddle:'점퍼/패딩/야상',channelSmall:'캐주얼점퍼'});
     else if(/팬츠|바지|슬랙스|데님/.test(title))Object.assign(category,{commonMiddle:gender+'의류하의',commonSmall:gender+'바지',channelMiddle:/데님|청바지/.test(title)?'청바지':/트레이닝|스웨트|스웻/.test(title)?'트레이닝복':'바지',channelSmall:/데님|청바지/.test(title)?'청바지':/슬랙스/.test(title)?'슬랙스':/트레이닝|스웨트|스웻/.test(title)?'트레이닝바지':'면바지'});
   }
   // 2026-10-26 partner portal popup: filtered lookup returns 2076 머플러 / N.
   // This is the common classification, not the separate LotteON display tree.
   if(/머플러|\bMUFFLER\b/i.test(itemTitle))Object.assign(category,{commonMajor:'L0001 : 패션/장신',commonMiddle:'M0357 : 패션액세서리',commonSmall:'01068 : 머플러'});
+  if(gender&&!category.commonSmall){
+    if(/볼캡|야구모자|캡모자|비니|버킷햇|벙거지|모자/.test(itemTitle))Object.assign(category,{commonMajor:'L0001 : 패션/장신',commonMiddle:'M0357 : 패션액세서리',commonSmall:'모자'});
+    else if(/양말|삭스/.test(itemTitle))Object.assign(category,{commonMajor:'L0001 : 패션/장신',commonMiddle:'M0357 : 패션액세서리',commonSmall:gender+'양말'});
+    else if(/(?<!니트릴)장갑|글러브/.test(itemTitle))Object.assign(category,{commonMajor:'L0001 : 패션/장신',commonMiddle:'M0357 : 패션액세서리',commonSmall:gender+'장갑'});
+    else if(/토트백|에코백|백팩|크로스백|숄더백|가방/.test(itemTitle))Object.assign(category,{commonMajor:'L0022 : 가방/피혁잡화',commonMiddle:'M0306 : 가방',commonSmall:gender+'가방'});
+  }
   const trainingCategory=mensTrainingCategory({gender,sourceCategory,rawName:itemTitle,category});if(trainingCategory)Object.assign(category,trainingCategory);
   return {gender,sourceCategory,category};
 }
@@ -139,7 +149,17 @@ export function repairCategoryFields(product){
 }
 export function koreanTitle(raw, gender, style) {
   const sex=String(gender||'').trim(),code=String(style||'').trim();
-  let name=easyProductName(raw).replace(/\bNEW\b/gi,'').replace(/[A-Za-z]+/g,'');
+  let name=easyProductName(raw)
+    .replace(/\bNEW\b/gi,'')
+    // G-MOTION, 2-WAY 등 영문이 결합된 하이픈 토큰은 하이픈까지 깔끔히 제거해 고아 '-' / '(2-)' 잔해 방지
+    .replace(/\(\s*\d*\s*[-–—/]\s*[A-Za-z][A-Za-z0-9-]*\s*\)/g,' ')
+    .replace(/\b[A-Za-z0-9]*[-–—][A-Za-z][A-Za-z0-9-]*\b/g,' ')
+    .replace(/\b[A-Za-z]+[-–—][A-Za-z0-9-]*\b/g,' ')
+    // 19mm, 30cm 같은 치수 단위는 숫자와 함께 보존해 고아 숫자('19') 방지
+    .replace(/(?<![0-9.A-Za-z])[A-Za-z]+/g,'')
+    .replace(/(\d+(?:\.\d+)?)(?!mm\b|cm\b)[A-Za-z]+/gi,'$1')
+    .replace(/\(\s*[-–—/\s]*\s*\)/g,' ')
+    .replace(/(?:^|\s)[-–—/]+(?=\s|$)/g,' ');
   // Remove only the supplied gender and exact style token; keep other numbers and qualifiers.
   if(sex==='남성'||sex==='여성')name=name.replace(new RegExp(sex+'(?=[^가-힣]|$|니트|가디건|카디건|맨투맨|패딩|티셔츠|긴팔티|반팔티|바지|슬랙스|셔츠|코트|자켓|재킷|후드|벨트)','g'),' ');
   const words=name.split(/\s+/).filter(w=>w&&w!==code);

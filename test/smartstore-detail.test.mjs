@@ -137,8 +137,10 @@ test('색상별 사진은 현재 상품 순서·중복 제거·HTML 주입 방�
   smartstoreDetail:undefined,
  };
  const html=buildSmartstoreDetail(p).html;
+ const $=load(html);
  assert.ok(html.indexOf('01 핑크')<html.indexOf('02 화이트'));
- assert.equal((html.match(/p2\.jpg/g)||[]).length,1);
+ assert.equal($('img[src$="p2.jpg"]').length,1);
+ assert.equal($('[data-inline-edit="colorPhoto"][data-color="01핑크"]').length,2);
  assert.doesNotMatch(html,/<script>/);
  assert.match(html,/&lt;script&gt;/);
  assert.throws(()=>buildSmartstoreDetail({...p,smartstoreDetail:{style:'111111'}}),/다른 품번/);

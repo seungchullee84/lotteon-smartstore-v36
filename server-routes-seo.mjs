@@ -515,11 +515,12 @@ export function createSeoRoutes({
         storeConversionMap,
       });
       const topKeywords = pickDistinctTopKeywords(
+        productWithTitle,
         [
           ...(tagsResult?.tags || []).map(t => t?.name || t),
           ...(titleResult?.candidates || []).map(c => c?.keyword || ''),
         ],
-        { title: recommendedTitle, product: productWithTitle, max: 4 },
+        { maxCount: 4 },
       );
       const autoTop = buildSmartstoreSeoTopText(productWithTitle, topKeywords);
       const autoBottom = buildSmartstoreSeoBottomText(productWithTitle, topKeywords);

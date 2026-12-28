@@ -84,6 +84,12 @@ export function detectKind(product){
     const checks=[
       [/벨트/,'벨트'],
       [/머플러|목도리/,'머플러'],
+      [/우산|양산/,'우산'],
+      [/볼캡|비니|버킷햇|야구모자|캡모자|모자/,'모자'],
+      [/(?<!니트릴)장갑|글러브/,'장갑'],
+      [/양말|삭스/,'양말'],
+      [/토트백|에코백|백팩|크로스백|숄더백|가방/,'가방'],
+      [/발열\s*내의|보온\s*내의|히트텍|내복|내의/,'내의'],
       [/조끼|베스트/,'베스트'],
       [/슬랙스/,'슬랙스'],
       [/청바지|데님\s*(?:팬츠|바지|진)/,'청바지'],
@@ -434,7 +440,7 @@ export function extractProductFactProfile(product,kind=''){
   const hasDown=hasDuckDown||hasGooseDown;
   const gimoCheckText=fullText.replace(/비\s*기모|노\s*기모|무\s*기모|안\s*기모|기모\s*없/g,' ');
   const isDownOrWoolBase=kind==='패딩'||kind==='니트'||hasDown||hasWool;
-  const hasGimo=isDownOrWoolBase?/기모/.test(titleText):/기모|브러[시쉬]드|brushed/i.test(gimoCheckText);
+  const hasGimo=isDownOrWoolBase?/기모|브러[시쉬]드|brushed/i.test(titleText):/기모|브러[시쉬]드|brushed/i.test(gimoCheckText);
   const hasLight=/경량|라이트|light/i.test(fullText);
   const hasCotton=/면\s*\d|(?<![가-힣])면(?:\s*100|바지|티|셔츠|혼방|팬츠|$)|코튼|cotton/i.test(matText);
   const hasSpan=/폴리우레탄|스판|라이크라|엘라스탄|스트레치|spandex/i.test(matText);
@@ -569,7 +575,11 @@ export function isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown,pr
   if(/아기|유아|키즈|아동|초등|주니어|어린이|임부|임산부|강아지|반려견|애견|등산|골프|낚시|작업|전술|군용|안전|구명|방탄|열선|충전|배달|할매|할머니|꽃무늬|구제|빈티지|수선|세탁/.test(k))return false;
   if(kind!=='머플러'&&/목도리|머플러/.test(k))return false;
   if(kind!=='벨트'&&/벨트|허리띠/.test(k))return false;
-  if(/장갑|넥타이|모자|비니|양말|신발|부츠|가방|백팩|무스탕|양털|모피|밍크|폭스|라쿤|수영복|래쉬가드|잠옷|파자마/.test(k))return false;
+  if(kind!=='장갑'&&/장갑|글러브/.test(k))return false;
+  if(kind!=='모자'&&/모자|비니|볼캡|버킷햇/.test(k))return false;
+  if(kind!=='양말'&&/양말|삭스/.test(k))return false;
+  if(kind!=='가방'&&/가방|백팩|토트백|에코백|크로스백|숄더백/.test(k))return false;
+  if(/넥타이|신발|부츠|무스탕|양털|모피|밍크|폭스|라쿤|수영복|래쉬가드|잠옷|파자마/.test(k))return false;
 
   // 추상·단독 포괄 일반명사 차단 ('의류', '상의' 및 자기 품목 외 단독어 차단)
   if(/^(?:의류|상의|하의|패션|코디|옷|상품)$/.test(k))return false;
@@ -670,15 +680,41 @@ export function isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown,pr
   if(f.isWinter&&!f.hasSpringSummer&&/(?:^|남성|여성|남자|여자)(?:봄|여름|썸머)|봄조끼|봄패딩|봄바지|봄맨투맨|여름바지/.test(k))return false;
   if((f.hasGimo||f.hasDown||f.hasFleece||kind==='패딩')&&!/가을/.test(f.matText)&&/가을/.test(k))return false;
 
-  // 6) 품목 교차 오매핑 전면 차단
+  // 5-1) 단품 상품에 '세트' 태그 혼입 차단 및 우산 형태(접이식/3단 vs 장우산) 교차 차단
+  const isSetProduct=/세트|상하의|패키지|[23]\s*팩|[23]\s*개|\bset\b/i.test(f.matText);
+  if(!isSetProduct&&/세트/.test(k))return false;
+  if(kind==='우산'){
+    const isFolding=/접이식|3단|5단|미니|양우산/.test(f.fullText);
+    const isLongUmbrella=/장우산/.test(f.matText);
+    if(isFolding&&!isLongUmbrella&&/장우산/.test(k))return false;
+    if(isLongUmbrella&&!isFolding&&/접이식|3단|미니/.test(k))return false;
+    if(/포장기|꽂이|거치대|커버/.test(k))return false;
+  }
+  if(kind==='모자'){
+    const isBallcap=/볼캡|야구모자|캡모자/.test(f.matText);
+    const isBeanie=/비니/.test(f.matText);
+    const isBucket=/버킷햇|벙거지/.test(f.matText);
+    if(isBallcap&&!isBeanie&&/비니/.test(k))return false;
+    if(isBallcap&&!isBucket&&/버킷햇|벙거지/.test(k))return false;
+    if(isBeanie&&!isBallcap&&/볼캡|야구모자|캡모자/.test(k))return false;
+    if(isBucket&&!isBallcap&&/볼캡|야구모자|비니/.test(k))return false;
+  }
+  if(kind==='벨트'&&!/자동/.test(f.fullText)&&/자동/.test(k))return false;
+  if(['벨트','머플러','우산','모자','장갑','양말','가방'].includes(kind)&&/레귤러핏|스탠다드핏|오버핏|루즈핏|슬림핏|와이드핏|남자의류|여자의류|남성의류|여성의류/.test(k))return false;
+  if(f.isSummer&&!f.isWinter&&/가을/.test(k)&&!/가을/.test(f.matText))return false;
+
+  // 6) 품목 교차 오매핑 전면 차단 (단, 후드집업은 아우터 결합 태그 '후드점퍼/집업점퍼/후드자켓/집업자켓' 허용)
   const forbiddenKindRe=FORBIDDEN_OTHER_KINDS_BY_KIND[kind];
-  if(forbiddenKindRe&&forbiddenKindRe.test(k))return false;
+  if(forbiddenKindRe&&forbiddenKindRe.test(k)){
+    const allowHoodZipOuter=kind==='후드티'&&f.hasZip&&/(?:후드|집업).*(?:점퍼|자켓|재킷)|(?:점퍼|자켓|재킷).*집업/.test(k)&&!/조끼|베스트|패딩|코트|니트|스웨터|가디건|카디건|셔츠|남방|블라우스|바지|팬츠|청바지|슬랙스|원피스|스커트|레깅스/.test(k);
+    if(!allowHoodZipOuter)return false;
+  }
 
   return true;
 }
 
-// 검색광고 API 연관어 전용 4중 화이트리스트 (22개 전 품목 앵커 필수 + 일반 의류 토큰 조합만 허용)
-const SEARCHAD_KIND_ANCHORS={
+// 검색광고 API 연관어 전용 4중 화이트리스트 (전 품목 앵커 필수 + 일반 의류 토큰 조합만 허용)
+export const SEARCHAD_KIND_ANCHORS={
   베스트:/조끼|베스트/,
   패딩:/패딩|점퍼|아우터/,
   바지:/바지|팬츠|트라우저/,
@@ -702,39 +738,57 @@ const SEARCHAD_KIND_ANCHORS={
   스커트:/스커트|치마/,
   벨트:/벨트|허리띠/,
   머플러:/머플러|목도리/,
+  내의:/내의|내복|발열|히트텍|이너웨어/,
+  우산:/우산|양산/,
+  모자:/모자|볼캡|비니|버킷햇|야구모자|캡모자/,
+  장갑:/장갑|글러브/,
+  양말:/양말|삭스/,
+  가방:/가방|토트백|에코백|백팩|크로스백|숄더백/,
 };
 
 const ALLOWED_APPAREL_DICT=[
   // 성별
   '남성용','여성용','남녀공용','남성','여성','남자','여자','공용',
   // 품목
-  '윈드브레이커','스웨트셔츠','스웻셔츠','트라우저','카디건','가디건','블라우스','맨투맨','티셔츠','후드티','반팔카라티','피케폴로티','카라티','폴로티','피케티','pk티','반바지','버뮤다팬츠','버뮤다','하프팬츠','치노팬츠','청바지','슬랙스','바람막이','트렌치코트','트렌치','맥코트','트러커자켓','트위드자켓','베스트','스웨터','풀오버','머플러','목도리','허리띠','블루종','아우터','레깅스','원피스','스커트','조끼','패딩','점퍼','자켓','재킷','코트','니트','셔츠','남방','바지','팬츠','쇼츠','후디','후드','벨트','치마','긴팔티','반팔티','이너티','기본티','라운드티','나시티','슬리브리스','브라탑','나시','진',
+  '윈드브레이커','스웨트셔츠','스웻셔츠','트라우저','카디건','가디건','블라우스','맨투맨','티셔츠','후드티','반팔카라티','피케폴로티','카라티','폴로티','피케티','pk티','반바지','버뮤다팬츠','버뮤다','하프팬츠','치노팬츠','청바지','슬랙스','바람막이','트렌치코트','트렌치','맥코트','트러커자켓','트위드자켓','베스트','스웨터','풀오버','머플러','목도리','허리띠','블루종','아우터','레깅스','원피스','스커트','조끼','패딩','점퍼','자켓','재킷','코트','니트','셔츠','남방','바지','팬츠','쇼츠','후디','후드','벨트','치마','긴팔티','반팔티','이너티','기본티','라운드티','나시티','슬리브리스','브라탑','나시','진','이너웨어','우산','양산','접이식우산','장우산','자동우산','볼캡','야구모자','캡모자','버킷햇','비니','모자','장갑','글러브','양말','크루삭스','삭스','토트백','에코백','백팩','크로스백','숄더백','가방',
   // 계절·용도·코디
-  '간절기','한겨울','초겨울','초봄','초여름','초가을','데일리룩','오피스룩','출근룩','하객룩','캐주얼','데일리','레이어드','세미정장','비즈니스','정장','출근','일상','실내','이너','코디','겨울','여름','썸머','봄가을','사계절','가을','봄','방한','보온','발열','내의','내복','커플',
+  '간절기','한겨울','초겨울','초봄','초여름','초가을','데일리룩','오피스룩','출근룩','하객룩','캐주얼','데일리','레이어드','세미정장','비즈니스','정장','출근','일상','실내','이너','코디','겨울','여름','썸머','봄가을','사계절','가을','봄','방한','보온','발열','내의','내복','커플','상하의','세트','히트텍','터치','자동','접이식','3단','휴대용','캔버스',
   // 기능·가공·소재
-  '초경량','경량','심리스','퀼팅','누빔','기모','덕다운','구스다운','오리털','거위털','다운','코듀로이','골덴','캐시미어','메리노','플리스','후리스','데님','린넨','리넨','시어서커','옥스포드','옥스퍼드','포플린','플란넬','피케','치노','코튼','스판','스트레치','가죽','레더','면100%','면','울','모직','프렌치테리','테리','쭈리','골지','케이블','꽈배기','플리츠','트러커','트위드','냉감','쿨링','쿨맥스','아이스','시원한','시원','쿨','uv차단','자외선','기능성','속건','흡한','시스루','메쉬','통기성','밴딩','허리밴딩','스누피','캐릭터','단가라','스트라이프','줄무늬','체크','무지','3팩','2팩',
+  '초경량','경량','심리스','퀼팅','누빔','기모','덕다운','구스다운','오리털','거위털','다운','코듀로이','골덴','캐시미어','메리노','플리스','후리스','데님','린넨','리넨','시어서커','옥스포드','옥스퍼드','포플린','플란넬','피케','치노','코튼','스판','스트레치','가죽','레더','소가죽','면100%','면','울','모직','프렌치테리','테리','쭈리','골지','케이블','꽈배기','플리츠','트러커','트위드','냉감','쿨링','쿨맥스','아이스','시원한','시원','쿨','uv차단','자외선','기능성','속건','흡한','시스루','메쉬','통기성','밴딩','허리밴딩','스누피','캐릭터','단가라','스트라이프','줄무늬','체크','무지','3팩','2팩','트윌',
   // 핏·기장·디테일
-  '오버사이즈','스트레이트','테이퍼드','세미와이드','와이드','오버핏','루즈핏','슬림핏','박시핏','레귤러','베이직','기본','편한','얇은','가벼운','따뜻한','두꺼운','부드러운','터틀넥','목폴라','브이넥','크루넥','라운드','오픈카라','반집업','집업','목넥','카라','긴팔','반팔','민소매','5부','7부','하프','미디','통','롱','숏','크롭','지퍼','단추','포켓','주머니','패딩','조끼',
+  '오버사이즈','스트레이트','테이퍼드','세미와이드','와이드','오버핏','루즈핏','슬림핏','박시핏','레귤러','베이직','기본','편한','얇은','가벼운','따뜻한','두꺼운','부드러운','터틀넥','목폴라','브이넥','크루넥','라운드','오픈카라','반집업','집업','목넥','카라','긴팔','반팔','민소매','5부','7부','하프','미디','통','롱','숏','크롭','지퍼','단추','포켓','주머니','패딩','조끼','크루','헤비',
 ].sort((a,b)=>b.length-a.length);
 
+// 첫 글자 버킷 인덱스로 선형 탐색 제거 (O(N) -> O(1) 버킷 조회)
+const ALLOWED_DICT_BY_CHAR=new Map();
+for(const token of ALLOWED_APPAREL_DICT){
+  const ch=token[0];
+  let bucket=ALLOWED_DICT_BY_CHAR.get(ch);
+  if(!bucket){bucket=[];ALLOWED_DICT_BY_CHAR.set(ch,bucket);}
+  if(!bucket.includes(token))bucket.push(token);
+}
+
 export function isSearchAdRelatedStrict(keyword,product,kind,hasRealDown,profile=null){
-  if(!isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown,profile))return false;
   const anchor=SEARCHAD_KIND_ANCHORS[kind];
   if(anchor&&!anchor.test(keyword))return false;
+  if(!isKeywordConsistentWithFacts(keyword,product,kind,hasRealDown,profile))return false;
   // 허용된 일반 의류 사전 토큰만으로 완전히 분해되는지 검증 (미등록 타 브랜드 100% 차단)
   let rem=normalizeToken(keyword);
-  let changed=true;
-  while(rem.length>0&&changed){
-    changed=false;
-    for(const token of ALLOWED_APPAREL_DICT){
+  while(rem.length>0){
+    const bucket=ALLOWED_DICT_BY_CHAR.get(rem[0]);
+    if(!bucket)return false;
+    let matched=false;
+    for(let i=0;i<bucket.length;i++){
+      const token=bucket[i];
       if(rem.startsWith(token)){
         rem=rem.slice(token.length);
-        changed=true;
+        matched=true;
         break;
       }
     }
+    if(!matched)return false;
   }
-  return rem.length===0;
+  return true;
 }
 
 function buildLotteExpansionCandidates(product,finalTitle,kind,profile=null){

@@ -8,9 +8,14 @@ test('색상명에 따라 짧은 분위기 문구를 고르고 미확정·혼합
  const repeat=colorCaption('01크림',{style:'356954'});assert.equal(colorCaption('01크림',{style:'356954'}),repeat);assert(new Set(['026981','026982','326931','356954','115915'].map(style=>colorCaption('01크림',{style}))).size>1);
  for(const color of ['크림','베이지','브라운','네이비','블랙','그레이','화이트','버건디','핑크','블루','그린','레드','옐로','퍼플','오렌지','알 수 없음'])assert(colorCaption(color).length<=14);
 });
-test('색상별 착용사진 제목에 COLOR 순번 대신 색상별 문구를 쓰고 공식 색상명은 보존한다',()=>{
+test('색상별 착용사진 제목에 COLOR 순번 대신 공식 색상명과 원본 색상을 순서대로 보존한다',()=>{
  const p={style:'356954',images:{detail:'https://example.com/detail.jpg'},colors:['01크림','02베이지'],colorImages:{'01크림':['https://example.com/cream.jpg'],'02베이지':['https://example.com/beige.jpg']}};
- const html=buildSmartstoreDetail(p).html;assert(!html.includes('>COLOR 01<'));assert(!html.includes('>COLOR 02<'));assert(html.includes(colorCaption('01크림',{style:p.style})));assert(html.includes(colorCaption('02베이지',{style:p.style})));assert(html.includes('01크림'));assert(html.includes('02베이지'));
+ const html=buildSmartstoreDetail(p).html;
+ assert(!html.includes('>COLOR 01<'));assert(!html.includes('>COLOR 02<'));
+ assert(html.includes('data-color="01크림"'));assert(html.includes('data-color="02베이지"'));
+ assert(html.includes('01 크림'));assert(html.includes('02 베이지'));
+ assert(html.indexOf('01 크림')<html.indexOf('02 베이지'));
+ assert(html.includes('https://example.com/cream.jpg'));assert(html.includes('https://example.com/beige.jpg'));
 });
 
 test('카키를 올리브·그린으로 부르지 않고 토프·다크네이비·밝기별 표현을 구분한다',()=>{

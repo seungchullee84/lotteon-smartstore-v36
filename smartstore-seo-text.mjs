@@ -3,6 +3,7 @@ import path from 'node:path';
 import {mannequinWearingNote} from './smartstore-template-one.mjs';
 import {defaultSizeGuide,resolveSizeGuide,SIZE_GUIDE_FITS} from './smartstore-size-guide.mjs';
 import {displaySellingPoints} from './smartstore-selling-points.mjs';
+import {sanitizeNaverWashingText} from './notice.mjs';
 
 const URL_RE=/https?:\/\/\S+|(?:www\.)?(?:youtube\.com|youtu\.be)\S*/gi;
 const BRUSHED_RE=/브러쉬드|브러시드|brushed/gi;
@@ -49,6 +50,13 @@ function hasAny(text,re){
  return re.test(String(text||''));
 }
 
+// '버튼다운'이 다운/패딩으로, '비기모/기모 없음'이 기모/겨울로 오판되는 것을 전 구간 공통 차단
+function sanitizeFactPool(text){
+ return String(text||'')
+  .replace(/버튼\s*다운|button[-\s]*down/gi,'버튼셔츠')
+  .replace(/비\s*기모|노\s*기모|무\s*기모|안\s*기모|기모\s*(?:없[는음]|미포함|제외)/g,' ');
+}
+
 function complementaryGender(title,gender){
  if(title.includes('여성'))return '여자';
  if(title.includes('여자'))return '여성';
@@ -66,7 +74,7 @@ export function buildComplementaryDetailTitle(product){
  const material=cleanInline(product?.material||'');
  const pointsText=(Array.isArray(product?.smartstoreDetail?.sellingPoints)?product.smartstoreDetail.sellingPoints:(Array.isArray(product?.sellingPoints)?product.sellingPoints:[]))
   .map(p=>cleanInline(p?.title)).join(' ');
- const factPool=`${title} ${raw} ${material} ${pointsText}`;
+ const factPool=sanitizeFactPool(`${title} ${raw} ${material} ${pointsText}`);
 
  const tokens=[];
  let seasonCount=0;
@@ -134,6 +142,19 @@ export function buildComplementaryDetailTitle(product){
 
  // 4. 품목 1:1 검증 유의어 교차 보완 (상품명과 다른 검색어 우선 배치)
  const itemRules=[
+  [/벨트|허리띠/,()=>[title.includes('벨트')?'허리띠':'벨트']],
+  [/머플러|목도리/,()=>[title.includes('머플러')?'목도리':'머플러']],
+  [/우산|양산/,()=>[hasAny(factPool,/접이식|3단/)?(title.includes('접이식')?'3단우산':'접이식우산'):'우산']],
+  [/볼캡|야구모자|캡모자/,()=>[title.includes('볼캡')?'야구모자':'볼캡']],
+  [/비니/,()=>[title.includes('비니')?'니트모자':'비니']],
+  [/버킷햇|벙거지/,()=>[title.includes('버킷햇')?'벙거지모자':'버킷햇']],
+  [/모자/,()=>['모자']],
+  [/(?<!니트릴)장갑|글러브/,()=>[title.includes('장갑')?'방한장갑':'장갑']],
+  [/양말|삭스/,()=>[title.includes('양말')?'크루삭스':'양말']],
+  [/토트백|에코백|쇼퍼백/,()=>[title.includes('토트백')?'에코백':'토트백']],
+  [/백팩|배낭/,()=>[title.includes('백팩')?'배낭':'백팩']],
+  [/가방|크로스백|숄더백/,()=>['가방']],
+  [/발열\s*내의|보온\s*내의|히트텍|내복|내의/,()=>[title.includes('내의')?'보온내복':'발열내의']],
   [/트레이닝\s*팬츠|트레이닝\s*바지|스웻\s*팬츠|조거/,()=>{
    const out=[];
    if(!title.includes('트레이닝바지'))out.push('트레이닝바지');
@@ -168,10 +189,14 @@ export function buildComplementaryDetailTitle(product){
   [/코트/,()=>['코트',...(title.includes('아우터')?[]:['아우터'])]],
   [/자켓|점퍼|바람막이|집업/,()=>[hasAny(factPool,/바람막이/)?'바람막이':(title.includes('자켓')?'점퍼':'자켓'),...(title.includes('아우터')?[]:['아우터'])]],
   [/카라티|폴로/,()=>['카라티셔츠']],
+  [/(?<!티|스웻|스웨트)셔츠|남방/,()=>{
+   const sleeve=hasAny(factPool,/반팔/)?'반팔':(hasAny(factPool,/긴팔/)?'긴팔':'');
+   const base=title.includes('셔츠')?'남방':'셔츠';
+   return [sleeve?`${sleeve} ${base}`:base];
+  }],
   [/반팔/,()=>[title.includes('반팔티')?'반팔 티셔츠':'반팔티']],
   [/긴팔/,()=>[title.includes('긴팔티')?'긴팔 티셔츠':'긴팔티']],
   [/티셔츠/,()=>['티셔츠']],
-  [/셔츠/,()=>['셔츠']],
   [/바지|팬츠/,()=>[title.includes('바지')?'팬츠':'바지']],
  ];
  let matchedItem=false;
@@ -244,17 +269,27 @@ export function buildSmartstoreStyleLine(product,keywords,{maxKeywords=4}={}){
    for(const root of DEDUP_STRIP_ROOTS){
     if(!usedRoots.has(root))continue;
     if(frag.startsWith(root)&&frag.length-root.length>=2){
-     frag=frag.slice(root.length).trim();
-     changed=true;
+     const next=frag.slice(root.length).trim();
+     if(!/^(?:면반|쿨반|반|긴|상의|하의|의류)$/.test(next)){
+      frag=next;
+      changed=true;
+     }
     }else if(frag.endsWith(root)&&frag.length-root.length>=2){
-     frag=frag.slice(0,frag.length-root.length).trim();
-     changed=true;
+     const next=frag.slice(0,frag.length-root.length).trim();
+     // 끝 품목어('바지'·'티셔츠' 등)를 잘랐을 때 '일자면', '가을면', '면반'처럼 비자연 조각이 되면 절단하지 않음
+     if(!/(?:^|[^양단특표안])면$|면반$|쿨반$|^(?:반|긴|상의|하의|의류|캐주얼|데일리)$/.test(next)){
+      frag=next;
+      changed=true;
+     }
     }
    }
   }
 
   frag=frag.trim();
   if(!frag||frag.length<2)continue;
+  // 어근 절단 후 불완전 조각('면반', '쿨반' 등)이나 단독 포괄어/소재명('상의', '하의', '코튼', '캐주얼')은 자연 문장에 넣지 않음
+  if(/^(?:면반|쿨반|반|긴|상의|하의|의류|코튼|면|울|나일론|폴리에스터|캐주얼|데일리|기본|베이직)$/.test(frag))continue;
+  frag=frag.replace(/코튼/g,'면');
   const low=normalizeSeoTextForCompare(frag).toLowerCase();
   if(seenFrag.has(low))continue;
   // 성별·어근 제거 후 상품명이나 상단 1줄에 이미 들어 있는 단어와 겹치면 제외
@@ -296,7 +331,7 @@ export function buildSmartstoreSeoTopText(product,keywords=[]){
   lines.push(styleLine);
  }else{
   const noun=inferCategoryNoun(product);
-  const factPool=cleanInline(`${title} ${product.rawName||''} ${product.material||''}`);
+  const factPool=sanitizeFactPool(cleanInline(`${title} ${product.rawName||''} ${product.material||''}`));
   const isWinter=hasAny(factPool,/기모|패딩|다운|충전재|플리스|후리스|코듀로이|골덴|캐시미어|메리노울|(?:^|\s)웜(?:\s|$)|발열|(?<![가-힣])울\s*\d|(?<![가-힣])모\s*\d/);
   const isSummer=!isWinter&&hasAny(factPool,/반팔|민소매|나시|반바지|버뮤다|린넨|냉감|쿨/);
   const wearVerb=wearVerbForNoun(noun);
@@ -393,7 +428,7 @@ function wearVerbForNoun(noun){
 
 export function filterSeasonalKeywords(product,keywords){
  const list=Array.isArray(keywords)?keywords:[];
- const factPool=cleanInline(`${product?.smartstoreName||''} ${product?.name||''} ${product?.rawName||''} ${product?.material||''}`);
+ const factPool=sanitizeFactPool(cleanInline(`${product?.smartstoreName||''} ${product?.name||''} ${product?.rawName||''} ${product?.material||''}`));
  const isWinterFact=/기모|패딩|다운|플리스|후리스|코듀로이|골덴|캐시미어|메리노울|(?<![가-힣])울\s*\d|(?<![가-힣])모\s*\d|(?:^|\s)울(?=\s|$)/.test(factPool);
  const isSummerFact=!isWinterFact&&/반팔|민소매|나시|반바지|버뮤다|린넨|냉감|쿨/.test(factPool);
  return list.filter(k=>{
@@ -460,7 +495,7 @@ export function pickDistinctTopKeywords(product,keywords,{maxCount=4}={}){
  return picked;
 }
 
-const DEDUP_STRIP_ROOTS=['여성용','남성용','여자','여성','남자','남성','트레이닝','패딩','점퍼','자켓','조끼','베스트','코트','팬츠','바지','스웨터','니트','맨투맨','후드','티셔츠','셔츠','스커트','치마','원피스','기모','경량','겨울','여름'];
+const DEDUP_STRIP_ROOTS=['여성용','남성용','여자','여성','남자','남성','트레이닝','패딩','점퍼','자켓','조끼','베스트','코트','반바지','팬츠','바지','스웨터','니트','맨투맨','후드','티셔츠','셔츠','스커트','치마','원피스','기모','경량','겨울','여름'];
 
 function wrapCommaListForMobile(items,maxLineChars=26){
  const cleanItems=(Array.isArray(items)?items:[]).map(cleanInline).filter(Boolean);
@@ -541,7 +576,9 @@ function formatWashingLinesForMobile(washing){
   norm=norm.replace(new RegExp(`(?<!^|,\\s*)${guard}${phrase}`,'g'),`, ${phrase}`);
  }
  const items=[...new Set(norm.split(/\s*,\s*/).map(s=>s.trim()).filter(Boolean))];
- return items.length>1?wrapCommaListForMobile(items,28):[items[0]||clean];
+ const joinedSafe=sanitizeNaverWashingText(items.join(', '));
+ const safeItems=joinedSafe.split(/\s*,\s*/).map(s=>s.trim()).filter(Boolean);
+ return safeItems.length>1?wrapCommaListForMobile(safeItems,28):[safeItems[0]||sanitizeNaverWashingText(clean)];
 }
 
 function summarizeMaterialForQa(material,noun=''){
@@ -765,7 +802,7 @@ export function buildSmartstoreSeoBottomText(product,keywords=[],opts={}){
  blocks.push('Q. 정품인가요? 어디에서 출고되나요?\nA. 네, 롯데백화점 동탄점 지오다노 공식 매장에서 직접 검수해 보내드리는 100% 정품입니다.');
 
  const noun=inferCategoryNoun(product);
- const factPool=`${title} ${raw} ${material} ${points.map(p=>`${p.title} ${p.description}`).join(' ')}`;
+ const factPool=sanitizeFactPool(`${title} ${raw} ${material} ${points.map(p=>`${p.title} ${p.description}`).join(' ')}`);
  const isWinterFact=hasAny(factPool,/기모|패딩|다운|충전재|플리스|후리스|코듀로이|골덴|캐시미어|메리노울|(?:^|\s)웜(?:\s|$)|발열|(?<![가-힣])울\s*\d|(?<![가-힣])모\s*\d/);
  const isSummerFact=!isWinterFact&&hasAny(factPool,/반팔|민소매|나시|반바지|버뮤다|린넨|냉감|쿨/);
  if(material){
@@ -814,19 +851,20 @@ export function buildSmartstoreSeoBottomText(product,keywords=[],opts={}){
  const guide=resolveGuideForSeo(product);
  if(guide&&!isAccessoryNoun(noun)){
   const fitText=fitLabelForSeo(guide.fitFeel);
+  const fitTextForPhrase=fitText==='슬림하게 나옴'?'슬림핏':fitText;
   const tipText=cleanInline(guide.managerTip||'').replace(/브러쉬드|브러시드/g,'기모');
   const staffBrief=formatStaffBriefForSeo(guide.staffReviews);
   const sizeRows=(Array.isArray(guide.rows)?guide.rows:[])
    .filter(r=>cleanInline(r?.size)&&cleanInline(r?.usual))
-   .slice(0,5)
+   .slice(0,8)
    .map(r=>`${cleanInline(r.size)}: ${cleanInline(r.usual).replace(/\s+\(/g,'(')}`);
   const answerParts=[];
   if(tipText){
    const normalizedFit=fitText.replace(/\s*·\s*/g,'').slice(0,2);
    const alreadyHasFit=tipText.includes(fitText)||(normalizedFit&&tipText.startsWith(normalizedFit));
-   answerParts.push(alreadyHasFit?tipText:`${fitText} 기준이며, ${tipText}`);
+   answerParts.push(alreadyHasFit?tipText:`${fitTextForPhrase} 기준이며, ${tipText}`);
   }else{
-   answerParts.push(`${fitText} 기준으로 평소 입으시는 호수에 맞춰 선택하시면 됩니다.`);
+   answerParts.push(`${fitTextForPhrase} 기준으로 평소 입으시는 호수에 맞춰 선택하시면 됩니다.`);
   }
   if(sizeRows.length){
    answerParts.push(`추천 호수 기준: ${sizeRows.join(' · ')}`);
@@ -869,10 +907,20 @@ export function buildSmartstoreSeoBottomText(product,keywords=[],opts={}){
   }
  }
 
+ if(washing){
+  const washBrief=formatWashingLinesForMobile(washing).join(' ');
+  if(washBrief){
+   const washQuestion=(noun==='우산'||noun==='벨트')
+    ?'Q. 세탁 및 관리는 어떻게 하나요?'
+    :'Q. 세탁 및 관리는 어떻게 하나요?';
+   blocks.push(`${washQuestion}\nA. 공식 취급 기준은 ${washBrief}이며, 제품 안쪽 케어라벨 안내에 따라 관리하시면 오래 깔끔하게 사용하실 수 있습니다.`);
+  }
+ }
+
  blocks.push('Q. 오늘 주문하면 언제 발송되나요?\nA. 주말·공휴일에 쉬는 일반 매장과 달리, 롯데백화점 동탄점 지오다노는 평일·토·일·공휴일(주 7일) 모두 오전 11시 30분 전까지 결제하시면 매장에서 당일 직출고됩니다.\n(백화점 정기휴무일 제외 · 매장 재고 소진 시 2~3일 소요)');
 
  const unusedLabel=isAccessoryNoun(noun)?'미사용·택 미제거':'미착용·택 미제거';
- blocks.push(`Q. 교환·반품이나 매장 방문·상담은 어떻게 하나요?\nA. 수령 후 7일 이내 ${unusedLabel} 상태에서 교환·반품 가능합니다. (왕복 6,000원, 환불금 차감 권장)\n오프라인 매장: 경기도 화성시 동탄역로 160 롯데백화점 동탄점 지하 1층 지오다노 (평일 10:30~20:00 · 주말 10:30~20:30)`);
+ blocks.push(`Q. 교환·반품이나 매장 방문·상담은 어떻게 하나요?\nA. 수령 후 7일 이내 ${unusedLabel} 상태에서 교환·반품 가능합니다. (왕복 6,000원, 환불금 차감 권장)\n오프라인 매장: 경기도 화성시 동탄역로 160 롯데백화점 동탄점 지하 1층 지오다노 · 031-8036-3539 (평일 10:30~20:00 · 주말 10:30~20:30)`);
 
  return sanitizeCustomSeoBottomText(blocks.join('\n\n'));
 }
@@ -938,11 +986,18 @@ function mergeStyleLineKeywords(product,rawKeywords,{currentStyleLine='',mode='a
    for(const root of DEDUP_STRIP_ROOTS){
     if(!usedRoots.has(root))continue;
     if(frag.startsWith(root)&&frag.length-root.length>=2){
-     frag=frag.slice(root.length).trim();
-     changed=true;
+     const next=frag.slice(root.length).trim();
+     if(!/^(?:면반|쿨반|반|긴|상의|하의|의류)$/.test(next)){
+      frag=next;
+      changed=true;
+     }
     }else if(frag.endsWith(root)&&frag.length-root.length>=2){
-     frag=frag.slice(0,frag.length-root.length).trim();
-     changed=true;
+     const next=frag.slice(0,frag.length-root.length).trim();
+     // 끝 품목어('바지'·'티셔츠' 등)를 잘랐을 때 '일자면', '가을면', '면반'처럼 비자연 조각이 되면 절단하지 않음
+     if(!/(?:^|[^양단특표안])면$|면반$|쿨반$|^(?:반|긴|상의|하의|의류|캐주얼|데일리)$/.test(next)){
+      frag=next;
+      changed=true;
+     }
     }
    }
   }
@@ -1093,7 +1148,7 @@ export function buildSmartstoreSeoBottomTextFromKeywords(product,rawKeywords,{cu
  };
 }
 
-function isLegacyAutoSeoBottomFormat(text){
+export function isLegacyAutoSeoBottomFormat(text){
  const s=String(text||'');
  if(!s)return false;
  return /^■\s*(?:상품 핵심 포인트|공식 스펙 및 관리 안내|자주 묻는 질문)/m.test(s);

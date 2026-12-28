@@ -155,6 +155,10 @@
     product.templateHeadline=syncHeadlineValue;
     product.templateHeadline3=syncHeadlineValue;
    }
+   if(typeof rememberProductField==='function'){
+    rememberProductField('templateHeadline',syncHeadlineValue);
+    rememberProductField('templateHeadline3',syncHeadlineValue);
+   }
   }
 
   const smallFrame=source.querySelector('iframe');

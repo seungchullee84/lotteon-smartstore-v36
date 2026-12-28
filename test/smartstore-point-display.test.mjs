@@ -48,9 +48,9 @@ test('055910의 긴 공식 설명도 여유감·부드러운 촉감·형태감�
  const extracted=officialSellingPoints(doubleKnitText),display=displaySellingPoints(extracted);
  assert.equal(extracted.length,3);assert.equal(display.length,3);assert(usableSellingPoints(extracted,doubleKnitText));
  assert.deepEqual(display.map(point=>point.title),['편안한 착용감','맨살에도 부드러운 촉감','실루엣은 탄탄하게']);
- for(const detailTemplate of [1,2]){
+ for(const detailTemplate of [1,2,3]){
   const $=load(buildSmartstoreDetail({...base,style:'055910',detailTemplate,smartstoreDetail:{style:'055910',sellingPoints:extracted}},{includeVideo:false}).html);
-  assert.equal($('[data-product-points] h3').length,3);
+  assert.equal($('[data-inline-section="sellingPoints"] [data-inline-edit="sellingPoint"]').length,3);
  }
  assert.equal(friendlyBenefitDescription('탄탄하면서 유연한 더블니트 조직으로 맨살에 입어도.'),'');
  assert.equal(officialSellingPoints('더블니트 조직입니다. 촉감과 형태감은 미확인입니다.').length,0);
@@ -65,12 +65,13 @@ test('선택·저장·재열기·재검토·두 템플릿의 화면과 PNG 문�
  const reviewed=await reviewSellingPoints(base,source,{dataRoot,detailHash:selection.detailHash,supplement:true});
  assert.equal(reviewed.status,'ready');assert.deepEqual(reviewed.points,points);
  const reopened=await pointPicker(base,dataRoot,options);assert.deepEqual(reopened.selectedIds,picker.selectedIds);
- for(const detailTemplate of [1,2]){
+ for(const detailTemplate of [1,2,3]){
   const product={...base,detailTemplate,smartstoreDetail:{style:base.style,sellingPoints:reviewed.points,sellingPointReview:{status:'ready'},photoCount:1}};
   for(const build of [buildSmartstoreDetail,smartstoreDetailDocument]){
    const $=load(build(product,{includeVideo:false}).html);
-   assert.deepEqual($('[data-product-points] h3').toArray().map(node=>$(node).text()),points.map(point=>point.title));
-   assert.deepEqual($('[data-product-points] p').toArray().map(node=>$(node).text()),selected.map(point=>point.displayDescription));
+   const items=$('[data-inline-section="sellingPoints"] [data-inline-edit="sellingPoint"]');
+   assert.deepEqual(items.toArray().map(node=>$(node).find('strong').text().replace(/^\d+\.\s*/,'')),points.map(point=>point.title));
+   assert.deepEqual(items.toArray().map(node=>$(node).find('span').text()),selected.map(point=>point.displayDescription));
   }
   assert.equal(smartstorePreparationStatus(product,{extras:[]}).templateReady,true);
  }
@@ -100,10 +101,10 @@ test('공식 설명이 조직감으로 끝나도 선택한 두 소구점을 모�
  assert.equal(reviewed.status,'ready');
  const detail={style:base.style,sellingPoints:reviewed.points,sellingPointReview:reviewed,photoCount:1};
  assert.equal(smartstorePreparationStatus({...base,smartstoreDetail:detail},{extras:[]}).templateReady,true);
- for(const detailTemplate of [1,2]){
+ for(const detailTemplate of [1,2,3]){
   const $=load(buildSmartstoreDetail({...base,detailTemplate,smartstoreDetail:detail},{includeVideo:false}).html);
-  assert.equal($('[data-product-points] h3').length,2);
-  assert.match($('[data-product-points]').text(),/탄탄한 조직감이에요/);
+  assert.equal($('[data-inline-section="sellingPoints"] [data-inline-edit="sellingPoint"]').length,2);
+  assert.match($('[data-inline-section="sellingPoints"]').text(),/탄탄한 조직감이에요/);
  }
 }));
 

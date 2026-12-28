@@ -25,7 +25,9 @@ test('품번별 선택은 재실행·수정 후에도 고정되고 같은 성별
    assert.equal(storeBannerAsset({...p,name:'수정한 상품명',material:'소재 수정'}),first);
    assert.ok(STORE_BANNER_ASSETS[gender==='남성'?'men':'women'].includes(first));
    const html=buildSmartstoreDetail({...p,images:{detail:'https://www.giordano.co.kr/detail.jpg'}}).html;
-   assert.ok(html.includes(first));
+   assert.match(html,/data-store-banner="1"/);
+   assert.match(html,/data-store-banner-card="1"/);
+   assert.match(html,/스토어 바로가기/);
   }
   assert.equal(used.size,4);
  }

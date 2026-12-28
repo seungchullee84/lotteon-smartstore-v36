@@ -277,7 +277,13 @@
   const bodyMo = new MutationObserver(() => renderPreview(true));
   bodyMo.observe(document.body, { attributes: true, attributeFilter: ['data-channel'] });
 
-  // 자동 최적화 버튼·제안 클릭 등으로 JS가 .value를 직접 변경하는 경우까지 즉시 반영
-  setInterval(() => renderPreview(), 700);
+  // 자동 최적화 버튼·제안 클릭 등으로 JS가 .value를 직접 변경하는 경우까지 반영 (탭 숨김·롯데ON 채널에서는 유휴 실행 생략)
+  setInterval(() => {
+    if (document.hidden || document.body?.dataset?.channel !== 'smartstore') return;
+    renderPreview();
+  }, 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && document.body?.dataset?.channel === 'smartstore') renderPreview();
+  });
   renderPreview(true);
 })();

@@ -566,7 +566,7 @@
 
   let lastSeen='';
   setInterval(()=>{
-    if(document.body?.dataset?.channel==='smartstore')return;
+    if(document.hidden||document.body?.dataset?.channel==='smartstore')return;
     const sig=nameInput.value+'\n'+kwInput.value;
     if(sig!==lastSeen){
       lastSeen=sig;

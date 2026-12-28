@@ -2,8 +2,10 @@ import {readdir,readFile,rm,stat} from 'node:fs/promises';
 import path from 'node:path';
 
 const SNAPSHOT_DIR_RE=/^(\d{5,8})-(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z)$/;
+const SMARTSTORE_AUTO_DIR_RE=/^smartstore-auto-\d+$/;
 const DEPLOY_PKG_RE=/^package-[A-Za-z0-9_-]+$/;
 const DEPLOY_MANIFEST_RE=/^([a-f0-9]{40})\.manifest\.json$/i;
+const DEPLOY_ZIP_RE=/^([a-f0-9]{40})\.zip$/i;
 
 const HOUR_MS=60*60*1000;
 const DAY_MS=24*HOUR_MS;
@@ -61,6 +63,7 @@ async function cleanupDeployTemp(dataRoot,nowMs,options,summary){
 
  const pkgDirs=[];
  const manifests=[];
+ const shaZips=[];
  for(const e of entries){
   const full=path.join(deployDir,e.name);
   try{
@@ -70,6 +73,9 @@ async function cleanupDeployTemp(dataRoot,nowMs,options,summary){
    }else if(e.isFile()&&DEPLOY_MANIFEST_RE.test(e.name)){
     const sha=e.name.match(DEPLOY_MANIFEST_RE)[1].toLowerCase();
     manifests.push({name:e.name,full,sha,mtimeMs:info.mtimeMs});
+   }else if(e.isFile()&&DEPLOY_ZIP_RE.test(e.name)){
+    const sha=e.name.match(DEPLOY_ZIP_RE)[1].toLowerCase();
+    shaZips.push({name:e.name,full,sha,mtimeMs:info.mtimeMs});
    }
   }catch{}
  }
@@ -88,6 +94,16 @@ async function cleanupDeployTemp(dataRoot,nowMs,options,summary){
  const keepManifests=options.keepDeployManifests??3;
  for(let i=keepManifests;i<manifests.length;i++){
   const item=manifests[i];
+  if(protectedShas.has(item.sha))continue;
+  if(nowMs-item.mtimeMs<minAge)continue;
+  try{await safeRemoveTarget(dataRoot,item.full,summary,'deployTemp');}
+  catch(e){summary.errors.push(`mybox-deploy/${item.name}: ${e.message}`);}
+ }
+
+ shaZips.sort((a,b)=>b.mtimeMs-a.mtimeMs);
+ const keepZips=options.keepDeployZips??2;
+ for(let i=keepZips;i<shaZips.length;i++){
+  const item=shaZips[i];
   if(protectedShas.has(item.sha))continue;
   if(nowMs-item.mtimeMs<minAge)continue;
   try{await safeRemoveTarget(dataRoot,item.full,summary,'deployTemp');}
@@ -179,15 +195,34 @@ async function cleanupOldRenderCache(dataRoot,nowMs,options,summary){
  }
 }
 
+async function cleanupOldSmartstoreAutoDirs(dataRoot,nowMs,options,summary){
+ let entries;
+ try{entries=await readdir(dataRoot,{withFileTypes:true});}catch(e){if(e.code==='ENOENT')return;throw e;}
+ const activeResolved=options.activeFolder?path.resolve(options.activeFolder).toLowerCase():null;
+ const maxAge=options.maxSmartstoreAutoAgeMs??DAY_MS;
+ for(const e of entries){
+  if(!e.isDirectory()||!SMARTSTORE_AUTO_DIR_RE.test(e.name))continue;
+  const full=path.join(dataRoot,e.name);
+  if(activeResolved&&path.resolve(full).toLowerCase()===activeResolved)continue;
+  let info;
+  try{info=await stat(full);}catch{continue;}
+  if(nowMs-info.mtimeMs<maxAge)continue;
+  try{await safeRemoveTarget(dataRoot,full,summary,'smartstoreAutoTemp');}
+  catch(e){summary.errors.push(`${e.name}: ${e.message}`);}
+ }
+}
+
 export async function runDataCleanupOnce({
  dataRoot,
  activeFolder=null,
  nowMs=Date.now(),
  keepDeployPackages=2,
  keepDeployManifests=3,
+ keepDeployZips=2,
  keepSnapshotsPerStyle=1,
  minTempAgeMs=HOUR_MS,
  minSnapshotAgeMs=HOUR_MS,
+ maxSmartstoreAutoAgeMs=DAY_MS,
  maxJobAgeMs=3*DAY_MS,
  maxRenderCacheAgeMs=14*DAY_MS,
 }={}){
@@ -196,14 +231,15 @@ export async function runDataCleanupOnce({
   removedCount:0,
   freedBytes:0,
   freedMB:0,
-  breakdown:{deployTemp:0,duplicateSnapshots:0,backgroundJobs:0,renderCache:0},
-  counts:{deployTemp:0,duplicateSnapshots:0,backgroundJobs:0,renderCache:0},
+  breakdown:{deployTemp:0,duplicateSnapshots:0,smartstoreAutoTemp:0,backgroundJobs:0,renderCache:0},
+  counts:{deployTemp:0,duplicateSnapshots:0,smartstoreAutoTemp:0,backgroundJobs:0,renderCache:0},
   errors:[],
   cleanedAt:new Date(nowMs).toISOString(),
  };
- const opts={activeFolder,keepDeployPackages,keepDeployManifests,keepSnapshotsPerStyle,minTempAgeMs,minSnapshotAgeMs,maxJobAgeMs,maxRenderCacheAgeMs};
+ const opts={activeFolder,keepDeployPackages,keepDeployManifests,keepDeployZips,keepSnapshotsPerStyle,minTempAgeMs,minSnapshotAgeMs,maxSmartstoreAutoAgeMs,maxJobAgeMs,maxRenderCacheAgeMs};
  try{await cleanupDeployTemp(dataRoot,nowMs,opts,summary);}catch(e){summary.errors.push(`mybox-deploy: ${e.message}`);}
  try{await cleanupDuplicateSnapshots(dataRoot,nowMs,opts,summary);}catch(e){summary.errors.push(`snapshots: ${e.message}`);}
+ try{await cleanupOldSmartstoreAutoDirs(dataRoot,nowMs,opts,summary);}catch(e){summary.errors.push(`smartstore-auto: ${e.message}`);}
  try{await cleanupOldBackgroundJobs(dataRoot,nowMs,opts,summary);}catch(e){summary.errors.push(`background-jobs: ${e.message}`);}
  try{await cleanupOldRenderCache(dataRoot,nowMs,opts,summary);}catch(e){summary.errors.push(`render-cache: ${e.message}`);}
  summary.freedMB=Math.round((summary.freedBytes/(1024*1024))*10)/10;

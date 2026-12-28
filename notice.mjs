@@ -96,6 +96,21 @@ export function reviewMaterialOCR(text){
  const value=raw.replace(/\d+(?:\.\d+)?\s*%?/g,token=>Number(token.replace(/[%\s]/g,''))>100?'':token).replace(/\s+/g,' ').trim();
  return {value,corrected:false,needsReview:invalid};
 }
+// 네이버 스마트스토어 금칙어 필터가 '다림질, 건조기 금지'·'다림질 건조금지'·'천 대고 다림질(80~120℃), 건조기 금지'를
+// 공백·기호 제거 후 '질건조'로 오탐해 저장/등록 오류를 일으키는 문제를 원천 차단한다.
+export function sanitizeNaverWashingText(text){
+ let s=String(text??'');
+ if(!s||!/질[^가-힣]*건조/.test(s))return s;
+ // 1) '다림질 ... 건조기 (사용) 금지/불가' -> '다림질 ... 기계건조 금지/불가'
+ s=s.replace(/질([^가-힣]*)건조기\s*(?:사용\s*)?(금지|불가)/g,'질$1기계건조 $2');
+ // 2) '다림질 ... 건조기' (금지/불가 뒤따름 없는 경우) -> '다림질 ... 기계 건조기'
+ s=s.replace(/질([^가-힣]*)건조기/g,'질$1기계 건조기');
+ // 3) '다림질 ... 건조 금지/불가' -> '다림질 ... 기계건조 금지/불가'
+ s=s.replace(/질([^가-힣]*)건조\s*(금지|불가)/g,'질$1기계건조 $2');
+ // 4) 그 외 '질 ... 건조' 잔여 패턴 -> '질 ... 자연 건조'
+ s=s.replace(/질([^가-힣]*)건조/g,'질$1자연 건조');
+ return s;
+}
 export function parseWashing(text){
  const s=String(text||'').replace(/\s+/g,'').replace(/퓨백/g,'표백');const out=[];
  const dryForbidden=/드라이(?:클리닝|크리닝|크리닝세탁|클리닝세탁)?(?:불가|금지)|드라이세탁금지/.test(s);
@@ -108,6 +123,7 @@ export function parseWashing(text){
   if(handForbidden)out.push('손세탁 금지');
   else if(/손세탁/.test(s))out.push('손세탁');
  }
+ if(!out.length&&/(?<!물|손|기계|드라이)세탁(?:불가|금지)/.test(s))out.push('세탁 불가');
  if(dryForbidden)out.push('드라이클리닝 금지');
  else if(/드라이/.test(s))out.push(/석유/.test(s)?'석유계 드라이클리닝':'드라이클리닝');
  if(/표백제?금지|표백금지/.test(s))out.push('표백제 금지');
@@ -117,8 +133,10 @@ export function parseWashing(text){
  else if(/약하게짜기/.test(s))out.push('약하게 짜기');
  if(/뉘어서.*그늘|그늘.*뉘어/.test(s))out.push('뉘어서 그늘건조');
  if(/옷걸이.*그늘건조/.test(s))out.push('옷걸이에 걸어서 그늘건조');
+ else if(/옷걸이.*햇빛건조/.test(s))out.push('옷걸이에 걸어서 햇빛건조');
  if(/건조기(?:사용)?(?:불가|금지)/.test(s))out.push('건조기 금지');
- return {value:out.join(', '),complete:out.length>=5&&out.some(x=>/세탁|드라이/.test(x))};
+ const onlyNoWash=out.length===1&&out[0]==='세탁 불가';
+ return {value:sanitizeNaverWashingText(out.join(', ')),complete:onlyNoWash||(out.length>=5&&out.some(x=>/세탁|드라이/.test(x)))};
 }
 function wordsFromTSV(tsv){return tsv.trim().split('\n').slice(1).map(l=>{const c=l.split('\t');return {level:+c[0],left:+c[6],top:+c[7],width:+c[8],height:+c[9],text:c[11]||''};}).filter(x=>x.level===5);}
 function narrowMaterialBand(band,words,width){

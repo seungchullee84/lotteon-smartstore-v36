@@ -73,6 +73,7 @@ test('같은 색상 드래그는 순서를 저장·복원하며 1번은 정면�
  assert.deepEqual(await ids(),['a','d','c','e','f','b']);
  assert.equal(await page.locator('.photo-drop-target, .photo-dragging, .photo-drag-preview').count(),0);
 
+ await page.locator('#manualPhotoReviewDialog').evaluate(el=>{el.scrollTop=180;});
  const rowSource=await page.locator('[data-photo-id="d"] > img').boundingBox();
  const nextRow=await page.locator('[data-photo-id="f"]').boundingBox();
  const rowSaved=page.waitForResponse(r=>r.url().endsWith('/api/smartstore-photo-review-draft'));

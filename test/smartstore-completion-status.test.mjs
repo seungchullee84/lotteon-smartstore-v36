@@ -1,5 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';import{readFile}from'node:fs/promises';import{chromium}from'playwright';import{smartstorePartLayout}from'../smartstore-detail-upload.mjs';
-test('템플릿별 모든 상세 조각은 배너·하단 포함 문서 너비를 사용한다',()=>{for(const detailTemplate of [1,2])for(let index=0;index<6;index++)assert.equal(smartstorePartLayout({detailTemplate,bannerLink:{index:4},footerIndex:5},index),'fit');});
+test('상세 조각은 옆트임(extend)을 기본 적용하고 네이티브 배너만 문서 너비(fit)를 사용한다',()=>{
+ for(const detailTemplate of [1,2,3])for(let index=0;index<6;index++)assert.equal(smartstorePartLayout({detailTemplate,bannerLink:{index:4},footerIndex:5},index),'extend');
+ for(let index=0;index<6;index++)assert.equal(smartstorePartLayout({mode:'native-blocks',bannerLink:{index:4},footerIndex:5},index),index===4?'fit':'extend');
+});
 test('상세 교체 성공만 완료 표시하고 대기·실패·다른 작업은 표시하지 않는다',async()=>{
  const browser=await chromium.launch({headless:true});try{
   const page=await browser.newPage();await page.setContent('<button id=smartstoreDetailOnly>상세설명만 교체</button>');

@@ -47,5 +47,11 @@ export async function extractWashingIcons(file,band){
 }
 export function iconWashingResult(icons){
  const complete=icons.length>0&&icons.every(i=>i.known&&i.meaning);
- return {complete,value:complete?[...new Set(icons.map(i=>i.meaning))].join(', '):''};
+ if(!complete)return {complete:false,value:''};
+ const joined=[...new Set(icons.map(i=>i.meaning))].join(', ')
+  .replace(/질([^가-힣]*)건조기\s*(?:사용\s*)?(금지|불가)/g,'질$1기계건조 $2')
+  .replace(/질([^가-힣]*)건조기/g,'질$1기계 건조기')
+  .replace(/질([^가-힣]*)건조\s*(금지|불가)/g,'질$1기계건조 $2')
+  .replace(/질([^가-힣]*)건조/g,'질$1자연 건조');
+ return {complete:true,value:joined};
 }

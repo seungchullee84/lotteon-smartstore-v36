@@ -116,3 +116,56 @@ test('진행 중(running) background-job과 작업 중(isBusy=true) 상태에서
   await rm(tmp,{recursive:true,force:true});
  }
 });
+
+test('구 40자리 SHA 배포 ZIP과 24시간 초과 smartstore-auto 임시 폴더만 정리하고 최신업데이트.zip과 활성 폴더는 보존한다',async()=>{
+ const tmp=await mkdtemp(path.join(os.tmpdir(),'data-cleanup-sha-auto-'));
+ const nowMs=Date.parse('2026-12-27T12:00:00.000Z');
+ try{
+  const deployDir=path.join(tmp,'mybox-deploy');
+  await mkdir(deployDir,{recursive:true});
+  const activeSha='c'.repeat(40);
+  await writeFile(path.join(deployDir,'status.json'),JSON.stringify({lastSuccess:{sourceCommit:activeSha}}));
+  await writeFile(path.join(deployDir,'최신업데이트.zip'),Buffer.alloc(1024,9));
+  await setAgeHours(path.join(deployDir,'최신업데이트.zip'),72,nowMs);
+
+  // 보호 SHA zip + 최신 2개 zip + 오래된 2개 zip
+  const protectedZip=path.join(deployDir,`${activeSha}.zip`);
+  await writeFile(protectedZip,Buffer.alloc(1024,1));
+  await setAgeHours(protectedZip,72,nowMs);
+  for(const [hex,ageH] of [['1',2],['2',3],['3',30],['4',40]]){
+   const z=path.join(deployDir,`${hex.repeat(40)}.zip`);
+   await writeFile(z,Buffer.alloc(2048,2));
+   await setAgeHours(z,ageH,nowMs);
+  }
+
+  // smartstore-auto 임시 폴더: 오래된 1개(삭제), 최근 2시간 1개(보존), 활성 1개(보존)
+  const autoOld=path.join(tmp,'smartstore-auto-1000001');
+  const autoFresh=path.join(tmp,'smartstore-auto-1000002');
+  const autoActive=path.join(tmp,'smartstore-auto-1000003');
+  for(const [dir,ageH] of [[autoOld,48],[autoFresh,2],[autoActive,72]]){
+   await mkdir(dir,{recursive:true});
+   await writeFile(path.join(dir,'detail.png'),Buffer.alloc(4096,3));
+   await setAgeHours(dir,ageH,nowMs);
+  }
+
+  const res=await runDataCleanupOnce({dataRoot:tmp,activeFolder:autoActive,nowMs});
+  assert.equal(res.errors.length,0);
+  assert.equal(res.counts.deployTemp,2);
+  assert.equal(res.counts.smartstoreAutoTemp,1);
+
+  // 삭제 확인
+  assert.equal(await exists(path.join(deployDir,`${'3'.repeat(40)}.zip`)),false);
+  assert.equal(await exists(path.join(deployDir,`${'4'.repeat(40)}.zip`)),false);
+  assert.equal(await exists(autoOld),false);
+
+  // 보존 확인
+  assert.equal(await exists(path.join(deployDir,'최신업데이트.zip')),true);
+  assert.equal(await exists(protectedZip),true);
+  assert.equal(await exists(path.join(deployDir,`${'1'.repeat(40)}.zip`)),true);
+  assert.equal(await exists(path.join(deployDir,`${'2'.repeat(40)}.zip`)),true);
+  assert.equal(await exists(autoFresh),true);
+  assert.equal(await exists(autoActive),true);
+ }finally{
+  await rm(tmp,{recursive:true,force:true});
+ }
+});

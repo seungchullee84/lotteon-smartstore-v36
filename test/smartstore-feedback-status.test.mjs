@@ -3,7 +3,7 @@ test('진행 알림은 실제 결과로 바뀌고 완료 후 반복 조회에도
  const browser=await chromium.launch({headless:true});try{
   const page=await browser.newPage();await page.setContent('<div id=clickFeedback></div>');
   const source=await readFile(new URL('../public/app.js',import.meta.url),'utf8'),logic=source.slice(source.indexOf('let feedbackTimer'),source.indexOf('async function copyProgress('));
-  await page.addScriptTag({content:"const feedback=document.getElementById('clickFeedback');let requestLock=false,serverBusy=false,serverPhase='idle';"+logic});
+  await page.addScriptTag({content:"const feedback=document.getElementById('clickFeedback'),activeChannel=()=>'smartstore',busyLabels={open:'롯데 로그인·상품등록 화면 여는 중…',collect:'공식몰 정보 수집 중…',run:'작업 중 · 롯데ON 입력 준비…'};let requestLock=false,serverBusy=false,serverPhase='idle';"+logic});
   await page.evaluate(()=>{announce('입력 요청 접수','success');syncFeedbackWithState({busy:true,phase:'register'});});
   assert.match(await page.locator('#clickFeedback').innerText(),/롯데ON 상품 입력 진행 중/);
   await page.waitForTimeout(4700);

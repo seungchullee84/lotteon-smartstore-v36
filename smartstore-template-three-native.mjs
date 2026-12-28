@@ -15,8 +15,10 @@ import {
   buildSmartstoreSeoRichHtml,
   sanitizeCustomSeoTopText,
   sanitizeCustomSeoBottomText,
+  isLegacyAutoSeoBottomFormat,
 } from './smartstore-seo-text.mjs';
 import { requireBrandVideo, productVideoOptions } from './smartstore-brand-video.mjs';
+import { sanitizeNaverWashingText } from './notice.mjs';
 
 export const TOP_SHIPPING_MOTION_ASSET = 'shipping-top-strip-motion.gif';
 export const SHIPPING_COMPARE_MOTION_ASSET = 'shipping-compare-motion.gif';
@@ -123,13 +125,16 @@ function resolveColorGroups(p) {
 }
 
 function resolveOfficialKeys(p) {
+  const images = p?.images || {};
+  const hasDetail = Boolean(images.detail);
   const embedded = p?.smartstoreDetail?.embeddedOfficialSections;
   const isIncluded = key =>
-    (Array.isArray(embedded) && embedded.includes(key)) ||
-    embedded?.[key] === true ||
-    embedded?.matches?.[key]?.included === true ||
-    (Array.isArray(embedded?.included) && embedded.included.includes(key));
-  const images = p?.images || {};
+    hasDetail && (
+      (Array.isArray(embedded) && embedded.includes(key)) ||
+      embedded?.[key] === true ||
+      embedded?.matches?.[key]?.included === true ||
+      (Array.isArray(embedded?.included) && embedded.included.includes(key))
+    );
   const keys = [];
   if (images.detail) keys.push('detail');
   if (images.size && images.size !== images.detail && !isIncluded('size')) keys.push('size');
@@ -140,8 +145,9 @@ function resolveOfficialKeys(p) {
 
 function buildHeaderRichHtml(p, keywords = []) {
   const style = cleanInline(p?.style);
-  const customHeadline = templateMainHeadline(p, '', 3).trim();
-  const fallbackTitle = cleanInline(p?.smartstoreName || p?.name || p?.rawName || '');
+  const toGimo = (s) => String(s || '').replace(/브러[시쉬]드|\bBRUSHED\b/gi, '기모');
+  const customHeadline = toGimo(templateMainHeadline(p, '', 3).trim());
+  const fallbackTitle = toGimo(cleanInline(p?.smartstoreName || p?.name || p?.rawName || ''));
   const mainTitle = customHeadline || fallbackTitle;
   const displayTitle = customHeadline
     ? customHeadline
@@ -366,7 +372,7 @@ function buildSpecAndFaqBlocks(p, keywords = []) {
   const sizes = (Array.isArray(p?.sizes) ? p.sizes : []).map(cleanInline).filter(Boolean);
   const country = cleanInline(p?.country || p?.origin || '');
   const manufactured = cleanInline(p?.manufactured || p?.manufactureDate || '');
-  const washing = cleanInline(p?.washing || p?.care || '');
+  const washing = sanitizeNaverWashingText(cleanInline(p?.washing || p?.care || ''));
 
   // 모바일 360px에서 왼쪽 열이 2줄로 꺾이지 않도록 짧은 항목명 사용
   const specRows = [
@@ -391,8 +397,9 @@ function buildSpecAndFaqBlocks(p, keywords = []) {
   const specFallbackHtml = specHead
     + specRows.map(([k, v]) => `<p style="margin:0 0 8px;font-size:15px;line-height:1.65;color:#444444;"><strong>${esc(k)}</strong> · ${esc(v)}</p>`).join('');
 
-  // 최하단 AEO Q&A + 동탄롯데 구매혜택/출고/교환 안내 (사용자 수동 저장 seoBottomText 우선 반영 · 모바일 줄바꿈 최적화)
-  const customSeoBottom = sanitizeCustomSeoBottomText(p?.seoBottomText || '');
+  // 최하단 AEO Q&A + 동탄롯데 구매혜택/출고/교환 안내 (사용자 수동 저장 seoBottomText 우선 반영 · 구버전 '■' 자동 저장본은 최신 AEO/GEO 본문으로 자동 업그레이드)
+  const rawCustomSeoBottom = sanitizeCustomSeoBottomText(p?.seoBottomText || '');
+  const customSeoBottom = isLegacyAutoSeoBottomFormat(rawCustomSeoBottom) ? '' : rawCustomSeoBottom;
   const fullBottom = customSeoBottom || buildSmartstoreSeoBottomText(p, keywords, { includePoints: false });
   const faqStart = fullBottom.indexOf('[자주 묻는 질문]');
   const faqSource = faqStart >= 0 ? fullBottom.slice(faqStart).trim() : fullBottom;
@@ -539,10 +546,20 @@ export function buildSmartstoreDetail(p, options = {}) {
     + `</div>`;
   body += `<section class="se-block se-pad" data-crawl="readable"><span class="crawl-tag">SEO · GEO 최상단 헤더 (네이티브 텍스트)</span>${header.richHtml}</section>`;
 
+  const altProductBase = cleanInline(
+    String(p?.smartstoreName || p?.name || p?.rawName || '')
+      .replace(/\[[^\]]*\]/g, '')
+      .replace(/브러[시쉬]드|\bBRUSHED\b/gi, '기모')
+  );
+  const altPrefix = altProductBase
+    ? (altProductBase.includes('지오다노') ? altProductBase : `지오다노 ${altProductBase}`)
+    : '지오다노 상품';
+
   // 2. 대표 히어로 사진 1장 + ① 상단 1초 각인 주 7일 출고 바 (미리보기·업로드는 모션 GIF, 수동 저장 PNG는 정적 HTML)
   if (heroSrc) {
     const heroCap = wearing ? `동탄롯데 매장 실물 촬영 · ${wearing}` : '동탄롯데 매장 실물 촬영';
-    body += `<figure class="se-media" data-crawl="readable" data-inline-edit="heroPhoto" data-photo-src="${esc(heroSrc)}"><img src="${esc(imageUrl(heroSrc))}" alt="${esc(heroCap)}" />`
+    const heroAlt = `${altPrefix} ${heroCap}`;
+    body += `<figure class="se-media" data-crawl="readable" data-inline-edit="heroPhoto" data-photo-src="${esc(heroSrc)}"><img src="${esc(imageUrl(heroSrc))}" alt="${esc(heroAlt)}" />`
       + `<figcaption class="se-cap">${esc(heroCap)}</figcaption></figure>`;
   }
   body += `<div class="se-top-shipping-strip" data-crawl="readable">`
@@ -572,17 +589,18 @@ export function buildSmartstoreDetail(p, options = {}) {
     for (const g of colorGroups) {
       const titleBlock = buildColorTitleRichHtml(g);
       body += `<section class="se-block se-pad" data-crawl="readable" data-inline-edit="colorGroup" data-color="${esc(g.color)}" data-color-label="${esc(g.label)}" data-photo-count="${g.files.length}">${titleBlock.richHtml}</section>`;
+      const photoKindLabel = g.source === 'official' ? '공식 상품 사진' : '착용사진';
       let photoIdx = 0;
       for (const row of g.rows) {
         if (row.length === 1) {
           const i0 = photoIdx++;
-          body += `<figure class="se-media" data-crawl="readable" data-inline-edit="colorPhoto" data-color="${esc(g.color)}" data-photo-index="${i0}" data-photo-src="${esc(row[0])}"><img src="${esc(imageUrl(row[0]))}" alt="${esc(g.label)} 착용사진" /></figure>`;
+          body += `<figure class="se-media" data-crawl="readable" data-inline-edit="colorPhoto" data-color="${esc(g.color)}" data-photo-index="${i0}" data-photo-src="${esc(row[0])}"><img src="${esc(imageUrl(row[0]))}" alt="${esc(altPrefix)} ${esc(g.label)} ${photoKindLabel}" /></figure>`;
         } else {
           const i0 = photoIdx++;
           const i1 = photoIdx++;
           body += `<div class="se-row-2" data-crawl="readable">`
-            + `<img data-inline-edit="colorPhoto" data-color="${esc(g.color)}" data-photo-index="${i0}" data-photo-src="${esc(row[0])}" src="${esc(imageUrl(row[0]))}" alt="${esc(g.label)} 착용사진 1" />`
-            + `<img data-inline-edit="colorPhoto" data-color="${esc(g.color)}" data-photo-index="${i1}" data-photo-src="${esc(row[1])}" src="${esc(imageUrl(row[1]))}" alt="${esc(g.label)} 착용사진 2" />`
+            + `<img data-inline-edit="colorPhoto" data-color="${esc(g.color)}" data-photo-index="${i0}" data-photo-src="${esc(row[0])}" src="${esc(imageUrl(row[0]))}" alt="${esc(altPrefix)} ${esc(g.label)} ${photoKindLabel} 1" />`
+            + `<img data-inline-edit="colorPhoto" data-color="${esc(g.color)}" data-photo-index="${i1}" data-photo-src="${esc(row[1])}" src="${esc(imageUrl(row[1]))}" alt="${esc(altPrefix)} ${esc(g.label)} ${photoKindLabel} 2" />`
             + `</div>`;
         }
       }
@@ -608,10 +626,12 @@ export function buildSmartstoreDetail(p, options = {}) {
   // 6. 본사 공식 상세 원본
   if (officialKeys.length) {
     const offHead = buildOfficialHeadingRichHtml();
+    const officialKeyLabel = { detail: '공식 상세 안내', size: '공식 실측 사이즈표', check: '공식 체크포인트', info: '공식 상품정보고시' };
     body += `<section data-official-detail="1" class="se-block" data-crawl="readable">`
       + `<div class="se-pad"><span class="crawl-tag">본사 공식 원본 (업로드 시 6500px 기준 2등분 JPEG)</span>${offHead.richHtml}</div>`;
     for (const key of officialKeys) {
-      body += `<figure class="se-media"><img src="${esc(imageUrl(p.images[key]))}" alt="공식 상세 ${esc(key)}" /></figure>`;
+      const keyDesc = officialKeyLabel[key] || '공식 상세 이미지';
+      body += `<figure class="se-media"><img src="${esc(imageUrl(p.images[key]))}" alt="${esc(altPrefix)} ${esc(keyDesc)}" /></figure>`;
     }
     body += `</section><hr class="se-hr" />`;
   } else {

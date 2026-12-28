@@ -10,7 +10,7 @@ test('상품명 길이 부족을 API 조회 실패와 구분하고 입력된 이
  const page=await browser.newPage();
  await page.setContent('<form id="form"><input name="name" value="여성 기모 헨리넥 긴팔티"><input name="gender" value="여성"></form><input id="smartstoreName" value="사용자가 정한 이름 326924"><button id="smartstoreOptimizeTitle"></button><p id="naverTitleResult"></p><p id="naverTitleDetail"></p><ul id="naverTitleCandidates"></ul>');
  const source=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
- const code=source.slice(source.indexOf('async function optimizeSmartstoreTitle('),source.indexOf("$('smartstoreOptimizeTitle').onclick="));
+ const code=source.slice(source.indexOf('function renderSmartstoreTitleProposals('),source.indexOf("$('smartstoreOptimizeTitle').onclick="));
  await page.addScriptTag({content:'const $=id=>document.getElementById(id);let requestLock=false,serverBusy=false,product={style:"326924"};function syncButtons(){}async function post(){throw Error(window.failMessage);}'+code});
  for(const [message,label] of [
   ['스마트스토어 상품명은 품번·공백 포함 27~39자입니다. 현재 24자입니다. 공식 상품정보에 근거한 특징을 보강해 주세요.','상품명 길이 확인 필요'],
@@ -108,7 +108,8 @@ test('전용 상품명·API 조회·실패·키 설정 UI가 롯데ON 값과 저
   await page.waitForFunction(()=>document.getElementById('smartstoreName').value==='지오다노 남자 브이넥 아가일 니트 356956');
   assert.equal(await page.locator('input[name="name"]').inputValue(),lotte);
   assert.equal(await page.locator('textarea[name="keywords"]').inputValue(),product.keywords);
-  assert.match(await page.locator('#naverTitleResult').innerText(),/2026-09-25 ~ 2026-10-22/);
+  assert.match(await page.locator('#naverTitleResult').innerText(),/후보 4개 검증/);
+  assert.match(await page.locator('#naverTitleDetail').textContent(),/2026-09-25 ~ 2026-10-22/);
   assert.equal(await page.locator('#naverTitleCandidates li').count(),4);
   await page.locator('#channelLotte').click();assert.equal(await page.locator('#smartstoreName').isVisible(),false);
   await page.locator('#channelSmartstore').click();
@@ -152,12 +153,8 @@ test('전용 상품명·API 조회·실패·키 설정 UI가 롯데ON 값과 저
    assert.equal(await page.locator('#smartstoreName').inputValue(),allowedTitle,'단계 재배치가 수정한 상품명을 보존');
   }
   assert.equal(await page.locator('#smartstoreStart').innerText(),'입력·업로드 시작');
-  const locationBefore=page.url();
-  await page.getByRole('link',{name:'04 판매자 화면 준비'}).click();
-  assert.equal(await workflow.locator('[aria-current=step]').getAttribute('href'),'#smartstoreSellerStep');
-  assert.equal(page.url(),locationBefore,'단계 이동은 페이지를 다시 열지 않음');
-  const sellerStep=await page.locator('#smartstoreSellerStep').boundingBox();
-  assert.ok(sellerStep.y>=0&&sellerStep.y<25,'해당 단계가 실제 화면 상단에 표시');
+  assert.equal(await workflow.isVisible(),false,'스마트스토어 클린 뷰에서는 상단 단계 네비게이션을 숨긴다');
+  assert.equal(await page.locator('#smartstoreSellerStep').isVisible(),true,'판매자 화면 준비 단계가 본문에 표시된다');
   const background=el=>getComputedStyle(el).backgroundColor;
   assert.equal(await page.locator('#collect').evaluate(background),'rgb(255, 255, 255)');
   assert.equal(await photoEdit.evaluate(background),'rgb(8, 124, 66)');

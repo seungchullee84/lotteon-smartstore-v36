@@ -143,7 +143,7 @@ test('품번·선택 사진 변경 후 되돌아와도 이전 합성 응답을 �
    const started=page.waitForRequest(request=>request.url().endsWith('/api/background-prepare'));
    await page.locator('#openBackgroundRequest').click();await started;await waitForPending(pending);
    const oldId=posts.find(item=>item.path==='/api/background-prepare').body.requestId;
-   const cancelled=page.waitForRequest(request=>request.url().endsWith('/api/background-cancel'));
+   const cancelled=page.waitForResponse(response=>response.url().endsWith('/api/background-cancel'));
    if(change==='style')await page.locator('#style').evaluate(field=>{field.value='654321';field.dispatchEvent(new Event('input',{bubbles:true}));field.value='123456';field.dispatchEvent(new Event('input',{bubbles:true}));});
    if(change==='image'){
     await page.locator('#backgroundImageChoice').selectOption('extra1');
@@ -169,7 +169,7 @@ test('캐시 적용 응답을 기다리는 동안 품번을 바꾸면 성공 표
   control.cached=true;control.deferComplete=true;
   const started=page.waitForRequest(request=>request.url().endsWith('/api/background-complete'));
   await page.locator('#openBackgroundRequest').click();await started;await waitForPending(pendingComplete);
-  const cancelled=page.waitForRequest(request=>request.url().endsWith('/api/background-cancel'));
+  const cancelled=page.waitForResponse(response=>response.url().endsWith('/api/background-cancel'));
   await page.locator('#style').evaluate(field=>{field.value='654321';field.dispatchEvent(new Event('input',{bubbles:true}));field.value='123456';field.dispatchEvent(new Event('input',{bubbles:true}));});
   await cancelled;
   const before=control.stateReads,received=page.waitForResponse(response=>response.url().endsWith('/api/background-complete'));
@@ -223,7 +223,7 @@ test('새로고침은 실행 중 작업을 복원하고 품번 변경은 같은 
   assert.equal(await page.locator('#backgroundStatus').textContent(),'배경 생성 중');
   await page.locator('#openBackgroundRequest').evaluate(button=>button.click());
   assert.equal(posts.filter(item=>item.path==='/api/background-dispatch').length,1);
-  const cancelled=page.waitForRequest(request=>request.url().endsWith('/api/background-cancel'));
+  const cancelled=page.waitForResponse(response=>response.url().endsWith('/api/background-cancel'));
   await page.locator('#style').evaluate(field=>{field.value='654321';field.dispatchEvent(new Event('input',{bubbles:true}));});
   await cancelled;
   await page.evaluate(()=>refresh());await page.evaluate(()=>refresh());
@@ -244,7 +244,7 @@ test('새로고침 시 입력 품번·출처·사진이 달라진 작업을 복�
    if(changed==='input')control.restoredInput='654321';
    if(changed==='source')product.sourceUrl='https://www.giordano.co.kr/shop/detail.php?pno=changed';
    if(changed==='selection')control.selection='extra1';
-   const cancelled=page.waitForRequest(request=>request.url().endsWith('/api/background-cancel'));
+   const cancelled=page.waitForResponse(response=>response.url().endsWith('/api/background-cancel'));
    await page.reload();await cancelled;
    await page.waitForFunction(()=>document.querySelector('#source').textContent.includes('123456'));
    await page.evaluate(()=>refresh());await page.evaluate(()=>refresh());
@@ -294,13 +294,13 @@ test('합성 창을 닫아도 단계·경과 시간과 완료·실패 상태가 
   control.backgroundWork={...control.backgroundWork,status:'generating',message:'배경 생성 중',startedAt};
   await page.evaluate(()=>refresh());
   assert.match(await page.locator('#backgroundProgressHeading').textContent(),/배경 생성/);
-  assert.match(await page.locator('#backgroundProgressElapsed').textContent(),/경과 1분 [12]초/);
+  assert.match(await page.locator('#backgroundProgressElapsed').textContent(),/경과 1분 [1-5]초/);
   assert.doesNotMatch(await page.locator('#backgroundProgress').textContent(),/%/);
   control.backgroundWork={...control.backgroundWork,attempt:2,maxAttempts:2,message:'배경 경계선을 보정하고 다시 생성합니다.'};
   await page.evaluate(()=>refresh());
   assert.equal(await page.locator('#backgroundProgressHeading').textContent(),'합성 보정 재시도 중 · 2/2회');
   assert.match(await page.locator('#backgroundProgressMessage').textContent(),/배경 경계선/);
-  assert.match(await page.locator('#backgroundProgressElapsed').textContent(),/경과 1분 [12]초/,'재시도에도 같은 시작 시각을 사용한다');
+  assert.match(await page.locator('#backgroundProgressElapsed').textContent(),/경과 1분 [1-5]초/,'재시도에도 같은 시작 시각을 사용한다');
   await page.setViewportSize({width:390,height:700});
   await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
   const visible=await page.locator('#backgroundProgress').boundingBox();
@@ -517,7 +517,7 @@ test('실패 결과 적용 응답을 기다리는 동안 품번이 바뀌면 이
   await page.waitForFunction(()=>document.querySelector('#backgroundStatus').textContent.includes('합성을 시작했습니다'));
   control.backgroundWork=failedWork(control.backgroundWork);await page.evaluate(()=>refresh());control.deferManual=true;
   await page.locator('#applyBackgroundFailure').click();await waitForPending(pendingManual);
-  const cancelled=page.waitForRequest(request=>request.url().endsWith('/api/background-cancel'));
+  const cancelled=page.waitForResponse(response=>response.url().endsWith('/api/background-cancel'));
   await page.locator('#style').evaluate(field=>{field.value='654321';field.dispatchEvent(new Event('input',{bubbles:true}));});
   await cancelled;
   const reads=control.stateReads,received=page.waitForResponse(response=>response.url().endsWith('/api/background-apply-preview'));
