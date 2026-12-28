@@ -4776,9 +4776,9 @@ body[data-channel="smartstore"] .manual-tag-choices button {
   font-size: 11.5px !important;
 }
 
-/* 오른쪽 상세이미지 미리보기 높이를 왼쪽 폼+사이즈 가이드와 1:1 균형 맞춤 */
+/* 오른쪽 상세이미지 미리보기 높이를 왼쪽 폼+사이즈 가이드와 1:1 균형 맞춤 (수동 복붙 바 제거분 반영) */
 body[data-channel="smartstore"] #review aside > .detail-preview-column .detail-preview-scroll {
-  height: 660px !important;
+  height: 760px !important;
 }
 
 /* 04~05 하단 스텝 컴팩트 정돈 */
