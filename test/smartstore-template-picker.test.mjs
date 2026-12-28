@@ -21,13 +21,12 @@ test('스마트스토어 상세는 네이티브 블록형 단독 구성(템플�
  const page=await browser.newPage();page.setDefaultTimeout(8000);const errors=[];page.on('pageerror',error=>errors.push(error.message));await page.goto('http://127.0.0.1:'+server.address().port);await page.locator('#channelSmartstore').click();await page.locator('#review').waitFor({state:'visible'});
  assert.equal(await page.locator('#smartstoreTemplate1').count(),0);
  assert.equal(await page.locator('#smartstoreTemplate2').count(),0);
- assert.equal(await page.locator('#smartstoreTemplate3').isVisible(),true);
- assert.equal(await page.locator('#smartstoreTemplate3').getAttribute('aria-pressed'),'true');
+ assert.equal(await page.locator('#smartstoreTemplatePicker').count(),0);
  const fields=JSON.parse(new URL(await page.locator('#detailPreview iframe').getAttribute('src'),'http://localhost').searchParams.get('fields'));assert.equal(fields.detailTemplate,3);
  await page.locator('#smartstoreExtraTools > summary').click();
  for(const [button,path] of [['saveDetailImages','/api/save-detail-images'],['smartstoreDetailOnly','/api/smartstore-detail-only'],['smartstoreStart','/api/smartstore-auto']]){
   await page.waitForFunction(id=>!document.getElementById(id).disabled,button);await Promise.all([page.waitForResponse(r=>r.url().endsWith(path)),page.locator('#'+button).click()]);const sent=requests.findLast(r=>r.path===path).body;assert.equal(sent.product?.detailTemplate??sent.detailTemplate,3);
  }
- await page.locator('#channelLotte').click();assert.equal(await page.locator('#smartstoreTemplatePicker').isVisible(),false);assert.deepEqual(errors,[]);
+ await page.locator('#channelLotte').click();assert.deepEqual(errors,[]);
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 });

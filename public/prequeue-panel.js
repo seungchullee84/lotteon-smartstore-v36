@@ -5,6 +5,7 @@
   const panel = document.createElement('details');
   panel.id = 'prequeueBatchPanel';
   panel.className = 'prequeue-batch-panel';
+  panel.setAttribute('data-channel-only', 'lotte');
 
   panel.innerHTML = `
     <summary class="prequeue-batch-summary">
@@ -145,8 +146,12 @@
     listsEl.innerHTML = sections.join('');
   }
 
+  function isLotteActive() {
+    return (document.body?.dataset?.channel || 'lotte') === 'lotte';
+  }
+
   async function refresh() {
-    if (document.hidden) return;
+    if (document.hidden || !isLotteActive()) return;
     try {
       const r = await fetch('/api/prequeue/status');
       if (!r.ok) return;
@@ -288,8 +293,14 @@
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) void refresh();
+    if (!document.hidden && isLotteActive()) void refresh();
   });
+
+  if (document.body) {
+    new MutationObserver(() => {
+      if (isLotteActive()) void refresh();
+    }).observe(document.body, { attributes: true, attributeFilter: ['data-channel'] });
+  }
 
   void refresh().then(schedulePoll);
 })();
