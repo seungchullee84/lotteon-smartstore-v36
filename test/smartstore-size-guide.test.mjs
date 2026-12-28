@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { load } from 'cheerio';
@@ -285,4 +285,9 @@ test('매장 스태프 기본 프로필 저장 및 착용 사이즈 선택 직�
   } finally {
     await rm(dataRoot, { recursive: true, force: true });
   }
+});
+
+test('상품 계절감 버튼(.size-guide-season-btn) 선택 시 검정색 활성 스타일이 정의되어 있다', async () => {
+  const css = await readFile(path.resolve('public/mollie-editorial.css'), 'utf8');
+  assert.match(css, /\.size-guide-season-btn\.is-active[\s\S]*?background:\s*#171717\s*!important/);
 });
