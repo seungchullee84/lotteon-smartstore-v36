@@ -4,6 +4,7 @@ import {keywordCandidates,createKeywordOptimizer} from './naver-keywords.mjs';
 import {researchForProduct} from './apparel-tag-research.mjs';
 import {isMensFleeceZipJacket} from './category.mjs';
 import {garmentSynonyms,featureSynonyms,titleFeatureGroups,titleCategoryAliases,featureQueryForms,mentionedFeatureVariant} from './apparel-title-synonyms.mjs';
+import {stripOfficialChartBlocks} from './lotte-seo.mjs';
 
 const synonyms=garmentSynonyms;
 const featureWords=['브이넥','터틀넥','라운드','아가일','기모','경량','스트라이프','와이드','밴딩','체크','후드','집업','긴팔','반팔','숏','롱','데님','트레이닝','퀼팅'];
@@ -16,8 +17,9 @@ function officialTitleFacts(product){
  const matched=facts&&facts.style===product.style&&product.sourceUrl&&facts.sourceUrl===product.sourceUrl;
  // Styling examples describe other garments; negative clauses do not prove a
  // positive attribute of this garment.
- const mixedPattern=/(?:솔리드|무지).*(?:스트라이프|단가라|줄무늬)|(?:스트라이프|단가라|줄무늬).*(?:솔리드|무지)/.test(product.officialDescription||'');
- const description=String(product.officialDescription||'').split(/[.!?。\n]+/).filter(text=>!/코디|매치|어울리|없|아닌|않|미사용/.test(text)&&!(mixedPattern&&/스트라이프|단가라|줄무늬/.test(text))).join(' ');
+ const cleanDesc=stripOfficialChartBlocks(product.officialDescription||'');
+ const mixedPattern=/(?:솔리드|무지).*(?:스트라이프|단가라|줄무늬)|(?:스트라이프|단가라|줄무늬).*(?:솔리드|무지)/.test(cleanDesc);
+ const description=cleanDesc.split(/[.!?。\n]+/).filter(text=>!/코디|매치|어울리|없|아닌|않|미사용/.test(text)&&!(mixedPattern&&/스트라이프|단가라|줄무늬/.test(text))).join(' ');
  return [product.name,product.rawName,description,...(matched?[...(facts.features||[]),...(facts.visualFeatures||[])]:[])].filter(Boolean).join(' ');
 }
 const hasRoundNeck=product=>/크루\s*넥|라운드\s*넥/.test(officialTitleFacts(product))||/라운드/.test(product.name+' '+product.rawName);

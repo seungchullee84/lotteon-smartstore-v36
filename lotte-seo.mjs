@@ -271,7 +271,7 @@ function extractVerifiedMaterialToken(product){
 
 // 공식 설명에서 부정 문구('~없는', '~아닌')와 코디 추천 문구('~안에 레이어드', '~와 매치')를 제거한 뒤 긍정 특징만 추출
 function extractOfficialFeatureTokens(product,kind){
-  const desc=String(product?.officialDescription||'');
+  const desc=stripOfficialChartBlocks(product?.officialDescription||'');
   const titleText=[product?.rawName,product?.name].filter(Boolean).join(' ');
   const safeSentences=desc
     .split(/[.!?。\n]+/)

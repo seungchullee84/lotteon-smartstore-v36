@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import * as cheerio from 'cheerio';
 import {hasSearchAdCredentials,scoreKeywordOpportunity} from './naver-searchad.mjs';
 import {hasShoppingInsightCredentials} from './naver-shopping.mjs';
-import {detectKind} from './lotte-seo.mjs';
+import {detectKind,stripOfficialChartBlocks} from './lotte-seo.mjs';
 import {parseProduct,findAdultProductUrl,styleFromDetail} from './product.mjs';
 import {acquireSharedHeadlessBrowser,releaseSharedHeadlessBrowser,BrowserAutomation} from './browser-connection.mjs';
 
@@ -899,7 +899,7 @@ export function buildProductCompareSets(product){
     return {sets:[],keywords:[],category:'50000000',label:'',kind:''};
   }
   const titleText=[product.rawName,product.name].filter(Boolean).join(' ');
-  const fullText=[product.rawName,product.name,product.material,product.officialDescription].filter(Boolean).join(' ');
+  const fullText=[product.rawName,product.name,product.material,stripOfficialChartBlocks(product.officialDescription)].filter(Boolean).join(' ');
   const kind=detectKind(product);
   const sex=String(product.gender||'').trim();
   const isMale=sex==='남성';
