@@ -1788,6 +1788,13 @@ if($('smartstoreCombinePhotos'))$('smartstoreCombinePhotos').onclick=async()=>{
    for(const node of originalReviewChildren)move(node,reviewContent);
    reviewStep.prepend(reviewTitle);
    move(review.querySelector('.image-workbench'),photoContent);move(el('extraImages'),photoContent);
+   const reviewForm=el('form'),reviewAside=review.querySelector('.columns > aside'),detailCol=reviewForm?.querySelector('.detail-preview-column');
+   if(reviewForm&&reviewAside&&detailCol){
+    move(el('templateHeadlineEditor'),reviewForm);
+    const sizeGuideEl=el('sizeGuidePanel');
+    if(sizeGuideEl)move(sizeGuideEl,reviewForm);
+    move(detailCol,reviewAside);
+   }
    move(el('photoPreparationStatus'),photoHeading);
    const photoEdit=el('manualPhotoReviewOpen');
    if(photoEdit&&photoEdit.parentElement!==photoHeading)move(photoEdit,photoHeading);
