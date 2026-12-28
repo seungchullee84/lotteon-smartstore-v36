@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { koreanTitle, repairCategoryFields, productClassification } from '../product.mjs';
 import { bridgeLotteCategory } from '../lotte-category-bridge.mjs';
-import { detectKind, isKeywordConsistentWithFacts, extractProductFactProfile } from '../lotte-seo.mjs';
+import { detectKind, isKeywordConsistentWithFacts, extractProductFactProfile, stripOfficialChartBlocks } from '../lotte-seo.mjs';
+import { officialSellingPoints } from '../smartstore-selling-points.mjs';
 import { optimizeSmartstoreTitleSeo, optimizeSmartstoreTagsSeo, SMARTSTORE_TITLE_MIN, SMARTSTORE_TITLE_MAX } from '../smartstore-seo.mjs';
 import { loadTagResearch, matchResearchTags } from '../apparel-tag-research.mjs';
 import { smartstoreDetailDocument } from '../smartstore-template-three-native.mjs';
@@ -274,4 +275,54 @@ test('공홈 실수집 6종 발견 P0 회귀: 세탁불가·햇빛건조 · 코�
   // 5) 볼캡 모자 1차 분류 자동 매핑
   const capCls = productClassification('<div class="navi"><a>Home</a><a class="prdpath1">MEN</a><a>ACC</a><a>[변우석] 뉴욕 코튼 볼캡 (남녀공용)</a></div>');
   assert.equal(capCls.category.commonSmall, '모자');
+});
+
+test('116522 회귀: 상세 OCR 체크포인트 표(안감 기모·착용시기 겨울·상의핏 루즈핏)로 비기모 치노팬츠가 기모·겨울로 오판되지 않고 소구점 4개를 추출한다', async () => {
+  const ocrDesc = [
+    '착용시기 ° °',
+    '= 여름 가을 겨울',
+    '신축성 [ ]',
+    '전혀없음 보통 좋음 아주좋음',
+    '안 감 [',
+    '없음 있음(신축성) 기모',
+    '상 의 핏',
+    '슬림핏 레귤러핏 루즈핏',
+    '•',
+    '힙과 허벅지의 자연스러운 여유로 편안하고 안정적인 착용감을 제공하며, 밑단의 균형 잡힌 라인으로 다양한 체형에 자연스럽게 어울리는 핏입니다. 20수 코튼 트윌 원단으로, 레귤러 실루엣을 안정적으로 받쳐줍니다. 워싱 가공으로 부드러운 터치감을 더했으며, 탄탄한 조직감이 돋보입니다. 클래식한 컬러 톤을 사용해 트렌드에 크게 영향받지 않고 폭넓은 스타일에 활용할 수 있습니다.',
+  ].join('\n');
+
+  const stripped = stripOfficialChartBlocks(ocrDesc);
+  assert.doesNotMatch(stripped, /기모|겨울|루즈핏|슬림핏/);
+  assert.match(stripped, /20수 코튼 트윌 원단/);
+
+  const prod = {
+    style: '116522',
+    gender: '남성',
+    rawName: '[변우석] 테이퍼드 치노 팬츠',
+    name: '남성 테이퍼드 치노 바지 116522',
+    material: '면 100%',
+    officialDescription: ocrDesc,
+    sourceCategory: ['MEN', 'PANTS', '캐주얼팬츠'],
+  };
+  const fp = extractProductFactProfile(prod, '바지');
+  assert.equal(fp.hasGimo, false);
+  assert.equal(fp.isWinter, false);
+
+  const lf = learnedFields(prod);
+  assert.deepEqual(lf.materialFinishes, []);
+  assert.equal(lf.attributes['핏'], undefined);
+
+  const tagIndex = loadTagResearch();
+  const tagRes = await optimizeSmartstoreTagsSeo(prod, {
+    title: '지오다노 남자 테이퍼드 치노 바지 면100% 116522',
+    naverCredentials: null,
+    searchAdCredentials: null,
+    searchAdClient: offlineSearchAd,
+    shoppingClient: offlineShopping,
+    tagIndex,
+  });
+  assert.equal(tagRes.tags.some((t) => /기모|겨울|슬림/.test(t.name)), false, JSON.stringify(tagRes.tags.map((t) => t.name)));
+
+  const pts = officialSellingPoints(ocrDesc);
+  assert.equal(pts.length, 4, JSON.stringify(pts.map((p) => p.title)));
 });
