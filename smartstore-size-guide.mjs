@@ -1,5 +1,6 @@
 import {readFile,writeFile,mkdir,rename,rm} from 'node:fs/promises';
 import path from 'node:path';
+import {stripOfficialChartBlocks} from './lotte-seo.mjs';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clean=value=>String(value??'').replace(/\s+/g,' ').trim();
@@ -693,7 +694,7 @@ function detectGarmentKind(product){
 
 function detectBottomStyle(product){
  const title=clean(`${product?.rawName||''} ${product?.name||''}`);
- const desc=clean(product?.officialDescription||'');
+ const desc=clean(stripOfficialChartBlocks(product?.officialDescription||''));
  const check=s=>{
   if(/세미\s*와이드|와이드|\bWIDE\b|벌룬|배기|루즈\s*핏|릴렉스\s*핏|파라슈트|카고\s*와이드/i.test(s))return 'wide';
   if(/스트레이트|\bSTRAIGHT\b|일자\s*핏|일자핏|일자\s*팬츠|일자\s*바지/i.test(s))return 'straight';
@@ -704,7 +705,10 @@ function detectBottomStyle(product){
 }
 
 function detectSeason(product){
- const pool=clean(`${product?.rawName||''} ${product?.name||''} ${product?.material||''} ${product?.officialDescription||''} ${(product?.sourceCategory||[]).join(' ')}`);
+ const cleanDesc=stripOfficialChartBlocks(product?.officialDescription||'');
+ const pool=clean(`${product?.rawName||''} ${product?.name||''} ${product?.material||''} ${cleanDesc} ${(product?.sourceCategory||[]).join(' ')}`)
+  .replace(/버튼\s*다운|button[-\s]*down/gi,'버튼셔츠')
+  .replace(/비\s*기모|노\s*기모|무\s*기모|기모\s*(?:없[는음]|미포함|제외)/g,' ');
  if(/반팔|반바지|쇼츠|린넨|리넨|시어서커|냉감|쿨링|쿨\s*터치|나시|민소매|슬리브리스|메쉬|썸머|여름|카프리|5부|7부|\bSUMMER\b|\bCOOL\b|\bLINEN\b/i.test(pool))return 'summer';
  if(/기모|융기모|패딩|구스|덕다운|오리털|다운|푸퍼|후리스|플리스|캐시미어|울\s*\d|울\s*블렌드|코듀로이|골덴|발열|히트텍|보아|퍼\s*자켓|겨울|\bWINTER\b|\bFW\b/i.test(pool))return 'winter';
  return 'spring_fall';
@@ -720,7 +724,8 @@ function noteBucketKey(kind,bottomStyle){
 }
 
 function detectFitFeel(product){
- const pool=clean(`${product?.rawName||''} ${product?.name||''} ${product?.officialDescription||''}`);
+ const cleanDesc=stripOfficialChartBlocks(product?.officialDescription||'');
+ const pool=clean(`${product?.rawName||''} ${product?.name||''} ${cleanDesc}`);
  if(/오버\s*핏|루즈\s*핏|와이드|세미\s*와이드|릴렉스\s*핏|벌룬|배기|여유로운\s*(?:실루엣|핏)/i.test(pool))return 'loose';
  if(/슬림\s*핏|스키니|타이트\s*핏|슬림\s*테이퍼드/i.test(pool))return 'slim';
  return 'regular';
