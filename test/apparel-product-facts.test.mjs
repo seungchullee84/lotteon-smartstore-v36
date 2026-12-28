@@ -12,6 +12,12 @@ test('시즌 명시와 표의 단순 선택지를 구분하고 봄버·기모로
  assert.deepEqual(explicitDetailFacts('2026 S/S collection').sort(),['봄','여름'].sort());
  assert.deepEqual(explicitDetailFacts('2026 F/W collection').sort(),['가을','겨울'].sort());
  assert(explicitDetailFacts('긴소매 레귤러 핏 크루넥 프렌치 테리').includes('긴팔'));
+ // 체크포인트 표의 선택지(안감: 없음/있음/기모, 착용시기: 여름/가을/겨울, 상의핏: 슬림/레귤러/루즈핏)는 상품 특징으로 오탐하지 않는다
+ const chartOcr='워싱 가공으로 부드러운 터치감을 더했습니다.\n착용시기\n여름 가을 겨울\n안 감 [\n없음 있음(신축성) 기모\n상 의 핏\n슬림핏 레귤러핏 루즈핏\n제품 소재 면100%';
+ const chartFacts=explicitDetailFacts(chartOcr);
+ assert.equal(chartFacts.includes('기모'),false,JSON.stringify(chartFacts));
+ assert.equal(chartFacts.includes('겨울'),false,JSON.stringify(chartFacts));
+ assert.equal(chartFacts.includes('레귤러핏'),false,JSON.stringify(chartFacts));
 });
 
 test('착용시기 표는 채워진 점이 있는 봄·가을만 선택하고 텍스트만 있으면 적용하지 않는다',async()=>{

@@ -20,7 +20,9 @@ function officialTitleFacts(product){
  const cleanDesc=stripOfficialChartBlocks(product.officialDescription||'');
  const mixedPattern=/(?:솔리드|무지).*(?:스트라이프|단가라|줄무늬)|(?:스트라이프|단가라|줄무늬).*(?:솔리드|무지)/.test(cleanDesc);
  const description=cleanDesc.split(/[.!?。\n]+/).filter(text=>!/코디|매치|어울리|없|아닌|않|미사용/.test(text)&&!(mixedPattern&&/스트라이프|단가라|줄무늬/.test(text))).join(' ');
- return [product.name,product.rawName,description,...(matched?[...(facts.features||[]),...(facts.visualFeatures||[])]:[])].filter(Boolean).join(' ');
+ const cleanedResearch=matched?stripOfficialChartBlocks(facts.text||''):'';
+ const safeResearchFeatures=matched?(facts.features||[]).filter(f=>!(f==='기모'&&facts.text&&!/기모|브러[시쉬]드|brushed/i.test(cleanedResearch))):[];
+ return [product.name,product.rawName,description,...(matched?[...safeResearchFeatures,...(facts.visualFeatures||[])]:[])].filter(Boolean).join(' ');
 }
 const hasRoundNeck=product=>/크루\s*넥|라운드\s*넥/.test(officialTitleFacts(product))||/라운드/.test(product.name+' '+product.rawName);
 // Use official descriptions and same-product reviewed image facts as well as

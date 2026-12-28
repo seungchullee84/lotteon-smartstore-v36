@@ -431,9 +431,15 @@ export function stripOfficialChartBlocks(text){
 // 공식 설명에서 체크포인트 표·부정 문구('~없는', '~아닌')와 코디 추천 문구('~안에 레이어드', '~와 매치')를 제거한 순수 상품 팩트 텍스트
 function extractSafeDetailText(product){
   const desc=stripOfficialChartBlocks(product?.officialDescription||'');
-  const researchText=product?.researchFacts?.style===product?.style
-    ?[stripOfficialChartBlocks(product.researchFacts.text||''),...(product.researchFacts.features||[]),...(product.researchFacts.visualFeatures||[])].filter(Boolean).join(' ')
-    :'';
+  const researchText=(()=>{
+    if(product?.researchFacts?.style!==product?.style)return '';
+    const cleanedResearch=stripOfficialChartBlocks(product.researchFacts.text||'');
+    const safeFeatures=(product.researchFacts.features||[]).filter(f=>{
+      if(f==='기모'&&product.researchFacts.text&&!/기모|브러[시쉬]드|brushed/i.test(cleanedResearch))return false;
+      return true;
+    });
+    return [cleanedResearch,...safeFeatures,...(product.researchFacts.visualFeatures||[])].filter(Boolean).join(' ');
+  })();
   const raw=[desc,researchText].filter(Boolean).join('\n');
   return raw
     .split(/[.!?。\n]+/)
