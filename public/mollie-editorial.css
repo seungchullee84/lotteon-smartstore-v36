@@ -817,6 +817,35 @@ body[data-channel="smartstore"] .collection-tools .search button#collect:hover:n
   border-width: 1px !important;
   font-size: 14px !important;
   font-weight: 700 !important;
+  box-sizing: border-box !important;
+}
+
+body[data-channel="smartstore"] #collectionCard .search {
+  align-items: center !important;
+}
+
+body[data-channel="smartstore"] #collectionCard .search #collectionStatus {
+  margin: 0 !important;
+  min-height: 54px !important;
+  height: 54px !important;
+  padding: 0 18px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  flex: 0 0 auto !important;
+}
+
+@media (max-width: 760px) {
+  body[data-channel="smartstore"] #collectionCard .search #collectionStatus {
+    height: auto !important;
+    min-height: 44px !important;
+    padding: 10px 14px !important;
+    white-space: normal !important;
+    flex: 1 1 100% !important;
+  }
 }
 
 #collectionStatus.collect-complete {
