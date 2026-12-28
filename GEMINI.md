@@ -249,10 +249,8 @@
   - **네이버 금칙어 오탐(`질건조`) 5중 원천 차단 (`notice.mjs`, `washing-icons.mjs`, `smartstore-learned.mjs`, `smartstore-seo-text.mjs`, `smartstore-template-three-native.mjs`, `detail-html.mjs`)**: `천 대고 다림질(80~120℃), 건조기 금지`·`다림질 건조금지` 등 실수집 19종(30%)에서 발생하던 `질건조` 오탐을 `기계건조 금지`로 자동 정화해 260개 출력 경로 전수 0건 달성.
   - **레거시 테스트 71건(34개 파일) 전면 정비 + 신규 회귀 테스트 추가 (`test/stability-100-styles.test.mjs`, `test/washing.test.mjs`)**: 전체 `npm test` **205개 파일 · 1,171 / 1,171 전부 통과(실패 0건)** 달성.
   - **다음 할 일**: 실제 판매처(스마트스토어·롯데ON) 봄 신상 업로드 시 첫 1건 화면 확인, 필요 시 `4계절 네이버 공식 태그 사전 확장 학습`에서 잡화 씨앗어 추가 수집 및 지오다노 표준 세탁 아이콘(`washing-icon-library.json`) OCR 보강.
-
-
-
-
-
-
+- **2026-12-27 ~ 12-28 (`0.2135.0` · 디스크 누적 용량 2차 최적화 · 브라우저 유휴 타이머 절감 · 전체 사항 GitHub·Drive 동기화 저장 완료)**:
+  - **`data/` 자동 정리 확장 (`data-cleanup.mjs`, `test/data-cleanup.test.mjs`)**: `data/mybox-deploy/`의 구 40자리 SHA 배포 ZIP 정리(최신 2개·`status.json` 보호본·`최신업데이트.zip` 보존) 및 24시간 초과 비활성 `data/smartstore-auto-*` 임시 폴더 자동 정리 규칙 추가. 실측 정리 실행으로 **195개 삭제 · 227.7MB 확보**(`data/` 1,866.1MB → 1,638.4MB, 보호 영역 100% 무손상).
+  - **프론트 유휴 타이머 최적화 (`public/smartstore-ctr-preview.js`, `public/lotte-seo.js`)**: CTR 미리보기 0.7초 상시 타이머를 스마트스토어 활성 탭 1초 + `document.hidden` 중단으로 개선하고, `lotte-seo.js` 1.2초 타이머에도 탭 숨김 중단 적용.
+  - **검증 및 배포 확인**: 구문 검사 및 핵심 8개 스위트 **76/76 통과**, 커밋 `1aae377` ~ `4903b65`(`v0.2135.0`) `origin/main` 반영 및 Google Drive `최신업데이트.zip` 동기화 완료.
 
