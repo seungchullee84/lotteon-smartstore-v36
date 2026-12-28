@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { koreanTitle, repairCategoryFields, productClassification } from '../product.mjs';
 import { bridgeLotteCategory } from '../lotte-category-bridge.mjs';
-import { detectKind, isKeywordConsistentWithFacts, extractProductFactProfile, stripOfficialChartBlocks } from '../lotte-seo.mjs';
-import { officialSellingPoints } from '../smartstore-selling-points.mjs';
+import { detectKind, isKeywordConsistentWithFacts, extractProductFactProfile, stripOfficialChartBlocks, optimizeLotteSeo } from '../lotte-seo.mjs';
+import { officialSellingPoints, displaySellingPoints, friendlyBenefitDescription } from '../smartstore-selling-points.mjs';
 import { optimizeSmartstoreTitleSeo, optimizeSmartstoreTagsSeo, SMARTSTORE_TITLE_MIN, SMARTSTORE_TITLE_MAX } from '../smartstore-seo.mjs';
 import { loadTagResearch, matchResearchTags } from '../apparel-tag-research.mjs';
 import { smartstoreDetailDocument } from '../smartstore-template-three-native.mjs';
@@ -323,6 +323,35 @@ test('116522 회귀: 상세 OCR 체크포인트 표(안감 기모·착용시기 
   });
   assert.equal(tagRes.tags.some((t) => /기모|겨울|슬림/.test(t.name)), false, JSON.stringify(tagRes.tags.map((t) => t.name)));
 
-  const pts = officialSellingPoints(ocrDesc);
+  const lotteRes = await optimizeLotteSeo(prod, { source: 'default', searchAdClient: offlineSearchAd, shoppingClient: offlineShopping });
+  assert.doesNotMatch(lotteRes.title, /기모|겨울/, lotteRes.title);
+  assert.doesNotMatch(lotteRes.keywords, /기모|겨울/, lotteRes.keywords);
+  assert.doesNotMatch(lotteRes.fallbackKeywords || '', /기모|겨울/, lotteRes.fallbackKeywords);
+
+  const ssTitleRes = await optimizeSmartstoreTitleSeo(prod, { naverCredentials: null, searchAdCredentials: null, searchAdClient: offlineSearchAd, shoppingClient: offlineShopping });
+  assert.doesNotMatch(ssTitleRes.title, /기모|겨울/, ssTitleRes.title);
+
+  const pts = displaySellingPoints(officialSellingPoints(ocrDesc));
   assert.equal(pts.length, 4, JSON.stringify(pts.map((p) => p.title)));
+  assert.equal(pts.some((p) => /기모|겨울/.test(p.title + ' ' + p.description)), false);
+});
+
+test('소구점 66종 전수조사 회귀: 자가 탈락·명사 종결·1)/2) 번호 분리·대괄호 머리말을 정상 추출한다', () => {
+  assert.equal(friendlyBenefitDescription('안쪽에 기모 처리로 보온성 높임.'), '안쪽에 기모 처리로 보온성을 높였어요.');
+  assert.equal(friendlyBenefitDescription('단독 착용은 물론 레이어드 용으로 적합.'), '단독 착용은 물론 레이어드 용으로 적합해요.');
+  assert.equal(friendlyBenefitDescription('편리하게 사용하는 캥거루 포켓.'), '편리하게 사용하는 캥거루 포켓이에요.');
+  assert.equal(friendlyBenefitDescription('깔끔한 마감.'), '깔끔한 마감이에요.');
+
+  const desc026980 = '베이직한 크루넥 디자인과 여유로운 레귤러 핏으로 편안한 착용감 제공 안정적인 기장감과 밑단 시보리로 깔끔하고 안정적인 실루엣 연출 260GSM 기모 테리 소재에 안쪽 기모 가공을 더해 부드럽고 포근한 착용감 제공';
+  const pts026980 = displaySellingPoints(officialSellingPoints(desc026980));
+  assert.ok(pts026980.length >= 2, JSON.stringify(pts026980));
+
+  const desc356957 = 'POINT 01 (핏/실루엣) 1) 약간 여유 있게 떨어지는 레귤러 핏 2) 적당한 기장감으로 데님, 슬랙스, 코듀로이 팬츠 등 다양한 하의와 매치 가능 POINT 02(디테일) 3) 밑단에 탄탄한 1*1 립 조직을 적용하여 형태 변형을 줄이고 깔끔한 마감';
+  const pts356957 = displaySellingPoints(officialSellingPoints(desc356957));
+  assert.ok(pts356957.length >= 2, JSON.stringify(pts356957));
+  assert.equal(pts356957.some((p) => /데님\.|어깨\./.test(p.description)), false);
+
+  const desc376923 = '[후드 덕다운 푸퍼] 적당한 볼륨감으로 가볍고 따뜻한 착용감을 갖춘 중 경량 덕다운 푸퍼입니다. 허리·밑단 스트링을 적용해 실루엣 조절이 가능하며, YKK 지퍼와 지퍼 덮개 디자인으로 프런트를 깔끔하게 정돈했습니다.';
+  const pts376923 = displaySellingPoints(officialSellingPoints(desc376923));
+  assert.ok(pts376923.length >= 2, JSON.stringify(pts376923));
 });
