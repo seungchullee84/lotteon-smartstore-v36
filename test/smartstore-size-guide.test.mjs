@@ -287,7 +287,8 @@ test('매장 스태프 기본 프로필 저장 및 착용 사이즈 선택 직�
   }
 });
 
-test('상품 계절감 버튼(.size-guide-season-btn) 선택 시 검정색 활성 스타일이 정의되어 있다', async () => {
+test('상품 계절감 버튼(.size-guide-season-btn) 선택 시 검정색 활성 스타일과 즉시 전환이 정의되어 있다', async () => {
   const css = await readFile(path.resolve('public/mollie-editorial.css'), 'utf8');
+  assert.match(css, /\.size-guide-season-btn[\s\S]*?transition:\s*none\s*!important/);
   assert.match(css, /\.size-guide-season-btn\.is-active[\s\S]*?background:\s*#171717\s*!important/);
 });

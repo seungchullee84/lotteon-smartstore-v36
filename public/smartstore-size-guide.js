@@ -34,6 +34,32 @@
   let autoSaveTimer = null;
   let saveInFlight = false;
   let saveQueued = false;
+  let editGeneration = 0;
+  let noteRefreshRaf = 0;
+  let pendingNoteRefresh = null;
+
+  function flushPendingNoteRefresh() {
+    if (noteRefreshRaf) {
+      cancelAnimationFrame(noteRefreshRaf);
+      noteRefreshRaf = 0;
+    }
+    if (pendingNoteRefresh) {
+      const fn = pendingNoteRefresh;
+      pendingNoteRefresh = null;
+      fn();
+    }
+  }
+
+  function scheduleNoteRefresh(fn) {
+    pendingNoteRefresh = fn;
+    if (noteRefreshRaf) cancelAnimationFrame(noteRefreshRaf);
+    noteRefreshRaf = requestAnimationFrame(() => {
+      noteRefreshRaf = 0;
+      const run = pendingNoteRefresh;
+      pendingNoteRefresh = null;
+      if (run) run();
+    });
+  }
 
   function cancelAutoSave() {
     if (autoSaveTimer) {
@@ -45,6 +71,7 @@
 
   function scheduleAutoSave(delayMs = 250) {
     if (!currentStyle || !currentGuide) return;
+    editGeneration += 1;
     if (autoSaveTimer) clearTimeout(autoSaveTimer);
     autoSaveTimer = setTimeout(() => {
       autoSaveTimer = null;
@@ -323,13 +350,16 @@
       btn.addEventListener('click', () => {
         if (!currentGuide) return;
         const nextFit = btn.dataset.fit;
+        if (currentGuide.fitFeel === nextFit) return;
         currentGuide.fitFeel = nextFit;
         syncFitButtons();
-        currentGuide.staffReviews = collectStaffReviews();
-        renderStaffReviews();
-        autoMapStaffNotesForFit(nextFit, { forceAll: false });
         const status = details.querySelector('#sizeGuideStatus');
         if (status) status.textContent = `[${currentKindTag()} · ${FIT_LABELS[nextFit] || nextFit}] 맞춤 멘트 자동 매핑 · 반영 중...`;
+        scheduleNoteRefresh(() => {
+          if (!currentGuide) return;
+          if (!refreshStaffNoteChips()) renderStaffReviews();
+          autoMapStaffNotesForFit(nextFit, { forceAll: false });
+        });
         scheduleAutoSave(250);
       });
     });
@@ -338,18 +368,20 @@
       btn.addEventListener('click', () => {
         if (!currentGuide) return;
         const nextSeason = btn.dataset.season;
+        const lockedChecked = Boolean(details.querySelector('#sizeGuideSeasonLock')?.checked);
+        if (lockedChecked) writeLockedSeason(nextSeason);
+        if (currentGuide.season === nextSeason) return;
         currentGuide.season = nextSeason;
-        if (details.querySelector('#sizeGuideSeasonLock')?.checked) {
-          writeLockedSeason(nextSeason);
-        }
         noteShuffleOffset = 0;
         syncFitButtons();
-        currentGuide.staffReviews = collectStaffReviews();
-        renderStaffReviews();
-        autoMapStaffNotesForFit(currentGuide.fitFeel || 'regular', { forceAll: true });
         const status = details.querySelector('#sizeGuideStatus');
         if (status) status.textContent = `[${SEASON_LABELS[nextSeason] || '봄·가을'} · ${currentKindTag()}] 계절 고정 저장 중...`;
-        scheduleAutoSave(150);
+        scheduleNoteRefresh(() => {
+          if (!currentGuide) return;
+          if (!refreshStaffNoteChips()) renderStaffReviews();
+          autoMapStaffNotesForFit(currentGuide.fitFeel || 'regular', { forceAll: true });
+        });
+        scheduleAutoSave(250);
       });
     });
 
@@ -370,13 +402,16 @@
       btn.addEventListener('click', () => {
         if (!currentGuide) return;
         const nextStyle = btn.dataset.bottomStyle;
+        if (currentGuide.bottomStyle === nextStyle) return;
         currentGuide.bottomStyle = nextStyle;
         syncFitButtons();
-        currentGuide.staffReviews = collectStaffReviews();
-        renderStaffReviews();
-        autoMapStaffNotesForFit(currentGuide.fitFeel || 'regular', { forceAll: false });
         const status = details.querySelector('#sizeGuideStatus');
         if (status) status.textContent = `[${currentKindTag()} · ${FIT_LABELS[currentGuide.fitFeel] || '정사이즈'}] 맞춤 멘트 자동 매핑 · 반영 중...`;
+        scheduleNoteRefresh(() => {
+          if (!currentGuide) return;
+          if (!refreshStaffNoteChips()) renderStaffReviews();
+          autoMapStaffNotesForFit(currentGuide.fitFeel || 'regular', { forceAll: false });
+        });
         scheduleAutoSave(250);
       });
     });
@@ -731,6 +766,37 @@
     });
   }
 
+  function refreshStaffNoteChips() {
+    const panel = document.getElementById('sizeGuidePanel');
+    if (!panel || !currentGuide) return false;
+    const cards = Array.from(panel.querySelectorAll('.staff-review-card'));
+    if (!cards.length) return false;
+    const activeFitNotes = notesForFit(currentGuide.fitFeel || 'regular');
+    cards.forEach((card) => {
+      const chipsWrap = card.querySelector('.sr-note-chips');
+      const noteInput = card.querySelector('.sr-note');
+      const sizeInput = card.querySelector('.sr-worn-size');
+      const cb = card.querySelector('.sr-enabled');
+      if (!chipsWrap || !noteInput) return;
+      const curNote = noteInput.value || '';
+      chipsWrap.innerHTML = activeFitNotes.map((p) =>
+        `<button type="button" class="secondary sr-note-chip${curNote === p.text ? ' is-active' : ''}" data-note="${esc(p.text)}" title="${esc(p.text)}">${esc(p.label)}</button>`
+      ).join('');
+      chipsWrap.querySelectorAll('.sr-note-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          noteInput.value = chip.dataset.note;
+          chipsWrap.querySelectorAll('.sr-note-chip').forEach((b) => b.classList.toggle('is-active', b === chip));
+          if (sizeInput?.value.trim() && cb) {
+            cb.checked = true;
+            card.classList.toggle('is-checked', true);
+          }
+          scheduleAutoSave(250);
+        });
+      });
+    });
+    return true;
+  }
+
   function collectStaffReviews() {
     const panel = document.getElementById('sizeGuidePanel');
     if (!panel) return currentGuide?.staffReviews || [];
@@ -850,6 +916,7 @@
   }
 
   async function saveGuide({ reset = false, enabledOnly = false, silent = false } = {}) {
+    flushPendingNoteRefresh();
     const panel = document.getElementById('sizeGuidePanel');
     if (!panel || !currentStyle || !currentGuide) return;
     if (saveInFlight) {
@@ -861,6 +928,7 @@
     }
     const targetStyle = currentStyle;
     const targetSourceUrl = currentSourceUrl;
+    const reqGen = editGeneration;
     const statusEl = panel.querySelector('#sizeGuideStatus');
     const toggle = panel.querySelector('#sizeGuideEnabledToggle');
     const tipInput = panel.querySelector('#sizeGuideTipInput');
@@ -895,6 +963,10 @@
       const data = await res.json();
       if (!res.ok) throw Error(data.error || '저장하지 못했습니다.');
       if (targetStyle !== currentStyle || targetSourceUrl !== currentSourceUrl) return;
+      if (silent && reqGen !== editGeneration) {
+        saveQueued = true;
+        return;
+      }
       currentGuide = data.guide;
       if (silent) {
         updateBadge();
