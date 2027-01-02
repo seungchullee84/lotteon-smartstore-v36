@@ -33,13 +33,22 @@ export function createSmartstoreRecovery({check,verify,log=()=>{},limit=3}){
 
 // Bind to this tab and this mounted form/document, not just the URL of a copy.
 export async function bindSmartstoreDraft(page,selector){
+ const raw=page?.__rawPage||page;
  const node=await page.locator(selector).elementHandle({timeout:5000}),url=page.url();
- let navigated=false;
- const onNavigation=frame=>{if(frame===page.mainFrame())navigated=true;};
- page.on('framenavigated',onNavigation);
- const check=()=>{if(navigated||page.isClosed()||page.url()!==url)throw changed();};
+ const readyAtBind=await raw.evaluate(()=>document.readyState!=='loading').catch(()=>true);
+ let navigated=false,sawInitialLoad=readyAtBind;
+ const onNavigation=frame=>{
+  if(frame===raw.mainFrame()&&raw.url()!==url)navigated=true;
+ };
+ const onDocLoad=()=>{
+  if(sawInitialLoad)navigated=true;
+  else sawInitialLoad=true;
+ };
+ raw.on('framenavigated',onNavigation);
+ raw.on('domcontentloaded',onDocLoad);
+ const check=()=>{if(navigated||raw.isClosed()||raw.url()!==url)throw changed();};
  return {page,url,check,async verify(){check();if(!await node.evaluate((element,query)=>element.isConnected&&document.querySelector(query)===element,selector).catch(()=>false))throw changed();check();},
-  dispose(){page.off('framenavigated',onNavigation);void node.dispose().catch(()=>{});}};
+  dispose(){raw.off('framenavigated',onNavigation);raw.off('domcontentloaded',onDocLoad);void node.dispose().catch(()=>{});}};
 }
 
 // The checkpoint is valid for the exact local originals and reviewed choices.
