@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
-import {applySmartstoreImageLayout,commitSmartstoreEditor,applySmartstoreBannerLink,ensureSmartstoreEditorFontSize16} from '../smartstore-detail-upload.mjs';
+import {applySmartstoreImageLayout,commitSmartstoreEditor,applySmartstoreBannerLink,ensureSmartstoreEditorFontSize16,uploadSmartstoreNativeBlocks} from '../smartstore-detail-upload.mjs';
+import {bindSmartstoreDraft} from '../smartstore-upload-recovery.mjs';
 import {STORE_BANNER_URL} from '../smartstore-store-banner.mjs';
 test('최종 반영 전에 업로드 완료와 옆트임 누락 보정을 나누고 해당 이미지 배치만 고친다',async()=>{
  const browser=await chromium.launch({headless:true});try{
@@ -94,5 +95,71 @@ test('일치하는 배너가 없거나 중복이면 링크를 걸지 않고 진�
    <div class="se-component se-image"><img src="https://example.com/dup-banner.jpg"></div>`);
   await assert.rejects(applySmartstoreBannerLink(page,{files:['first.jpg','missing.jpg'],bannerLink:{index:1,file:'missing.jpg',url:STORE_BANNER_URL}}),/기대=missing\.jpg.*일치=0건/);
   await assert.rejects(applySmartstoreBannerLink(page,{files:['dup-banner.jpg','first.jpg'],bannerLink:{index:0,file:'dup-banner.jpg',url:STORE_BANNER_URL}}),/기대=dup-banner\.jpg.*일치=2건/);
+ }finally{await browser.close();}
+});
+
+test('상세 편집기 팝업이 /#/editor에서 /editor 신형 쉘과 iframe으로 전환돼도 화면 변경 오탐 없이 준비를 마친다',async()=>{
+ const browser=await chromium.launch({headless:true});try{
+  const context=await browser.newContext();
+  const innerEditorHtml=`<!doctype html><meta charset="utf-8"><style>.se-text-paragraph{min-height:1em;width:300px;height:24px}</style>
+   <div id=caret class="se-component se-text"><div class="se-text-paragraph" tabindex=0>초기</div></div>
+   <iframe id="input_buffer-1" tabindex="-1"></iframe>
+   <script>
+    const iframe=document.getElementById('input_buffer-1');
+    document.querySelector('.se-text-paragraph').onclick=()=>iframe.focus();
+   </script>`;
+  await context.route('https://sell.smartstore.naver.com/**',route=>{
+   const url=route.request().url();
+   if(url.includes('/ncp/')){
+    const ref=route.request().headers()['referer']||'';
+    if(ref.includes('/products/copy/')){
+     return route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html><meta charset="utf-8"><button data-nclicks-code="descrip.sebtn" onclick="window.open('https://sell.smartstore.naver.com/#/editor')">편집기</button>`});
+    }
+    return route.fulfill({contentType:'text/html; charset=utf-8',body:innerEditorHtml});
+   }
+   if(url.includes('/products/copy/')){
+    return route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html><meta charset="utf-8"><iframe src="https://sell.smartstore.naver.com/ncp/#/mg/products/copy" style="width:800px;height:600px"></iframe>`});
+   }
+   if(url.endsWith('/editor')){
+    return route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html><meta charset="utf-8"><iframe src="https://sell.smartstore.naver.com/ncp/#/mg-popup/editor" style="width:800px;height:600px"></iframe><script>setTimeout(()=>history.replaceState(null,'','https://sell.smartstore.naver.com/editor'),80);</script>`});
+   }
+   // 최초 /#/editor 진입 → 120ms 뒤 신형 쉘 /editor로 자동 전환 재현
+   return route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html><meta charset="utf-8"><div>loading</div><script>setTimeout(()=>location.replace('https://sell.smartstore.naver.com/editor'),120);</script>`});
+  });
+  const page=await context.newPage();
+  await page.goto('https://sell.smartstore.naver.com/products/copy/12676135966');
+  const resume={};
+  const result=await uploadSmartstoreNativeBlocks(page,{
+   mode:'native-blocks',
+   files:[],
+   includeVideo:false,
+   blocks:[{type:'spacer',lines:1}],
+  },{mode:'copy',resume});
+  assert.equal(result.editorPrepared,true);
+  assert.equal(result.editorApplied,false);
+  assert.equal(resume.binding.url,'https://sell.smartstore.naver.com/editor');
+  // 같은 URL replaceState는 오탐하지 않는다
+  await resume.binding.page.__rawPage.evaluate(()=>history.replaceState({v:2},'','https://sell.smartstore.naver.com/editor'));
+  resume.binding.check();
+  await resume.binding.verify();
+  // 실제 새로고침은 즉시 차단한다
+  await resume.binding.page.__rawPage.reload();
+  assert.throws(()=>resume.binding.check(),e=>e.code==='SMARTSTORE_RESUME_CHANGED');
+  resume.binding.dispose();
+ }finally{await browser.close();}
+});
+
+test('bindSmartstoreDraft는 같은 URL replaceState는 허용하고 다른 URL 이동이나 새로고침은 즉시 차단한다',async()=>{
+ const browser=await chromium.launch({headless:true});try{
+  const page=await browser.newPage();
+  await page.route('https://sell.smartstore.naver.com/**',route=>route.fulfill({contentType:'text/html; charset=utf-8',body:'<input name="product.name" value="테스트">'}));
+  await page.goto('https://sell.smartstore.naver.com/products/copy/12676135966');
+  const binding=await bindSmartstoreDraft(page,'input[name="product.name"]');
+  await page.evaluate(()=>history.replaceState({step:1},'','https://sell.smartstore.naver.com/products/copy/12676135966'));
+  binding.check();
+  await binding.verify();
+  await page.evaluate(()=>history.pushState({},'','https://sell.smartstore.naver.com/products/origin-list'));
+  assert.throws(()=>binding.check(),e=>e.code==='SMARTSTORE_RESUME_CHANGED');
+  binding.dispose();
  }finally{await browser.close();}
 });

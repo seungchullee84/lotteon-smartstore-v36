@@ -746,9 +746,13 @@ export async function uploadSmartstoreNativeBlocks(page,parts,{check:checkForm=(
  const editor=await measure('editor',async()=>{
   const existing=resume?.binding;
   if(existing)await existing.verify();
-  const ed=existing?.page?await waitForSmartstoreScope(existing.page,{timeout:20000}):await openSmartstoreEditor(page,{check});
-  if(resume&&!existing)resume.binding=await bindSmartstoreDraft(ed,'html');
+  let ed=existing?.page?await waitForSmartstoreScope(existing.page,{timeout:20000}):await openSmartstoreEditor(page,{check});
   check();await waitForSmartstoreEditorInput(ed,{check});
+  ed=await waitForSmartstoreScope(ed,{timeout:5000});
+  if(resume&&!existing){
+   resume.binding=await bindSmartstoreDraft(ed,'html');
+   check();
+  }
   if(parts.includeVideo&&parts.video?.file){
    await requireBrandVideo(parts.dataRoot,parts.videoOptions);
    await assertNativeVideoToolbar(ed);
@@ -943,9 +947,13 @@ export async function uploadSmartstoreDetail(page,parts,{check:checkForm=()=>{},
  const {editor,from}=await measure('editor',async()=>{
   const existing=resume?.binding;
   if(existing)await existing.verify();
-  const editor=existing?.page?await waitForSmartstoreScope(existing.page,{timeout:20000}):await openSmartstoreEditor(page,{check});
-  if(resume&&!existing)resume.binding=await bindSmartstoreDraft(editor,'html');
+  let editor=existing?.page?await waitForSmartstoreScope(existing.page,{timeout:20000}):await openSmartstoreEditor(page,{check});
   check();await waitForSmartstoreEditorInput(editor,{check});
+  editor=await waitForSmartstoreScope(editor,{timeout:5000});
+  if(resume&&!existing){
+   resume.binding=await bindSmartstoreDraft(editor,'html');
+   check();
+  }
   if(resume?.cleared||resume?.clearing){
    const existingText=await editor.locator('.se-component.se-text').evaluateAll(nodes=>nodes.map(n=>n.innerText||'').join(''));
    const normalizedExisting=normalizeSeoTextForCompare(existingText);
