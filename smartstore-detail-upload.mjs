@@ -282,15 +282,66 @@ export async function smartstoreUploadParts(png,folder,brandFile,{includeVideo=f
  log('업로드용 상세 '+parts.length+'장 준비 · 원본 일치 재사용 '+reusedCount+'장');
  return {files:parts,reusedCount,bannerLink,footerIndex,officialIndex:boundaries.indexOf(officialTop),videoAfterIndex:hasVideoSplit?boundaries.indexOf(firstHeight)-1:null,video:video?{file:video.file,sha256:video.sha256}:null,includeVideo,dataRoot,videoOptions,hash:digest};
 }
-async function imageForLink(editor, link) {
- const image=editor.locator('.se-component.se-image img').nth(link.index);
- const actual=await image.evaluate(node=>{
+function normalizeUploadFileName(name){
+ return typeof name==='string'?name.normalize('NFC'):null;
+}
+async function readImageFileName(image){
+ return image.evaluate(node=>{
   const component=node.closest('.se-component.se-image');
-  if(component?.querySelectorAll('img').length!==1)return null;
-  return decodeURIComponent(new URL(node.src).pathname.split('/').at(-1));
+  if(!component)return {name:null,reason:'missing-component',imgCount:0,src:node.src||''};
+  const imgs=[...component.querySelectorAll('img')];
+  const hostedImgs=imgs.filter(n=>/^https:\/\//.test(n.src||''));
+  const target=imgs.length===1?node:hostedImgs.length===1&&hostedImgs[0]===node?node:null;
+  if(!target)return {name:null,reason:'multi-img',imgCount:imgs.length,hostedCount:hostedImgs.length,src:node.src||''};
+  if(!/^https:\/\//.test(target.src||''))return {name:null,reason:'unhosted-src',imgCount:imgs.length,src:target.src||''};
+  try{
+   return {name:decodeURIComponent(new URL(target.src).pathname.split('/').at(-1)),reason:'ok',imgCount:imgs.length,src:target.src};
+  }catch{
+   return {name:null,reason:'invalid-url',imgCount:imgs.length,src:target.src||''};
+  }
  });
- if(actual!==path.basename(link.file))throw Error('연결할 사진의 파일명 또는 순서가 다릅니다.');
- return image;
+}
+async function imageForLink(editor, link) {
+ const expected=normalizeUploadFileName(path.basename(link.file));
+ const allImages=editor.locator('.se-component.se-image img');
+ const totalCount=await allImages.count();
+ let observedAtIndex=null;
+ if(Number.isInteger(link.index)&&link.index>=0&&link.index<totalCount){
+  const candidate=allImages.nth(link.index);
+  await candidate.scrollIntoViewIfNeeded().catch(()=>{});
+  let info=await readImageFileName(candidate).catch(()=>({name:null,reason:'eval-error',imgCount:0,src:''}));
+  if(info.reason==='unhosted-src'){
+   await editor.waitForFunction(i=>/^https:\/\//.test(document.querySelectorAll('.se-component.se-image img')[i]?.src||''),link.index,{timeout:3000}).catch(()=>{});
+   info=await readImageFileName(candidate).catch(()=>info);
+  }
+  observedAtIndex=info;
+  if(normalizeUploadFileName(info.name)===expected)return candidate;
+ }
+ // 고정 순번이 밀렸거나 보조 img가 낀 경우, 문서 전체에서 파일명이 정확히 1장 유일 일치하는 이미지만 안전하게 복구한다.
+ const scanned=await editor.locator('.se-component.se-image').evaluateAll((comps,targetName)=>{
+  const norm=s=>typeof s==='string'?s.normalize('NFC'):'';
+  const matches=[],summary=[];
+  comps.forEach((comp,compIndex)=>{
+   const imgs=[...comp.querySelectorAll('img')];
+   const hosted=imgs.filter(n=>/^https:\/\//.test(n.src||''));
+   const names=hosted.map(n=>{try{return decodeURIComponent(new URL(n.src).pathname.split('/').at(-1));}catch{return '';}}).filter(Boolean);
+   summary.push(`#${compIndex}(img:${imgs.length},${names.join('|')||'unhosted'})`);
+   const matched=hosted.filter(n=>{try{return norm(decodeURIComponent(new URL(n.src).pathname.split('/').at(-1)))===targetName;}catch{return false;}});
+   if(matched.length===1&&hosted.length===1){
+    const allImgs=[...document.querySelectorAll('.se-component.se-image img')];
+    const flatIndex=allImgs.indexOf(matched[0]);
+    if(flatIndex>=0)matches.push({compIndex,flatIndex});
+   }
+  });
+  return {matches,summary:summary.slice(0,25)};
+ },expected).catch(()=>({matches:[],summary:[]}));
+ if(scanned.matches.length===1){
+  const matchedImage=allImages.nth(scanned.matches[0].flatIndex);
+  await matchedImage.scrollIntoViewIfNeeded().catch(()=>{});
+  return matchedImage;
+ }
+ const detail=`기대=${expected} (index ${link.index}/${totalCount}), 실제=${observedAtIndex?.name||observedAtIndex?.reason||'none'}, 일치=${scanned.matches.length}건`;
+ throw Error('연결할 사진의 파일명 또는 순서가 다릅니다. ['+detail+']');
 }
 
 async function openImageLinkInput(editor,image,check){
@@ -489,7 +540,7 @@ function waitDetailImage(editor,index,file,timeout=60000){
  return editor.waitForFunction(({count,name})=>{
   const images=[...document.querySelectorAll('.se-component.se-image img')],last=images.at(-1);
   if(images.length!==count||!last||!/^https:\/\//.test(last.src))return false;
-  try{return decodeURIComponent(new URL(last.src).pathname.split('/').at(-1))===name;}catch{return false;}
+  try{return decodeURIComponent(new URL(last.src).pathname.split('/').at(-1)).normalize('NFC')===name.normalize('NFC');}catch{return false;}
  },{count:index+1,name:path.basename(file)},{timeout});
 }
 async function detailPrefix(editor,tasks,{parts,resume,check}){
@@ -851,6 +902,9 @@ export async function uploadSmartstoreNativeBlocks(page,parts,{check:checkForm=(
      check,
      layout:block.layout==='fit'?'fit':'extend',
     });
+    if(block.isBanner&&parts.bannerLink&&!parts.bannerLinkSubmitted){
+     await applySmartstoreBannerLink(editor,parts,{check,log});
+    }
     uploadedImageCount++;
    });
   }

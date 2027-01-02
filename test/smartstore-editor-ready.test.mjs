@@ -66,3 +66,33 @@ test('글자 크기가 16이 아니면 SmartEditor ONE 드롭다운에서 fs16(1
   assert.deepEqual(await page.evaluate(()=>[window.toggled,window.picked16]),[1,1]);
  }finally{await browser.close();}
 });
+
+test('배너 순번이 밀리거나 보조 img가 함께 있거나 한글 NFC/NFD가 달라도 유일 일치 배너를 찾아 링크를 연결한다',async()=>{
+ const browser=await chromium.launch({headless:true});try{
+  const page=await browser.newPage();
+  const nfdEncoded=encodeURIComponent('giordano-075930-동탄롯데-스토어배너.jpg'.normalize('NFD'));
+  await page.setContent(`<style>img{display:block;width:300px;height:100px}</style>
+   <div class="se-component se-image"><img src="https://example.com/extra-inserted.jpg"></div>
+   <div class="se-component se-image"><img src="https://example.com/main.jpg"></div>
+   <div class="se-component se-image"><img src="data:image/svg+xml,<svg></svg>" width="16" height="16"><a id=banner><img src="https://example.com/${nfdEncoded}"></a></div>
+   <button data-name=image-link onclick="document.querySelector('#popup').hidden=false">링크</button>
+   <div id=popup hidden><input type=url placeholder=URL><button onclick="document.querySelector('#banner').href=document.querySelector('input').value;document.querySelector('#popup').hidden=true">적용</button></div>`);
+  const bannerFile='giordano-075930-동탄롯데-스토어배너.jpg'.normalize('NFC');
+  const parts={files:['main.jpg',bannerFile],bannerLink:{index:1,file:bannerFile,url:STORE_BANNER_URL}};
+  await applySmartstoreBannerLink(page,parts);
+  assert.equal(await page.locator('#banner').getAttribute('href'),STORE_BANNER_URL);
+  assert.equal(parts.bannerLinkSubmitted,true);
+ }finally{await browser.close();}
+});
+
+test('일치하는 배너가 없거나 중복이면 링크를 걸지 않고 진단 정보와 함께 실패한다',async()=>{
+ const browser=await chromium.launch({headless:true});try{
+  const page=await browser.newPage();
+  await page.setContent(`<style>img{display:block;width:300px;height:100px}</style>
+   <div class="se-component se-image"><img src="https://example.com/first.jpg"></div>
+   <div class="se-component se-image"><img src="https://example.com/dup-banner.jpg"></div>
+   <div class="se-component se-image"><img src="https://example.com/dup-banner.jpg"></div>`);
+  await assert.rejects(applySmartstoreBannerLink(page,{files:['first.jpg','missing.jpg'],bannerLink:{index:1,file:'missing.jpg',url:STORE_BANNER_URL}}),/기대=missing\.jpg.*일치=0건/);
+  await assert.rejects(applySmartstoreBannerLink(page,{files:['dup-banner.jpg','first.jpg'],bannerLink:{index:0,file:'dup-banner.jpg',url:STORE_BANNER_URL}}),/기대=dup-banner\.jpg.*일치=2건/);
+ }finally{await browser.close();}
+});
